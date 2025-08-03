@@ -264,7 +264,9 @@ export default function GroupChat() {
                     : 'bg-gray-100 text-gray-900'
                 }`}
               >
-                <p className="whitespace-pre-wrap">{msg.content}</p>
+                <p className="whitespace-pre-wrap">
+                  {typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content)}
+                </p>
                 <div
                   className={`text-xs mt-1 ${
                     isMyMessage(msg) ? 'text-primary-foreground/70' : 'text-gray-500'

@@ -10,5 +10,29 @@
     "agentId": 177,
     "id": 2,
     "addedAt": "2025-08-03T22:54:51.594Z"
+  },
+  {
+    "groupChatId": 2,
+    "agentId": 146,
+    "id": 3,
+    "addedAt": "2025-08-03T23:11:06.075Z"
+  },
+  {
+    "groupChatId": 2,
+    "agentId": 117,
+    "id": 4,
+    "addedAt": "2025-08-03T23:11:06.075Z"
+  },
+  {
+    "groupChatId": 2,
+    "agentId": 162,
+    "id": 5,
+    "addedAt": "2025-08-03T23:11:06.075Z"
+  },
+  {
+    "groupChatId": 2,
+    "agentId": 119,
+    "id": 6,
+    "addedAt": "2025-08-03T23:11:06.075Z"
   }
 ]
