@@ -2247,10 +2247,15 @@ export async function setupDocumentFix(app: Express) {
           // OpenAI API를 통해 응답 생성
           const aiResponse = await generateChatResponse(content, agent, [], contextMessages);
           
+          // aiResponse가 객체인 경우 message 속성만 추출
+          const responseContent = typeof aiResponse === 'object' && aiResponse !== null 
+            ? (aiResponse as any).message || "응답을 생성할 수 없습니다."
+            : aiResponse;
+          
           // 에이전트 응답 메시지 생성
           await storage.createGroupChatMessage({
             groupChatId,
-            content: aiResponse,
+            content: responseContent,
             agentId: agent.id,
             replyOrder: replyOrder ? replyOrder + i : undefined
           });
