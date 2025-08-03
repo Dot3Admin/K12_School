@@ -2270,6 +2270,33 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
+  // 모든 사용자 목록 조회 (이메일 정보 포함)
+  app.get('/api/users', isAuthenticated, async (req: any, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      
+      // 민감한 정보는 제외하고 기본 정보만 반환
+      const userList = users.map(user => ({
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        name: user.name,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        userType: user.userType,
+        role: user.role,
+        upperCategory: user.upperCategory,
+        lowerCategory: user.lowerCategory,
+        detailCategory: user.detailCategory
+      }));
+      
+      res.json(userList);
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
   // 이메일로 사용자 확인
   app.post('/api/users/check-email', isAuthenticated, async (req: any, res) => {
     try {
