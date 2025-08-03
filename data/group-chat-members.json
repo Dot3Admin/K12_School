@@ -1,0 +1,30 @@
+[
+  {
+    "groupChatId": 1,
+    "userId": "user1082",
+    "id": 1,
+    "joinedAt": "2025-08-03T22:54:51.593Z",
+    "lastReadAt": null
+  },
+  {
+    "groupChatId": 1,
+    "userId": "master_admin",
+    "id": 2,
+    "joinedAt": "2025-08-03T22:54:51.593Z",
+    "lastReadAt": null
+  },
+  {
+    "groupChatId": 1,
+    "userId": "user1081",
+    "id": 3,
+    "joinedAt": "2025-08-03T22:54:51.593Z",
+    "lastReadAt": null
+  },
+  {
+    "groupChatId": 1,
+    "userId": "agent_admin_001",
+    "id": 4,
+    "joinedAt": "2025-08-03T22:54:51.593Z",
+    "lastReadAt": null
+  }
+]

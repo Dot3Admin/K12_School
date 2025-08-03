@@ -71,12 +71,15 @@ export default function GroupChat() {
       replyOrder?: number;
     }) => {
       setIsSendingDisabled(true);
-      const response = await apiRequest(`/api/group-chats/${groupChatId}/messages`, {
+      const response = await fetch(`/api/group-chats/${groupChatId}/messages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       });
-      return response;
+      if (!response.ok) {
+        throw new Error('Failed to send message');
+      }
+      return response.json();
     },
     onSuccess: () => {
       setMessage("");

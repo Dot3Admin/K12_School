@@ -10,6 +10,15 @@ import { setupAuth, isAuthenticated } from "./auth";
 import { setupAdminRoutes } from "./admin";
 import { generateChatResponse, generateManagementResponse, analyzeDocument, extractTextFromContent } from "./openai";
 import mammoth from 'mammoth';
+import OpenAI from 'openai';
+
+// OpenAI 클라이언트 초기화 (API 키가 있을 때만)
+let openai: OpenAI | null = null;
+if (process.env.OPENAI_API_KEY) {
+  openai = new OpenAI({
+    apiKey: process.env.OPENAI_API_KEY,
+  });
+}
 
 import { insertMessageSchema, insertDocumentSchema, conversations, agents } from "@shared/schema";
 import { db } from "./db";
@@ -2314,6 +2323,96 @@ export async function setupDocumentFix(app: Express) {
     } catch (error) {
       console.error("Error checking email:", error);
       res.status(500).json({ message: "Failed to check email" });
+    }
+  });
+
+  // 그룹 채팅 메시지 전송
+  app.post('/api/group-chats/:id/messages', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.id);
+      const { content, targetAgentIds, replyOrder } = req.body;
+      const userId = req.user.id;
+      
+      // 그룹 채팅 존재 확인
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      if (!groupChat) {
+        return res.status(404).json({ message: "Group chat not found" });
+      }
+      
+      // 사용자가 그룹 채팅 멤버인지 확인
+      const isMember = groupChat.createdBy === userId || 
+                      groupChat.members.some(m => m.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Not a member of this group chat" });
+      }
+      
+      // 사용자 메시지 생성
+      const userMessage = await storage.createGroupChatMessage({
+        groupChatId,
+        senderId: userId,
+        content,
+        messageType: 'user',
+        targetAgentIds,
+        replyOrder
+      });
+      
+      // 타겟 에이전트가 지정된 경우 해당 에이전트들의 응답 생성
+      if (targetAgentIds && targetAgentIds.length > 0) {
+        // 순서대로 응답하거나 동시에 응답
+        const agents = await storage.getAllAgents();
+        const targetAgents = agents.filter(agent => targetAgentIds.includes(agent.id));
+        
+        // OpenAI API로 각 에이전트 응답 생성
+        for (const agent of targetAgents) {
+          try {
+            let agentReply = "죄송합니다. OpenAI API가 설정되지 않아 응답을 생성할 수 없습니다.";
+            
+            if (openai) {
+              const response = await openai.chat.completions.create({
+                model: agent.llmModel || 'gpt-4o',
+                messages: [
+                  {
+                    role: 'system',
+                    content: `당신은 ${agent.name}입니다. ${agent.description || ''} ${agent.personality || ''} ${agent.speechStyle || '친근하고 도움이 되는 말투'}로 답변해주세요.`
+                  },
+                  {
+                    role: 'user',
+                    content: content
+                  }
+                ],
+                max_tokens: agent.maxOutputLength || 1024,
+                temperature: 0.7
+              });
+              
+              agentReply = response.choices[0]?.message?.content || "죄송합니다. 응답을 생성할 수 없습니다.";
+            }
+            
+            // 에이전트 응답 메시지 생성
+            await storage.createGroupChatMessage({
+              groupChatId,
+              agentId: agent.id,
+              content: agentReply,
+              messageType: 'agent',
+              replyToMessageId: userMessage.id
+            });
+          } catch (error) {
+            console.error(`Error generating response for agent ${agent.id}:`, error);
+            // 에러 발생 시 기본 응답
+            await storage.createGroupChatMessage({
+              groupChatId,
+              agentId: agent.id,
+              content: "죄송합니다. 현재 응답을 생성할 수 없습니다.",
+              messageType: 'agent',
+              replyToMessageId: userMessage.id
+            });
+          }
+        }
+      }
+      
+      res.json(userMessage);
+    } catch (error) {
+      console.error("Error sending group chat message:", error);
+      res.status(500).json({ message: "Failed to send message" });
     }
   });
 }
