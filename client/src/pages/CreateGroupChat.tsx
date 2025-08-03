@@ -55,16 +55,43 @@ export default function CreateGroupChat() {
   // 이메일 검증 뮤테이션
   const checkEmailMutation = useMutation({
     mutationFn: async (email: string) => {
-      const response = await apiRequest(`/api/users/check-email`, {
+      const response = await fetch(`/api/users/check-email`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email }),
       });
-      return response;
+      if (!response.ok) {
+        throw new Error('Failed to check email');
+      }
+      return response.json();
     },
     onSuccess: (data: any) => {
-      if (data.exists) {
+      if (data.exists && data.user) {
         setEmailStatus("valid");
+        // 사용자를 초대 목록에 추가
+        const newUser: InviteUser = {
+          id: data.user.id,
+          username: data.user.username,
+          name: data.user.name || data.user.username
+        };
+        
+        // 이미 초대된 사용자인지 확인
+        const isAlreadyInvited = invitedUsers.some(u => u.id === newUser.id);
+        if (!isAlreadyInvited) {
+          setInvitedUsers(prev => [...prev, newUser]);
+          setEmailInput("");
+          setEmailStatus("idle");
+          toast({
+            title: "사용자 초대 완료",
+            description: `${newUser.name}님을 초대 목록에 추가했습니다.`,
+          });
+        } else {
+          toast({
+            title: "이미 초대된 사용자",
+            description: "해당 사용자는 이미 초대 목록에 있습니다.",
+            variant: "destructive",
+          });
+        }
       } else {
         setEmailStatus("invalid");
         toast({
@@ -91,12 +118,15 @@ export default function CreateGroupChat() {
       agentIds: number[];
       userIds: string[];
     }) => {
-      const response = await apiRequest(`/api/group-chats`, {
+      const response = await fetch(`/api/group-chats`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       });
-      return response;
+      if (!response.ok) {
+        throw new Error('Failed to create group chat');
+      }
+      return response.json();
     },
     onSuccess: (data: any) => {
       toast({
@@ -115,9 +145,8 @@ export default function CreateGroupChat() {
     },
   });
 
-  // 공개된 에이전트 + 사용자가 만든 에이전트 필터링
+  // 사용자가 볼 수 있는 모든 에이전트 필터링 (기존 agents API에서 이미 필터링됨)
   const availableAgents = agents.filter(agent => 
-    (agent.visibility === "organization" || agent.creatorId === user?.id) &&
     !selectedAgents.some(selected => selected.id === agent.id) &&
     agent.name.toLowerCase().includes(agentSearch.toLowerCase())
   );
@@ -143,21 +172,8 @@ export default function CreateGroupChat() {
   };
 
   const handleInviteUser = () => {
-    if (emailStatus === "valid" && emailInput.trim()) {
-      // 실제로는 서버에서 사용자 정보를 받아와야 하지만, 여기서는 간단하게 처리
-      const newUser: InviteUser = {
-        id: emailInput.trim(),
-        username: emailInput.trim(),
-        name: emailInput.trim(),
-      };
-      
-      if (!invitedUsers.some(user => user.id === newUser.id)) {
-        setInvitedUsers(prev => [...prev, newUser]);
-      }
-      
-      setEmailInput("");
-      setEmailStatus("idle");
-    }
+    // 이메일 검증 및 사용자 추가는 checkEmailMutation의 onSuccess에서 처리됨
+    handleEmailCheck();
   };
 
   const handleUserRemove = (userId: string) => {
