@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator 
 } from "@/components/ui/dropdown-menu";
-import { Settings, Search, ChevronDown, LogOut, Languages, User } from "lucide-react";
+import { Settings, Search, ChevronDown, LogOut, Languages, User, MessageCircle, Plus } from "lucide-react";
 import { Agent, Conversation } from "@shared/schema";
 import AgentList from "@/components/AgentList";
 import AgentManagement from "@/components/AgentManagement";
@@ -19,6 +19,7 @@ import { LanguageSelector } from "@/components/LanguageSelector";
 import { ThemeSelector } from "@/components/ThemeSelector";
 import { useDebounce } from "@/hooks/useDebounce";
 import { eventBus, EVENTS } from "@/utils/eventBus";
+import { Link } from "wouter";
 
 interface User {
   id: string;
@@ -180,6 +181,16 @@ function Home() {
                 className="w-full h-10 pl-10 pr-3 text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent korean-text"
               />
             </div>
+
+            {/* 그룹 채팅 생성 버튼 */}
+            <Link href="/create-group-chat">
+              <button className="w-10 h-10 flex items-center justify-center bg-blue-500 hover:bg-blue-600 border border-blue-500 rounded-lg transition-colors flex-shrink-0 group relative">
+                <div className="relative">
+                  <MessageCircle className="w-4 h-4 text-white" />
+                  <Plus className="absolute -top-1 -right-1 w-3 h-3 text-white bg-blue-600 rounded-full" />
+                </div>
+              </button>
+            </Link>
             
             {/* Category Filter */}
             <DropdownMenu>

@@ -7,6 +7,10 @@ import {
   agentStats,
   messageReactions,
   qaImprovementComments,
+  groupChats,
+  groupChatMembers,
+  groupChatAgents,
+  groupChatMessages,
   type User,
   type UpsertUser,
   type Agent,
@@ -24,6 +28,10 @@ import {
   type InsertOrganizationCategory,
   type QAImprovementComment,
   type InsertQAImprovementComment,
+  insertGroupChatSchema,
+  insertGroupChatMemberSchema,
+  insertGroupChatAgentSchema,
+  insertGroupChatMessageSchema,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, sql, inArray } from "drizzle-orm";
@@ -109,6 +117,38 @@ export interface IStorage {
   createQAImprovementComment(comment: InsertQAImprovementComment): Promise<QAImprovementComment>;
   getQAImprovementComment(conversationId: number): Promise<QAImprovementComment | undefined>;
   updateQAImprovementComment(conversationId: number, comment: string, updatedBy: string): Promise<QAImprovementComment | undefined>;
+
+  // Group Chat operations
+  createGroupChat(groupChat: any): Promise<any>;
+  getGroupChat(id: number): Promise<any>;
+  getUserGroupChats(userId: string): Promise<any[]>;
+  updateGroupChat(id: number, updates: any): Promise<any>;
+  deleteGroupChat(id: number): Promise<void>;
+  addGroupChatMember(memberData: any): Promise<any>;
+  removeGroupChatMember(groupChatId: number, userId: string): Promise<void>;
+  getGroupChatMembers(groupChatId: number): Promise<any[]>;
+  addGroupChatAgent(agentData: any): Promise<any>;
+  removeGroupChatAgent(groupChatId: number, agentId: number): Promise<void>;
+  getGroupChatAgents(groupChatId: number): Promise<any[]>;
+  createGroupChatMessage(messageData: any): Promise<any>;
+  getGroupChatMessages(groupChatId: number): Promise<any[]>;
+  markGroupChatAsRead(groupChatId: number, userId: string): Promise<void>;
+  deleteGroupChat(id: number): Promise<void>;
+  
+  // Group Chat Member operations
+  addGroupChatMember(member: any): Promise<any>;
+  removeGroupChatMember(groupChatId: number, userId: string): Promise<void>;
+  getGroupChatMembers(groupChatId: number): Promise<any[]>;
+  
+  // Group Chat Agent operations
+  addGroupChatAgent(agent: any): Promise<any>;
+  removeGroupChatAgent(groupChatId: number, agentId: number): Promise<void>;
+  getGroupChatAgents(groupChatId: number): Promise<any[]>;
+  
+  // Group Chat Message operations
+  createGroupChatMessage(message: any): Promise<any>;
+  getGroupChatMessages(groupChatId: number): Promise<any[]>;
+  markGroupChatAsRead(groupChatId: number, userId: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {

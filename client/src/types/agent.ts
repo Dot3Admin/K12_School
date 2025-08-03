@@ -98,3 +98,57 @@ export interface ChatResponse {
   aiMessage: Message;
   usedDocuments?: string[];
 }
+
+// 그룹 채팅 관련 타입 정의
+export interface GroupChat {
+  id: number;
+  title: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  lastMessageAt: string;
+}
+
+export interface GroupChatMember {
+  id: number;
+  groupChatId: number;
+  userId: string;
+  joinedAt: string;
+  lastReadAt?: string;
+  user?: {
+    id: string;
+    username: string;
+    name?: string;
+  };
+}
+
+export interface GroupChatAgent {
+  id: number;
+  groupChatId: number;
+  agentId: number;
+  addedAt: string;
+  agent?: Agent;
+}
+
+export interface GroupChatMessage {
+  id: number;
+  groupChatId: number;
+  content: string;
+  senderId?: string; // 사용자 ID 또는 null (챗봇인 경우)
+  agentId?: number; // 챗봇 ID 또는 null (사용자인 경우)
+  targetAgentIds?: number[]; // 특정 챗봇들을 대상으로 한 메시지인 경우
+  replyOrder?: number; // 여러 챗봇이 순서대로 답할 때의 순서
+  createdAt: string;
+  sender?: {
+    id: string;
+    username: string;
+    name?: string;
+  };
+  agent?: Agent;
+}
+
+export interface GroupChatWithDetails extends GroupChat {
+  members: GroupChatMember[];
+  agents: GroupChatAgent[];
+  lastMessage?: GroupChatMessage;
+}

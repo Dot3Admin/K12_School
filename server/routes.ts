@@ -2046,4 +2046,247 @@ export async function setupDocumentFix(app: Express) {
       res.status(500).json({ message: "Failed to fetch popular questions" });
     }
   });
+
+  // 그룹 채팅 API
+  // 사용자의 그룹 채팅 목록 조회
+  app.get('/api/group-chats', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const groupChats = await storage.getUserGroupChats(userId);
+      res.json(groupChats);
+    } catch (error) {
+      console.error("Error fetching group chats:", error);
+      res.status(500).json({ message: "Failed to fetch group chats" });
+    }
+  });
+
+  // 그룹 채팅 생성
+  app.post('/api/group-chats', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const { title, agentIds, userIds } = req.body;
+
+      // 그룹 채팅 생성
+      const groupChat = await storage.createGroupChat({
+        title,
+        createdBy: userId
+      });
+
+      // 생성자를 멤버로 추가
+      await storage.addGroupChatMember({
+        groupChatId: groupChat.id,
+        userId
+      });
+
+      // 초대된 사용자들을 멤버로 추가
+      for (const invitedUserId of userIds || []) {
+        await storage.addGroupChatMember({
+          groupChatId: groupChat.id,
+          userId: invitedUserId
+        });
+      }
+
+      // 선택된 에이전트들을 추가
+      for (const agentId of agentIds || []) {
+        await storage.addGroupChatAgent({
+          groupChatId: groupChat.id,
+          agentId
+        });
+      }
+
+      res.json(groupChat);
+    } catch (error) {
+      console.error("Error creating group chat:", error);
+      res.status(500).json({ message: "Failed to create group chat" });
+    }
+  });
+
+  // 특정 그룹 채팅 정보 조회
+  app.get('/api/group-chats/:groupChatId', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.groupChatId);
+      const userId = req.user.id;
+
+      // 그룹 채팅 기본 정보
+      const groupChat = await storage.getGroupChat(groupChatId);
+      if (!groupChat) {
+        return res.status(404).json({ message: "Group chat not found" });
+      }
+
+      // 사용자가 이 그룹 채팅의 멤버인지 확인
+      const members = await storage.getGroupChatMembers(groupChatId);
+      const isMember = members.some(member => member.userId === userId);
+      
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      // 에이전트 목록
+      const agents = await storage.getGroupChatAgents(groupChatId);
+      
+      // 에이전트 정보 포함
+      const agentsWithDetails = await Promise.all(
+        agents.map(async (groupAgent) => {
+          const agent = await storage.getAgent(groupAgent.agentId);
+          return {
+            ...groupAgent,
+            agent
+          };
+        })
+      );
+
+      res.json({
+        ...groupChat,
+        members,
+        agents: agentsWithDetails
+      });
+    } catch (error) {
+      console.error("Error fetching group chat:", error);
+      res.status(500).json({ message: "Failed to fetch group chat" });
+    }
+  });
+
+  // 그룹 채팅 메시지 조회
+  app.get('/api/group-chats/:groupChatId/messages', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.groupChatId);
+      const userId = req.user.id;
+
+      // 사용자가 이 그룹 채팅의 멤버인지 확인
+      const members = await storage.getGroupChatMembers(groupChatId);
+      const isMember = members.some(member => member.userId === userId);
+      
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const messages = await storage.getGroupChatMessages(groupChatId);
+      
+      // 메시지에 발신자/에이전트 정보 추가
+      const messagesWithDetails = await Promise.all(
+        messages.map(async (message) => {
+          let sender = null;
+          let agent = null;
+
+          if (message.senderId) {
+            sender = await storage.getUser(message.senderId);
+          }
+
+          if (message.agentId) {
+            agent = await storage.getAgent(message.agentId);
+          }
+
+          return {
+            ...message,
+            sender,
+            agent
+          };
+        })
+      );
+
+      res.json(messagesWithDetails);
+    } catch (error) {
+      console.error("Error fetching group chat messages:", error);
+      res.status(500).json({ message: "Failed to fetch group chat messages" });
+    }
+  });
+
+  // 그룹 채팅 메시지 전송
+  app.post('/api/group-chats/:groupChatId/messages', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.groupChatId);
+      const userId = req.user.id;
+      const { content, targetAgentIds, replyOrder } = req.body;
+
+      // 사용자가 이 그룹 채팅의 멤버인지 확인
+      const members = await storage.getGroupChatMembers(groupChatId);
+      const isMember = members.some(member => member.userId === userId);
+      
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      // 사용자 메시지 생성
+      const userMessage = await storage.createGroupChatMessage({
+        groupChatId,
+        content,
+        senderId: userId,
+        targetAgentIds,
+        replyOrder
+      });
+
+      // 그룹 채팅의 에이전트들 조회
+      const groupAgents = await storage.getGroupChatAgents(groupChatId);
+      
+      // 타겟 에이전트가 지정된 경우 해당 에이전트들만, 아니면 모든 에이전트가 응답
+      const targetAgents = targetAgentIds && targetAgentIds.length > 0
+        ? groupAgents.filter(ga => targetAgentIds.includes(ga.agentId))
+        : groupAgents;
+
+      // 에이전트 응답 생성 (순서대로 또는 동시에)
+      for (let i = 0; i < targetAgents.length; i++) {
+        const groupAgent = targetAgents[i];
+        const agent = await storage.getAgent(groupAgent.agentId);
+        
+        if (!agent) continue;
+
+        try {
+          // 그룹 채팅의 최근 메시지들을 컨텍스트로 가져오기
+          const recentMessages = await storage.getGroupChatMessages(groupChatId);
+          const contextMessages = recentMessages.slice(-10); // 최근 10개 메시지
+
+          // OpenAI API를 통해 응답 생성
+          const aiResponse = await generateChatResponse(content, agent, [], contextMessages);
+          
+          // 에이전트 응답 메시지 생성
+          await storage.createGroupChatMessage({
+            groupChatId,
+            content: aiResponse,
+            agentId: agent.id,
+            replyOrder: replyOrder ? replyOrder + i : undefined
+          });
+
+          // 순차 응답인 경우 잠시 대기
+          if (replyOrder && i < targetAgents.length - 1) {
+            await new Promise(resolve => setTimeout(resolve, 1000));
+          }
+        } catch (error) {
+          console.error(`Error generating response for agent ${agent.name}:`, error);
+          
+          // 오류 메시지 생성
+          await storage.createGroupChatMessage({
+            groupChatId,
+            content: "죄송합니다. 현재 응답을 생성할 수 없습니다.",
+            agentId: agent.id,
+            replyOrder: replyOrder ? replyOrder + i : undefined
+          });
+        }
+      }
+
+      res.json(userMessage);
+    } catch (error) {
+      console.error("Error sending group chat message:", error);
+      res.status(500).json({ message: "Failed to send message" });
+    }
+  });
+
+  // 이메일로 사용자 확인
+  app.post('/api/users/check-email', isAuthenticated, async (req: any, res) => {
+    try {
+      const { email } = req.body;
+      
+      // 실제 구현에서는 이메일로 사용자를 찾아야 함
+      // 여기서는 간단하게 처리
+      const users = await storage.getAllUsers();
+      const user = users.find(u => u.email === email || u.username === email);
+      
+      res.json({ 
+        exists: !!user,
+        user: user ? { id: user.id, username: user.username, name: user.name } : null
+      });
+    } catch (error) {
+      console.error("Error checking email:", error);
+      res.status(500).json({ message: "Failed to check email" });
+    }
+  });
 }

@@ -16,6 +16,14 @@ import {
   type InsertOrganizationCategory,
   type QAImprovementComment,
   type InsertQAImprovementComment,
+  type GroupChat,
+  type InsertGroupChat,
+  type GroupChatMember,
+  type InsertGroupChatMember,
+  type GroupChatAgent,
+  type InsertGroupChatAgent,
+  type GroupChatMessage,
+  type InsertGroupChatMessage,
 } from "@shared/schema";
 import { IStorage } from "./storage";
 import { cache } from "./cache";
@@ -37,6 +45,12 @@ export class MemoryStorage implements IStorage {
   private agentFiles: Map<string, any> = new Map();
   private qaImprovementComments: Map<number, QAImprovementComment> = new Map();
   
+  // 그룹 채팅 관련 저장소
+  private groupChats: Map<number, GroupChat> = new Map();
+  private groupChatMembers: Map<number, GroupChatMember> = new Map();
+  private groupChatAgents: Map<number, GroupChatAgent> = new Map();
+  private groupChatMessages: Map<number, GroupChatMessage> = new Map();
+  
   private nextId = 1;
   private nextUserId = 1;
   private nextAgentId = 1;
@@ -45,6 +59,10 @@ export class MemoryStorage implements IStorage {
   private nextDocumentId = 1;
   private nextOrganizationId = 1;
   private nextQACommentId = 1;
+  private nextGroupChatId = 1;
+  private nextGroupChatMemberId = 1;
+  private nextGroupChatAgentId = 1;
+  private nextGroupChatMessageId = 1;
   
   private readonly persistenceDir = path.join(process.cwd(), 'data');
   private readonly documentsFile = path.join(this.persistenceDir, 'documents.json');
@@ -57,6 +75,10 @@ export class MemoryStorage implements IStorage {
   private readonly messagesFile = path.join(this.persistenceDir, 'messages.json');
   private readonly organizationCategoriesFile = path.join(this.persistenceDir, 'organization-categories.json');
   private readonly qaCommentsFile = path.join(this.persistenceDir, 'qa-comments.json');
+  private readonly groupChatsFile = path.join(this.persistenceDir, 'group-chats.json');
+  private readonly groupChatMembersFile = path.join(this.persistenceDir, 'group-chat-members.json');
+  private readonly groupChatAgentsFile = path.join(this.persistenceDir, 'group-chat-agents.json');
+  private readonly groupChatMessagesFile = path.join(this.persistenceDir, 'group-chat-messages.json');
 
   constructor() {
     // Initialize maps (already declared above)
@@ -78,6 +100,10 @@ export class MemoryStorage implements IStorage {
     this.loadPersistedUserFiles();
     this.loadPersistedAgentFiles();
     this.loadPersistedQAComments();
+    this.loadPersistedGroupChats();
+    this.loadPersistedGroupChatMembers();
+    this.loadPersistedGroupChatAgents();
+    this.loadPersistedGroupChatMessages();
 
     console.log(`Memory storage initialized with ${this.users.size} users, ${this.agents.size} agents, and ${this.organizationCategories.size} organization categories`);
     // Skip default data initialization - use admin center data only
@@ -2064,5 +2090,307 @@ export class MemoryStorage implements IStorage {
 
   clearCache() {
     cache.clear();
+  }
+
+  // 그룹 채팅 관련 메서드들
+  async createGroupChat(groupChatData: InsertGroupChat): Promise<GroupChat> {
+    const id = this.nextGroupChatId++;
+    const newGroupChat: GroupChat = {
+      ...groupChatData,
+      id,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      lastMessageAt: new Date()
+    };
+    this.groupChats.set(id, newGroupChat);
+    this.savePersistedGroupChats();
+    return newGroupChat;
+  }
+
+  async getGroupChat(id: number): Promise<GroupChat | undefined> {
+    return this.groupChats.get(id);
+  }
+
+  async getUserGroupChats(userId: string): Promise<any[]> {
+    const userGroupChats: any[] = [];
+    
+    // 사용자가 멤버로 있는 그룹 채팅들 찾기
+    for (const member of this.groupChatMembers.values()) {
+      if (member.userId === userId) {
+        const groupChat = this.groupChats.get(member.groupChatId);
+        if (groupChat) {
+          // 마지막 메시지 찾기
+          const lastMessage = Array.from(this.groupChatMessages.values())
+            .filter(msg => msg.groupChatId === groupChat.id)
+            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
+
+          userGroupChats.push({
+            ...groupChat,
+            lastMessage
+          });
+        }
+      }
+    }
+
+    return userGroupChats.sort((a, b) => 
+      new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime()
+    );
+  }
+
+  async updateGroupChat(id: number, updates: Partial<GroupChat>): Promise<GroupChat | undefined> {
+    const groupChat = this.groupChats.get(id);
+    if (groupChat) {
+      const updatedGroupChat = {
+        ...groupChat,
+        ...updates,
+        updatedAt: new Date()
+      };
+      this.groupChats.set(id, updatedGroupChat);
+      this.savePersistedGroupChats();
+      return updatedGroupChat;
+    }
+    return undefined;
+  }
+
+  async deleteGroupChat(id: number): Promise<void> {
+    this.groupChats.delete(id);
+    
+    // 관련된 멤버, 에이전트, 메시지도 모두 삭제
+    Array.from(this.groupChatMembers.entries()).forEach(([memberId, member]) => {
+      if (member.groupChatId === id) {
+        this.groupChatMembers.delete(memberId);
+      }
+    });
+    
+    Array.from(this.groupChatAgents.entries()).forEach(([agentId, agent]) => {
+      if (agent.groupChatId === id) {
+        this.groupChatAgents.delete(agentId);
+      }
+    });
+    
+    Array.from(this.groupChatMessages.entries()).forEach(([messageId, message]) => {
+      if (message.groupChatId === id) {
+        this.groupChatMessages.delete(messageId);
+      }
+    });
+
+    this.savePersistedGroupChats();
+    this.savePersistedGroupChatMembers();
+    this.savePersistedGroupChatAgents();
+    this.savePersistedGroupChatMessages();
+  }
+
+  async addGroupChatMember(memberData: InsertGroupChatMember): Promise<GroupChatMember> {
+    const id = this.nextGroupChatMemberId++;
+    const newMember: GroupChatMember = {
+      ...memberData,
+      id,
+      joinedAt: new Date(),
+      lastReadAt: null
+    };
+    this.groupChatMembers.set(id, newMember);
+    this.savePersistedGroupChatMembers();
+    return newMember;
+  }
+
+  async removeGroupChatMember(groupChatId: number, userId: string): Promise<void> {
+    Array.from(this.groupChatMembers.entries()).forEach(([id, member]) => {
+      if (member.groupChatId === groupChatId && member.userId === userId) {
+        this.groupChatMembers.delete(id);
+      }
+    });
+    this.savePersistedGroupChatMembers();
+  }
+
+  async getGroupChatMembers(groupChatId: number): Promise<GroupChatMember[]> {
+    return Array.from(this.groupChatMembers.values())
+      .filter(member => member.groupChatId === groupChatId);
+  }
+
+  async addGroupChatAgent(agentData: InsertGroupChatAgent): Promise<GroupChatAgent> {
+    const id = this.nextGroupChatAgentId++;
+    const newAgent: GroupChatAgent = {
+      ...agentData,
+      id,
+      addedAt: new Date()
+    };
+    this.groupChatAgents.set(id, newAgent);
+    this.savePersistedGroupChatAgents();
+    return newAgent;
+  }
+
+  async removeGroupChatAgent(groupChatId: number, agentId: number): Promise<void> {
+    Array.from(this.groupChatAgents.entries()).forEach(([id, agent]) => {
+      if (agent.groupChatId === groupChatId && agent.agentId === agentId) {
+        this.groupChatAgents.delete(id);
+      }
+    });
+    this.savePersistedGroupChatAgents();
+  }
+
+  async getGroupChatAgents(groupChatId: number): Promise<GroupChatAgent[]> {
+    return Array.from(this.groupChatAgents.values())
+      .filter(agent => agent.groupChatId === groupChatId);
+  }
+
+  async createGroupChatMessage(messageData: InsertGroupChatMessage): Promise<GroupChatMessage> {
+    const id = this.nextGroupChatMessageId++;
+    const newMessage: GroupChatMessage = {
+      ...messageData,
+      id,
+      createdAt: new Date()
+    };
+    this.groupChatMessages.set(id, newMessage);
+
+    // 그룹 채팅의 lastMessageAt 업데이트
+    const groupChat = this.groupChats.get(messageData.groupChatId);
+    if (groupChat) {
+      groupChat.lastMessageAt = newMessage.createdAt;
+      this.groupChats.set(messageData.groupChatId, groupChat);
+      this.savePersistedGroupChats();
+    }
+
+    this.savePersistedGroupChatMessages();
+    return newMessage;
+  }
+
+  async getGroupChatMessages(groupChatId: number): Promise<GroupChatMessage[]> {
+    return Array.from(this.groupChatMessages.values())
+      .filter(message => message.groupChatId === groupChatId)
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+  }
+
+  async markGroupChatAsRead(groupChatId: number, userId: string): Promise<void> {
+    Array.from(this.groupChatMembers.entries()).forEach(([id, member]) => {
+      if (member.groupChatId === groupChatId && member.userId === userId) {
+        member.lastReadAt = new Date();
+        this.groupChatMembers.set(id, member);
+      }
+    });
+    this.savePersistedGroupChatMembers();
+  }
+
+  // 그룹 채팅 관련 데이터 저장 메서드들
+  private savePersistedGroupChats(): void {
+    this.ensurePersistenceDir();
+    const data = Array.from(this.groupChats.values()).map(chat => ({
+      ...chat,
+      createdAt: chat.createdAt.toISOString(),
+      updatedAt: chat.updatedAt.toISOString(),
+      lastMessageAt: chat.lastMessageAt.toISOString()
+    }));
+    fs.writeFileSync(this.groupChatsFile, JSON.stringify(data, null, 2));
+  }
+
+  private savePersistedGroupChatMembers(): void {
+    this.ensurePersistenceDir();
+    const data = Array.from(this.groupChatMembers.values()).map(member => ({
+      ...member,
+      joinedAt: member.joinedAt.toISOString(),
+      lastReadAt: member.lastReadAt?.toISOString() || null
+    }));
+    fs.writeFileSync(this.groupChatMembersFile, JSON.stringify(data, null, 2));
+  }
+
+  private savePersistedGroupChatAgents(): void {
+    this.ensurePersistenceDir();
+    const data = Array.from(this.groupChatAgents.values()).map(agent => ({
+      ...agent,
+      addedAt: agent.addedAt.toISOString()
+    }));
+    fs.writeFileSync(this.groupChatAgentsFile, JSON.stringify(data, null, 2));
+  }
+
+  private savePersistedGroupChatMessages(): void {
+    this.ensurePersistenceDir();
+    const data = Array.from(this.groupChatMessages.values()).map(message => ({
+      ...message,
+      createdAt: message.createdAt.toISOString()
+    }));
+    fs.writeFileSync(this.groupChatMessagesFile, JSON.stringify(data, null, 2));
+  }
+
+  // 그룹 채팅 관련 데이터 로드 메서드들
+  private loadPersistedGroupChats(): void {
+    try {
+      if (fs.existsSync(this.groupChatsFile)) {
+        const data = JSON.parse(fs.readFileSync(this.groupChatsFile, 'utf-8'));
+        data.forEach((chat: any) => {
+          this.groupChats.set(chat.id, {
+            ...chat,
+            createdAt: new Date(chat.createdAt),
+            updatedAt: new Date(chat.updatedAt),
+            lastMessageAt: new Date(chat.lastMessageAt)
+          });
+        });
+        if (data.length > 0) {
+          this.nextGroupChatId = Math.max(...data.map((c: any) => c.id)) + 1;
+        }
+        console.log(`Loaded ${data.length} group chats from persistence`);
+      }
+    } catch (error) {
+      console.error('Failed to load group chats:', error);
+    }
+  }
+
+  private loadPersistedGroupChatMembers(): void {
+    try {
+      if (fs.existsSync(this.groupChatMembersFile)) {
+        const data = JSON.parse(fs.readFileSync(this.groupChatMembersFile, 'utf-8'));
+        data.forEach((member: any) => {
+          this.groupChatMembers.set(member.id, {
+            ...member,
+            joinedAt: new Date(member.joinedAt),
+            lastReadAt: member.lastReadAt ? new Date(member.lastReadAt) : null
+          });
+        });
+        if (data.length > 0) {
+          this.nextGroupChatMemberId = Math.max(...data.map((m: any) => m.id)) + 1;
+        }
+        console.log(`Loaded ${data.length} group chat members from persistence`);
+      }
+    } catch (error) {
+      console.error('Failed to load group chat members:', error);
+    }
+  }
+
+  private loadPersistedGroupChatAgents(): void {
+    try {
+      if (fs.existsSync(this.groupChatAgentsFile)) {
+        const data = JSON.parse(fs.readFileSync(this.groupChatAgentsFile, 'utf-8'));
+        data.forEach((agent: any) => {
+          this.groupChatAgents.set(agent.id, {
+            ...agent,
+            addedAt: new Date(agent.addedAt)
+          });
+        });
+        if (data.length > 0) {
+          this.nextGroupChatAgentId = Math.max(...data.map((a: any) => a.id)) + 1;
+        }
+        console.log(`Loaded ${data.length} group chat agents from persistence`);
+      }
+    } catch (error) {
+      console.error('Failed to load group chat agents:', error);
+    }
+  }
+
+  private loadPersistedGroupChatMessages(): void {
+    try {
+      if (fs.existsSync(this.groupChatMessagesFile)) {
+        const data = JSON.parse(fs.readFileSync(this.groupChatMessagesFile, 'utf-8'));
+        data.forEach((message: any) => {
+          this.groupChatMessages.set(message.id, {
+            ...message,
+            createdAt: new Date(message.createdAt)
+          });
+        });
+        if (data.length > 0) {
+          this.nextGroupChatMessageId = Math.max(...data.map((m: any) => m.id)) + 1;
+        }
+        console.log(`Loaded ${data.length} group chat messages from persistence`);
+      }
+    } catch (error) {
+      console.error('Failed to load group chat messages:', error);
+    }
   }
 }

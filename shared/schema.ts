@@ -173,6 +173,45 @@ export const conversations = pgTable("conversations", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// 그룹 채팅방 테이블
+export const groupChats = pgTable("group_chats", {
+  id: serial("id").primaryKey(),
+  title: varchar("title", { length: 100 }).notNull(),
+  createdBy: varchar("created_by").references(() => users.id).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  lastMessageAt: timestamp("last_message_at").defaultNow(),
+});
+
+// 그룹 채팅 참가자 테이블 (사용자)
+export const groupChatMembers = pgTable("group_chat_members", {
+  id: serial("id").primaryKey(),
+  groupChatId: integer("group_chat_id").references(() => groupChats.id).notNull(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  joinedAt: timestamp("joined_at").defaultNow(),
+  lastReadAt: timestamp("last_read_at"),
+});
+
+// 그룹 채팅 참가자 테이블 (챗봇)
+export const groupChatAgents = pgTable("group_chat_agents", {
+  id: serial("id").primaryKey(),
+  groupChatId: integer("group_chat_id").references(() => groupChats.id).notNull(),
+  agentId: integer("agent_id").references(() => agents.id).notNull(),
+  addedAt: timestamp("added_at").defaultNow(),
+});
+
+// 그룹 채팅 메시지 테이블
+export const groupChatMessages = pgTable("group_chat_messages", {
+  id: serial("id").primaryKey(),
+  groupChatId: integer("group_chat_id").references(() => groupChats.id).notNull(),
+  content: text("content").notNull(),
+  senderId: varchar("sender_id"), // 사용자 ID 또는 null (챗봇인 경우)
+  agentId: integer("agent_id"), // 챗봇 ID 또는 null (사용자인 경우)
+  targetAgentIds: jsonb("target_agent_ids").default("[]"), // 특정 챗봇들을 대상으로 한 메시지인 경우
+  replyOrder: integer("reply_order"), // 여러 챗봇이 순서대로 답할 때의 순서
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const messages = pgTable("messages", {
   id: serial("id").primaryKey(),
   conversationId: integer("conversation_id").references(() => conversations.id).notNull(),
@@ -335,6 +374,54 @@ export const qaImprovementCommentsRelations = relations(qaImprovementComments, (
   }),
 }));
 
+// 그룹 채팅 관련 Relations
+export const groupChatsRelations = relations(groupChats, ({ one, many }) => ({
+  createdBy: one(users, {
+    fields: [groupChats.createdBy],
+    references: [users.id],
+  }),
+  members: many(groupChatMembers),
+  agents: many(groupChatAgents),
+  messages: many(groupChatMessages),
+}));
+
+export const groupChatMembersRelations = relations(groupChatMembers, ({ one }) => ({
+  groupChat: one(groupChats, {
+    fields: [groupChatMembers.groupChatId],
+    references: [groupChats.id],
+  }),
+  user: one(users, {
+    fields: [groupChatMembers.userId],
+    references: [users.id],
+  }),
+}));
+
+export const groupChatAgentsRelations = relations(groupChatAgents, ({ one }) => ({
+  groupChat: one(groupChats, {
+    fields: [groupChatAgents.groupChatId],
+    references: [groupChats.id],
+  }),
+  agent: one(agents, {
+    fields: [groupChatAgents.agentId],
+    references: [agents.id],
+  }),
+}));
+
+export const groupChatMessagesRelations = relations(groupChatMessages, ({ one }) => ({
+  groupChat: one(groupChats, {
+    fields: [groupChatMessages.groupChatId],
+    references: [groupChats.id],
+  }),
+  sender: one(users, {
+    fields: [groupChatMessages.senderId],
+    references: [users.id],
+  }),
+  agent: one(agents, {
+    fields: [groupChatMessages.agentId],
+    references: [agents.id],
+  }),
+}));
+
 // Insert schemas
 export const insertAgentSchema = createInsertSchema(agents).omit({
   id: true,
@@ -430,6 +517,28 @@ export const insertMessageReactionSchema = createInsertSchema(messageReactions).
   createdAt: true,
 });
 
+export const insertGroupChatSchema = createInsertSchema(groupChats).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  lastMessageAt: true,
+});
+
+export const insertGroupChatMemberSchema = createInsertSchema(groupChatMembers).omit({
+  id: true,
+  joinedAt: true,
+});
+
+export const insertGroupChatAgentSchema = createInsertSchema(groupChatAgents).omit({
+  id: true,
+  addedAt: true,
+});
+
+export const insertGroupChatMessageSchema = createInsertSchema(groupChatMessages).omit({
+  id: true,
+  createdAt: true,
+});
+
 export const insertOrganizationCategorySchema = createInsertSchema(organizationCategories).omit({
   id: true,
   createdAt: true,
@@ -520,6 +629,16 @@ export type OrganizationCategory = typeof organizationCategories.$inferSelect;
 export type InsertOrganizationCategory = z.infer<typeof insertOrganizationCategorySchema>;
 export type QAImprovementComment = typeof qaImprovementComments.$inferSelect;
 export type InsertQAImprovementComment = z.infer<typeof insertQAImprovementCommentSchema>;
+
+// 그룹 채팅 관련 타입들
+export type GroupChat = typeof groupChats.$inferSelect;
+export type InsertGroupChat = z.infer<typeof insertGroupChatSchema>;
+export type GroupChatMember = typeof groupChatMembers.$inferSelect;
+export type InsertGroupChatMember = z.infer<typeof insertGroupChatMemberSchema>;
+export type GroupChatAgent = typeof groupChatAgents.$inferSelect;
+export type InsertGroupChatAgent = z.infer<typeof insertGroupChatAgentSchema>;
+export type GroupChatMessage = typeof groupChatMessages.$inferSelect;
+export type InsertGroupChatMessage = z.infer<typeof insertGroupChatMessageSchema>;
 
 // User edit schema for admin interface
 export const userEditSchema = z.object({

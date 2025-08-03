@@ -1,0 +1,414 @@
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useLocation } from "wouter";
+import { useAuth } from "@/hooks/useAuth";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { 
+  ChevronLeft, 
+  Search, 
+  Plus, 
+  X, 
+  Check, 
+  MessageCircle,
+  Users
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+import type { Agent } from "@/types/agent";
+
+interface SelectedAgent {
+  id: number;
+  name: string;
+  icon: string;
+  backgroundColor: string;
+}
+
+interface InviteUser {
+  id: string;
+  username: string;
+  name?: string;
+}
+
+export default function CreateGroupChat() {
+  const [, setLocation] = useLocation();
+  const { user } = useAuth();
+  const { t } = useLanguage();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const [groupTitle, setGroupTitle] = useState("");
+  const [selectedAgents, setSelectedAgents] = useState<SelectedAgent[]>([]);
+  const [invitedUsers, setInvitedUsers] = useState<InviteUser[]>([]);
+  const [emailInput, setEmailInput] = useState("");
+  const [emailStatus, setEmailStatus] = useState<"idle" | "checking" | "valid" | "invalid">("idle");
+  const [agentSearch, setAgentSearch] = useState("");
+
+  // 사용 가능한 에이전트 목록 조회
+  const { data: agents = [], isLoading: agentsLoading } = useQuery<Agent[]>({
+    queryKey: ['/api/agents'],
+  });
+
+  // 이메일 검증 뮤테이션
+  const checkEmailMutation = useMutation({
+    mutationFn: async (email: string) => {
+      const response = await apiRequest(`/api/users/check-email`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      return response;
+    },
+    onSuccess: (data: any) => {
+      if (data.exists) {
+        setEmailStatus("valid");
+      } else {
+        setEmailStatus("invalid");
+        toast({
+          title: "사용자를 찾을 수 없습니다",
+          description: "입력한 이메일 주소로 등록된 사용자가 없습니다.",
+          variant: "destructive",
+        });
+      }
+    },
+    onError: () => {
+      setEmailStatus("invalid");
+      toast({
+        title: "오류 발생",
+        description: "이메일 확인 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // 그룹 채팅 생성 뮤테이션
+  const createGroupChatMutation = useMutation({
+    mutationFn: async (data: {
+      title: string;
+      agentIds: number[];
+      userIds: string[];
+    }) => {
+      const response = await apiRequest(`/api/group-chats`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      return response;
+    },
+    onSuccess: (data: any) => {
+      toast({
+        title: "그룹 채팅방 생성 완료",
+        description: "새로운 그룹 채팅방이 성공적으로 생성되었습니다.",
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
+      setLocation(`/group-chat/${data.id}`);
+    },
+    onError: () => {
+      toast({
+        title: "생성 실패",
+        description: "그룹 채팅방 생성 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // 공개된 에이전트 + 사용자가 만든 에이전트 필터링
+  const availableAgents = agents.filter(agent => 
+    (agent.visibility === "organization" || agent.creatorId === user?.id) &&
+    !selectedAgents.some(selected => selected.id === agent.id) &&
+    agent.name.toLowerCase().includes(agentSearch.toLowerCase())
+  );
+
+  const handleAgentSelect = (agent: Agent) => {
+    const selectedAgent: SelectedAgent = {
+      id: agent.id,
+      name: agent.name,
+      icon: agent.icon,
+      backgroundColor: agent.backgroundColor,
+    };
+    setSelectedAgents(prev => [...prev, selectedAgent]);
+  };
+
+  const handleAgentRemove = (agentId: number) => {
+    setSelectedAgents(prev => prev.filter(agent => agent.id !== agentId));
+  };
+
+  const handleEmailCheck = () => {
+    if (!emailInput.trim()) return;
+    setEmailStatus("checking");
+    checkEmailMutation.mutate(emailInput.trim());
+  };
+
+  const handleInviteUser = () => {
+    if (emailStatus === "valid" && emailInput.trim()) {
+      // 실제로는 서버에서 사용자 정보를 받아와야 하지만, 여기서는 간단하게 처리
+      const newUser: InviteUser = {
+        id: emailInput.trim(),
+        username: emailInput.trim(),
+        name: emailInput.trim(),
+      };
+      
+      if (!invitedUsers.some(user => user.id === newUser.id)) {
+        setInvitedUsers(prev => [...prev, newUser]);
+      }
+      
+      setEmailInput("");
+      setEmailStatus("idle");
+    }
+  };
+
+  const handleUserRemove = (userId: string) => {
+    setInvitedUsers(prev => prev.filter(user => user.id !== userId));
+  };
+
+  const handleCreateGroupChat = () => {
+    if (!groupTitle.trim() || selectedAgents.length === 0) return;
+
+    const data = {
+      title: groupTitle.trim(),
+      agentIds: selectedAgents.map(agent => agent.id),
+      userIds: invitedUsers.map(user => user.id),
+    };
+
+    createGroupChatMutation.mutate(data);
+  };
+
+  const canCreate = groupTitle.trim() && selectedAgents.length > 0;
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* 헤더 */}
+      <div className="bg-white border-b border-gray-200 px-4 py-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setLocation("/")}
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </Button>
+            <div className="flex items-center gap-2">
+              <MessageCircle className="w-5 h-5 text-primary" />
+              <h1 className="text-lg font-semibold">그룹 채팅 만들기</h1>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="p-4 space-y-6">
+        {/* 그룹 채팅방 제목 */}
+        <Card>
+          <CardContent className="p-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-gray-700">
+                그룹 채팅방 제목
+              </label>
+              <Input
+                placeholder="채팅방 제목을 입력하세요"
+                value={groupTitle}
+                onChange={(e) => setGroupTitle(e.target.value)}
+                className="w-full"
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* 챗봇 선택 */}
+        <Card>
+          <CardContent className="p-4">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-medium text-gray-700">
+                  초대할 챗봇 선택
+                </label>
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                  <Input
+                    placeholder="챗봇 검색..."
+                    value={agentSearch}
+                    onChange={(e) => setAgentSearch(e.target.value)}
+                    className="pl-10 w-48"
+                  />
+                </div>
+              </div>
+
+              {/* 사용 가능한 챗봇 목록 (3.5개만 보이도록) */}
+              <div className="space-y-2 max-h-80 overflow-y-auto">
+                {availableAgents.slice(0, 7).map((agent, index) => (
+                  <div
+                    key={agent.id}
+                    className={`flex items-center justify-between p-3 rounded-lg border border-gray-200 hover:bg-gray-50 cursor-pointer transition-colors ${
+                      index === 3 ? 'opacity-50' : ''
+                    }`}
+                    style={{ 
+                      transform: index >= 3 ? 'translateY(-10px)' : 'none',
+                      zIndex: index >= 3 ? -1 : 1
+                    }}
+                    onClick={() => handleAgentSelect(agent)}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div
+                        className="w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-medium"
+                        style={{ backgroundColor: agent.backgroundColor }}
+                      >
+                        {agent.icon === 'fas fa-user' ? '👤' : '🤖'}
+                      </div>
+                      <div>
+                        <div className="font-medium text-gray-900">{agent.name}</div>
+                        <div className="text-sm text-gray-500 truncate max-w-48">
+                          {agent.description}
+                        </div>
+                      </div>
+                    </div>
+                    <Button size="sm" variant="outline">
+                      <Plus className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* 선택된 챗봇 목록 */}
+        {selectedAgents.length > 0 && (
+          <Card>
+            <CardContent className="p-4">
+              <div className="space-y-3">
+                <label className="text-sm font-medium text-gray-700">
+                  선택된 챗봇 ({selectedAgents.length}개)
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {selectedAgents.map((agent) => (
+                    <Badge
+                      key={agent.id}
+                      variant="secondary"
+                      className="flex items-center gap-2 p-2"
+                    >
+                      <div
+                        className="w-6 h-6 rounded-full flex items-center justify-center text-white text-xs"
+                        style={{ backgroundColor: agent.backgroundColor }}
+                      >
+                        {agent.icon === 'fas fa-user' ? '👤' : '🤖'}
+                      </div>
+                      <span>{agent.name}</span>
+                      <X 
+                        className="w-4 h-4 cursor-pointer hover:text-red-500" 
+                        onClick={() => handleAgentRemove(agent.id)}
+                      />
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* 참가자 초대 */}
+        <Card>
+          <CardContent className="p-4">
+            <div className="space-y-4">
+              <label className="text-sm font-medium text-gray-700">
+                참가자 초대
+              </label>
+              
+              <div className="flex gap-2">
+                <Input
+                  placeholder="학교 이메일을 입력하세요"
+                  value={emailInput}
+                  onChange={(e) => {
+                    setEmailInput(e.target.value);
+                    setEmailStatus("idle");
+                  }}
+                  className="flex-1"
+                />
+                {emailStatus === "idle" && (
+                  <Button 
+                    onClick={handleEmailCheck}
+                    disabled={!emailInput.trim() || checkEmailMutation.isPending}
+                  >
+                    {checkEmailMutation.isPending ? "확인 중..." : "확인"}
+                  </Button>
+                )}
+                {emailStatus === "valid" && (
+                  <Button onClick={handleInviteUser} className="bg-green-600 hover:bg-green-700">
+                    <Check className="w-4 h-4 mr-1" />
+                    초대
+                  </Button>
+                )}
+                {emailStatus === "invalid" && (
+                  <Button 
+                    variant="destructive"
+                    onClick={() => {
+                      setEmailInput("");
+                      setEmailStatus("idle");
+                    }}
+                  >
+                    <X className="w-4 h-4 mr-1" />
+                    다시 입력
+                  </Button>
+                )}
+              </div>
+
+              {/* 초대된 사용자 목록 */}
+              {invitedUsers.length > 0 && (
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-gray-700">
+                    초대된 사용자 ({invitedUsers.length}명)
+                  </label>
+                  <div className="space-y-2">
+                    {invitedUsers.map((user) => (
+                      <div
+                        key={user.id}
+                        className="flex items-center justify-between p-2 bg-gray-50 rounded-lg"
+                      >
+                        <div className="flex items-center gap-2">
+                          <Users className="w-4 h-4 text-gray-500" />
+                          <span className="text-sm">{user.name || user.username}</span>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleUserRemove(user.id)}
+                        >
+                          <X className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* 하단 고정 버튼 */}
+      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 p-4">
+        <div className="flex gap-3">
+          <Button
+            variant="outline"
+            className="flex-1"
+            onClick={() => setLocation("/")}
+          >
+            취소
+          </Button>
+          <Button
+            className="flex-1"
+            disabled={!canCreate || createGroupChatMutation.isPending}
+            onClick={handleCreateGroupChat}
+          >
+            {createGroupChatMutation.isPending ? "생성 중..." : "그룹채팅방 만들기"}
+          </Button>
+        </div>
+      </div>
+
+      {/* 하단 여백 */}
+      <div className="h-20"></div>
+    </div>
+  );
+}
