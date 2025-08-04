@@ -563,10 +563,11 @@ export class DatabaseStorage implements IStorage {
       const results = await db
         .select({
           id: groupChats.id,
-          name: groupChats.name,
-          description: groupChats.description,
+          title: groupChats.title,
+          createdBy: groupChats.createdBy,
           createdAt: groupChats.createdAt,
-          updatedAt: groupChats.updatedAt
+          updatedAt: groupChats.updatedAt,
+          lastMessageAt: groupChats.lastMessageAt
         })
         .from(groupChats)
         .innerJoin(groupChatMembers, eq(groupChats.id, groupChatMembers.groupChatId))
@@ -581,10 +582,11 @@ export class DatabaseStorage implements IStorage {
   async createGroupChat(data: any): Promise<any> {
     try {
       const [result] = await db.insert(groupChats).values({
-        name: data.name,
-        description: data.description,
+        title: data.title,
+        createdBy: data.createdBy,
         createdAt: new Date(),
-        updatedAt: new Date()
+        updatedAt: new Date(),
+        lastMessageAt: new Date()
       }).returning();
       return result;
     } catch (error) {
