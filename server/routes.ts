@@ -2088,11 +2088,15 @@ export async function setupDocumentFix(app: Express) {
       });
 
       // 초대된 사용자들을 멤버로 추가
-      for (const invitedUserId of userIds || []) {
-        await storage.addGroupChatMember({
-          groupChatId: groupChat.id,
-          userId: invitedUserId
-        });
+      if (userIds && Array.isArray(userIds)) {
+        for (const invitedUserId of userIds) {
+          if (invitedUserId && invitedUserId !== userId) { // 생성자 중복 방지
+            await storage.addGroupChatMember({
+              groupChatId: groupChat.id,
+              userId: invitedUserId
+            });
+          }
+        }
       }
 
       // 선택된 에이전트들을 추가
