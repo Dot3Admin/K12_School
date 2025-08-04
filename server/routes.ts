@@ -2220,6 +2220,10 @@ export async function setupDocumentFix(app: Express) {
         return res.status(403).json({ message: "Access denied" });
       }
 
+      // 챗봇 응답 시작 알림 (전송 버튼 비활성화)
+      const { broadcastGroupChatStatus } = require('./index');
+      broadcastGroupChatStatus(groupChatId, 'typing_start');
+
       // 사용자 메시지 생성
       const userMessage = await storage.createGroupChatMessage({
         groupChatId,
@@ -2303,9 +2307,17 @@ export async function setupDocumentFix(app: Express) {
         }
       }
 
+      // 모든 에이전트 응답 완료 후 전송 버튼 재활성화
+      broadcastGroupChatStatus(groupChatId, 'typing_end');
+
       res.json(userMessage);
     } catch (error) {
       console.error("Error sending group chat message:", error);
+      
+      // 오류 발생 시에도 전송 버튼 재활성화
+      const { broadcastGroupChatStatus } = require('./index');
+      broadcastGroupChatStatus(groupChatId, 'typing_end');
+      
       res.status(500).json({ message: "Failed to send message" });
     }
   });

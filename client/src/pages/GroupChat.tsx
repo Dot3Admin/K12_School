@@ -46,6 +46,7 @@ export default function GroupChat() {
   const [selectedAgents, setSelectedAgents] = useState<MentionSuggestion[]>([]);
   const [isTyping, setIsTyping] = useState(false);
   const [isSendingDisabled, setIsSendingDisabled] = useState(false);
+  const [isGroupChatBusy, setIsGroupChatBusy] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -102,6 +103,39 @@ export default function GroupChat() {
       setIsSendingDisabled(false);
     },
   });
+
+  // SSE 연결 및 그룹 채팅 상태 감지
+  useEffect(() => {
+    if (!groupChatId) return;
+
+    const eventSource = new EventSource('/events');
+    
+    eventSource.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        
+        if (data.type === 'group_chat_status' && data.groupChatId === parseInt(groupChatId)) {
+          if (data.status === 'typing_start') {
+            setIsGroupChatBusy(true);
+            console.log('그룹 채팅에서 챗봇이 응답 중입니다. 전송 버튼을 비활성화합니다.');
+          } else if (data.status === 'typing_end') {
+            setIsGroupChatBusy(false);
+            console.log('챗봇 응답이 완료되었습니다. 전송 버튼을 활성화합니다.');
+          }
+        }
+      } catch (error) {
+        console.error('SSE 메시지 파싱 오류:', error);
+      }
+    };
+
+    eventSource.onerror = (error) => {
+      console.error('SSE 연결 오류:', error);
+    };
+
+    return () => {
+      eventSource.close();
+    };
+  }, [groupChatId]);
 
   // 스크롤을 맨 아래로
   useEffect(() => {
@@ -276,13 +310,18 @@ export default function GroupChat() {
         ))}
 
         {/* 타이핑 인디케이터 */}
-        {isTyping && (
+        {(isTyping || isGroupChatBusy) && (
           <div className="flex justify-start">
             <div className="bg-gray-100 rounded-2xl px-4 py-2">
-              <div className="flex items-center gap-1">
-                <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse"></div>
-                <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style={{ animationDelay: '0.2s' }}></div>
-                <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style={{ animationDelay: '0.4s' }}></div>
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1">
+                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse"></div>
+                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style={{ animationDelay: '0.2s' }}></div>
+                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style={{ animationDelay: '0.4s' }}></div>
+                </div>
+                {isGroupChatBusy && (
+                  <span className="text-xs text-gray-500">챗봇이 답변 중입니다...</span>
+                )}
               </div>
             </div>
           </div>
@@ -364,7 +403,7 @@ export default function GroupChat() {
                   handleSendMessage();
                 }
               }}
-              disabled={isSendingDisabled}
+              disabled={isSendingDisabled || isGroupChatBusy}
               className="pr-10"
             />
             {message.includes('@') && (
@@ -373,8 +412,9 @@ export default function GroupChat() {
           </div>
           <Button
             onClick={handleSendMessage}
-            disabled={!message.trim() || isSendingDisabled || sendMessageMutation.isPending}
+            disabled={!message.trim() || isSendingDisabled || sendMessageMutation.isPending || isGroupChatBusy}
             size="sm"
+            className={isGroupChatBusy ? "opacity-50" : ""}
           >
             <Send className="w-4 h-4" />
           </Button>
