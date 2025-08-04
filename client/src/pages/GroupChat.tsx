@@ -53,7 +53,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { apiRequest } from "@/lib/queryClient";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import type { 
   GroupChatWithDetails, 
   GroupChatMessage, 
@@ -75,6 +75,7 @@ export default function GroupChat() {
   const { t } = useLanguage();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [, navigate] = useLocation();
 
   const [message, setMessage] = useState("");
   const [showMentionList, setShowMentionList] = useState(false);
@@ -267,7 +268,7 @@ export default function GroupChat() {
     },
   });
 
-  // SSE 연결 및 그룹 채팅 상태 감지
+  // SSE 연결 및 그룹 채팅 상태/삭제 감지
   useEffect(() => {
     if (!groupChatId) return;
 
@@ -285,6 +286,15 @@ export default function GroupChat() {
             setIsGroupChatBusy(false);
             console.log('챗봇 응답이 완료되었습니다. 전송 버튼을 활성화합니다.');
           }
+        } else if (data.type === 'group_chat_deleted' && data.groupChatId === parseInt(groupChatId)) {
+          // 현재 보고 있는 그룹 채팅이 삭제됨
+          console.log('현재 그룹 채팅이 삭제되었습니다. 홈으로 이동합니다.');
+          toast({
+            title: "채팅방이 삭제되었습니다",
+            description: "방장에 의해 이 채팅방이 삭제되었습니다.",
+            variant: "destructive",
+          });
+          navigate('/');
         }
       } catch (error) {
         console.error('SSE 메시지 파싱 오류:', error);
@@ -298,7 +308,7 @@ export default function GroupChat() {
     return () => {
       eventSource.close();
     };
-  }, [groupChatId]);
+  }, [groupChatId, navigate, toast]);
 
   // 스크롤을 맨 아래로 (처음 로드 시에는 즉시, 이후에는 부드럽게)
   useEffect(() => {

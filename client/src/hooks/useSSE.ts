@@ -39,6 +39,22 @@ export function useSSE(isAuthenticated: boolean) {
           queryClient.invalidateQueries({ queryKey: ['/api/conversations'] });
           
           console.log(`실시간 에이전트 아이콘 업데이트 수신됨 (에이전트 ID: ${data.agentId})`);
+        } else if (data.type === 'group_chat_deleted') {
+          // Handle group chat deletion
+          console.log(`그룹 채팅 삭제 이벤트 수신됨 (채팅방 ID: ${data.groupChatId})`);
+          
+          // Invalidate group chat queries to trigger refresh
+          queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
+          
+          // Dispatch custom event for components to handle
+          const customEvent = new CustomEvent('groupChatDeleted', {
+            detail: {
+              groupChatId: data.groupChatId,
+              memberIds: data.memberIds,
+              timestamp: data.timestamp
+            }
+          });
+          window.dispatchEvent(customEvent);
         }
       } catch (error) {
         console.error('SSE 메시지 파싱 오류:', error);

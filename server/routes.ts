@@ -204,7 +204,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`[DEBUG] User has agent management role: ${hasAgentManagementRole}`);
 
       // Master admin can manage all agents
-      let agents;
+      let agents: any[] = [];
       if (userType === 'admin' || userId === 'master_admin' || userRole === 'master_admin') {
         console.log(`[DEBUG] User is admin, fetching all agents`);
         agents = await storage.getAllAgents();
@@ -219,7 +219,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Get stats for each agent
       const agentsWithStats = await Promise.all(
-        agents.map(async (agent) => {
+        agents.map(async (agent: any) => {
           const stats = await storage.getAgentStats(agent.id);
           return { ...agent, stats };
         })
@@ -2313,11 +2313,17 @@ ${botResponsesText}
 원래 질문: "${content}"`;
               }
 
+              const formattedHistory: { role: "user" | "assistant"; content: string }[] = 
+                conversationHistory.map((msg: any) => ({
+                  role: msg.role === 'assistant' ? 'assistant' as const : 'user' as const,
+                  content: String(msg.content)
+                }));
+
               const aiResponse = await generateChatResponse(
                 contextPrompt,
                 agent.name,
                 agent.description || '',
-                conversationHistory,
+                formattedHistory,
                 [], // 빈 문서 배열
                 agent.type || 'general-llm',
                 agent.speechStyle || '친근하고 도움이 되는 말투',
@@ -2422,7 +2428,7 @@ ${botResponsesText}
       }
 
       // 에이전트가 이미 참여 중인지 확인
-      const existingAgent = groupChat.agents.find(agent => agent.agentId === agentId);
+      const existingAgent = groupChat.agents.find((agent: any) => agent.agentId === agentId);
       if (existingAgent) {
         return res.status(400).json({ message: "Agent already in group chat" });
       }
@@ -2449,7 +2455,7 @@ ${botResponsesText}
         return res.status(404).json({ message: "Group chat not found" });
       }
 
-      const isMember = groupChat.members.some(member => member.userId === userId);
+      const isMember = groupChat.members.some((member: any) => member.userId === userId);
       if (!isMember) {
         return res.status(403).json({ message: "Access denied" });
       }
@@ -2476,13 +2482,13 @@ ${botResponsesText}
         return res.status(404).json({ message: "Group chat not found" });
       }
 
-      const isMember = groupChat.members.some(member => member.userId === userId);
+      const isMember = groupChat.members.some((member: any) => member.userId === userId);
       if (!isMember) {
         return res.status(403).json({ message: "Access denied" });
       }
 
       // 사용자가 이미 참여 중인지 확인
-      const existingMember = groupChat.members.find(member => member.userId === newUserId);
+      const existingMember = groupChat.members.find((member: any) => member.userId === newUserId);
       if (existingMember) {
         return res.status(400).json({ message: "User already in group chat" });
       }
@@ -2513,8 +2519,16 @@ ${botResponsesText}
         return res.status(403).json({ message: "Only the creator can delete this group chat" });
       }
 
+      // 멤버 ID 목록 추출 (실시간 알림용)
+      const memberIds = groupChat.members.map((member: any) => member.userId);
+
       // 그룹 채팅 삭제
       await storage.deleteGroupChat(groupChatId);
+
+      // 모든 멤버에게 실시간 삭제 알림 브로드캐스트
+      const { broadcastGroupChatDeleted } = await import('./index.js');
+      broadcastGroupChatDeleted(groupChatId, memberIds);
+
       res.json({ success: true });
     } catch (error) {
       console.error("Error deleting group chat:", error);

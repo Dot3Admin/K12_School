@@ -56,6 +56,29 @@ export function broadcastAgentUpdate(agentId: number, updateData: any) {
   console.log(`Broadcasted agent update for agent ${agentId} to ${sseClients.size} clients`);
 }
 
+// Broadcast function for group chat deletion
+export function broadcastGroupChatDeleted(groupChatId: number, memberIds: string[]) {
+  const message = JSON.stringify({
+    type: 'group_chat_deleted',
+    groupChatId,
+    memberIds,
+    timestamp: new Date().toISOString()
+  });
+  
+  const messageData = `data: ${message}\n\n`;
+  
+  sseClients.forEach((client) => {
+    try {
+      client.write(messageData);
+    } catch (error) {
+      // Remove dead connections
+      sseClients.delete(client);
+    }
+  });
+  
+  console.log(`Broadcasted group chat deletion for chat ${groupChatId} to ${sseClients.size} clients`);
+}
+
 // Broadcast group chat status updates
 export function broadcastGroupChatStatus(groupChatId: number, status: 'typing_start' | 'typing_end', agentName?: string) {
   const message = JSON.stringify({
