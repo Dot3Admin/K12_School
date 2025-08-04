@@ -603,10 +603,21 @@ export class DatabaseStorage implements IStorage {
 
   async addGroupChatMember(data: any): Promise<any> {
     try {
+      // Check if member already exists to prevent duplicates
+      const existing = await db.select().from(groupChatMembers)
+        .where(and(
+          eq(groupChatMembers.groupChatId, data.groupChatId),
+          eq(groupChatMembers.userId, data.userId)
+        ));
+      
+      if (existing.length > 0) {
+        console.log(`User ${data.userId} already member of group ${data.groupChatId}`);
+        return existing[0];
+      }
+
       const [result] = await db.insert(groupChatMembers).values({
         groupChatId: data.groupChatId,
         userId: data.userId,
-        role: data.role || 'member',
         joinedAt: new Date()
       }).returning();
       return result;

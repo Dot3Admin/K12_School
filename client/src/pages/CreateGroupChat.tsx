@@ -135,8 +135,8 @@ export default function CreateGroupChat() {
       });
       // 그룹 채팅 목록 캐시 무효화
       queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
-      // 홈 페이지로 이동하여 새로 생성된 그룹 채팅을 확인할 수 있도록 함
-      setLocation('/');
+      // 새로 생성된 그룹 채팅방으로 바로 이동
+      setLocation(`/group-chat/${data.id}`);
     },
     onError: () => {
       toast({
