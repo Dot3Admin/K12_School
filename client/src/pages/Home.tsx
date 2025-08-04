@@ -58,6 +58,11 @@ function Home() {
     queryKey: ["/api/conversations"],
   });
 
+  // 그룹 채팅 목록 조회
+  const { data: groupChats = [] } = useQuery({
+    queryKey: ["/api/group-chats"],
+  });
+
   // Listen for agent update events from IconChangeModal
   useEffect(() => {
     console.log("Home.tsx: Setting up eventBus listeners...");
@@ -303,6 +308,7 @@ function Home() {
             <AgentList 
               agents={filteredAgents as any} 
               conversations={conversations as any}
+              groupChats={groupChats as any}
             />
           </div>
         )}

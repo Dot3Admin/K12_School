@@ -10,6 +10,7 @@ import type { Agent, Conversation } from "@/types/agent";
 interface AgentListProps {
   agents: Agent[];
   conversations: Conversation[];
+  groupChats?: any[];
 }
 
 const iconMap: Record<string, any> = {
@@ -61,7 +62,7 @@ function getCategoryBadgeStyle(category: string) {
   }
 }
 
-export default function AgentList({ agents, conversations }: AgentListProps) {
+export default function AgentList({ agents, conversations, groupChats = [] }: AgentListProps) {
   const [location] = useLocation();
   const { t, language } = useLanguage();
   const getConversationForAgent = useMemo(() => {
@@ -126,6 +127,39 @@ export default function AgentList({ agents, conversations }: AgentListProps) {
 
   return (
     <div className="space-y-1 px-4">
+      {/* 그룹 채팅 목록 */}
+      {groupChats.map((groupChat) => (
+        <Link key={`group-${groupChat.id}`} href={`/group-chat/${groupChat.id}`} className="block w-full">
+          <div className={`p-3 rounded-lg transition-colors duration-200 cursor-pointer border-b border-gray-100 dark:border-gray-800 last:border-b-0 ${
+            location === `/group-chat/${groupChat.id}`
+              ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800' 
+              : 'bg-white dark:bg-gray-900 hover:bg-gray-50/50 dark:hover:bg-gray-800/20'
+          }`}>
+            <div className="flex items-center space-x-3">
+              <div className="w-10 h-10 bg-purple-500 rounded-lg flex items-center justify-center flex-shrink-0 md:w-12 md:h-12">
+                <User className="w-5 h-5 text-white md:w-6 md:h-6" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate korean-text">
+                    {groupChat.title}
+                  </h3>
+                </div>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="category-badge group">그룹</span>
+                  {groupChat.lastMessageAt && (
+                    <span className="text-xs text-gray-500 dark:text-gray-400">
+                      {getTimeAgo(groupChat.lastMessageAt)}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </Link>
+      ))}
+      
+      {/* 개별 에이전트 목록 */}
       {sortedAgents.map((agent) => {
         const conversation = getConversationForAgent(agent.id);
         const IconComponent = iconMap[agent.icon] || User;

@@ -133,8 +133,10 @@ export default function CreateGroupChat() {
         title: "그룹 채팅방 생성 완료",
         description: "새로운 그룹 채팅방이 성공적으로 생성되었습니다.",
       });
+      // 그룹 채팅 목록 캐시 무효화
       queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
-      setLocation(`/group-chat/${data.id}`);
+      // 홈 페이지로 이동하여 새로 생성된 그룹 채팅을 확인할 수 있도록 함
+      setLocation('/');
     },
     onError: () => {
       toast({

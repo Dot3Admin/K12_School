@@ -2124,7 +2124,7 @@ export async function setupDocumentFix(app: Express) {
 
       // 사용자가 이 그룹 채팅의 멤버인지 확인
       const members = await storage.getGroupChatMembers(groupChatId);
-      const isMember = members.some(member => member.userId === userId);
+      const isMember = members.some(member => String(member.userId) === String(userId));
       
       if (!isMember) {
         return res.status(403).json({ message: "Access denied" });
@@ -2163,9 +2163,14 @@ export async function setupDocumentFix(app: Express) {
 
       // 사용자가 이 그룹 채팅의 멤버인지 확인
       const members = await storage.getGroupChatMembers(groupChatId);
-      const isMember = members.some(member => member.userId === userId);
+      console.log(`Checking membership for user ${userId} in group ${groupChatId}`);
+      console.log('Members:', members.map(m => ({ userId: m.userId, type: typeof m.userId })));
+      
+      const isMember = members.some(member => String(member.userId) === String(userId));
+      console.log('Is member:', isMember);
       
       if (!isMember) {
+        console.log('Access denied for user:', userId);
         return res.status(403).json({ message: "Access denied" });
       }
 
@@ -2209,7 +2214,7 @@ export async function setupDocumentFix(app: Express) {
 
       // 사용자가 이 그룹 채팅의 멤버인지 확인
       const members = await storage.getGroupChatMembers(groupChatId);
-      const isMember = members.some(member => member.userId === userId);
+      const isMember = members.some(member => String(member.userId) === String(userId));
       
       if (!isMember) {
         return res.status(403).json({ message: "Access denied" });
