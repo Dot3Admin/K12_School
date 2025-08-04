@@ -136,75 +136,6 @@ export interface IStorage {
 }
 
 export class DatabaseStorage implements IStorage {
-  // Initialize test users for development
-  async initializeTestUsers() {
-    try {
-      const bcrypt = await import('bcrypt');
-      const testUsers = [
-        {
-          id: 'user1082',
-          username: 'user1082',
-          password: await bcrypt.hash('student123', 10),
-          firstName: '학생',
-          lastName: '1082',
-          userType: 'student',
-          organizationName: 'LoBo University',
-          status: '활성',
-          upperCategory: '학교',
-          lowerCategory: '학생',
-          detailCategory: '학부생',
-          language: 'ko'
-        },
-        {
-          id: 'user1081',
-          username: 'user1081',
-          password: await bcrypt.hash('student123', 10),
-          firstName: '학생',
-          lastName: '1081',
-          userType: 'student',
-          organizationName: 'LoBo University',
-          status: '활성',
-          upperCategory: '학교',
-          lowerCategory: '학생',
-          detailCategory: '학부생',
-          language: 'ko'
-        },
-        {
-          id: 'admin',
-          username: 'admin@lobo.edu',
-          password: await bcrypt.hash('admin123', 10),
-          firstName: '관리자',
-          lastName: '',
-          userType: 'admin',
-          organizationName: 'LoBo University',
-          status: '활성',
-          upperCategory: '학교',
-          lowerCategory: '관리',
-          detailCategory: '시스템관리자',
-          language: 'ko'
-        }
-      ];
-
-      for (const user of testUsers) {
-        try {
-          const existing = await this.getUser(user.id);
-          if (!existing) {
-            await db.insert(users).values({
-              ...user,
-              createdAt: new Date(),
-              updatedAt: new Date()
-            });
-            console.log(`✓ Created test user: ${user.username}`);
-          }
-        } catch (error) {
-          console.log(`Note: User ${user.username} may already exist`);
-        }
-      }
-    } catch (error) {
-      console.error('Error initializing test users:', error);
-    }
-  }
-
   // User operations
   async updateUser(id: string, updates: any): Promise<User | undefined> {
     const result = await db.update(users).set(updates).where(eq(users.id, id)).returning();
@@ -913,8 +844,3 @@ export class DatabaseStorage implements IStorage {
 // Use database storage now that PostgreSQL is set up
 console.log('Using PostgreSQL database storage');
 export const storage = new DatabaseStorage();
-
-// Initialize test users in development
-if (process.env.NODE_ENV === 'development') {
-  storage.initializeTestUsers().catch(console.error);
-}
