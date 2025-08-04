@@ -2256,25 +2256,72 @@ export async function setupDocumentFix(app: Express) {
         if (!agent) continue;
 
         try {
-          // 그룹 채팅의 최근 메시지들을 컨텍스트로 가져오기
-          const recentMessages = await storage.getGroupChatMessages(groupChatId);
-          const contextMessages = recentMessages.slice(-10); // 최근 10개 메시지
+          // 현재까지의 모든 메시지를 가져와서 컨텍스트로 사용
+          const allMessages = await storage.getGroupChatMessages(groupChatId);
+          
+          // 현재 사용자 질문 이후의 챗봇 응답들 (이미 답변한 챗봇들의 의견)
+          const currentSessionMessages = allMessages.filter(msg => 
+            msg.id >= userMessage.id
+          );
+          
+          // 이전 챗봇들의 응답 수집 (현재 챗봇 제외)
+          const previousBotResponses = [];
+          for (const msg of currentSessionMessages) {
+            if (msg.agentId && msg.agentId !== agent.id) {
+              const msgAgent = await storage.getAgent(msg.agentId);
+              previousBotResponses.push({
+                ...msg,
+                agent: msgAgent
+              });
+            }
+          }
 
           let responseContent = `안녕하세요! 저는 ${agent.name}입니다. ${agent.description || ''} OpenAI API가 설정되지 않아서 실제 응답을 생성할 수는 없지만, 곧 정상적으로 작동할 예정입니다.`;
           
           // OpenAI API가 있는 경우에만 실제 응답 생성
           if (openai) {
             try {
-              // generateChatResponse 함수에 올바른 파라미터 형식으로 전달
+              // 대화 히스토리 구성 (최근 10개 메시지)
+              const recentMessages = allMessages.slice(-10);
+              const conversationHistory = recentMessages.map(msg => ({
+                role: msg.senderId ? 'user' : 'assistant',
+                content: msg.content,
+                sender: msg.senderId ? '사용자' : (msg.agent?.name || '챗봇')
+              }));
+
+              // 이전 챗봇 응답들을 분석하여 컨텍스트 구성
+              let contextPrompt = content;
+              
+              if (previousBotResponses.length > 0) {
+                const botResponsesText = previousBotResponses.map(response => {
+                  const botName = response.agent?.name || '다른 챗봇';
+                  return `${botName}: ${response.content}`;
+                }).join('\n\n');
+                
+                contextPrompt = `사용자 질문: "${content}"
+
+위 질문에 대해 다른 챗봇들이 이미 다음과 같이 답변했습니다:
+
+${botResponsesText}
+
+당신은 ${agent.name}로서 이 질문에 답변해주세요. 
+- 이전 답변들을 참고하여 동의하거나 다른 관점을 제시할 수 있습니다.
+- 이전 답변에 추가할 내용이나 보완할 점이 있다면 언급해주세요.
+- 이전 답변과 다른 의견이 있다면 정중하게 반박하거나 대안을 제시해주세요.
+- 이전 답변들이 충분하고 더 추가할 가치가 없다면 간단히 동의 표시만 하거나 패스해도 됩니다.
+
+원래 질문: "${content}"`;
+              }
+
               const aiResponse = await generateChatResponse(
-                content,
+                contextPrompt,
                 agent.name,
                 agent.description || '',
-                [], // 빈 대화 기록
+                conversationHistory,
                 [], // 빈 문서 배열
                 agent.type || 'general-llm',
                 agent.speechStyle || '친근하고 도움이 되는 말투',
-                agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공',
+                agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공하며, 다른 의견들을 존중하면서도 자신만의 관점을 제시',
                 '',
                 'ko'
               );
