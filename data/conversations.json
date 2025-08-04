@@ -339,6 +339,19 @@
         "isHidden": false,
         "createdAt": "2025-07-23T06:20:13.285Z"
       }
+    ],
+    [
+      182,
+      {
+        "id": 182,
+        "userId": "user1082",
+        "agentId": 197,
+        "type": "general",
+        "unreadCount": 0,
+        "lastMessageAt": "2025-08-04T00:10:34.221Z",
+        "isHidden": false,
+        "createdAt": "2025-08-04T00:10:34.221Z"
+      }
     ]
   ]
 }

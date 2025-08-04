@@ -166,5 +166,35 @@
     "agentId": 197,
     "id": 28,
     "addedAt": "2025-08-04T00:08:47.657Z"
+  },
+  {
+    "groupChatId": 6,
+    "agentId": 146,
+    "id": 29,
+    "addedAt": "2025-08-04T00:11:04.739Z"
+  },
+  {
+    "groupChatId": 6,
+    "agentId": 123,
+    "id": 30,
+    "addedAt": "2025-08-04T00:11:04.740Z"
+  },
+  {
+    "groupChatId": 6,
+    "agentId": 117,
+    "id": 31,
+    "addedAt": "2025-08-04T00:11:04.747Z"
+  },
+  {
+    "groupChatId": 6,
+    "agentId": 119,
+    "id": 32,
+    "addedAt": "2025-08-04T00:11:04.747Z"
+  },
+  {
+    "groupChatId": 6,
+    "agentId": 162,
+    "id": 33,
+    "addedAt": "2025-08-04T00:11:04.748Z"
   }
 ]

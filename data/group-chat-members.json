@@ -82,5 +82,19 @@
     "id": 12,
     "joinedAt": "2025-08-04T00:08:47.639Z",
     "lastReadAt": null
+  },
+  {
+    "groupChatId": 6,
+    "userId": "user1082",
+    "id": 13,
+    "joinedAt": "2025-08-04T00:11:04.739Z",
+    "lastReadAt": null
+  },
+  {
+    "groupChatId": 6,
+    "userId": "master_admin",
+    "id": 14,
+    "joinedAt": "2025-08-04T00:11:04.739Z",
+    "lastReadAt": null
   }
 ]

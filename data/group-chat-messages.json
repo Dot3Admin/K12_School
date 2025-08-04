@@ -1,0 +1,39 @@
+[
+  {
+    "groupChatId": 6,
+    "content": "@안녕",
+    "senderId": "user1082",
+    "targetAgentIds": [
+      146,
+      123,
+      117
+    ],
+    "replyOrder": 1,
+    "id": 1,
+    "createdAt": "2025-08-04T00:11:17.561Z"
+  },
+  {
+    "groupChatId": 6,
+    "content": "죄송합니다. 현재 응답을 생성할 수 없습니다. 잠시 후 다시 시도해주세요.",
+    "agentId": 146,
+    "replyOrder": 1,
+    "id": 2,
+    "createdAt": "2025-08-04T00:11:17.577Z"
+  },
+  {
+    "groupChatId": 6,
+    "content": "죄송합니다. 현재 응답을 생성할 수 없습니다. 잠시 후 다시 시도해주세요.",
+    "agentId": 123,
+    "replyOrder": 2,
+    "id": 3,
+    "createdAt": "2025-08-04T00:11:18.579Z"
+  },
+  {
+    "groupChatId": 6,
+    "content": "죄송합니다. 현재 응답을 생성할 수 없습니다. 잠시 후 다시 시도해주세요.",
+    "agentId": 117,
+    "replyOrder": 3,
+    "id": 4,
+    "createdAt": "2025-08-04T00:11:19.581Z"
+  }
+]

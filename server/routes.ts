@@ -2249,12 +2249,23 @@ export async function setupDocumentFix(app: Express) {
           // OpenAI API가 있는 경우에만 실제 응답 생성
           if (openai) {
             try {
-              // generateChatResponse에 빈 배열을 전달 (contextMessages 형식 문제 회피)
-              const aiResponse = await generateChatResponse(content, agent, []);
+              // generateChatResponse 함수에 올바른 파라미터 형식으로 전달
+              const aiResponse = await generateChatResponse(
+                content,
+                agent.name,
+                agent.description || '',
+                [], // 빈 대화 기록
+                [], // 빈 문서 배열
+                agent.type || 'general-llm',
+                agent.speechStyle || '친근하고 도움이 되는 말투',
+                agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공',
+                '',
+                'ko'
+              );
               
               // aiResponse가 객체인 경우 message 속성만 추출
               responseContent = typeof aiResponse === 'object' && aiResponse !== null 
-                ? (aiResponse as any).message || responseContent
+                ? (aiResponse as any).message || aiResponse.toString()
                 : aiResponse;
             } catch (error) {
               console.error(`OpenAI API error for agent ${agent.name}:`, error);

@@ -133,22 +133,6 @@ export interface IStorage {
   createGroupChatMessage(messageData: any): Promise<any>;
   getGroupChatMessages(groupChatId: number): Promise<any[]>;
   markGroupChatAsRead(groupChatId: number, userId: string): Promise<void>;
-  deleteGroupChat(id: number): Promise<void>;
-  
-  // Group Chat Member operations
-  addGroupChatMember(member: any): Promise<any>;
-  removeGroupChatMember(groupChatId: number, userId: string): Promise<void>;
-  getGroupChatMembers(groupChatId: number): Promise<any[]>;
-  
-  // Group Chat Agent operations
-  addGroupChatAgent(agent: any): Promise<any>;
-  removeGroupChatAgent(groupChatId: number, agentId: number): Promise<void>;
-  getGroupChatAgents(groupChatId: number): Promise<any[]>;
-  
-  // Group Chat Message operations
-  createGroupChatMessage(message: any): Promise<any>;
-  getGroupChatMessages(groupChatId: number): Promise<any[]>;
-  markGroupChatAsRead(groupChatId: number, userId: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -573,6 +557,249 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
 
+  // Group Chat operations
+  async getUserGroupChats(userId: string): Promise<any[]> {
+    try {
+      const results = await db
+        .select({
+          id: groupChats.id,
+          name: groupChats.name,
+          description: groupChats.description,
+          createdAt: groupChats.createdAt,
+          updatedAt: groupChats.updatedAt
+        })
+        .from(groupChats)
+        .innerJoin(groupChatMembers, eq(groupChats.id, groupChatMembers.groupChatId))
+        .where(eq(groupChatMembers.userId, userId));
+      return results;
+    } catch (error) {
+      console.error('Error getting user group chats:', error);
+      return [];
+    }
+  }
+
+  async createGroupChat(data: any): Promise<any> {
+    try {
+      const [result] = await db.insert(groupChats).values({
+        name: data.name,
+        description: data.description,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      }).returning();
+      return result;
+    } catch (error) {
+      console.error('Error creating group chat:', error);
+      throw error;
+    }
+  }
+
+  async addGroupChatMember(data: any): Promise<any> {
+    try {
+      const [result] = await db.insert(groupChatMembers).values({
+        groupChatId: data.groupChatId,
+        userId: data.userId,
+        role: data.role || 'member',
+        joinedAt: new Date()
+      }).returning();
+      return result;
+    } catch (error) {
+      console.error('Error adding group chat member:', error);
+      throw error;
+    }
+  }
+
+  async addGroupChatAgent(data: any): Promise<any> {
+    try {
+      const [result] = await db.insert(groupChatAgents).values({
+        groupChatId: data.groupChatId,
+        agentId: data.agentId,
+        addedAt: new Date()
+      }).returning();
+      return result;
+    } catch (error) {
+      console.error('Error adding group chat agent:', error);
+      throw error;
+    }
+  }
+
+  async getGroupChat(id: number): Promise<any> {
+    try {
+      const [result] = await db.select().from(groupChats).where(eq(groupChats.id, id));
+      return result;
+    } catch (error) {
+      console.error('Error getting group chat:', error);
+      return null;
+    }
+  }
+
+  async getGroupChatMembers(groupChatId: number): Promise<any[]> {
+    try {
+      const results = await db.select().from(groupChatMembers).where(eq(groupChatMembers.groupChatId, groupChatId));
+      return results;
+    } catch (error) {
+      console.error('Error getting group chat members:', error);
+      return [];
+    }
+  }
+
+  async getGroupChatAgents(groupChatId: number): Promise<any[]> {
+    try {
+      const results = await db.select().from(groupChatAgents).where(eq(groupChatAgents.groupChatId, groupChatId));
+      return results;
+    } catch (error) {
+      console.error('Error getting group chat agents:', error);
+      return [];
+    }
+  }
+
+  async getGroupChatMessages(groupChatId: number): Promise<any[]> {
+    try {
+      const results = await db.select().from(groupChatMessages)
+        .where(eq(groupChatMessages.groupChatId, groupChatId))
+        .orderBy(desc(groupChatMessages.createdAt));
+      return results;
+    } catch (error) {
+      console.error('Error getting group chat messages:', error);
+      return [];
+    }
+  }
+
+  async createGroupChatMessage(data: any): Promise<any> {
+    try {
+      const [result] = await db.insert(groupChatMessages).values({
+        groupChatId: data.groupChatId,
+        content: data.content,
+        senderId: data.senderId || null,
+        agentId: data.agentId || null,
+        targetAgentIds: data.targetAgentIds || null,
+        replyOrder: data.replyOrder || null,
+        createdAt: new Date()
+      }).returning();
+      return result;
+    } catch (error) {
+      console.error('Error creating group chat message:', error);
+      throw error;
+    }
+  }
+
+  // Missing Group Chat methods implementation
+  async updateGroupChat(id: number, updates: any): Promise<any> {
+    try {
+      const [result] = await db.update(groupChats)
+        .set({ ...updates, updatedAt: new Date() })
+        .where(eq(groupChats.id, id))
+        .returning();
+      return result;
+    } catch (error) {
+      console.error('Error updating group chat:', error);
+      throw error;
+    }
+  }
+
+  async deleteGroupChat(id: number): Promise<void> {
+    try {
+      await db.delete(groupChats).where(eq(groupChats.id, id));
+    } catch (error) {
+      console.error('Error deleting group chat:', error);
+      throw error;
+    }
+  }
+
+  async removeGroupChatMember(groupChatId: number, userId: string): Promise<void> {
+    try {
+      await db.delete(groupChatMembers)
+        .where(and(eq(groupChatMembers.groupChatId, groupChatId), eq(groupChatMembers.userId, userId)));
+    } catch (error) {
+      console.error('Error removing group chat member:', error);
+      throw error;
+    }
+  }
+
+  async removeGroupChatAgent(groupChatId: number, agentId: number): Promise<void> {
+    try {
+      await db.delete(groupChatAgents)
+        .where(and(eq(groupChatAgents.groupChatId, groupChatId), eq(groupChatAgents.agentId, agentId)));
+    } catch (error) {
+      console.error('Error removing group chat agent:', error);
+      throw error;
+    }
+  }
+
+  async markGroupChatAsRead(groupChatId: number, userId: string): Promise<void> {
+    try {
+      // This would typically update a read status table, for now just log
+      console.log(`Marking group chat ${groupChatId} as read for user ${userId}`);
+    } catch (error) {
+      console.error('Error marking group chat as read:', error);
+      throw error;
+    }
+  }
+
+  // Missing document methods for DatabaseStorage
+  async getAgentDocumentsForUser(agentId: number, userId: string): Promise<Document[]> {
+    try {
+      const results = await db.select().from(documents).where(eq(documents.agentId, agentId));
+      return results;
+    } catch (error) {
+      console.error('Error getting agent documents for user:', error);
+      return [];
+    }
+  }
+
+  async updateDocumentVisibility(id: number, isVisible: boolean): Promise<Document | undefined> {
+    try {
+      const [result] = await db.update(documents)
+        .set({ isVisible })
+        .where(eq(documents.id, id))
+        .returning();
+      return result;
+    } catch (error) {
+      console.error('Error updating document visibility:', error);
+      return undefined;
+    }
+  }
+
+  async updateDocumentTraining(id: number, isUsedForTraining: boolean): Promise<Document | undefined> {
+    try {
+      const [result] = await db.update(documents)
+        .set({ isUsedForTraining })
+        .where(eq(documents.id, id))
+        .returning();
+      return result;
+    } catch (error) {
+      console.error('Error updating document training:', error);
+      return undefined;
+    }
+  }
+
+  async updateDocumentAgentConnections(id: number, connectedAgentIds: number[]): Promise<Document | undefined> {
+    try {
+      const [result] = await db.update(documents)
+        .set({ connectedAgentIds })
+        .where(eq(documents.id, id))
+        .returning();
+      return result;
+    } catch (error) {
+      console.error('Error updating document agent connections:', error);
+      return undefined;
+    }
+  }
+
+  async getDocumentConnectedAgents(documentId: number): Promise<Agent[]> {
+    try {
+      const document = await db.select().from(documents).where(eq(documents.id, documentId)).limit(1);
+      if (!document[0] || !document[0].connectedAgentIds) {
+        return [];
+      }
+      const agentIds = document[0].connectedAgentIds;
+      const results = await db.select().from(agents).where(inArray(agents.id, agentIds));
+      return results;
+    } catch (error) {
+      console.error('Error getting document connected agents:', error);
+      return [];
+    }
+  }
+
   // Organization category operations - placeholder implementations for DatabaseStorage
   async getOrganizationCategories(): Promise<any[]> {
     // Placeholder - would normally query from organizationCategories table
@@ -614,6 +841,6 @@ export class DatabaseStorage implements IStorage {
   }
 }
 
-// Use memory storage with enhanced persistence
-console.log('Using memory storage due to database connection issue');
-export const storage = new MemoryStorage();
+// Use database storage now that PostgreSQL is set up
+console.log('Using PostgreSQL database storage');
+export const storage = new DatabaseStorage();
