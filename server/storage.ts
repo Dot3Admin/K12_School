@@ -723,6 +723,17 @@ export class DatabaseStorage implements IStorage {
 
   async deleteGroupChat(id: number): Promise<void> {
     try {
+      // Delete in order to avoid foreign key constraint issues
+      // 1. Delete all group chat messages
+      await db.delete(groupChatMessages).where(eq(groupChatMessages.groupChatId, id));
+      
+      // 2. Delete all group chat members
+      await db.delete(groupChatMembers).where(eq(groupChatMembers.groupChatId, id));
+      
+      // 3. Delete all group chat agents
+      await db.delete(groupChatAgents).where(eq(groupChatAgents.groupChatId, id));
+      
+      // 4. Finally delete the group chat itself
       await db.delete(groupChats).where(eq(groupChats.id, id));
     } catch (error) {
       console.error('Error deleting group chat:', error);
@@ -767,7 +778,7 @@ export class DatabaseStorage implements IStorage {
       if (!groupChat) return null;
 
       // Get members and agents with their details
-      const [members, agents] = await Promise.all([
+      const [members, groupAgents] = await Promise.all([
         db.select({
           userId: groupChatMembers.userId,
           joinedAt: groupChatMembers.joinedAt
@@ -786,7 +797,7 @@ export class DatabaseStorage implements IStorage {
       return {
         ...groupChat,
         members,
-        agents
+        agents: groupAgents
       };
     } catch (error) {
       console.error('Error getting group chat by ID:', error);
