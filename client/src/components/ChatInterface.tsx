@@ -1208,7 +1208,7 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
           overflowY: 'scroll',
           overflowX: 'hidden',
           paddingTop: isTablet ? '1rem' : (isManagementMode ? '1rem' : '70px'), 
-          paddingBottom: isTablet ? '1rem' : '60px',
+          paddingBottom: isTablet ? '1rem' : '120px',
           scrollBehavior: 'smooth',
           WebkitOverflowScrolling: 'touch'
         }}

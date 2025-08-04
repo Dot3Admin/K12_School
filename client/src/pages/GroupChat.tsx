@@ -137,10 +137,22 @@ export default function GroupChat() {
     };
   }, [groupChatId]);
 
-  // 스크롤을 맨 아래로
+  // 스크롤을 맨 아래로 (처음 로드 시에는 즉시, 이후에는 부드럽게)
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (messages.length > 0) {
+      const isFirstLoad = messages.length <= 5; // 처음 로드인지 판단
+      messagesEndRef.current?.scrollIntoView({ 
+        behavior: isFirstLoad ? "auto" : "smooth" 
+      });
+    }
   }, [messages]);
+
+  // 페이지 진입 시 즉시 최근 메시지로 스크롤
+  useEffect(() => {
+    if (messages.length > 0) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "auto" });
+    }
+  }, [groupChatId]); // groupChatId가 변경될 때마다 실행
 
   // @ 멘션 처리
   useEffect(() => {
@@ -247,7 +259,7 @@ export default function GroupChat() {
   return (
     <div className="min-h-screen bg-white flex flex-col">
       {/* 헤더 */}
-      <div className="bg-white border-b border-gray-200 px-4 py-3 flex-shrink-0">
+      <div className="bg-white border-b border-gray-200 px-4 py-3 flex-shrink-0 sticky top-0 z-10">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link href="/">
@@ -271,8 +283,8 @@ export default function GroupChat() {
         </div>
       </div>
 
-      {/* 메시지 영역 */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      {/* 메시지 영역 - 입력 영역 위까지만 스크롤 */}
+      <div className="flex-1 overflow-y-auto p-4 space-y-4 pb-32">
         {messages.map((msg) => (
           <div
             key={msg.id}
@@ -330,94 +342,97 @@ export default function GroupChat() {
         <div ref={messagesEndRef} />
       </div>
 
-      {/* 멘션 제안 목록 */}
-      {showMentionList && (
-        <div className="border-t border-gray-200 bg-white max-h-40 overflow-y-auto">
-          {filteredAgents.map((agent) => (
-            <div
-              key={agent.id}
-              className="flex items-center justify-between p-3 hover:bg-gray-50 cursor-pointer border-b border-gray-100"
-              onClick={() => handleMentionSelect(agent)}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm"
-                  style={{ backgroundColor: agent.agent?.backgroundColor }}
-                >
-                  🤖
-                </div>
-                <span className="font-medium">{agent.agent?.name}</span>
-              </div>
-              
-              {groupChat.agents.length > 1 && (
-                <div className="flex items-center gap-2">
-                  {selectedAgents.find(s => s.id === agent.agentId)?.order && (
-                    <Badge variant="secondary" className="w-6 h-6 rounded-full p-0 flex items-center justify-center">
-                      {selectedAgents.find(s => s.id === agent.agentId)?.order}
-                    </Badge>
-                  )}
-                  <div className={`w-5 h-5 rounded border-2 ${
-                    selectedAgents.some(s => s.id === agent.agentId)
-                      ? 'bg-primary border-primary'
-                      : 'border-gray-300'
-                  }`}>
-                    {selectedAgents.some(s => s.id === agent.agentId) && (
-                      <div className="w-full h-full flex items-center justify-center text-white text-xs">✓</div>
-                    )}
+      {/* 고정된 입력 프레임 컨테이너 */}
+      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-20">
+        {/* 멘션 제안 목록 */}
+        {showMentionList && (
+          <div className="border-b border-gray-200 bg-white max-h-40 overflow-y-auto">
+            {filteredAgents.map((agent) => (
+              <div
+                key={agent.id}
+                className="flex items-center justify-between p-3 hover:bg-gray-50 cursor-pointer border-b border-gray-100"
+                onClick={() => handleMentionSelect(agent)}
+              >
+                <div className="flex items-center gap-3">
+                  <div
+                    className="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm"
+                    style={{ backgroundColor: agent.agent?.backgroundColor }}
+                  >
+                    🤖
                   </div>
+                  <span className="font-medium">{agent.agent?.name}</span>
                 </div>
+                
+                {groupChat.agents.length > 1 && (
+                  <div className="flex items-center gap-2">
+                    {selectedAgents.find(s => s.id === agent.agentId)?.order && (
+                      <Badge variant="secondary" className="w-6 h-6 rounded-full p-0 flex items-center justify-center">
+                        {selectedAgents.find(s => s.id === agent.agentId)?.order}
+                      </Badge>
+                    )}
+                    <div className={`w-5 h-5 rounded border-2 ${
+                      selectedAgents.some(s => s.id === agent.agentId)
+                        ? 'bg-primary border-primary'
+                        : 'border-gray-300'
+                    }`}>
+                      {selectedAgents.some(s => s.id === agent.agentId) && (
+                        <div className="w-full h-full flex items-center justify-center text-white text-xs">✓</div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* 선택된 에이전트 표시 */}
+        {selectedAgents.length > 0 && (
+          <div className="border-b border-gray-200 bg-gray-50 p-2">
+            <div className="flex flex-wrap gap-2">
+              {selectedAgents
+                .sort((a, b) => (a.order || 0) - (b.order || 0))
+                .map((agent) => (
+                  <Badge key={agent.id} variant="secondary" className="flex items-center gap-1">
+                    {agent.order && <span className="text-xs">{agent.order}.</span>}
+                    <span>{agent.name}</span>
+                  </Badge>
+                ))}
+            </div>
+          </div>
+        )}
+
+        {/* 입력 영역 */}
+        <div className="p-4">
+          <div className="flex items-center gap-2">
+            <div className="flex-1 relative">
+              <Input
+                ref={inputRef}
+                placeholder="메시지를 입력하세요... (@로 챗봇 멘션)"
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                onKeyPress={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSendMessage();
+                  }
+                }}
+                disabled={isSendingDisabled || isGroupChatBusy}
+                className="pr-10"
+              />
+              {message.includes('@') && (
+                <AtSign className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
               )}
             </div>
-          ))}
-        </div>
-      )}
-
-      {/* 선택된 에이전트 표시 */}
-      {selectedAgents.length > 0 && (
-        <div className="border-t border-gray-200 bg-gray-50 p-2">
-          <div className="flex flex-wrap gap-2">
-            {selectedAgents
-              .sort((a, b) => (a.order || 0) - (b.order || 0))
-              .map((agent) => (
-                <Badge key={agent.id} variant="secondary" className="flex items-center gap-1">
-                  {agent.order && <span className="text-xs">{agent.order}.</span>}
-                  <span>{agent.name}</span>
-                </Badge>
-              ))}
+            <Button
+              onClick={handleSendMessage}
+              disabled={!message.trim() || isSendingDisabled || sendMessageMutation.isPending || isGroupChatBusy}
+              size="sm"
+              className={isGroupChatBusy ? "opacity-50" : ""}
+            >
+              <Send className="w-4 h-4" />
+            </Button>
           </div>
-        </div>
-      )}
-
-      {/* 입력 영역 */}
-      <div className="border-t border-gray-200 bg-white p-4 flex-shrink-0">
-        <div className="flex items-center gap-2">
-          <div className="flex-1 relative">
-            <Input
-              ref={inputRef}
-              placeholder="메시지를 입력하세요... (@로 챗봇 멘션)"
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              onKeyPress={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSendMessage();
-                }
-              }}
-              disabled={isSendingDisabled || isGroupChatBusy}
-              className="pr-10"
-            />
-            {message.includes('@') && (
-              <AtSign className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-            )}
-          </div>
-          <Button
-            onClick={handleSendMessage}
-            disabled={!message.trim() || isSendingDisabled || sendMessageMutation.isPending || isGroupChatBusy}
-            size="sm"
-            className={isGroupChatBusy ? "opacity-50" : ""}
-          >
-            <Send className="w-4 h-4" />
-          </Button>
         </div>
       </div>
     </div>
