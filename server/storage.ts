@@ -658,7 +658,7 @@ export class DatabaseStorage implements IStorage {
     try {
       const results = await db.select().from(groupChatMessages)
         .where(eq(groupChatMessages.groupChatId, groupChatId))
-        .orderBy(desc(groupChatMessages.createdAt));
+        .orderBy(groupChatMessages.createdAt);
       return results;
     } catch (error) {
       console.error('Error getting group chat messages:', error);

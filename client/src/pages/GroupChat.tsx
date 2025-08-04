@@ -127,14 +127,10 @@ export default function GroupChat() {
     }
   }, [message]);
 
-  // 챗봇이 응답 중인지 확인
+  // 챗봇이 응답 중인지 확인 (메시지 전송 중일 때만 표시)
   useEffect(() => {
-    const isAnyAgentTyping = messages.some(msg => 
-      msg.agentId && 
-      new Date().getTime() - new Date(msg.createdAt).getTime() < 10000 // 10초 이내
-    );
-    setIsTyping(isAnyAgentTyping);
-  }, [messages]);
+    setIsTyping(sendMessageMutation.isPending);
+  }, [sendMessageMutation.isPending]);
 
   if (isLoading || !groupChat) {
     return (
