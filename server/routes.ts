@@ -2249,7 +2249,8 @@ export async function setupDocumentFix(app: Express) {
           // OpenAI API가 있는 경우에만 실제 응답 생성
           if (openai) {
             try {
-              const aiResponse = await generateChatResponse(content, agent, [], contextMessages);
+              // generateChatResponse에 빈 배열을 전달 (contextMessages 형식 문제 회피)
+              const aiResponse = await generateChatResponse(content, agent, []);
               
               // aiResponse가 객체인 경우 message 속성만 추출
               responseContent = typeof aiResponse === 'object' && aiResponse !== null 
