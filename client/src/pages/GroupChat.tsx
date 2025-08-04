@@ -9,13 +9,49 @@ import {
   Menu,
   Users,
   Settings,
-  AtSign
+  AtSign,
+  UserPlus,
+  Bot,
+  Trash2,
+  X
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { apiRequest } from "@/lib/queryClient";
 import { Link } from "wouter";
 import type { 
@@ -47,6 +83,12 @@ export default function GroupChat() {
   const [isTyping, setIsTyping] = useState(false);
   const [isSendingDisabled, setIsSendingDisabled] = useState(false);
   const [isGroupChatBusy, setIsGroupChatBusy] = useState(false);
+  
+  // 모달 상태 관리
+  const [showAgentModal, setShowAgentModal] = useState(false);
+  const [showUserModal, setShowUserModal] = useState(false);
+  const [selectedAgentToAdd, setSelectedAgentToAdd] = useState("");
+  const [selectedUserToAdd, setSelectedUserToAdd] = useState("");
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -62,6 +104,18 @@ export default function GroupChat() {
     queryKey: [`/api/group-chats/${groupChatId}/messages`],
     enabled: !!groupChatId,
     refetchInterval: 2000, // 2초마다 새 메시지 확인
+  });
+
+  // 사용 가능한 에이전트 목록 조회
+  const { data: availableAgents = [] } = useQuery({
+    queryKey: ['/api/agents'],
+    enabled: showAgentModal,
+  });
+
+  // 사용 가능한 사용자 목록 조회
+  const { data: availableUsers = [] } = useQuery({
+    queryKey: ['/api/users'],
+    enabled: showUserModal,
   });
 
   // 메시지 전송 뮤테이션
@@ -101,6 +155,115 @@ export default function GroupChat() {
     },
     onSettled: () => {
       setIsSendingDisabled(false);
+    },
+  });
+
+  // 에이전트 추가 뮤테이션
+  const addAgentMutation = useMutation({
+    mutationFn: async (agentId: number) => {
+      const response = await fetch(`/api/group-chats/${groupChatId}/agents`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ agentId })
+      });
+      if (!response.ok) throw new Error('Failed to add agent');
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "에이전트 추가 완료",
+        description: "그룹 채팅에 에이전트가 추가되었습니다.",
+      });
+      setShowAgentModal(false);
+      setSelectedAgentToAdd("");
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
+    },
+    onError: () => {
+      toast({
+        title: "에이전트 추가 실패",
+        description: "에이전트 추가 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // 에이전트 제거 뮤테이션
+  const removeAgentMutation = useMutation({
+    mutationFn: async (agentId: number) => {
+      const response = await fetch(`/api/group-chats/${groupChatId}/agents/${agentId}`, {
+        method: 'DELETE'
+      });
+      if (!response.ok) throw new Error('Failed to remove agent');
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "에이전트 제거 완료",
+        description: "그룹 채팅에서 에이전트가 제거되었습니다.",
+      });
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
+    },
+    onError: () => {
+      toast({
+        title: "에이전트 제거 실패",
+        description: "에이전트 제거 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // 사용자 추가 뮤테이션
+  const addUserMutation = useMutation({
+    mutationFn: async (userId: string) => {
+      const response = await fetch(`/api/group-chats/${groupChatId}/members`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId })
+      });
+      if (!response.ok) throw new Error('Failed to add user');
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "사용자 추가 완료",
+        description: "그룹 채팅에 사용자가 추가되었습니다.",
+      });
+      setShowUserModal(false);
+      setSelectedUserToAdd("");
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
+    },
+    onError: () => {
+      toast({
+        title: "사용자 추가 실패",
+        description: "사용자 추가 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // 그룹 채팅 삭제 뮤테이션
+  const deleteGroupChatMutation = useMutation({
+    mutationFn: async () => {
+      const response = await fetch(`/api/group-chats/${groupChatId}`, {
+        method: 'DELETE'
+      });
+      if (!response.ok) throw new Error('Failed to delete group chat');
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "대화방 삭제 완료",
+        description: "그룹 채팅이 삭제되었습니다.",
+      });
+      // 홈으로 이동
+      window.location.href = '/';
+    },
+    onError: () => {
+      toast({
+        title: "대화방 삭제 실패",
+        description: "대화방 삭제 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
     },
   });
 
@@ -277,9 +440,52 @@ export default function GroupChat() {
               </div>
             </div>
           </div>
-          <Button variant="ghost" size="icon">
-            <Menu className="w-5 h-5" />
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon">
+                <Menu className="w-5 h-5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem onClick={() => setShowAgentModal(true)}>
+                <Bot className="mr-2 h-4 w-4" />
+                챗봇 관리
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setShowUserModal(true)}>
+                <UserPlus className="mr-2 h-4 w-4" />
+                사용자 추가
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              {/* 방장만 삭제 가능 */}
+              {groupChat.createdBy === user?.id && (
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                      <Trash2 className="mr-2 h-4 w-4 text-red-500" />
+                      <span className="text-red-500">대화방 삭제</span>
+                    </DropdownMenuItem>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>대화방을 삭제하시겠습니까?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        이 작업은 되돌릴 수 없습니다. 모든 메시지와 데이터가 영구적으로 삭제됩니다.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>취소</AlertDialogCancel>
+                      <AlertDialogAction 
+                        onClick={() => deleteGroupChatMutation.mutate()}
+                        className="bg-red-600 hover:bg-red-700"
+                      >
+                        삭제
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
@@ -435,6 +641,113 @@ export default function GroupChat() {
           </div>
         </div>
       </div>
+
+      {/* 챗봇 관리 모달 */}
+      <Dialog open={showAgentModal} onOpenChange={setShowAgentModal}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>챗봇 관리</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            {/* 현재 참여 중인 챗봇들 */}
+            <div>
+              <h3 className="text-sm font-medium mb-2">참여 중인 챗봇</h3>
+              <div className="space-y-2">
+                {groupChat.agents?.map((groupAgent) => (
+                  <div key={groupAgent.agentId} className="flex items-center justify-between p-2 border rounded-lg">
+                    <div className="flex items-center gap-2">
+                      <div 
+                        className={`w-8 h-8 rounded-full flex items-center justify-center text-white text-sm ${
+                          groupAgent.agent?.backgroundColor || 'bg-blue-500'
+                        }`}
+                      >
+                        {groupAgent.agent?.icon || '🤖'}
+                      </div>
+                      <span className="text-sm">{groupAgent.agent?.name}</span>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => removeAgentMutation.mutate(groupAgent.agentId)}
+                      disabled={removeAgentMutation.isPending}
+                    >
+                      <X className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* 새 챗봇 추가 */}
+            <div>
+              <h3 className="text-sm font-medium mb-2">챗봇 추가</h3>
+              <div className="flex gap-2">
+                <Select value={selectedAgentToAdd} onValueChange={setSelectedAgentToAdd}>
+                  <SelectTrigger className="flex-1">
+                    <SelectValue placeholder="추가할 챗봇 선택" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {availableAgents
+                      ?.filter(agent => !groupChat.agents?.some(ga => ga.agentId === agent.id))
+                      ?.map((agent: any) => (
+                        <SelectItem key={agent.id} value={agent.id.toString()}>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs">{agent.icon || '🤖'}</span>
+                            <span>{agent.name}</span>
+                          </div>
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  onClick={() => selectedAgentToAdd && addAgentMutation.mutate(parseInt(selectedAgentToAdd))}
+                  disabled={!selectedAgentToAdd || addAgentMutation.isPending}
+                  size="sm"
+                >
+                  추가
+                </Button>
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* 사용자 추가 모달 */}
+      <Dialog open={showUserModal} onOpenChange={setShowUserModal}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>사용자 추가</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="flex gap-2">
+              <Select value={selectedUserToAdd} onValueChange={setSelectedUserToAdd}>
+                <SelectTrigger className="flex-1">
+                  <SelectValue placeholder="추가할 사용자 선택" />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableUsers
+                    ?.filter((user: any) => !groupChat.members?.some(member => member.userId === user.id))
+                    ?.map((user: any) => (
+                      <SelectItem key={user.id} value={user.id}>
+                        <div className="flex items-center gap-2">
+                          <span>{user.name || user.username}</span>
+                          <span className="text-xs text-gray-500">({user.email})</span>
+                        </div>
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+              <Button
+                onClick={() => selectedUserToAdd && addUserMutation.mutate(selectedUserToAdd)}
+                disabled={!selectedUserToAdd || addUserMutation.isPending}
+                size="sm"
+              >
+                추가
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

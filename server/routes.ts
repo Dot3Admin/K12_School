@@ -2403,6 +2403,125 @@ ${botResponsesText}
     }
   });
 
+  // 그룹 채팅에 에이전트 추가
+  app.post('/api/group-chats/:groupChatId/agents', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.groupChatId);
+      const { agentId } = req.body;
+      const userId = req.user.id;
+
+      // 사용자가 그룹 채팅 멤버인지 확인
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      if (!groupChat) {
+        return res.status(404).json({ message: "Group chat not found" });
+      }
+
+      const isMember = groupChat.members.some(member => member.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      // 에이전트가 이미 참여 중인지 확인
+      const existingAgent = groupChat.agents.find(agent => agent.agentId === agentId);
+      if (existingAgent) {
+        return res.status(400).json({ message: "Agent already in group chat" });
+      }
+
+      // 에이전트 추가
+      await storage.addAgentToGroupChat(groupChatId, agentId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error adding agent to group chat:", error);
+      res.status(500).json({ message: "Failed to add agent" });
+    }
+  });
+
+  // 그룹 채팅에서 에이전트 제거
+  app.delete('/api/group-chats/:groupChatId/agents/:agentId', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.groupChatId);
+      const agentId = parseInt(req.params.agentId);
+      const userId = req.user.id;
+
+      // 사용자가 그룹 채팅 멤버인지 확인
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      if (!groupChat) {
+        return res.status(404).json({ message: "Group chat not found" });
+      }
+
+      const isMember = groupChat.members.some(member => member.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      // 에이전트 제거
+      await storage.removeAgentFromGroupChat(groupChatId, agentId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing agent from group chat:", error);
+      res.status(500).json({ message: "Failed to remove agent" });
+    }
+  });
+
+  // 그룹 채팅에 사용자 추가
+  app.post('/api/group-chats/:groupChatId/members', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.groupChatId);
+      const { userId: newUserId } = req.body;
+      const userId = req.user.id;
+
+      // 사용자가 그룹 채팅 멤버인지 확인
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      if (!groupChat) {
+        return res.status(404).json({ message: "Group chat not found" });
+      }
+
+      const isMember = groupChat.members.some(member => member.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      // 사용자가 이미 참여 중인지 확인
+      const existingMember = groupChat.members.find(member => member.userId === newUserId);
+      if (existingMember) {
+        return res.status(400).json({ message: "User already in group chat" });
+      }
+
+      // 사용자 추가
+      await storage.addMemberToGroupChat(groupChatId, newUserId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error adding user to group chat:", error);
+      res.status(500).json({ message: "Failed to add user" });
+    }
+  });
+
+  // 그룹 채팅 삭제 (방장만 가능)
+  app.delete('/api/group-chats/:groupChatId', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.groupChatId);
+      const userId = req.user.id;
+
+      // 그룹 채팅 조회
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      if (!groupChat) {
+        return res.status(404).json({ message: "Group chat not found" });
+      }
+
+      // 방장인지 확인
+      if (groupChat.createdBy !== userId) {
+        return res.status(403).json({ message: "Only the creator can delete this group chat" });
+      }
+
+      // 그룹 채팅 삭제
+      await storage.deleteGroupChat(groupChatId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting group chat:", error);
+      res.status(500).json({ message: "Failed to delete group chat" });
+    }
+  });
+
   // 이메일로 사용자 확인
   app.post('/api/users/check-email', isAuthenticated, async (req: any, res) => {
     try {

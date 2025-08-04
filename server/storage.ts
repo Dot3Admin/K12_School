@@ -139,6 +139,12 @@ export interface IStorage {
   createGroupChatMessage(messageData: any): Promise<any>;
   getGroupChatMessages(groupChatId: number): Promise<any[]>;
   markGroupChatAsRead(groupChatId: number, userId: string): Promise<void>;
+  
+  // Group Chat management operations
+  getGroupChatById(id: number): Promise<any>;
+  addAgentToGroupChat(groupChatId: number, agentId: number): Promise<void>;
+  removeAgentFromGroupChat(groupChatId: number, agentId: number): Promise<void>;
+  addMemberToGroupChat(groupChatId: number, userId: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -750,6 +756,76 @@ export class DatabaseStorage implements IStorage {
       console.log(`Marking group chat ${groupChatId} as read for user ${userId}`);
     } catch (error) {
       console.error('Error marking group chat as read:', error);
+      throw error;
+    }
+  }
+
+  // Group Chat management operations
+  async getGroupChatById(id: number): Promise<any> {
+    try {
+      const [groupChat] = await db.select().from(groupChats).where(eq(groupChats.id, id));
+      if (!groupChat) return null;
+
+      // Get members and agents with their details
+      const [members, agents] = await Promise.all([
+        db.select({
+          userId: groupChatMembers.userId,
+          joinedAt: groupChatMembers.joinedAt
+        }).from(groupChatMembers).where(eq(groupChatMembers.groupChatId, id)),
+        
+        db.select({
+          agentId: groupChatAgents.agentId,
+          addedAt: groupChatAgents.addedAt,
+          agent: agents
+        })
+        .from(groupChatAgents)
+        .leftJoin(agents, eq(groupChatAgents.agentId, agents.id))
+        .where(eq(groupChatAgents.groupChatId, id))
+      ]);
+
+      return {
+        ...groupChat,
+        members,
+        agents
+      };
+    } catch (error) {
+      console.error('Error getting group chat by ID:', error);
+      throw error;
+    }
+  }
+
+  async addAgentToGroupChat(groupChatId: number, agentId: number): Promise<void> {
+    try {
+      await db.insert(groupChatAgents).values({
+        groupChatId,
+        agentId,
+        addedAt: new Date()
+      });
+    } catch (error) {
+      console.error('Error adding agent to group chat:', error);
+      throw error;
+    }
+  }
+
+  async removeAgentFromGroupChat(groupChatId: number, agentId: number): Promise<void> {
+    try {
+      await db.delete(groupChatAgents)
+        .where(and(eq(groupChatAgents.groupChatId, groupChatId), eq(groupChatAgents.agentId, agentId)));
+    } catch (error) {
+      console.error('Error removing agent from group chat:', error);
+      throw error;
+    }
+  }
+
+  async addMemberToGroupChat(groupChatId: number, userId: string): Promise<void> {
+    try {
+      await db.insert(groupChatMembers).values({
+        groupChatId,
+        userId,
+        joinedAt: new Date()
+      });
+    } catch (error) {
+      console.error('Error adding member to group chat:', error);
       throw error;
     }
   }
