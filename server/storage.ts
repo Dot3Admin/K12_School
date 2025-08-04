@@ -35,6 +35,8 @@ import {
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, sql, inArray } from "drizzle-orm";
+import fs from "fs";
+import path from "path";
 import { MemoryStorage } from "./memory-storage";
 
 // Interface for storage operations
@@ -112,6 +114,10 @@ export interface IStorage {
   getAgentFiles(): Promise<any[]>;
   saveAgentFile(fileInfo: any): Promise<void>;
   deleteAgentFile(fileId: string): Promise<void>;
+
+  // User file operations
+  getUserFiles(): Promise<any[]>;
+  deleteUserFile(fileId: string): Promise<void>;
 
   // QA Improvement Comment operations
   createQAImprovementComment(comment: InsertQAImprovementComment): Promise<QAImprovementComment>;
@@ -840,6 +846,67 @@ export class DatabaseStorage implements IStorage {
     // For database implementation, this would need actual SQL query
     // For now, return default statuses
     return ['활성', '비활성', '등록 승인 대기중', '휴면'];
+  }
+
+  // Agent file operations
+  async getAgentFiles(): Promise<any[]> {
+    const filePath = path.join(process.cwd(), 'data', 'agent-files.json');
+    
+    if (!fs.existsSync(filePath)) {
+      return [];
+    }
+    
+    try {
+      const fileData = fs.readFileSync(filePath, 'utf8');
+      const agentFiles = JSON.parse(fileData);
+      return Object.values(agentFiles);
+    } catch (error) {
+      console.error('Error reading agent files:', error);
+      return [];
+    }
+  }
+
+  async saveAgentFile(fileInfo: any): Promise<void> {
+    const filePath = path.join(process.cwd(), 'data', 'agent-files.json');
+    
+    // Ensure data directory exists
+    const dataDir = path.dirname(filePath);
+    if (!fs.existsSync(dataDir)) {
+      fs.mkdirSync(dataDir, { recursive: true });
+    }
+    
+    let agentFiles: any = {};
+    
+    if (fs.existsSync(filePath)) {
+      try {
+        agentFiles = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+      } catch (error) {
+        console.error('Error reading existing agent files:', error);
+      }
+    }
+    
+    agentFiles[fileInfo.id] = fileInfo;
+    fs.writeFileSync(filePath, JSON.stringify(agentFiles, null, 2));
+  }
+
+  async deleteAgentFile(fileId: string): Promise<void> {
+    const filePath = path.join(process.cwd(), 'data', 'agent-files.json');
+    
+    if (fs.existsSync(filePath)) {
+      const agentFiles = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+      delete agentFiles[fileId];
+      fs.writeFileSync(filePath, JSON.stringify(agentFiles, null, 2));
+    }
+  }
+
+  // User file operations
+  async getUserFiles(): Promise<any[]> {
+    // For now return empty array as user files are not implemented in database yet
+    return [];
+  }
+
+  async deleteUserFile(fileId: string): Promise<void> {
+    // For now do nothing as user files are not implemented in database yet
   }
 }
 
