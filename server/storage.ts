@@ -919,6 +919,29 @@ export class DatabaseStorage implements IStorage {
   async deleteUserFile(fileId: string): Promise<void> {
     // For now do nothing as user files are not implemented in database yet
   }
+
+  // Missing interface methods
+  async getAllMessages(): Promise<Message[]> {
+    return await db.select().from(messages).orderBy(desc(messages.createdAt));
+  }
+
+  async createQAImprovementComment(comment: InsertQAImprovementComment): Promise<QAImprovementComment> {
+    const [newComment] = await db.insert(qaImprovementComments).values(comment).returning();
+    return newComment;
+  }
+
+  async getQAImprovementComment(conversationId: number): Promise<QAImprovementComment | undefined> {
+    const [comment] = await db.select().from(qaImprovementComments).where(eq(qaImprovementComments.conversationId, conversationId));
+    return comment;
+  }
+
+  async updateQAImprovementComment(conversationId: number, comment: string, updatedBy: string): Promise<QAImprovementComment | undefined> {
+    const [updated] = await db.update(qaImprovementComments)
+      .set({ comment, updatedBy, updatedAt: new Date() })
+      .where(eq(qaImprovementComments.conversationId, conversationId))
+      .returning();
+    return updated;
+  }
 }
 
 // Use database storage now that PostgreSQL is set up

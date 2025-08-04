@@ -681,7 +681,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete('/api/conversations/:id/messages', isAuthenticated, async (req, res) => {
     try {
       const conversationId = parseInt(req.params.id);
-      const userId = req.user.id;
+      const userId = req.user?.id;
 
       if (isNaN(conversationId)) {
         return res.status(400).json({ message: "Invalid conversation ID" });
@@ -709,7 +709,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete('/api/conversations/:id', isAuthenticated, async (req, res) => {
     try {
       const conversationId = parseInt(req.params.id);
-      const userId = req.user.id;
+      const userId = req.user?.id;
 
       if (isNaN(conversationId)) {
         return res.status(400).json({ message: "Invalid conversation ID" });
@@ -1708,7 +1708,10 @@ async function initializeDefaultAgents() {
     ];
 
     for (const agentData of defaultAgents) {
-      await storage.createAgent(agentData);
+      await storage.createAgent({
+        ...agentData,
+        creatorId: 'system'
+      });
     }
 
     console.log("Default agents initialized successfully");
@@ -1826,7 +1829,7 @@ export async function setupDocumentFix(app: Express) {
       });
     } catch (error) {
       console.error("Error in test endpoint:", error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: (error as Error).message });
     }
   });
 
@@ -1994,15 +1997,15 @@ export async function setupDocumentFix(app: Express) {
               questionCounts[normalizedQuestion] = 0;
               questionDetails[normalizedQuestion] = {
                 agentName: agent?.name || '알 수 없는 에이전트',
-                lastAsked: message.createdAt
+                lastAsked: message.createdAt?.toString() || new Date().toString()
               };
             }
             
             questionCounts[normalizedQuestion]++;
             
             // Update last asked date if this message is more recent
-            if (new Date(message.createdAt) > new Date(questionDetails[normalizedQuestion].lastAsked)) {
-              questionDetails[normalizedQuestion].lastAsked = message.createdAt;
+            if (message.createdAt && new Date(message.createdAt) > new Date(questionDetails[normalizedQuestion].lastAsked)) {
+              questionDetails[normalizedQuestion].lastAsked = message.createdAt.toString();
               questionDetails[normalizedQuestion].agentName = agent?.name || '알 수 없는 에이전트';
             }
           }
@@ -2225,7 +2228,7 @@ export async function setupDocumentFix(app: Express) {
       }
 
       // 챗봇 응답 시작 알림 (전송 버튼 비활성화)
-      const { broadcastGroupChatStatus } = require('./index');
+      const { broadcastGroupChatStatus } = await import('./index');
       broadcastGroupChatStatus(groupChatId, 'typing_start');
 
       // 사용자 메시지 생성
@@ -2319,8 +2322,8 @@ export async function setupDocumentFix(app: Express) {
       console.error("Error sending group chat message:", error);
       
       // 오류 발생 시에도 전송 버튼 재활성화
-      const { broadcastGroupChatStatus } = require('./index');
-      broadcastGroupChatStatus(groupChatId, 'typing_end');
+      const { broadcastGroupChatStatus } = await import('./index');
+      broadcastGroupChatStatus(parseInt(req.params.groupChatId), 'typing_end');
       
       res.status(500).json({ message: "Failed to send message" });
     }
