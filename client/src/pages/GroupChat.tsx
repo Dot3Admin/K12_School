@@ -138,9 +138,6 @@ export default function GroupChat() {
       return response.json();
     },
     onSuccess: () => {
-      setMessage("");
-      setSelectedAgents([]);
-      setShowMentionList(false);
       queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
       // 커서를 입력창으로 돌리기
       setTimeout(() => {
@@ -406,8 +403,14 @@ export default function GroupChat() {
       }
     }
 
+    // 메시지 전송 전에 즉시 입력창 클리어
+    const messageToSend = message;
+    setMessage("");
+    setSelectedAgents([]);
+    setShowMentionList(false);
+
     sendMessageMutation.mutate({
-      content: message,
+      content: messageToSend,
       targetAgentIds: targetAgentIds.length > 0 ? targetAgentIds : undefined,
       replyOrder,
     });
