@@ -644,14 +644,14 @@ export async function extractTextFromContent(filePath: string, mimeType: string)
 참고: 현재 PDF 텍스트 자동 추출 기능은 시스템 제한으로 인해 임시적으로 비활성화되어 있습니다. 문서의 구체적인 내용에 대해 질문해 주시면 도움을 드릴 수 있습니다.`;
       } catch (pdfError) {
         console.error('PDF extraction failed:', pdfError);
-        console.error('Error stack:', pdfError.stack);
-        if (pdfError.message?.includes('timeout')) {
+        console.error('Error stack:', pdfError instanceof Error ? pdfError.stack : undefined);
+        if (pdfError instanceof Error && pdfError.message?.includes('timeout')) {
           return 'PDF 문서가 너무 큽니다. 텍스트 추출에 시간이 오래 걸려 중단되었습니다.';
         }
-        if (pdfError.message?.includes('ENOENT')) {
+        if (pdfError instanceof Error && pdfError.message?.includes('ENOENT')) {
           return 'PDF 파일 경로에 문제가 있습니다. 파일이 올바르게 업로드되었는지 확인해주세요.';
         }
-        return `PDF 문서 텍스트 추출 중 오류가 발생했습니다: ${pdfError.message || '알 수 없는 오류'}`;
+        return `PDF 문서 텍스트 추출 중 오류가 발생했습니다: ${pdfError instanceof Error ? pdfError.message : '알 수 없는 오류'}`;
       }
     }
     
