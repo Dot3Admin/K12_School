@@ -633,7 +633,7 @@ export default function GroupChat() {
                     handleSendMessage();
                   }
                 }}
-                disabled={isSendingDisabled || isGroupChatBusy}
+                disabled={isSendingDisabled}
                 className="pr-10"
               />
               {message.includes('@') && (

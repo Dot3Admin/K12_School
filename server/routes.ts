@@ -2240,6 +2240,13 @@ export async function setupDocumentFix(app: Express) {
         replyOrder
       });
 
+      // "@"으로 시작하는 메시지만 챗봇 응답 처리
+      if (!content.trim().startsWith('@')) {
+        // 챗봇 응답 종료 알림 (전송 버튼 활성화)
+        broadcastGroupChatStatus(groupChatId, 'typing_end');
+        return res.json(userMessage);
+      }
+
       // 그룹 채팅의 에이전트들 조회
       const groupAgents = await storage.getGroupChatAgents(groupChatId);
       
