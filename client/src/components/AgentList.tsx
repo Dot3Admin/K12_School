@@ -130,7 +130,7 @@ export default function AgentList({ agents, conversations, groupChats = [] }: Ag
       {/* 그룹 채팅 목록 - PC에서도 잘 보이도록 개선 */}
       {groupChats.length > 0 && (
         <div className="mb-4 md:mb-6">
-          <h3 className="md:hidden text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2 px-1">그룹 채팅</h3>
+          <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2 px-1 md:text-base md:font-medium">그룹 채팅</h3>
           <div className="space-y-1">
             {groupChats.map((groupChat) => (
         <Link key={`group-${groupChat.id}`} href={`/group-chat/${groupChat.id}`} className="block w-full">
@@ -169,7 +169,7 @@ export default function AgentList({ agents, conversations, groupChats = [] }: Ag
       {/* 개별 에이전트 목록 */}
       {sortedAgents.length > 0 && (
         <div>
-          <h3 className="md:hidden text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2 px-1 mt-4">에이전트</h3>
+          <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2 px-1 mt-4 md:text-base md:font-medium">에이전트</h3>
           <div className="space-y-1">
             {sortedAgents.map((agent) => {
         const conversation = getConversationForAgent(agent.id);

@@ -300,15 +300,15 @@ function Home() {
         {activeTab === "chat" && (
           <div className="agent-list-container">
             {/* PC에서 그룹방 섹션 제목 추가 */}
-            <div className="hidden md:block px-4 mb-6">
+            <div className="px-4 mb-6">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">채팅방 목록</h2>
-                <Link href="/create-group-chat" className="text-sm text-blue-500 hover:text-blue-600 font-medium">
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 md:text-xl">채팅방 목록</h2>
+                <Link href="/create-group-chat" className="hidden md:inline-flex text-sm text-blue-500 hover:text-blue-600 font-medium bg-blue-50 dark:bg-blue-900/20 hover:bg-blue-100 dark:hover:bg-blue-900/30 px-3 py-1.5 rounded-lg transition-colors">
                   + 그룹방 만들기
                 </Link>
               </div>
               {Array.isArray(groupChats) && groupChats.length > 0 && (
-                <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">그룹 채팅방 {groupChats.length}개</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400 mb-4 md:text-base">그룹 채팅방 {groupChats.length}개 · 에이전트 {(filteredAgents as any[])?.length || 0}개</p>
               )}
             </div>
             <AgentList 
