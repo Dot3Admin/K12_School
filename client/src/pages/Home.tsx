@@ -9,13 +9,12 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator 
 } from "@/components/ui/dropdown-menu";
-import { Settings, Search, ChevronDown, LogOut, Languages, User, MessageCircle, Plus } from "lucide-react";
+import { Settings, Search, ChevronDown, LogOut, User, MessageCircle, Plus } from "lucide-react";
 import { Agent, Conversation } from "@shared/schema";
 import AgentList from "@/components/AgentList";
 import AgentManagement from "@/components/AgentManagement";
 import { AccountSettingsModal } from "@/components/AccountSettingsModal";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { LanguageSelector } from "@/components/LanguageSelector";
 import { ThemeSelector } from "@/components/ThemeSelector";
 import { useDebounce } from "@/hooks/useDebounce";
 import { eventBus, EVENTS } from "@/utils/eventBus";
@@ -250,17 +249,6 @@ function Home() {
                   <User className="w-4 h-4 mr-2" />
                   {t('home.accountSettings')}
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <div className="px-3 py-2">
-                  <div className="flex items-center gap-2">
-                    <Languages className="w-4 h-4" />
-                    <span className="korean-text text-sm">{t('common.language')}</span>
-                  </div>
-                  <div className="mt-2">
-                    <LanguageSelector />
-                  </div>
-                </div>
-
                 <DropdownMenuSeparator />
                 <DropdownMenuItem 
                   className="korean-text cursor-pointer"
