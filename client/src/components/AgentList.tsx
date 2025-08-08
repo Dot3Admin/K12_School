@@ -127,16 +127,20 @@ export default function AgentList({ agents, conversations, groupChats = [] }: Ag
 
   return (
     <div className="space-y-1 px-4">
-      {/* 그룹 채팅 목록 */}
-      {groupChats.map((groupChat) => (
+      {/* 그룹 채팅 목록 - PC에서도 잘 보이도록 개선 */}
+      {groupChats.length > 0 && (
+        <div className="mb-4 md:mb-6">
+          <h3 className="md:hidden text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2 px-1">그룹 채팅</h3>
+          <div className="space-y-1">
+            {groupChats.map((groupChat) => (
         <Link key={`group-${groupChat.id}`} href={`/group-chat/${groupChat.id}`} className="block w-full">
-          <div className={`p-3 rounded-lg transition-colors duration-200 cursor-pointer border-b border-gray-100 dark:border-gray-800 last:border-b-0 ${
+          <div className={`p-3 md:p-4 rounded-lg transition-all duration-200 cursor-pointer border border-gray-100 dark:border-gray-800 hover:border-gray-200 dark:hover:border-gray-700 mb-2 last:mb-0 shadow-sm hover:shadow-md ${
             location === `/group-chat/${groupChat.id}`
               ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800' 
               : 'bg-white dark:bg-gray-900 hover:bg-gray-50/50 dark:hover:bg-gray-800/20'
           }`}>
             <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 bg-purple-500 rounded-lg flex items-center justify-center flex-shrink-0 md:w-12 md:h-12">
+              <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-purple-600 rounded-lg flex items-center justify-center flex-shrink-0 md:w-12 md:h-12 shadow-sm">
                 <User className="w-5 h-5 text-white md:w-6 md:h-6" />
               </div>
               <div className="flex-1 min-w-0">
@@ -156,11 +160,18 @@ export default function AgentList({ agents, conversations, groupChats = [] }: Ag
               </div>
             </div>
           </div>
-        </Link>
-      ))}
+            </Link>
+            ))}
+          </div>
+        </div>
+      )}
       
       {/* 개별 에이전트 목록 */}
-      {sortedAgents.map((agent) => {
+      {sortedAgents.length > 0 && (
+        <div>
+          <h3 className="md:hidden text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2 px-1 mt-4">에이전트</h3>
+          <div className="space-y-1">
+            {sortedAgents.map((agent) => {
         const conversation = getConversationForAgent(agent.id);
         const IconComponent = iconMap[agent.icon] || User;
         const bgColor = backgroundColorMap[agent.backgroundColor] || "bg-gray-600";
@@ -169,13 +180,13 @@ export default function AgentList({ agents, conversations, groupChats = [] }: Ag
         
         return (
           <Link key={agent.id} href={`/chat/${agent.id}`} className="block w-full">
-            <div className={`p-3 rounded-lg transition-colors duration-200 cursor-pointer border-b border-gray-100 dark:border-gray-800 last:border-b-0 ${
+            <div className={`p-3 md:p-4 rounded-lg transition-all duration-200 cursor-pointer border border-gray-100 dark:border-gray-800 hover:border-gray-200 dark:hover:border-gray-700 mb-2 last:mb-0 shadow-sm hover:shadow-md ${
               isActive 
                 ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800' 
                 : 'bg-white dark:bg-gray-900 hover:bg-gray-50/50 dark:hover:bg-gray-800/20'
             }`}>
               <div className="flex items-center space-x-3">
-                <div className={`w-10 h-10 ${bgColor} rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden md:w-12 md:h-12`}>
+                <div className={`w-10 h-10 ${bgColor} rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden md:w-12 md:h-12 shadow-sm`}>
                   {(agent.isCustomIcon && agent.icon?.startsWith('/uploads/')) ? (
                     <img 
                       src={agent.icon} 
@@ -230,9 +241,12 @@ export default function AgentList({ agents, conversations, groupChats = [] }: Ag
                 </div>
               </div>
             </div>
-          </Link>
-        );
-      })}
+            </Link>
+          );
+        })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

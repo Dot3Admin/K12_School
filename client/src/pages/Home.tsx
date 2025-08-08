@@ -173,7 +173,7 @@ function Home() {
       <header className="fixed top-0 left-0 right-0 z-50 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800 md:static md:border-none">
         <div className="px-4 py-3 md:px-6 md:py-4">
           {/* Header with search and settings */}
-          <div className="flex items-center mb-4 md:mb-6 gap-2">
+          <div className="flex items-center mb-4 md:mb-6 gap-2 md:gap-3">
             {/* Search Bar */}
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -186,15 +186,21 @@ function Home() {
               />
             </div>
 
-            {/* 그룹 채팅 생성 버튼 */}
-            <Link href="/create-group-chat">
-              <button className="w-10 h-10 flex items-center justify-center bg-blue-500 hover:bg-blue-600 border border-blue-500 rounded-lg transition-colors flex-shrink-0 group relative">
-                <div className="relative">
-                  <MessageCircle className="w-4 h-4 text-white" />
-                  <Plus className="absolute -top-1 -right-1 w-3 h-3 text-white bg-blue-600 rounded-full" />
-                </div>
-              </button>
-            </Link>
+            {/* 그룹 채팅 생성 버튼 - PC에서도 잘 보이도록 개선 */}
+            <div className="relative group">
+              <Link href="/create-group-chat">
+                <button className="w-10 h-10 md:w-12 md:h-12 flex items-center justify-center bg-blue-500 hover:bg-blue-600 border border-blue-500 rounded-lg transition-colors flex-shrink-0 relative shadow-sm hover:shadow-md">
+                  <div className="relative">
+                    <MessageCircle className="w-4 h-4 md:w-5 md:h-5 text-white" />
+                    <Plus className="absolute -top-1 -right-1 w-3 h-3 md:w-3.5 md:h-3.5 text-white bg-blue-600 rounded-full" />
+                  </div>
+                </button>
+              </Link>
+              {/* PC에서 툴팁 */}
+              <div className="hidden md:block absolute top-full mt-2 left-1/2 transform -translate-x-1/2 bg-gray-900 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-50">
+                그룹 채팅방 만들기
+              </div>
+            </div>
             
             {/* Category Filter */}
             <DropdownMenu>
@@ -290,9 +296,21 @@ function Home() {
       </header>
 
       {/* Content */}
-      <main className="flex-1 main-content pt-32 md:pt-0">
+      <main className="flex-1 main-content pt-32 md:pt-6">
         {activeTab === "chat" && (
           <div className="agent-list-container">
+            {/* PC에서 그룹방 섹션 제목 추가 */}
+            <div className="hidden md:block px-4 mb-6">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">채팅방 목록</h2>
+                <Link href="/create-group-chat" className="text-sm text-blue-500 hover:text-blue-600 font-medium">
+                  + 그룹방 만들기
+                </Link>
+              </div>
+              {Array.isArray(groupChats) && groupChats.length > 0 && (
+                <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">그룹 채팅방 {groupChats.length}개</p>
+              )}
+            </div>
             <AgentList 
               agents={filteredAgents as any} 
               conversations={conversations as any}
