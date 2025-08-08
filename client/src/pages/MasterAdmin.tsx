@@ -17,7 +17,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { LanguageSelector } from "@/components/LanguageSelector";
 import { PaginationComponent } from "@/components/PaginationComponent";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { formatDistanceToNow } from "date-fns";
@@ -4631,7 +4630,6 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                 </div>
               </div>
               <div className="flex items-center space-x-2 sm:space-x-4">
-                <LanguageSelector />
                 <Button 
                   variant="outline" 
                   size="sm" 

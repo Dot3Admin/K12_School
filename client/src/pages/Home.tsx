@@ -186,19 +186,20 @@ function Home() {
               />
             </div>
 
-            {/* 그룹 채팅 생성 버튼 - PC에서도 잘 보이도록 개선 */}
-            <div className="relative group">
+            {/* 그룹 채팅 생성 버튼 - PC와 모바일에서 모두 잘 보이도록 개선 */}
+            <div className="relative group flex-shrink-0">
               <Link href="/create-group-chat">
-                <button className="w-10 h-10 md:w-12 md:h-12 flex items-center justify-center bg-blue-500 hover:bg-blue-600 border border-blue-500 rounded-lg transition-colors flex-shrink-0 relative shadow-sm hover:shadow-md">
+                <button className="w-10 h-10 md:w-12 md:h-12 flex items-center justify-center bg-blue-500 hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-700 border border-blue-500 dark:border-blue-600 rounded-lg transition-all duration-200 flex-shrink-0 relative shadow-sm hover:shadow-md ring-2 ring-blue-500/20 dark:ring-blue-400/20">
                   <div className="relative">
                     <MessageCircle className="w-4 h-4 md:w-5 md:h-5 text-white" />
-                    <Plus className="absolute -top-1 -right-1 w-3 h-3 md:w-3.5 md:h-3.5 text-white bg-blue-600 rounded-full" />
+                    <Plus className="absolute -top-1 -right-1 w-3 h-3 md:w-3.5 md:h-3.5 text-white bg-blue-600 dark:bg-blue-700 rounded-full border border-white" />
                   </div>
                 </button>
               </Link>
-              {/* PC에서 툴팁 */}
-              <div className="hidden md:block absolute top-full mt-2 left-1/2 transform -translate-x-1/2 bg-gray-900 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-50">
+              {/* PC에서 툴팁 - 더 잘 보이도록 개선 */}
+              <div className="hidden md:block absolute top-full mt-2 left-1/2 transform -translate-x-1/2 bg-gray-900 dark:bg-gray-700 text-white text-xs px-3 py-2 rounded-md opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-50 shadow-lg">
                 그룹 채팅방 만들기
+                <div className="absolute -top-1 left-1/2 transform -translate-x-1/2 w-2 h-2 bg-gray-900 dark:bg-gray-700 rotate-45"></div>
               </div>
             </div>
             
@@ -267,9 +268,9 @@ function Home() {
             </DropdownMenu>
           </div>
 
-          {/* Tab Navigation - Only show if user has management privileges */}
-          {(user?.role === 'agent_admin' || user?.role === 'master_admin') && (
-            <div className="flex bg-gray-100 dark:bg-gray-800 rounded-lg p-1">
+          {/* Tab Navigation - Show if user has management privileges or is agent_admin/master_admin */}
+          {(user?.role === 'agent_admin' || user?.role === 'master_admin' || user?.userType === 'agent_admin' || user?.userType === 'master_admin') && (
+            <div className="flex bg-gray-100 dark:bg-gray-800 rounded-lg p-1 mt-4">
               <button 
                 className={`flex-1 py-2.5 px-4 text-sm font-medium rounded-md transition-all duration-200 korean-text ${
                   activeTab === "chat" 
@@ -278,7 +279,7 @@ function Home() {
                 }`}
                 onClick={() => setActiveTab("chat")}
               >
-                {t('common.chat')}
+                채팅
               </button>
               <button 
                 className={`flex-1 py-2.5 px-4 text-sm font-medium rounded-md transition-all duration-200 korean-text ${
@@ -288,8 +289,18 @@ function Home() {
                 }`}
                 onClick={() => setActiveTab("management")}
               >
-                {t('common.management')}
+                에이전트 관리
               </button>
+            </div>
+          )}
+          
+          {/* 디버깅용 사용자 정보 표시 (개발 환경에서만) */}
+          {process.env.NODE_ENV === 'development' && user && (
+            <div className="mt-2 p-2 bg-yellow-100 dark:bg-yellow-900/20 rounded text-xs">
+              <div>사용자 ID: {user.id}</div>
+              <div>사용자 타입: {user.userType}</div>
+              <div>역할: {user.role}</div>
+              <div>탭 표시 조건: {(user?.role === 'agent_admin' || user?.role === 'master_admin' || user?.userType === 'agent_admin' || user?.userType === 'master_admin') ? '충족됨' : '충족되지 않음'}</div>
             </div>
           )}
         </div>

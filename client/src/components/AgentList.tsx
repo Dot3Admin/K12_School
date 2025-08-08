@@ -127,10 +127,10 @@ export default function AgentList({ agents, conversations, groupChats = [] }: Ag
 
   return (
     <div className="space-y-1 px-4">
-      {/* 그룹 채팅 목록 - PC에서도 잘 보이도록 개선 */}
+      {/* 그룹 채팅 목록 - PC와 모바일에서 모두 잘 보이도록 개선 */}
       {groupChats.length > 0 && (
         <div className="mb-4 md:mb-6">
-          <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2 px-1 md:text-base md:font-medium">그룹 채팅</h3>
+          <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2 px-1 md:text-lg md:font-semibold">그룹 채팅</h3>
           <div className="space-y-1">
             {groupChats.map((groupChat) => (
         <Link key={`group-${groupChat.id}`} href={`/group-chat/${groupChat.id}`} className="block w-full">
