@@ -1402,12 +1402,12 @@ function MasterAdmin() {
   
   // 새 사용자 생성 폼의 동적 소속 정보 상태
   const [newUserAffiliations, setNewUserAffiliations] = useState([
-    { upperCategory: '', lowerCategory: '', detailCategory: '', position: '' }
+    { upperCategory: '', lowerCategory: '', detailCategory: '', position: '', organizationName: '' }
   ]);
 
   // 사용자 편집 폼의 동적 소속 정보 상태
   const [userEditAffiliations, setUserEditAffiliations] = useState([
-    { upperCategory: '', lowerCategory: '', detailCategory: '', position: '' }
+    { upperCategory: '', lowerCategory: '', detailCategory: '', position: '', organizationName: '' }
   ]);
 
   // 새 사용자 소속 정보 추가 함수 (최대 3개)
@@ -1415,7 +1415,7 @@ function MasterAdmin() {
     if (newUserAffiliations.length < 3) {
       setNewUserAffiliations(prev => [
         ...prev,
-        { upperCategory: '', lowerCategory: '', detailCategory: '', position: '' }
+        { upperCategory: '', lowerCategory: '', detailCategory: '', position: '', organizationName: '' }
       ]);
     }
   };
@@ -1439,7 +1439,7 @@ function MasterAdmin() {
     if (userEditAffiliations.length < 3) {
       setUserEditAffiliations(prev => [
         ...prev,
-        { upperCategory: '', lowerCategory: '', detailCategory: '', position: '' }
+        { upperCategory: '', lowerCategory: '', detailCategory: '', position: '', organizationName: '' }
       ]);
     }
   };
@@ -2602,7 +2602,8 @@ function MasterAdmin() {
       upperCategory: (user as any).upperCategory || "",
       lowerCategory: (user as any).lowerCategory || "",
       detailCategory: (user as any).detailCategory || "",
-      position: (user as any).position || ""
+      position: (user as any).position || "",
+      organizationName: (user as any).organizationName || ""
     }]);
     
     console.log('Selected user set to:', user);
@@ -2620,6 +2621,7 @@ function MasterAdmin() {
         lowerCategory: data.lowerCategory || null,
         detailCategory: data.detailCategory || null,
         position: data.position || null,
+        organizationName: userEditAffiliations[0]?.organizationName || null,
         role: data.role,
         status: data.status,
       };
@@ -2661,6 +2663,7 @@ function MasterAdmin() {
         lowerCategory: newUserAffiliations[0]?.lowerCategory || null,
         detailCategory: newUserAffiliations[0]?.detailCategory || null,
         position: newUserAffiliations[0]?.position || null,
+        organizationName: newUserAffiliations[0]?.organizationName || null,
         password: "defaultPassword123!", // 기본 비밀번호
       };
       const response = await apiRequest("POST", "/api/admin/users", payload);
@@ -10431,7 +10434,21 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                         </div>
                       </div>
                       
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {/* 조직명 입력 필드 - 조직 카테고리 검색 영역에 추가 */}
+                      <div className="mt-4">
+                        <Label className="text-sm font-medium">조직명 (소속 조직의 최하위 조직명)</Label>
+                        <Input 
+                          value={affiliation.organizationName || ""} 
+                          onChange={(e) => updateUserEditAffiliation(index, 'organizationName', e.target.value)}
+                          placeholder="예: 컴퓨터공학과, 경영학부, 연구소 등"
+                          className="mt-1"
+                        />
+                        <div className="text-xs text-gray-500 mt-1">
+                          소속하고 있는 최하위 조직의 이름을 입력해주세요.
+                        </div>
+                      </div>
+                      
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
                         <div>
                           <Label className="text-sm">직책/역할</Label>
                           <Select 
@@ -10797,7 +10814,21 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                         </div>
                       </div>
                       
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {/* 조직명 입력 필드 - 새 사용자 생성 폼에도 추가 */}
+                      <div className="mt-4">
+                        <Label className="text-sm font-medium">조직명 (소속 조직의 최하위 조직명)</Label>
+                        <Input 
+                          value={affiliation.organizationName || ""} 
+                          onChange={(e) => updateNewUserAffiliation(index, 'organizationName', e.target.value)}
+                          placeholder="예: 컴퓨터공학과, 경영학부, 연구소 등"
+                          className="mt-1"
+                        />
+                        <div className="text-xs text-gray-500 mt-1">
+                          소속하고 있는 최하위 조직의 이름을 입력해주세요.
+                        </div>
+                      </div>
+                      
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
                         <div>
                           <Label className="text-sm">직책/역할</Label>
                           <Select 
