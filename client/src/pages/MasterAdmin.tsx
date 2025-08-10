@@ -7460,7 +7460,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
               </div>
 
               {/* 카테고리 검색 */}
-              <div className="grid grid-cols-1 md:grid-cols-6 gap-4 items-end">
+              <div className="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
                 <div>
                   <Label className="text-sm font-medium text-gray-700 mb-2 block">상태</Label>
                   <Select value={selectedOrgStatus} onValueChange={setSelectedOrgStatus}>
@@ -7473,18 +7473,6 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                       <SelectItem value="비활성">비활성</SelectItem>
                     </SelectContent>
                   </Select>
-                </div>
-                <div>
-                  <Label className="text-sm font-medium text-gray-700 mb-2 block">조직명</Label>
-                  <Input
-                    placeholder="조직명을 입력하세요"
-                    value={organizationNameQuery}
-                    onChange={(e) => {
-                      setOrganizationNameQuery(e.target.value);
-                    }}
-                    onKeyPress={(e) => e.key === 'Enter' && executeSearch()}
-                    className="h-10"
-                  />
                 </div>
                 <div className="col-span-3">
                   <Label className="text-sm font-medium text-gray-700 mb-2 block">{t('doc.searchKeyword')}</Label>
