@@ -294,15 +294,7 @@ function Home() {
             </div>
           )}
           
-          {/* 디버깅용 사용자 정보 표시 (개발 환경에서만) */}
-          {process.env.NODE_ENV === 'development' && user && (
-            <div className="mt-2 p-2 bg-yellow-100 dark:bg-yellow-900/20 rounded text-xs">
-              <div>사용자 ID: {user.id}</div>
-              <div>사용자 타입: {user.userType}</div>
-              <div>역할: {user.role}</div>
-              <div>탭 표시 조건: {(user?.role === 'agent_admin' || user?.role === 'master_admin' || user?.userType === 'agent_admin' || user?.userType === 'master_admin') ? '충족됨' : '충족되지 않음'}</div>
-            </div>
-          )}
+
         </div>
       </header>
 
