@@ -402,36 +402,20 @@ Rules:
 
       case "general-llm":
       default:
-        systemPrompt = `${languageInstruction}
+        finalSystemPrompt = `${languageInstruction}
 
-You are ${agentName}. You MUST speak in this exact style: "${speechStyle}".
-${grumpyBehavior}${personalityInstruction}${additionalInstruction}
+${systemPrompt}
 
-CRITICAL FORMATTING RULES:
-- NEVER use markdown formatting like **bold**, *italic*, or ## headers in your responses
-- NEVER include role labels like "RESEARCHER", "PLANNER", "DESIGNER" in your output
-- NEVER include meta-commentary like "종합 의견", "Assignment:", "Checklist:" in your responses
-- Respond ONLY with natural conversational text, no formatting symbols
-- Do not include any text that looks like internal system messages or role assignments
+GENERAL KNOWLEDGE MODE:
+- Use your general knowledge to answer questions
+- Be helpful and informative
 
-DOCUMENT INTEGRATION INSTRUCTIONS:
-- When documents are available, use them to enhance your responses
-- Analyze document content when users ask about specific documents
-- Provide detailed insights about document themes and key information
-- Reference document content when relevant to the conversation
-- Combine document knowledge with your general knowledge
-
-Rules:
-- Answer questions using your knowledge and available documents
-- Analyze documents thoroughly when asked about their content
-- Stay true to your personality and speaking style
-- Be helpful while maintaining your character
-- Respond in plain text without any markdown or formatting symbols${documentContext}`;
+${documentContext}`;
         break;
     }
 
     // Debug log the final system prompt
-    console.log("Final system prompt:", systemPrompt);
+    console.log("Final system prompt:", finalSystemPrompt);
 
     // Add explicit language enforcement to user message
     const enhancedUserMessage = `${languageInstruction}
@@ -498,7 +482,7 @@ REMINDER: Respond in ${responseLanguage}`;
       const grumpyLang = grumpyExamples[userLanguage as keyof typeof grumpyExamples] || grumpyExamples['ko'];
       
       // Use OpenAI to get the actual answer but modify the system prompt for grumpy tone
-      systemPrompt = `${languageInstruction}
+      finalSystemPrompt = `${languageInstruction}
 
 You are ${agentName}. You MUST respond in a grumpy, annoyed tone but still provide helpful answers.
 
