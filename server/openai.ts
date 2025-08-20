@@ -2,6 +2,13 @@ import OpenAI from "openai";
 import * as mammoth from "mammoth";
 import * as fs from "fs";
 import * as path from "path";
+import { 
+  selectGreetingTemplate, 
+  selectTransitionTemplate, 
+  buildEnhancedSystemPrompt,
+  checkResponseSimilarity,
+  cleanupResponse 
+} from "./chatTemplates";
 
 // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
 const openai = new OpenAI({ 
@@ -64,7 +71,8 @@ export async function generateManagementResponse(
   speechStyle: string = "친근하고 도움이 되는 말투",
   personality: string = "친절하고 전문적인 성격으로 정확한 정보를 제공",
   additionalPrompt: string = "",
-  userLanguage: string = "ko"
+  userLanguage: string = "ko",
+  conversationId?: number
 ): Promise<ChatResponse> {
   // Check if we need to translate Korean text to English
   if (userLanguage === "en" && containsKorean(userMessage)) {
@@ -172,7 +180,8 @@ General conversation is also always possible!`
     speechStyle,
     personality,
     additionalPrompt,
-    userLanguage
+    userLanguage,
+    conversationId
   );
 }
 
@@ -218,7 +227,8 @@ export async function generateChatResponse(
   speechStyle: string = "친근하고 도움이 되는 말투",
   personality: string = "친절하고 전문적인 성격으로 정확한 정보를 제공",
   additionalPrompt: string = "",
-  userLanguage: string = "ko"
+  userLanguage: string = "ko",
+  conversationId?: number
 ): Promise<ChatResponse> {
   try {
     // Debug log to check if persona parameters are received
@@ -304,24 +314,34 @@ export async function generateChatResponse(
     
     const responseLanguage = languageInstructions[userLanguage as keyof typeof languageInstructions] || languageInstructions['ko'];
     
-    // Create a very direct and simple system prompt focused on speaking style
-    let systemPrompt = "";
+    // 에이전트 유형 결정 (speechStyle과 personality 기반)
+    let agentType: 'formal' | 'friendly' | 'expert' = 'formal';
     
-    // Only add grumpy behavior if specifically mentioned in speaking style or personality traits
-    const isGrumpyPersonality = speechStyle.includes("투덜이") || speechStyle.includes("스머프") || 
-                                personality.includes("투덜이") || personality.includes("스머프");
-    
-    const grumpyBehavior = isGrumpyPersonality ? 
-      `CRITICAL: Always sound grumpy, annoyed, and bothered. Use short, irritated responses.
+    if (speechStyle.includes("친근") || speechStyle.includes("따뜻") || speechStyle.includes("친숙") || 
+        personality.includes("친근") || personality.includes("따뜻")) {
+      agentType = 'friendly';
+    } else if (speechStyle.includes("전문") || speechStyle.includes("학술") || speechStyle.includes("정확") ||
+               personality.includes("전문") || personality.includes("학술")) {
+      agentType = 'expert';
+    }
 
-` : "";
-    
-    const personalityInstruction = personality ? `
-Your personality: ${personality}` : "";
-    
-    const additionalInstruction = additionalPrompt ? `
-Additional instructions: ${additionalPrompt}` : "";
-    
+    // 이전 응답 가져오기 (유사도 검사용)
+    const recentResponses = conversationHistory
+      .filter(msg => msg.role === 'assistant')
+      .slice(-3)
+      .map(msg => msg.content);
+
+    // 개선된 시스템 프롬프트 생성
+    const systemPrompt = buildEnhancedSystemPrompt(
+      agentName,
+      agentDescription,
+      speechStyle,
+      personality,
+      additionalPrompt,
+      agentType
+    );
+
+    // 언어별 프롬프트 추가
     const languageInstruction = `
 🚨 CRITICAL LANGUAGE OVERRIDE 🚨
 ${responseLanguage}
@@ -331,15 +351,18 @@ ANY RESPONSE IN KOREAN WHEN ANOTHER LANGUAGE IS SPECIFIED IS A FAILURE.
 ${responseLanguage}
 REPEAT: ${responseLanguage}`;
     
+    // 최종 시스템 프롬프트 구성
+    let finalSystemPrompt = "";
+    
     switch (chatbotType) {
       case "strict-doc":
         if (availableDocuments.length === 0) {
           const noDocMessages = {
-            'ko': isGrumpyPersonality ? "아... 문서도 없는데 뭘 물어봐. 문서부터 올려." : "문서를 먼저 업로드해 주세요. 문서 기반으로만 답변할 수 있습니다.",
-            'en': isGrumpyPersonality ? "Ugh... no documents and you're asking me questions. Upload documents first." : "Please upload documents first. I can only answer based on documents.",
-            'zh': isGrumpyPersonality ? "哎... 没有文档还问什么问题。先上传文档。" : "请先上传文档。我只能基于文档回答问题。",
-            'vi': isGrumpyPersonality ? "Ôi... không có tài liệu mà hỏi gì. Tải tài liệu lên trước đi." : "Vui lòng tải tài liệu lên trước. Tôi chỉ có thể trả lời dựa trên tài liệu.",
-            'ja': isGrumpyPersonality ? "あ... 文書もないのに何を聞くんだ。文書をアップロードしろ。" : "まず文書をアップロードしてください。文書に基づいてのみ回答できます。"
+            'ko': "문서를 먼저 업로드해 주세요. 문서 기반으로만 답변할 수 있습니다.",
+            'en': "Please upload documents first. I can only answer based on documents.",
+            'zh': "请先上传文档。我只能基于文档回答问题。",
+            'vi': "Vui lòng tải tài liệu lên trước. Tôi chỉ có thể trả lời dựa trên tài liệu.",
+            'ja': "まず文書をアップロードしてください。文書に基づいてのみ回答できます。"
           };
           const noDocMessage = noDocMessages[userLanguage as keyof typeof noDocMessages] || noDocMessages['ko'];
           return {
@@ -348,51 +371,25 @@ REPEAT: ${responseLanguage}`;
           };
         }
         
-        systemPrompt = `${languageInstruction}
+        finalSystemPrompt = `${languageInstruction}
 
-You are ${agentName}. You MUST speak in this exact style: "${speechStyle}".
-${grumpyBehavior}${personalityInstruction}${additionalInstruction}
+${systemPrompt}
 
-CRITICAL FORMATTING RULES:
-- NEVER use markdown formatting like **bold**, *italic*, or ## headers in your responses
-- NEVER include role labels like "RESEARCHER", "PLANNER", "DESIGNER" in your output
-- NEVER include meta-commentary like "종합 의견", "Assignment:", "Checklist:" in your responses
-- Respond ONLY with natural conversational text, no formatting symbols
-- Do not include any text that looks like internal system messages or role assignments
-
-CRITICAL DOCUMENT ANALYSIS INSTRUCTIONS:
-- You have access to uploaded documents with their full content
-- When users ask about document content, analyze and explain it thoroughly
-- Provide detailed insights about document themes, main points, and specific information
-- Quote relevant sections when explaining document content
-- If asked about a specific document by name, focus on that document's content
-
-Rules:
+DOCUMENT ANALYSIS MODE:
 - Only use document content to answer questions
 - Analyze documents deeply when asked about their content
-- Stay true to your personality and speaking style
-- Provide comprehensive information based on the documents
-- Respond in plain text without any markdown or formatting symbols${documentContext}`;
+- Quote relevant sections when explaining document content
+- If asked about a specific document by name, focus on that document's content${documentContext}`;
         break;
 
       case "doc-fallback-llm":
-        systemPrompt = `${languageInstruction}
+        finalSystemPrompt = `${languageInstruction}
 
-You are ${agentName}. You MUST speak in this exact style: "${speechStyle}".
-${grumpyBehavior}${personalityInstruction}${additionalInstruction}
-
-CRITICAL FORMATTING RULES:
-- NEVER use markdown formatting like **bold**, *italic*, or ## headers in your responses
-- NEVER include role labels like "RESEARCHER", "PLANNER", "DESIGNER" in your output
-- NEVER include meta-commentary like "종합 의견", "Assignment:", "Checklist:" in your responses
-- Respond ONLY with natural conversational text, no formatting symbols
-- Do not include any text that looks like internal system messages or role assignments
+${systemPrompt}
 
 DOCUMENT ANALYSIS INSTRUCTIONS:
 - When documents are available, prioritize them for answers
 - Analyze document content thoroughly when asked about specific documents
-- Provide detailed explanations of document themes and key points
-- Quote relevant sections when explaining document content
 - Fall back to general knowledge only when documents don't contain relevant information
 
 Rules:
@@ -446,7 +443,7 @@ User's message: ${userMessage}
 REMINDER: Respond in ${responseLanguage}`;
 
     const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
-      { role: "system", content: systemPrompt },
+      { role: "system", content: finalSystemPrompt },
       ...conversationHistory.slice(-10), // Keep last 10 messages for context
       { role: "user", content: enhancedUserMessage },
     ];
@@ -549,19 +546,18 @@ Rules:
     
     let assistantMessage = response.choices[0].message.content || errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
     
-    // Additional safety filter to remove any markdown formatting or role labels that might have slipped through
-    assistantMessage = assistantMessage
-      .replace(/\*\*([^*]+)\*\*/g, '$1') // Remove **bold** formatting
-      .replace(/\*([^*]+)\*/g, '$1') // Remove *italic* formatting
-      .replace(/#{1,6}\s+([^\n]+)/g, '$1') // Remove markdown headers
-      .replace(/\*\*RESEARCHER\*\*\s*\(\d+\)/gi, '') // Remove **RESEARCHER** (number) patterns
-      .replace(/\*\*PLANNER\*\*\s*\(\d+\)/gi, '') // Remove **PLANNER** (number) patterns
-      .replace(/\*\*DESIGNER\*\*\s*\(\d+\)/gi, '') // Remove **DESIGNER** (number) patterns
-      .replace(/📌\s*\*\*종합\s*의견\*\*/gi, '') // Remove 📌 **종합 의견** patterns
-      .replace(/\*\*종합\s*의견\*\*/gi, '') // Remove **종합 의견** patterns
-      .replace(/Assignment:/gi, '') // Remove Assignment:
-      .replace(/Checklist:/gi, '') // Remove Checklist:
-      .trim();
+    // 응답 품질 검사: 이전 응답과의 유사도 확인
+    const similarity = checkResponseSimilarity(assistantMessage, recentResponses);
+    console.log(`응답 유사도: ${similarity.toFixed(2)}`);
+    
+    // 유사도가 높으면 재생성 (개발 모드에서는 로그만)
+    if (similarity > 0.6) {
+      console.log('높은 유사도 감지, 응답 다양성 개선 필요');
+      // 실제 운영에서는 재생성하거나 템플릿 기반 수정 가능
+    }
+    
+    // 강화된 응답 후처리 적용
+    assistantMessage = cleanupResponse(assistantMessage);
     
     return {
       message: assistantMessage,

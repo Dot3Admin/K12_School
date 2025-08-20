@@ -8,6 +8,7 @@ import {
   serial,
   integer,
   boolean,
+  numeric,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -217,7 +218,42 @@ export const messages = pgTable("messages", {
   conversationId: integer("conversation_id").references(() => conversations.id).notNull(),
   content: text("content").notNull(),
   isFromUser: boolean("is_from_user").notNull(),
+  templateUsed: varchar("template_used"), // 사용된 템플릿 ID
+  isGreeting: boolean("is_greeting").default(false), // 인사 메시지 여부
+  isSynthesized: boolean("is_synthesized").default(false), // 종합 의견 여부
+  responseQuality: varchar("response_quality"), // low, medium, high
+  similarityScore: numeric("similarity_score"), // 유사도 점수
   createdAt: timestamp("created_at").defaultNow(),
+});
+
+// 응답 템플릿 테이블
+export const responseTemplates = pgTable("response_templates", {
+  id: serial("id").primaryKey(),
+  category: varchar("category").notNull(), // greeting, transition, closing
+  template: text("template").notNull(),
+  agentType: varchar("agent_type"), // formal, friendly, expert
+  language: varchar("language").default("ko"),
+  usageCount: integer("usage_count").default(0),
+  lastUsed: timestamp("last_used"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// 대화별 템플릿 사용 이력
+export const conversationTemplateHistory = pgTable("conversation_template_history", {
+  id: serial("id").primaryKey(),
+  conversationId: integer("conversation_id").references(() => conversations.id).notNull(),
+  templateId: integer("template_id").references(() => responseTemplates.id).notNull(),
+  messageId: integer("message_id").references(() => messages.id).notNull(),
+  usedAt: timestamp("used_at").defaultNow(),
+});
+
+// 면책 조항 표시 이력
+export const disclaimerHistory = pgTable("disclaimer_history", {
+  id: serial("id").primaryKey(),
+  conversationId: integer("conversation_id").references(() => conversations.id).notNull(),
+  disclaimerType: varchar("disclaimer_type").notNull(), // api_missing, permission_notice, privacy_notice
+  shownAt: timestamp("shown_at").defaultNow(),
 });
 
 export const documents = pgTable("documents", {
@@ -498,6 +534,11 @@ export const insertConversationSchema = createInsertSchema(conversations).omit({
 export const insertMessageSchema = createInsertSchema(messages).omit({
   id: true,
   createdAt: true,
+  templateUsed: true,
+  isGreeting: true,
+  isSynthesized: true,
+  responseQuality: true,
+  similarityScore: true,
 });
 
 export const insertQAImprovementCommentSchema = createInsertSchema(qaImprovementComments).omit({
@@ -515,6 +556,23 @@ export const insertDocumentSchema = createInsertSchema(documents).omit({
 export const insertMessageReactionSchema = createInsertSchema(messageReactions).omit({
   id: true,
   createdAt: true,
+});
+
+export const insertResponseTemplateSchema = createInsertSchema(responseTemplates).omit({
+  id: true,
+  usageCount: true,
+  lastUsed: true,
+  createdAt: true,
+});
+
+export const insertConversationTemplateHistorySchema = createInsertSchema(conversationTemplateHistory).omit({
+  id: true,
+  usedAt: true,
+});
+
+export const insertDisclaimerHistorySchema = createInsertSchema(disclaimerHistory).omit({
+  id: true,
+  shownAt: true,
 });
 
 export const insertGroupChatSchema = createInsertSchema(groupChats).omit({
@@ -639,6 +697,14 @@ export type GroupChatAgent = typeof groupChatAgents.$inferSelect;
 export type InsertGroupChatAgent = z.infer<typeof insertGroupChatAgentSchema>;
 export type GroupChatMessage = typeof groupChatMessages.$inferSelect;
 export type InsertGroupChatMessage = z.infer<typeof insertGroupChatMessageSchema>;
+
+// 새 템플릿 관련 타입들
+export type ResponseTemplate = typeof responseTemplates.$inferSelect;
+export type ConversationTemplateHistory = typeof conversationTemplateHistory.$inferSelect;
+export type DisclaimerHistory = typeof disclaimerHistory.$inferSelect;
+export type InsertResponseTemplate = z.infer<typeof insertResponseTemplateSchema>;
+export type InsertConversationTemplateHistory = z.infer<typeof insertConversationTemplateHistorySchema>;
+export type InsertDisclaimerHistory = z.infer<typeof insertDisclaimerHistorySchema>;
 
 // User edit schema for admin interface
 export const userEditSchema = z.object({
