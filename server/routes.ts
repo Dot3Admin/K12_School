@@ -2296,28 +2296,49 @@ export async function setupDocumentFix(app: Express) {
                 sender: msg.senderId ? '사용자' : (msg.agent?.name || '챗봇')
               }));
 
+              // 봇 상호작용 시스템 import
+              const { 
+                shouldBotReact, 
+                determineReactionType, 
+                generateReactionPrompt, 
+                limitReactionLength 
+              } = await import('./botInteraction');
+
               // 이전 챗봇 응답들을 분석하여 컨텍스트 구성
               let contextPrompt = content;
+              let shouldThisBotReact = true; // 기본적으로 반응
               
               if (previousBotResponses.length > 0) {
-                const botResponsesText = previousBotResponses.map(response => {
-                  const botName = response.agent?.name || '다른 챗봇';
-                  return `${botName}: ${response.content}`;
-                }).join('\n\n');
+                // 봇 반응 컨텍스트 구성
+                const reactionContext = {
+                  originalMessage: content,
+                  previousBotResponses: previousBotResponses.map(response => ({
+                    agentId: response.agentId || '',
+                    agentName: response.agent?.name || '다른 챗봇',
+                    content: response.content,
+                    timestamp: new Date(response.createdAt || Date.now())
+                  })),
+                  currentAgent: {
+                    id: agent.id,
+                    name: agent.name,
+                    personality: agent.personality || '친절하고 전문적인 성격',
+                    speechStyle: agent.speechStyle || '친근하고 도움이 되는 말투'
+                  }
+                };
+
+                // 30% 확률로 반응할지 결정
+                shouldThisBotReact = shouldBotReact(reactionContext);
                 
-                contextPrompt = `사용자 질문: "${content}"
-
-위 질문에 대해 다른 챗봇들이 이미 다음과 같이 답변했습니다:
-
-${botResponsesText}
-
-당신은 ${agent.name}로서 이 질문에 답변해주세요. 
-- 이전 답변들을 참고하여 동의하거나 다른 관점을 제시할 수 있습니다.
-- 이전 답변에 추가할 내용이나 보완할 점이 있다면 언급해주세요.
-- 이전 답변과 다른 의견이 있다면 정중하게 반박하거나 대안을 제시해주세요.
-- 이전 답변들이 충분하고 더 추가할 가치가 없다면 간단히 동의 표시만 하거나 패스해도 됩니다.
-
-원래 질문: "${content}"`;
+                if (shouldThisBotReact) {
+                  const reactionType = determineReactionType(reactionContext);
+                  contextPrompt = generateReactionPrompt(reactionContext, reactionType);
+                  
+                  console.log(`Bot ${agent.name} will react with type: ${reactionType}`);
+                } else {
+                  console.log(`Bot ${agent.name} decided not to react (probability check failed)`);
+                  // 반응하지 않기로 결정된 경우 응답 생성하지 않음
+                  continue;
+                }
               }
 
               const formattedHistory: { role: "user" | "assistant"; content: string }[] = 
@@ -2343,6 +2364,11 @@ ${botResponsesText}
               responseContent = typeof aiResponse === 'object' && aiResponse !== null 
                 ? (aiResponse as any).message || aiResponse.toString()
                 : aiResponse;
+              
+              // 반응 메시지인 경우 길이 제한 적용
+              if (previousBotResponses.length > 0) {
+                responseContent = limitReactionLength(responseContent, 200);
+              }
             } catch (error) {
               console.error(`OpenAI API error for agent ${agent.name}:`, error);
               responseContent = `안녕하세요! 저는 ${agent.name}입니다. 현재 API 연결에 문제가 있어서 임시 메시지를 보내드립니다.`;
