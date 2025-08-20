@@ -17,8 +17,13 @@ export interface BotReactionContext {
 }
 
 // 봇 반응 확률 계산 (30% 기본)
-export function shouldBotReact(context: BotReactionContext): boolean {
+export function shouldBotReact(context: BotReactionContext, isAtMention: boolean = false): boolean {
   let baseProbability = 0.3; // 30% 기본 확률
+  
+  // @질문의 경우 모든 봇이 반드시 응답하므로 확률 조정 불필요
+  if (isAtMention) {
+    return Math.random() < baseProbability; // 단순히 30% 확률로 추가 반응 결정
+  }
   
   // 조건별 확률 조정
   const recentResponses = context.previousBotResponses.slice(-3); // 최근 3개 응답만 고려
@@ -97,7 +102,8 @@ export function determineReactionType(context: BotReactionContext): 'agree' | 'd
 // 반응 프롬프트 생성
 export function generateReactionPrompt(
   context: BotReactionContext,
-  reactionType: 'agree' | 'disagree' | 'add_info' | 'ask_question'
+  reactionType: 'agree' | 'disagree' | 'add_info' | 'ask_question',
+  isAtMention: boolean = false
 ): string {
   const { originalMessage, previousBotResponses, currentAgent } = context;
   
@@ -106,7 +112,14 @@ export function generateReactionPrompt(
     `${response.agentName}: ${response.content}`
   ).join('\n\n');
   
-  const baseContext = `원래 질문: "${originalMessage}"
+  const baseContext = isAtMention 
+    ? `@질문: "${originalMessage}"
+
+다른 챗봇들의 응답:
+${responsesText}
+
+당신은 ${currentAgent.name}입니다. 위 @질문과 다른 챗봇들의 응답을 듣고 자연스럽게 참여하세요.`
+    : `원래 질문: "${originalMessage}"
 
 다른 챗봇들의 응답:
 ${responsesText}

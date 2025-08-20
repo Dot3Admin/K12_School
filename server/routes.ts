@@ -2304,9 +2304,12 @@ export async function setupDocumentFix(app: Express) {
                 limitReactionLength 
               } = await import('./botInteraction');
 
+              // @로 시작하는 질문인지 확인
+              const isAtMention = content.trim().startsWith('@');
+              
               // 이전 챗봇 응답들을 분석하여 컨텍스트 구성
               let contextPrompt = content;
-              let shouldThisBotReact = true; // 기본적으로 반응
+              let shouldThisBotReact = true; // @질문에서는 모든 봇이 기본적으로 반응
               
               if (previousBotResponses.length > 0) {
                 // 봇 반응 컨텍스트 구성
@@ -2326,18 +2329,39 @@ export async function setupDocumentFix(app: Express) {
                   }
                 };
 
-                // 30% 확률로 반응할지 결정
-                shouldThisBotReact = shouldBotReact(reactionContext);
-                
-                if (shouldThisBotReact) {
-                  const reactionType = determineReactionType(reactionContext);
-                  contextPrompt = generateReactionPrompt(reactionContext, reactionType);
-                  
-                  console.log(`Bot ${agent.name} will react with type: ${reactionType}`);
+                if (isAtMention) {
+                  // @질문: 모든 봇이 반드시 한 번은 응답 + 30% 확률로 추가 반응
+                  if (i === 0) {
+                    // 첫 번째 봇은 항상 원본 질문에 답변
+                    contextPrompt = content;
+                    console.log(`Bot ${agent.name} responding to @mention (mandatory first response)`);
+                  } else {
+                    // 나머지 봇들은 30% 확률로 상호작용
+                    const willReact = shouldBotReact(reactionContext, true);
+                    if (willReact) {
+                      const reactionType = determineReactionType(reactionContext);
+                      contextPrompt = generateReactionPrompt(reactionContext, reactionType, true);
+                      console.log(`Bot ${agent.name} will react to @mention with type: ${reactionType}`);
+                    } else {
+                      // @질문에서는 반응하지 않더라도 원본 질문에는 답변
+                      contextPrompt = content;
+                      console.log(`Bot ${agent.name} responding to @mention (mandatory response, no reaction)`);
+                    }
+                  }
                 } else {
-                  console.log(`Bot ${agent.name} decided not to react (probability check failed)`);
-                  // 반응하지 않기로 결정된 경우 응답 생성하지 않음
-                  continue;
+                  // 일반 질문: 30% 확률로만 반응
+                  shouldThisBotReact = shouldBotReact(reactionContext);
+                  
+                  if (shouldThisBotReact) {
+                    const reactionType = determineReactionType(reactionContext);
+                    contextPrompt = generateReactionPrompt(reactionContext, reactionType);
+                    
+                    console.log(`Bot ${agent.name} will react with type: ${reactionType}`);
+                  } else {
+                    console.log(`Bot ${agent.name} decided not to react (probability check failed)`);
+                    // 반응하지 않기로 결정된 경우 응답 생성하지 않음
+                    continue;
+                  }
                 }
               }
 
@@ -2365,9 +2389,12 @@ export async function setupDocumentFix(app: Express) {
                 ? (aiResponse as any).message || aiResponse.toString()
                 : aiResponse;
               
-              // 반응 메시지인 경우 길이 제한 적용
-              if (previousBotResponses.length > 0) {
+              // 반응 메시지인 경우 길이 제한 적용 (단, @질문은 예외)
+              if (previousBotResponses.length > 0 && !isAtMention) {
                 responseContent = limitReactionLength(responseContent, 200);
+              } else if (isAtMention && previousBotResponses.length > 0 && i > 0) {
+                // @질문에서 추가 반응인 경우에만 길이 제한
+                responseContent = limitReactionLength(responseContent, 150);
               }
             } catch (error) {
               console.error(`OpenAI API error for agent ${agent.name}:`, error);
