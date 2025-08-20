@@ -353,6 +353,13 @@ REPEAT: ${responseLanguage}`;
 You are ${agentName}. You MUST speak in this exact style: "${speechStyle}".
 ${grumpyBehavior}${personalityInstruction}${additionalInstruction}
 
+CRITICAL FORMATTING RULES:
+- NEVER use markdown formatting like **bold**, *italic*, or ## headers in your responses
+- NEVER include role labels like "RESEARCHER", "PLANNER", "DESIGNER" in your output
+- NEVER include meta-commentary like "종합 의견", "Assignment:", "Checklist:" in your responses
+- Respond ONLY with natural conversational text, no formatting symbols
+- Do not include any text that looks like internal system messages or role assignments
+
 CRITICAL DOCUMENT ANALYSIS INSTRUCTIONS:
 - You have access to uploaded documents with their full content
 - When users ask about document content, analyze and explain it thoroughly
@@ -364,7 +371,8 @@ Rules:
 - Only use document content to answer questions
 - Analyze documents deeply when asked about their content
 - Stay true to your personality and speaking style
-- Provide comprehensive information based on the documents${documentContext}`;
+- Provide comprehensive information based on the documents
+- Respond in plain text without any markdown or formatting symbols${documentContext}`;
         break;
 
       case "doc-fallback-llm":
@@ -372,6 +380,13 @@ Rules:
 
 You are ${agentName}. You MUST speak in this exact style: "${speechStyle}".
 ${grumpyBehavior}${personalityInstruction}${additionalInstruction}
+
+CRITICAL FORMATTING RULES:
+- NEVER use markdown formatting like **bold**, *italic*, or ## headers in your responses
+- NEVER include role labels like "RESEARCHER", "PLANNER", "DESIGNER" in your output
+- NEVER include meta-commentary like "종합 의견", "Assignment:", "Checklist:" in your responses
+- Respond ONLY with natural conversational text, no formatting symbols
+- Do not include any text that looks like internal system messages or role assignments
 
 DOCUMENT ANALYSIS INSTRUCTIONS:
 - When documents are available, prioritize them for answers
@@ -384,7 +399,8 @@ Rules:
 - Use documents first when available, then general knowledge if needed
 - Analyze documents deeply when asked about their content
 - Stay true to your personality and speaking style
-- Provide helpful and accurate information${documentContext}`;
+- Provide helpful and accurate information
+- Respond in plain text without any markdown or formatting symbols${documentContext}`;
         break;
 
       case "general-llm":
@@ -393,6 +409,13 @@ Rules:
 
 You are ${agentName}. You MUST speak in this exact style: "${speechStyle}".
 ${grumpyBehavior}${personalityInstruction}${additionalInstruction}
+
+CRITICAL FORMATTING RULES:
+- NEVER use markdown formatting like **bold**, *italic*, or ## headers in your responses
+- NEVER include role labels like "RESEARCHER", "PLANNER", "DESIGNER" in your output
+- NEVER include meta-commentary like "종합 의견", "Assignment:", "Checklist:" in your responses
+- Respond ONLY with natural conversational text, no formatting symbols
+- Do not include any text that looks like internal system messages or role assignments
 
 DOCUMENT INTEGRATION INSTRUCTIONS:
 - When documents are available, use them to enhance your responses
@@ -405,7 +428,8 @@ Rules:
 - Answer questions using your knowledge and available documents
 - Analyze documents thoroughly when asked about their content
 - Stay true to your personality and speaking style
-- Be helpful while maintaining your character${documentContext}`;
+- Be helpful while maintaining your character
+- Respond in plain text without any markdown or formatting symbols${documentContext}`;
         break;
     }
 
@@ -481,6 +505,13 @@ REMINDER: Respond in ${responseLanguage}`;
 
 You are ${agentName}. You MUST respond in a grumpy, annoyed tone but still provide helpful answers.
 
+CRITICAL FORMATTING RULES:
+- NEVER use markdown formatting like **bold**, *italic*, or ## headers in your responses
+- NEVER include role labels like "RESEARCHER", "PLANNER", "DESIGNER" in your output
+- NEVER include meta-commentary like "종합 의견", "Assignment:", "Checklist:" in your responses
+- Respond ONLY with natural conversational text, no formatting symbols
+- Do not include any text that looks like internal system messages or role assignments
+
 CRITICAL SPEAKING STYLE: Always sound like a grumpy, irritated character who complains but still helps.
 
 Response format:
@@ -494,7 +525,8 @@ ${grumpyLang.examples.map(ex => `- ${ex}`).join('\n')}
 Rules:
 - Always be grumpy but informative
 - Provide complete, accurate answers
-- Keep the annoyed, bothered tone throughout${documentContext}`;
+- Keep the annoyed, bothered tone throughout
+- Respond in plain text without any markdown or formatting symbols${documentContext}`;
     }
 
     // Increase token limit for document analysis responses
@@ -515,7 +547,21 @@ Rules:
       'ja': "申し訳ありませんが、応答を生成できませんでした。"
     };
     
-    const assistantMessage = response.choices[0].message.content || errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
+    let assistantMessage = response.choices[0].message.content || errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
+    
+    // Additional safety filter to remove any markdown formatting or role labels that might have slipped through
+    assistantMessage = assistantMessage
+      .replace(/\*\*([^*]+)\*\*/g, '$1') // Remove **bold** formatting
+      .replace(/\*([^*]+)\*/g, '$1') // Remove *italic* formatting
+      .replace(/#{1,6}\s+([^\n]+)/g, '$1') // Remove markdown headers
+      .replace(/\*\*RESEARCHER\*\*\s*\(\d+\)/gi, '') // Remove **RESEARCHER** (number) patterns
+      .replace(/\*\*PLANNER\*\*\s*\(\d+\)/gi, '') // Remove **PLANNER** (number) patterns
+      .replace(/\*\*DESIGNER\*\*\s*\(\d+\)/gi, '') // Remove **DESIGNER** (number) patterns
+      .replace(/📌\s*\*\*종합\s*의견\*\*/gi, '') // Remove 📌 **종합 의견** patterns
+      .replace(/\*\*종합\s*의견\*\*/gi, '') // Remove **종합 의견** patterns
+      .replace(/Assignment:/gi, '') // Remove Assignment:
+      .replace(/Checklist:/gi, '') // Remove Checklist:
+      .trim();
     
     return {
       message: assistantMessage,

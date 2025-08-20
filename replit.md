@@ -47,3 +47,6 @@ Performance optimization priority: Fast startup and responsive UI.
 - **Date-fns**: Date utility library.
 - **React Hook Form**: Form management and validation.
 - **XLSX library**: For Excel file processing (import/export).
+
+## Recent Changes (August 20, 2025)
+- **Chatbot Response Formatting**: Fixed issue where AI responses contained unwanted markdown formatting and role labels. Implemented comprehensive formatting filters to ensure chatbots only provide clean conversational text without markdown symbols or meta-commentary like "RESEARCHER", "PLANNER", or "종합 의견".
