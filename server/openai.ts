@@ -5,8 +5,9 @@ import * as path from "path";
 import { 
   selectGreetingTemplate, 
   selectTransitionTemplate, 
-  buildEnhancedSystemPrompt,
-  checkResponseSimilarity,
+  buildDynamicSystemPrompt,
+  analyzeResponseSimilarity,
+  generateAlternativeResponse,
   cleanupResponse 
 } from "./chatTemplates";
 
@@ -315,14 +316,17 @@ export async function generateChatResponse(
     const responseLanguage = languageInstructions[userLanguage as keyof typeof languageInstructions] || languageInstructions['ko'];
     
     // 에이전트 유형 결정 (speechStyle과 personality 기반)
-    let agentType: 'formal' | 'friendly' | 'expert' = 'formal';
+    let agentType: 'warm' | 'professional' | 'casual' | 'analytical' = 'professional';
     
     if (speechStyle.includes("친근") || speechStyle.includes("따뜻") || speechStyle.includes("친숙") || 
         personality.includes("친근") || personality.includes("따뜻")) {
-      agentType = 'friendly';
-    } else if (speechStyle.includes("전문") || speechStyle.includes("학술") || speechStyle.includes("정확") ||
-               personality.includes("전문") || personality.includes("학술")) {
-      agentType = 'expert';
+      agentType = 'warm';
+    } else if (speechStyle.includes("캐주얼") || speechStyle.includes("편안") || speechStyle.includes("자유") ||
+               personality.includes("캐주얼") || personality.includes("편안")) {
+      agentType = 'casual';
+    } else if (speechStyle.includes("분석") || speechStyle.includes("논리") || speechStyle.includes("체계") ||
+               personality.includes("분석") || personality.includes("논리")) {
+      agentType = 'analytical';
     }
 
     // 이전 응답 가져오기 (유사도 검사용)
@@ -331,14 +335,18 @@ export async function generateChatResponse(
       .slice(-3)
       .map(msg => msg.content);
 
-    // 개선된 시스템 프롬프트 생성
-    const systemPrompt = buildEnhancedSystemPrompt(
+    // 대화 횟수 계산 (대화 다양성을 위해)
+    const conversationCount = conversationHistory.length;
+    
+    // 동적 시스템 프롬프트 생성
+    const systemPrompt = buildDynamicSystemPrompt(
       agentName,
       agentDescription,
       speechStyle,
       personality,
       additionalPrompt,
-      agentType
+      agentType,
+      conversationCount
     );
 
     // 언어별 프롬프트 추가
@@ -530,14 +538,20 @@ Rules:
     
     let assistantMessage = response.choices[0].message.content || errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
     
-    // 응답 품질 검사: 이전 응답과의 유사도 확인
-    const similarity = checkResponseSimilarity(assistantMessage, recentResponses);
-    console.log(`응답 유사도: ${similarity.toFixed(2)}`);
+    // 고급 응답 품질 검사: 유사도 분석 및 즉시 재작성
+    const similarityAnalysis = analyzeResponseSimilarity(assistantMessage, recentResponses);
+    console.log(`응답 유사도: ${similarityAnalysis.similarity.toFixed(2)}, 패턴: ${similarityAnalysis.patterns.length}개`);
     
-    // 유사도가 높으면 재생성 (개발 모드에서는 로그만)
-    if (similarity > 0.6) {
-      console.log('높은 유사도 감지, 응답 다양성 개선 필요');
-      // 실제 운영에서는 재생성하거나 템플릿 기반 수정 가능
+    // 중복 패턴 감지시 즉시 재작성
+    if (similarityAnalysis.needsRewrite) {
+      console.log('중복 패턴 감지, 즉시 재작성 실행:', similarityAnalysis.patterns);
+      assistantMessage = generateAlternativeResponse(
+        assistantMessage,
+        similarityAnalysis.patterns,
+        agentName,
+        agentType
+      );
+      console.log('재작성 완료');
     }
     
     // 강화된 응답 후처리 적용
