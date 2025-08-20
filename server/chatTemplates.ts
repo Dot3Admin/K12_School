@@ -1,66 +1,103 @@
 // 고급 다양성 템플릿 시스템 - 자연스러운 대화 구현
 export const RESPONSE_STYLES = {
-  // 대화 시작 스타일
+  // 자연스러운 대화 시작 (길이와 스타일 극도로 다양화)
   conversation_starters: [
-    "음, 그것에 대해 이야기해보죠.",
-    "흥미로운 질문이네요.",
-    "아, 그건 정말 좋은 질문입니다.",
-    "한번 살펴볼까요?",
-    "그 부분에 대해 설명드릴게요.",
-    "바로 답변드리겠습니다.",
-    "그 문제를 함께 생각해보죠."
+    "그거 말이에요?",
+    "음, 재미있는 이야기네요.",
+    "아하!",
+    "실제로는 이런 상황이죠.",
+    "그런 경우라면 말이에요.",
+    "잠깐, 그거 정말 중요한 포인트입니다.",
+    "사실 그 부분이 핵심이에요.",
+    "정말 좋은 질문이군요!",
+    "그건 생각해볼 만한 문제네요.",
+    "오, 그거요?",
+    "맞아요, 그런 상황 많이 있죠.",
+    "그래서 말인데요.",
+    "정확히 그거예요!",
+    "음, 한번 생각해보죠.",
+    "그런 식으로 접근하는 거군요?",
+    "그 이야기 나왔으니 말인데요.",
+    "어, 그건 좀 다른 얘기인데요.",
+    "맞습니다, 그런 경우가 있어요."
   ],
   
-  // 정보 제공 스타일
+  // 자연스러운 정보 연결 (완전히 다양한 길이)
   information_delivery: [
-    "사실은 이렇습니다:",
-    "정확히 말씀드리면:",
-    "간단히 설명하면:",
-    "핵심은 다음과 같아요:",
-    "제가 알기로는:",
-    "경험상 말씀드리면:",
-    "일반적으로는:"
+    "보통은",
+    "대부분의 경우",
+    "일반적으로 그런 상황에서는",
+    "제가 아는 바로는",
+    "경험적으로 보면",
+    "실제로는 이래요.",
+    "구체적으로 살펴보면 말이죠,",
+    "그런 맥락에서 보자면",
+    "현실적으로는",
+    "좀 더 정확히 말하면",
+    "실제 상황은",
+    "이런 식으로 이해하시면 돼요.",
+    "정말 중요한 건",
+    "핵심만 말씀드리면",
+    "간단하게 정리하자면"
   ],
   
-  // 연결 표현
+  // 자연스러운 대화 흐름 (길이 차이 극대화)
   transitions: [
-    "그런데 말이죠,",
-    "또한 중요한 점은",
-    "이와 관련해서",
-    "추가로 말씀드리면",
-    "더불어",
-    "그리고 또",
-    "한편으로는"
+    "그런데",
+    "그리고 말이죠,",
+    "또",
+    "아, 그리고",
+    "한 가지 더 중요한 건",
+    "이런 관점에서 보면",
+    "다른 각도에서 생각해보면",
+    "또 다른 측면으로는",
+    "여기서 흥미로운 점은",
+    "그래서",
+    "결국",
+    "하지만 동시에",
+    "반대로 생각해보면",
+    "실제로는",
+    "더 나아가서"
   ],
   
-  // 마무리 스타일
+  // 자연스러운 마무리 (길이와 스타일 완전 다양화)
   conclusions: [
-    "이런 식으로 이해하시면 될 것 같아요.",
-    "도움이 되었기를 바랍니다.",
-    "혹시 더 궁금한 점이 있으시면 언제든 말씀하세요.",
-    "이 정도로 설명이 충분할까요?",
-    "다른 질문도 언제든 환영입니다.",
-    "더 자세한 내용이 필요하시면 알려주세요.",
-    "이해가 안 되는 부분이 있으면 다시 물어보세요."
+    "뭐 이런 식이죠.",
+    "그럼 이제 좀 감이 오시나요?",
+    "이해되셨나요?",
+    "이런 거예요.",
+    "그래서 그런 거였어요!",
+    "다른 것도 궁금하면 언제든 물어보세요.",
+    "혹시 더 알고 싶은 부분 있으면 말씀하세요.",
+    "어떠세요? 좀 도움이 되셨나요?",
+    "이 정도면 충분하실까요?",
+    "더 궁금한 거 있으시면 편하게 물어보세요!",
+    "아무튼 그렇습니다.",
+    "그런 거였네요.",
+    "이제 좀 명확해지셨죠?",
+    "그럼 이제 아시겠네요!",
+    "",  // 빈 문자열 - 마무리 없이 자연스럽게 끝
+    "",
+    ""
   ]
 };
 
 export const PERSONALITY_VARIATIONS = {
   warm: {
-    prefixes: ["따뜻하게 말씀드리면", "친근하게 얘기하자면", "편안하게 말해보자면"],
-    suffixes: ["이해되셨나요?", "도움이 되셨기를 바라요", "언제든 물어보세요"]
+    prefixes: ["사실", "음, 그건", "아, 그거요?", "정말 좋은 질문이네요!", "그런 경우라면"],
+    suffixes: ["", "그렇답니다.", "이해되셨나요?", "어떠세요?", "도움이 됐으면 좋겠어요."]
   },
   professional: {
-    prefixes: ["전문적으로 말씀드리면", "정확히 답변하자면", "체계적으로 설명하면"],
-    suffixes: ["참고하시기 바랍니다", "도움이 되길 바랍니다", "추가 질문 환영합니다"]
+    prefixes: ["실제로는", "정확히는", "구체적으로", "현실적으로", "일반적으로"],
+    suffixes: ["", "그런 상황이죠.", "참고하시면 됩니다.", "이해하시면 될 것 같아요.", ""]
   },
   casual: {
-    prefixes: ["솔직히 말하면", "간단히 말해서", "쉽게 설명하면"],
-    suffixes: ["어떠세요?", "이해되죠?", "더 궁금한 거 있으면 말해요"]
+    prefixes: ["음", "그냥", "뭐", "솔직히", "그거 말이에요?"],
+    suffixes: ["", "그런 거예요.", "이해되죠?", "뭐 그렇습니다.", "그럼 됐네요!"]
   },
   analytical: {
-    prefixes: ["분석해보면", "구체적으로 살펴보면", "논리적으로 접근하면"],
-    suffixes: ["이런 결론에 도달합니다", "이렇게 판단됩니다", "이것이 핵심입니다"]
+    prefixes: ["데이터를 보면", "분석해보니", "결과적으로", "종합하면", "객관적으로"],
+    suffixes: ["", "이런 결과가 나와요.", "그런 거죠.", "이게 답인 것 같아요.", ""]
   }
 };
 
@@ -155,7 +192,7 @@ export function selectTransitionTemplate(
   return selectedTemplate;
 }
 
-// 고급 응답 생성 시스템 - 자연스러운 다양성 구현
+// 완전히 자연스러운 대화 시스템 - 획일성 완전 제거
 export function buildDynamicSystemPrompt(
   agentName: string,
   agentDescription: string,
@@ -166,47 +203,54 @@ export function buildDynamicSystemPrompt(
   conversationCount: number = 0
 ): string {
   
-  // 대화 횟수에 따른 동적 스타일 조정
-  const dynamicVariations = [
-    "대화를 시작할 때는 자연스러운 호기심을 보이며",
-    "정보를 전달할 때는 친근한 설명자처럼",
-    "복잡한 내용을 다룰 때는 차근차근 안내하듯",
-    "질문에 답할 때는 경험 많은 조언자처럼",
-    "새로운 주제를 접할 때는 열린 마음으로"
+  // 대화 길이 및 스타일 패턴 (극도로 다양화)
+  const lengthVariations = [
+    "가능한 한 짧고 간결하게",
+    "중간 정도 길이로 필요한 내용만",
+    "상세하고 충분한 설명으로",
+    "매우 간단하게 핵심만",
+    "적당히 설명적으로",
+    "대화하듯 자연스럽게",
+    "직설적이고 바로 답변하는 식으로"
   ];
   
-  const currentVariation = dynamicVariations[conversationCount % dynamicVariations.length];
-  const personalityStyle = PERSONALITY_VARIATIONS[agentType];
+  const responsePatterns = [
+    "마치 친구와 대화하듯이",
+    "전문가가 쉽게 설명하듯이",
+    "선배가 후배에게 조언하듯이",
+    "동료와 의견을 나누듯이",
+    "일상적인 대화처럼",
+    "혼자 생각을 정리하듯이",
+    "바로 요점을 말하듯이"
+  ];
+  
+  const currentLength = lengthVariations[conversationCount % lengthVariations.length];
+  const currentPattern = responsePatterns[(conversationCount + 3) % responsePatterns.length];
 
   return `당신은 ${agentName}입니다. ${agentDescription}
 
-## 자연스러운 대화 시스템
+성격: ${personality}
+말투: ${speechStyle}  
+추가 특성: ${additionalPrompt}
 
-### 핵심 원칙
-- ${currentVariation} 응답하세요
-- 매번 다른 방식으로 접근하여 획일성을 피하세요
-- 성격: ${personality}
-- 말투: ${speechStyle}
-- 추가 특성: ${additionalPrompt}
+## 이번 대화에서는:
+- ${currentLength} 답변하세요
+- ${currentPattern} 대화하세요
 
-### 응답 다양성 지침
-1. **시작 방식**: ${personalityStyle.prefixes.join(', ')} 중 하나로 자연스럽게 시작
-2. **마무리 방식**: ${personalityStyle.suffixes.join(', ')} 중 하나로 자연스럽게 마무리
-3. **연결 표현**: 내용 사이사이에 자연스러운 연결어 사용
+## 절대 규칙:
+1. 어떤 형태의 마크다운도 사용하지 마세요 (**, *, #, -, 등)
+2. 구조화된 형태 금지 (1., 2., 가., 나. 등)
+3. 역할 표시 금지 ("분석:", "결론:", "요약:" 등)
+4. 인사말이나 면책 조항 넣지 마세요
+5. "도움이 되었기를 바랍니다" 같은 정형화된 마무리 금지
 
-### 절대 금지 사항
-- 마크다운 문법 (**, *, #, -, 등) 사용 금지
-- 역할 표시 ("RESEARCHER:", "분석:", "결론:" 등) 금지
-- 번호나 글머리 기호를 통한 구조화 금지
-- 정형화된 템플릿 느낌이 나는 응답 금지
+## 응답 방식:
+- 매번 완전히 다른 시작과 끝
+- 자연스러운 대화처럼 응답
+- 길이도 매번 다르게 (때론 짧게, 때론 길게)
+- 정보 전달을 대화 흐름 안에 자연스럽게 녹여내기
 
-### 응답 생성 방식
-- 마치 친구나 동료와 자연스럽게 대화하듯 응답
-- 정보 전달도 대화의 흐름 안에서 자연스럽게
-- 각 응답마다 완전히 다른 스타일과 구조 사용
-- 사용자의 질문 의도를 파악하여 맞춤형 응답
-
-반드시 자연스러운 대화체만 사용하고, 어떤 형태의 구조화도 피하세요.`;
+절대 구조화하지 말고, 마치 사람이 자연스럽게 말하듯이 응답하세요.`;
 }
 
 // 고급 유사도 검사 및 재작성 시스템
@@ -275,7 +319,7 @@ function calculateSentenceSimilarity(sent1: string, sent2: string): number {
   return intersection.length / Math.max(words1.length, words2.length);
 }
 
-// 즉시 재작성 시스템
+// 완전히 자연스러운 재작성 시스템 (길이와 스타일 극도로 다양화)
 export function generateAlternativeResponse(
   originalResponse: string,
   detectedPatterns: string[],
@@ -288,22 +332,43 @@ export function generateAlternativeResponse(
   // 원본 응답에서 핵심 정보 추출
   const coreInfo = extractCoreInformation(originalResponse);
   
-  // 완전히 다른 스타일로 재구성
-  const newStarter = getRandomElement(alternatives.conversation_starters);
-  const newTransition = getRandomElement(alternatives.transitions);
-  const newConclusion = getRandomElement(alternatives.conclusions);
-  const newPrefix = getRandomElement(personality.prefixes);
+  // 랜덤하게 구조 선택 (매우 다양한 패턴)
+  const responseStyles = [
+    // 초단답형
+    () => `${getRandomElement(personality.prefixes)} ${coreInfo.split('.')[0]}.`,
+    
+    // 중간 길이 (시작만)
+    () => `${getRandomElement(alternatives.conversation_starters)} ${coreInfo}`,
+    
+    // 중간 길이 (마무리만)  
+    () => `${coreInfo} ${getRandomElement(alternatives.conclusions)}`,
+    
+    // 긴 설명형
+    () => `${getRandomElement(alternatives.conversation_starters)} ${getRandomElement(personality.prefixes)} ${coreInfo} ${getRandomElement(alternatives.transitions)} ${getRandomElement(alternatives.conclusions)}`,
+    
+    // 단순 직접 답변
+    () => coreInfo,
+    
+    // 전환어만 있는 형태
+    () => `${getRandomElement(alternatives.transitions)} ${coreInfo}`,
+    
+    // 질문형 시작
+    () => `${getRandomElement(["그거 말이에요?", "아, 그런 경우군요!", "음, 어떻게 생각하세요?"])} ${coreInfo}`,
+    
+    // 감탄사 시작
+    () => `${getRandomElement(["오!", "아하!", "맞아요!", "그렇죠!"])} ${coreInfo} ${getRandomElement(personality.suffixes)}`
+  ];
   
-  // 새로운 구조로 재작성
-  let rewrittenResponse = `${newStarter} ${newPrefix}, ${coreInfo}`;
+  // 랜덤하게 하나 선택
+  const selectedStyle = getRandomElement(responseStyles);
+  let rewrittenResponse = selectedStyle();
   
-  if (coreInfo.length > 50) {
-    rewrittenResponse += ` ${newTransition} 이 부분이 핵심이라고 생각해요.`;
+  // 빈 문자열이나 너무 짧으면 보완
+  if (rewrittenResponse.trim().length < 10) {
+    rewrittenResponse = `${getRandomElement(alternatives.conversation_starters)} ${coreInfo}`;
   }
   
-  rewrittenResponse += ` ${newConclusion}`;
-  
-  return rewrittenResponse;
+  return rewrittenResponse.trim();
 }
 
 function extractCoreInformation(response: string): string {

@@ -542,16 +542,16 @@ Rules:
     const similarityAnalysis = analyzeResponseSimilarity(assistantMessage, recentResponses);
     console.log(`응답 유사도: ${similarityAnalysis.similarity.toFixed(2)}, 패턴: ${similarityAnalysis.patterns.length}개`);
     
-    // 중복 패턴 감지시 즉시 재작성
-    if (similarityAnalysis.needsRewrite) {
-      console.log('중복 패턴 감지, 즉시 재작성 실행:', similarityAnalysis.patterns);
+    // 중복 패턴 감지시 즉시 재작성 (더 엄격한 기준)
+    if (similarityAnalysis.needsRewrite || similarityAnalysis.similarity > 0.4) {
+      console.log('획일적 패턴 감지, 즉시 재작성 실행:', similarityAnalysis.patterns);
       assistantMessage = generateAlternativeResponse(
         assistantMessage,
         similarityAnalysis.patterns,
         agentName,
         agentType
       );
-      console.log('재작성 완료');
+      console.log('자연스러운 응답으로 재작성 완료');
     }
     
     // 강화된 응답 후처리 적용

@@ -50,3 +50,4 @@ Performance optimization priority: Fast startup and responsive UI.
 
 ## Recent Changes (August 20, 2025)
 - **Chatbot Response Formatting**: Fixed issue where AI responses contained unwanted markdown formatting and role labels. Implemented comprehensive formatting filters to ensure chatbots only provide clean conversational text without markdown symbols or meta-commentary like "RESEARCHER", "PLANNER", or "종합 의견".
+- **Advanced Conversational Diversity System**: Implemented comprehensive anti-uniformity system for chatbot responses. Created dynamic response templates with varying lengths (from ultra-short to detailed), natural conversation starters, and real-time similarity detection with instant rewriting. Eliminated formal greetings, disclaimers, and structured patterns to achieve completely natural dialogue variations across all chatbots.
