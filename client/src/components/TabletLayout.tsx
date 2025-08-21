@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocation } from "wouter";
+import { useLocation, Link } from "wouter";
 import { formatDistanceToNow } from "date-fns";
 import { ko } from "date-fns/locale";
 import AgentList from "@/components/AgentList";
@@ -14,7 +14,7 @@ import { LanguageSelector } from "@/components/LanguageSelector";
 import { AccountSettingsModal } from "@/components/AccountSettingsModal";
 import { useLanguage } from "@/contexts/LanguageContext";
 import IconChangeModal from "@/components/IconChangeModal";
-import { Search, ChevronDown, LogOut, Settings, GraduationCap, Code, Bot, User, FlaskRound, Map, Languages, Dumbbell, Database, Lightbulb, Heart, Calendar, Pen, FileText, Files, Edit, Bell, BarChart3 } from "lucide-react";
+import { Search, ChevronDown, LogOut, Settings, GraduationCap, Code, Bot, User, FlaskRound, Map, Languages, Dumbbell, Database, Lightbulb, Heart, Calendar, Pen, FileText, Files, Edit, Bell, BarChart3, MessageCircle, Plus } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -498,7 +498,7 @@ export default function TabletLayout() {
           {/* Search and Settings */}
           <div className="flex items-center mb-4">
             {/* Search Bar */}
-            <div className="relative" style={{ width: 'calc(100% - 140px)' }}>
+            <div className="relative" style={{ width: 'calc(100% - 200px)' }}>
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
               <Input
                 type="text"
@@ -507,6 +507,23 @@ export default function TabletLayout() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="bg-muted border-none korean-text h-11 w-full pl-10 pr-3 lg:pl-[80px] lg:pr-[80px]"
               />
+            </div>
+            
+            {/* 그룹 채팅 생성 버튼 - PC에서도 잘 보이도록 추가 */}
+            <div className="relative group flex-shrink-0">
+              <Link href="/create-group-chat">
+                <button className="w-11 h-11 flex items-center justify-center bg-blue-500 hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-700 border border-blue-500 dark:border-blue-600 rounded-lg transition-all duration-200 flex-shrink-0 relative shadow-sm hover:shadow-md ring-2 ring-blue-500/20 dark:ring-blue-400/20 ml-2">
+                  <div className="relative">
+                    <MessageCircle className="w-4 h-4 text-white" />
+                    <Plus className="absolute -top-1 -right-1 w-3 h-3 text-white bg-blue-600 dark:bg-blue-700 rounded-full border border-white" />
+                  </div>
+                </button>
+              </Link>
+              {/* PC에서 툴팁 */}
+              <div className="absolute top-full mt-2 left-1/2 transform -translate-x-1/2 bg-gray-900 dark:bg-gray-700 text-white text-xs px-3 py-2 rounded-md opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-50 shadow-lg">
+                그룹 채팅방 만들기
+                <div className="absolute -top-1 left-1/2 transform -translate-x-1/2 w-2 h-2 bg-gray-900 dark:bg-gray-700 rotate-45"></div>
+              </div>
             </div>
             
             {/* Category Filter */}
