@@ -500,10 +500,40 @@ export function setupAdminRoutes(app: Express) {
       const agentId = parseInt(req.params.id);
       const updateData = req.body;
 
-      const updatedAgent = await storage.updateAgent(agentId, updateData);
+      // 중요한 필드들을 보호 - isActive는 별도의 API로만 변경 가능하도록
+      const protectedFields = ['isActive', 'createdAt', 'updatedAt'];
+      const safeUpdateData = { ...updateData };
+      
+      protectedFields.forEach(field => {
+        delete safeUpdateData[field];
+      });
+
+      console.log(`[AGENT UPDATE] Agent ${agentId} 업데이트 - 보호된 필드 제외:`, Object.keys(safeUpdateData));
+
+      const updatedAgent = await storage.updateAgent(agentId, safeUpdateData);
       res.json(updatedAgent);
     } catch (error) {
       console.error("Error updating agent:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Agent 활성화/비활성화 전용 API
+  app.patch("/api/admin/agents/:id/toggle-active", requireMasterAdmin, async (req, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      const { isActive } = req.body;
+
+      if (typeof isActive !== 'boolean') {
+        return res.status(400).json({ message: "isActive field must be a boolean" });
+      }
+
+      console.log(`[AGENT TOGGLE] Agent ${agentId} 활성화 상태 변경: ${isActive}`);
+      
+      const updatedAgent = await storage.updateAgent(agentId, { isActive });
+      res.json(updatedAgent);
+    } catch (error) {
+      console.error("Error toggling agent active status:", error);
       res.status(500).json({ message: "Internal server error" });
     }
   });
