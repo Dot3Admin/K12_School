@@ -264,10 +264,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid agent ID" });
       }
 
-      // Check if user is the manager of this agent or master admin
+      // Check if user is the manager of this agent or has admin privileges
       const agent = await storage.getAgent(agentId);
       const userType = req.user.userType;
-      if (!agent || (agent.managerId !== userId && userType !== 'admin' && userId !== 'master_admin')) {
+      const userRole = req.user.role;
+      if (!agent || (agent.managerId !== userId && userType !== 'admin' && userId !== 'master_admin' && userRole !== 'agent_admin' && userRole !== 'master_admin')) {
         return res.status(403).json({ message: "You are not authorized to manage this agent" });
       }
 
@@ -300,10 +301,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid agent ID" });
       }
 
-      // Check if user is the manager of this agent or master admin
+      // Check if user is the manager of this agent or has admin privileges
       const agent = await storage.getAgent(agentId);
       const userType = req.user.userType;
-      if (!agent || (agent.managerId !== userId && userType !== 'admin' && userId !== 'master_admin')) {
+      const userRole = req.user.role;
+      if (!agent || (agent.managerId !== userId && userType !== 'admin' && userId !== 'master_admin' && userRole !== 'agent_admin' && userRole !== 'master_admin')) {
         return res.status(403).json({ message: "You are not authorized to manage this agent" });
       }
 
@@ -337,7 +339,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const agent = await storage.getAgent(agentId);
-      if (!agent || agent.managerId !== userId) {
+      const userType = req.user.userType;
+      const userRole = req.user.role;
+      if (!agent || (agent.managerId !== userId && userType !== 'admin' && userId !== 'master_admin' && userRole !== 'agent_admin' && userRole !== 'master_admin')) {
         return res.status(403).json({ message: "You are not authorized to view this agent's performance" });
       }
 
