@@ -322,9 +322,9 @@ export function analyzeResponseSimilarity(newResponse: string, previousResponses
     }
   }
   
-  // 시작/끝 패턴 검사
-  const commonStarters = ["안녕하세요", "반갑습니다", "좋은", "네", "감사합니다"];
-  const commonEnders = ["감사합니다", "도움이", "문의", "언제든", "바랍니다"];
+  // 시작/끝 패턴 검사 (더 엄격하게)
+  const commonStarters = ["안녕하세요", "반갑습니다", "좋은", "네", "감사합니다", "그런데", "실제로", "사실"];
+  const commonEnders = ["감사합니다", "도움이", "문의", "언제든", "바랍니다", "도와드릴까요", "어떠세요", "그렇습니다"];
   
   for (const starter of commonStarters) {
     if (newResponse.startsWith(starter) && previousResponses.some(prev => prev.startsWith(starter))) {
@@ -338,7 +338,7 @@ export function analyzeResponseSimilarity(newResponse: string, previousResponses
     }
   }
   
-  const needsRewrite = maxSimilarity > 0.6 || detectedPatterns.length > 2;
+  const needsRewrite = maxSimilarity > 0.4 || detectedPatterns.length > 1;
   
   return { similarity: maxSimilarity, patterns: detectedPatterns, needsRewrite };
 }
@@ -364,40 +364,67 @@ export function generateAlternativeResponse(
   // 원본 응답에서 핵심 정보 추출
   const coreInfo = extractCoreInformation(originalResponse);
   
-  // 에이전트별 고유한 구조 선택 (agentSeed 기반 완전한 다양성)
-  const responseStyles = [
-    // 초단답형
-    () => `${getSeededElement(personality.prefixes, agentSeed)} ${coreInfo.split('.')[0]}.`,
+  // 에이전트별 극단적으로 다른 응답 스타일 (완전히 다른 길이와 톤)
+  const extremelyDiverseStyles = [
+    // 1. 극초단답형 (3-5단어)
+    () => getSeededElement([
+      coreInfo.split(' ').slice(0, 3).join(' '),
+      coreInfo.split('.')[0].split(' ').slice(0, 4).join(' '),
+      `${getSeededElement(['네', '맞네요', '그렇네요', '음'], agentSeed)} ${coreInfo.split(' ').slice(0, 2).join(' ')}`
+    ], agentSeed),
     
-    // 중간 길이 (시작만)
-    () => `${getSeededElement(alternatives.conversation_starters, agentSeed + 1)} ${coreInfo}`,
+    // 2. 일상대화형 (자연스러운 반말/존댓말 섞기)
+    () => getSeededElement([
+      `아, ${coreInfo}`,
+      `음... ${coreInfo} 그런 거 같아요.`,
+      `실제로는 ${coreInfo}이에요.`,
+      `그게 바로 ${coreInfo}거든요.`
+    ], agentSeed + 1),
     
-    // 중간 길이 (마무리만)  
-    () => `${coreInfo} ${getSeededElement(alternatives.conclusions, agentSeed + 2)}`,
+    // 3. 전문가형 (길고 상세함)  
+    () => `구체적으로 설명드리면 ${coreInfo}입니다. ${getSeededElement(['이런 점들을 고려해야 해요.', '여러 측면에서 검토가 필요하죠.', '복합적인 요소들이 있거든요.'], agentSeed + 2)}`,
     
-    // 긴 설명형
-    () => `${getSeededElement(alternatives.conversation_starters, agentSeed + 3)} ${getSeededElement(personality.prefixes, agentSeed + 4)} ${coreInfo} ${getSeededElement(alternatives.transitions, agentSeed + 5)} ${getSeededElement(alternatives.conclusions, agentSeed + 6)}`,
+    // 4. 친근한 선배형
+    () => getSeededElement([
+      `어, 그거? ${coreInfo} 이런 식으로 생각해봐.`,
+      `아 맞다, ${coreInfo}야. 알아두면 좋을 거야.`,
+      `그런 경우엔 ${coreInfo}지. 경험상 그래.`
+    ], agentSeed + 3),
     
-    // 단순 직접 답변
-    () => coreInfo,
+    // 5. 분석형 (논리적)
+    () => `${coreInfo}라는 점에서 볼 때, ${getSeededElement(['중요한 포인트가 있습니다.', '핵심 요소를 파악할 수 있어요.', '의미있는 결론을 내릴 수 있죠.'], agentSeed + 4)}`,
     
-    // 전환어만 있는 형태
-    () => `${getSeededElement(alternatives.transitions, agentSeed + 7)} ${coreInfo}`,
+    // 6. 감성적 공감형
+    () => getSeededElement([
+      `아, 정말 그러네요. ${coreInfo} 이해가 돼요.`,
+      `맞아요, ${coreInfo}죠. 공감해요.`,
+      `와, ${coreInfo}네요. 신기해요.`
+    ], agentSeed + 5),
     
-    // 질문형 시작
-    () => `${getSeededElement(["그거 말이에요?", "아, 그런 경우군요!", "음, 어떻게 생각하세요?"], agentSeed + 8)} ${coreInfo}`,
+    // 7. 질문 던지기형
+    () => `${coreInfo}인데, ${getSeededElement(['어떻게 생각하세요?', '이해되시나요?', '도움이 될까요?', '맞는 방향일까요?'], agentSeed + 6)}`,
     
-    // 감탄사 시작
-    () => `${getSeededElement(["오!", "아하!", "맞아요!", "그렇죠!"], agentSeed + 9)} ${coreInfo} ${getSeededElement(personality.suffixes, agentSeed + 10)}`
+    // 8. 의외성 있는 시작형
+    () => getSeededElement([
+      `잠깐만요, ${coreInfo}예요.`,
+      `생각해보니 ${coreInfo}네요.`,
+      `사실은 ${coreInfo}거든요.`,
+      `결론부터 말하면 ${coreInfo}입니다.`
+    ], agentSeed + 7)
   ];
   
-  // 에이전트별 고유성을 위해 agentSeed 사용
-  const selectedStyle = responseStyles[agentSeed % responseStyles.length];
+  // 에이전트별 완전히 다른 스타일 선택
+  const selectedStyle = extremelyDiverseStyles[agentSeed % extremelyDiverseStyles.length];
   let rewrittenResponse = selectedStyle();
   
-  // 빈 문자열이나 너무 짧으면 보완
-  if (rewrittenResponse.trim().length < 10) {
-    rewrittenResponse = `${getRandomElement(alternatives.conversation_starters)} ${coreInfo}`;
+  // 빈 문자열이나 너무 짧으면 보완 (하지만 극단적 다양성 유지)
+  if (rewrittenResponse.trim().length < 5) {
+    const emergencyResponses = [
+      `${coreInfo.split(' ').slice(0, 6).join(' ')}요.`,
+      `간단히 말하면 ${coreInfo.split('.')[0]}이에요.`,
+      `핵심은 ${coreInfo.split(' ').slice(0, 8).join(' ')}죠.`
+    ];
+    rewrittenResponse = emergencyResponses[agentSeed % emergencyResponses.length];
   }
   
   return rewrittenResponse.trim();
