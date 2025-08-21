@@ -691,6 +691,9 @@ export class DatabaseStorage implements IStorage {
 
   async createGroupChatMessage(data: any): Promise<any> {
     try {
+      const messageCreatedAt = new Date();
+      
+      // 메시지 생성
       const [result] = await db.insert(groupChatMessages).values({
         groupChatId: data.groupChatId,
         content: data.content,
@@ -698,8 +701,15 @@ export class DatabaseStorage implements IStorage {
         agentId: data.agentId || null,
         targetAgentIds: data.targetAgentIds || null,
         replyOrder: data.replyOrder || null,
-        createdAt: new Date()
+        createdAt: messageCreatedAt
       }).returning();
+
+      // 그룹 채팅의 lastMessageAt 업데이트
+      await db
+        .update(groupChats)
+        .set({ lastMessageAt: messageCreatedAt })
+        .where(eq(groupChats.id, data.groupChatId));
+      
       return result;
     } catch (error) {
       console.error('Error creating group chat message:', error);
