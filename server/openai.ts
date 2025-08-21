@@ -338,6 +338,14 @@ export async function generateChatResponse(
     // 대화 횟수 계산 (대화 다양성을 위해)
     const conversationCount = conversationHistory.length;
     
+    // 에이전트별 고유성을 위한 시드 생성 (agent name + current timestamp의 일부)
+    const agentSeed = agentName.charCodeAt(0) + agentName.length + (Date.now() % 1000);
+    
+    // 최근 챗봇 응답들과의 유사도 검사를 위한 컨텍스트
+    const existingResponses = recentResponses.join(' ').toLowerCase();
+    
+    console.log(`Generating response for ${agentName} with seed ${agentSeed}`);
+    
     // 동적 시스템 프롬프트 생성
     const systemPrompt = buildDynamicSystemPrompt(
       agentName,
@@ -346,7 +354,8 @@ export async function generateChatResponse(
       personality,
       additionalPrompt,
       agentType,
-      conversationCount
+      conversationCount,
+      agentSeed
     );
 
     // 언어별 프롬프트 추가
@@ -425,14 +434,38 @@ ${documentContext}`;
     // Debug log the final system prompt
     console.log("Final system prompt:", finalSystemPrompt);
 
-    // Add explicit language enforcement to user message
+    // 각 에이전트별 고유한 시작 패턴 생성
+    const uniqueStartPatterns = [
+      "그런데 말이에요", "음, 실제로는", "제가 보기엔", "사실", "그거 말이죠",
+      "아, 그거요?", "잠깐만요", "생각해보니", "그런 경우라면", "실제로는 이래요",
+      "한 가지 중요한 건", "구체적으로 보면", "이런 상황에서", "경험적으로 보면", "결론부터 말하면"
+    ];
+    
+    const uniqueEndPatterns = [
+      "이해되셨나요?", "도움이 됐길 바라요.", "이런 느낌이에요.", "뭐 이런 거죠.",
+      "그럼 이제 좀 감이 오시죠?", "이 정도면 충분할까요?", "그런 식이에요.", "이해가 가시나요?",
+      "어떠세요?", "좀 더 궁금한 거 있으면 물어보세요.", "이런 식으로 접근하면 돼요.", "그렇습니다."
+    ];
+    
+    const personalizedStart = uniqueStartPatterns[agentSeed % uniqueStartPatterns.length];
+    const personalizedEnd = uniqueEndPatterns[(agentSeed + 7) % uniqueEndPatterns.length];
+    
+    // Add explicit language enforcement to user message with personalized elements
     const enhancedUserMessage = `${languageInstruction}
+
+CRITICAL PERSONALIZATION FOR ${agentName}:
+- Start your response with something like: "${personalizedStart}"  
+- End your response with something like: "${personalizedEnd}"
+- Use your unique personality: ${personality}
+- Use your unique speech style: ${speechStyle}
+- Make your response COMPLETELY DIFFERENT from others
+- Vary response length significantly from others
 
 IMPORTANT: The user is communicating in ${userLanguage.toUpperCase()}. You MUST respond in the same language.
 
 User's message: ${userMessage}
 
-REMINDER: Respond in ${responseLanguage}`;
+REMINDER: Be completely unique and respond in ${responseLanguage}`;
 
     const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
       { role: "system", content: finalSystemPrompt },
@@ -525,7 +558,8 @@ Rules:
       model: "gpt-4o",
       messages,
       max_tokens: maxTokens,
-      temperature: 0.3, // Lower temperature for more controlled responses
+      temperature: 0.85 + (agentSeed % 100) / 1000, // 0.85~0.95 범위에서 에이전트별 다른 temperature
+      seed: agentSeed, // OpenAI API seed 사용으로 결정론적이면서도 다양한 응답
     });
 
     const errorMessages = {
@@ -538,20 +572,23 @@ Rules:
     
     let assistantMessage = response.choices[0].message.content || errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
     
-    // 고급 응답 품질 검사: 유사도 분석 및 즉시 재작성
+    // 고급 응답 품질 검사: 유사도 분석 및 즉시 재작성 (더 엄격한 기준)
     const similarityAnalysis = analyzeResponseSimilarity(assistantMessage, recentResponses);
-    console.log(`응답 유사도: ${similarityAnalysis.similarity.toFixed(2)}, 패턴: ${similarityAnalysis.patterns.length}개`);
+    console.log(`[${agentName}] 응답 유사도: ${similarityAnalysis.similarity.toFixed(2)}, 패턴: ${similarityAnalysis.patterns.length}개`);
     
-    // 중복 패턴 감지시 즉시 재작성 (더 엄격한 기준)
-    if (similarityAnalysis.needsRewrite || similarityAnalysis.similarity > 0.4) {
-      console.log('획일적 패턴 감지, 즉시 재작성 실행:', similarityAnalysis.patterns);
+    // 더욱 엄격한 중복 감지 (0.3 이상이면 재작성)
+    if (similarityAnalysis.needsRewrite || similarityAnalysis.similarity > 0.3) {
+      console.log(`[${agentName}] 획일적 패턴 감지, 즉시 재작성 실행:`, similarityAnalysis.patterns);
+      
+      // 에이전트별 고유성 강화된 재작성
       assistantMessage = generateAlternativeResponse(
         assistantMessage,
         similarityAnalysis.patterns,
         agentName,
-        agentType
+        agentType,
+        agentSeed // 에이전트별 고유성을 위한 시드 전달
       );
-      console.log('자연스러운 응답으로 재작성 완료');
+      console.log(`[${agentName}] 완전히 다른 응답으로 재작성 완료`);
     }
     
     // 강화된 응답 후처리 적용

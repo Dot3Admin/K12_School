@@ -101,6 +101,30 @@ export const PERSONALITY_VARIATIONS = {
   }
 };
 
+export const GREETING_TEMPLATES = {
+  formal: [
+    "{agentName}입니다. 도움이 필요하신 부분이 있나요?",
+    "안녕하세요, {agentName}입니다. 무엇을 도와드릴까요?",
+    "{agentName}입니다. 궁금한 점이 있으시면 말씀해 주세요.",
+    "반갑습니다. {agentName}입니다. 어떤 도움을 드릴까요?",
+    "{agentName}입니다. 필요한 정보가 있으시면 언제든 문의해 주세요."
+  ],
+  friendly: [
+    "안녕하세요! {agentName}이에요~ 뭘 도와드릴까요?",
+    "반가워요! {agentName}입니다. 궁금한 거 있으면 편하게 물어보세요!",
+    "안녕하세요~ {agentName}이에요! 무엇이든 도와드릴게요!",
+    "하이! {agentName}입니다. 뭐든 편하게 물어보세요~",
+    "안녕하세요! {agentName}이에요. 도움 필요한 거 있으면 말씀하세요!"
+  ],
+  expert: [
+    "{agentName}입니다. 전문적인 분석이나 정보가 필요하시면 구체적으로 요청해 주시기 바랍니다.",
+    "안녕하세요, {agentName}입니다. 상세한 분석이나 자료 검토가 필요하시면 알려주세요.",
+    "{agentName}입니다. 심화된 내용이나 전문적인 답변이 필요하시면 문의해 주세요.",
+    "반갑습니다. {agentName}입니다. 체계적인 분석이나 전문 정보가 필요하시면 요청해 주시기 바랍니다.",
+    "{agentName}입니다. 정확한 정보나 상세한 분석이 필요하시면 구체적으로 문의해 주세요."
+  ]
+};
+
 export const TRANSITION_TEMPLATES = {
   formal: [
     "추가로 궁금한 사항이 있으시면 언제든 말씀해 주세요.",
@@ -131,7 +155,7 @@ export function selectGreetingTemplate(
   const used = usedTemplates.get(conversationId) || [];
   
   // 사용하지 않은 템플릿 찾기
-  let availableTemplates = templates.filter((_, index) => !used.includes(`greeting_${agentType}_${index}`));
+  let availableTemplates = templates.filter((_: string, index: number) => !used.includes(`greeting_${agentType}_${index}`));
   
   // 모든 템플릿을 사용했다면 초기화
   if (availableTemplates.length === 0) {
@@ -193,14 +217,15 @@ export function selectTransitionTemplate(
 }
 
 // 완전히 자연스러운 대화 시스템 - 획일성 완전 제거
-export function buildDynamicSystemPrompt(
+function buildDynamicSystemPrompt(
   agentName: string,
   agentDescription: string,
   speechStyle: string,
   personality: string,
   additionalPrompt: string,
   agentType: 'warm' | 'professional' | 'casual' | 'analytical' = 'professional',
-  conversationCount: number = 0
+  conversationCount: number = 0,
+  agentSeed: number = 0
 ): string {
   
   // 대화 길이 및 스타일 패턴 (극도로 다양화)
@@ -224,8 +249,12 @@ export function buildDynamicSystemPrompt(
     "바로 요점을 말하듯이"
   ];
   
-  const currentLength = lengthVariations[conversationCount % lengthVariations.length];
-  const currentPattern = responsePatterns[(conversationCount + 3) % responsePatterns.length];
+  // 에이전트별 고유성을 위해 agentSeed 사용
+  const lengthIndex = (conversationCount + agentSeed) % lengthVariations.length;
+  const patternIndex = (conversationCount + agentSeed + 3) % responsePatterns.length;
+  
+  const currentLength = lengthVariations[lengthIndex];
+  const currentPattern = responsePatterns[patternIndex];
 
   return `당신은 ${agentName}입니다. ${agentDescription}
 
@@ -252,6 +281,8 @@ export function buildDynamicSystemPrompt(
 
 절대 구조화하지 말고, 마치 사람이 자연스럽게 말하듯이 응답하세요.`;
 }
+
+export { buildDynamicSystemPrompt };
 
 // 고급 유사도 검사 및 재작성 시스템
 export function analyzeResponseSimilarity(newResponse: string, previousResponses: string[]): {
@@ -324,7 +355,8 @@ export function generateAlternativeResponse(
   originalResponse: string,
   detectedPatterns: string[],
   agentName: string,
-  agentType: 'warm' | 'professional' | 'casual' | 'analytical'
+  agentType: 'warm' | 'professional' | 'casual' | 'analytical',
+  agentSeed: number = 0
 ): string {
   const alternatives = RESPONSE_STYLES;
   const personality = PERSONALITY_VARIATIONS[agentType];
@@ -332,35 +364,35 @@ export function generateAlternativeResponse(
   // 원본 응답에서 핵심 정보 추출
   const coreInfo = extractCoreInformation(originalResponse);
   
-  // 랜덤하게 구조 선택 (매우 다양한 패턴)
+  // 에이전트별 고유한 구조 선택 (agentSeed 기반 완전한 다양성)
   const responseStyles = [
     // 초단답형
-    () => `${getRandomElement(personality.prefixes)} ${coreInfo.split('.')[0]}.`,
+    () => `${getSeededElement(personality.prefixes, agentSeed)} ${coreInfo.split('.')[0]}.`,
     
     // 중간 길이 (시작만)
-    () => `${getRandomElement(alternatives.conversation_starters)} ${coreInfo}`,
+    () => `${getSeededElement(alternatives.conversation_starters, agentSeed + 1)} ${coreInfo}`,
     
     // 중간 길이 (마무리만)  
-    () => `${coreInfo} ${getRandomElement(alternatives.conclusions)}`,
+    () => `${coreInfo} ${getSeededElement(alternatives.conclusions, agentSeed + 2)}`,
     
     // 긴 설명형
-    () => `${getRandomElement(alternatives.conversation_starters)} ${getRandomElement(personality.prefixes)} ${coreInfo} ${getRandomElement(alternatives.transitions)} ${getRandomElement(alternatives.conclusions)}`,
+    () => `${getSeededElement(alternatives.conversation_starters, agentSeed + 3)} ${getSeededElement(personality.prefixes, agentSeed + 4)} ${coreInfo} ${getSeededElement(alternatives.transitions, agentSeed + 5)} ${getSeededElement(alternatives.conclusions, agentSeed + 6)}`,
     
     // 단순 직접 답변
     () => coreInfo,
     
     // 전환어만 있는 형태
-    () => `${getRandomElement(alternatives.transitions)} ${coreInfo}`,
+    () => `${getSeededElement(alternatives.transitions, agentSeed + 7)} ${coreInfo}`,
     
     // 질문형 시작
-    () => `${getRandomElement(["그거 말이에요?", "아, 그런 경우군요!", "음, 어떻게 생각하세요?"])} ${coreInfo}`,
+    () => `${getSeededElement(["그거 말이에요?", "아, 그런 경우군요!", "음, 어떻게 생각하세요?"], agentSeed + 8)} ${coreInfo}`,
     
     // 감탄사 시작
-    () => `${getRandomElement(["오!", "아하!", "맞아요!", "그렇죠!"])} ${coreInfo} ${getRandomElement(personality.suffixes)}`
+    () => `${getSeededElement(["오!", "아하!", "맞아요!", "그렇죠!"], agentSeed + 9)} ${coreInfo} ${getSeededElement(personality.suffixes, agentSeed + 10)}`
   ];
   
-  // 랜덤하게 하나 선택
-  const selectedStyle = getRandomElement(responseStyles);
+  // 에이전트별 고유성을 위해 agentSeed 사용
+  const selectedStyle = responseStyles[agentSeed % responseStyles.length];
   let rewrittenResponse = selectedStyle();
   
   // 빈 문자열이나 너무 짧으면 보완
@@ -388,6 +420,11 @@ function extractCoreInformation(response: string): string {
 
 function getRandomElement<T>(array: T[]): T {
   return array[Math.floor(Math.random() * array.length)];
+}
+
+// 에이전트별 시드 기반 요소 선택 (완전한 고유성 보장)
+function getSeededElement<T>(array: T[], seed: number): T {
+  return array[seed % array.length];
 }
 
 // 고급 응답 후처리 - 획일적 패턴 완전 제거
