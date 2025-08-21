@@ -6,6 +6,8 @@ import { ko } from "date-fns/locale";
 import AgentList from "@/components/AgentList";
 import ChatInterface from "@/components/ChatInterface";
 import AgentManagement from "@/components/AgentManagement";
+import GroupChat from "@/pages/GroupChat";
+import CreateGroupChat from "@/pages/CreateGroupChat";
 import { useToast } from "@/hooks/use-toast";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -332,6 +334,10 @@ export default function TabletLayout() {
       }
     } else if (location === "/management") {
       setActiveTab("management");
+      setSelectedAgentId(null);
+    } else if (location.startsWith("/group-chat/") || location === "/create-group-chat") {
+      // 그룹채팅방이나 그룹채팅방 생성 페이지인 경우
+      setActiveTab("chat");
       setSelectedAgentId(null);
     } else {
       setActiveTab("chat");
@@ -813,30 +819,43 @@ export default function TabletLayout() {
       {/* Right Panel - Chat Interface */}
       <div className="flex-1 flex flex-col bg-muted/30">
         <div className="w-full h-full flex flex-col">
-          {selectedAgent ? (
-            activeTab === "chat" ? (
-              <ChatInterface agent={selectedAgent} isManagementMode={false} />
-            ) : (
-              <ChatInterface agent={selectedAgent} isManagementMode={true} />
-            )
-          ) : (
-            <div className="flex-1 flex items-center justify-center">
-              <div className="text-center korean-text max-w-md mx-auto">
-                <div className="w-20 h-20 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center mx-auto mb-6">
-                  <Settings className="text-white w-10 h-10" />
+          {(() => {
+            // 그룹채팅방 페이지인 경우
+            if (location.startsWith("/group-chat/")) {
+              return <GroupChat />;
+            }
+            // 그룹채팅방 생성 페이지인 경우
+            if (location === "/create-group-chat") {
+              return <CreateGroupChat />;
+            }
+            // 일반 에이전트 선택된 경우
+            if (selectedAgent) {
+              return activeTab === "chat" ? (
+                <ChatInterface agent={selectedAgent} isManagementMode={false} />
+              ) : (
+                <ChatInterface agent={selectedAgent} isManagementMode={true} />
+              );
+            }
+            // 아무것도 선택되지 않은 경우
+            return (
+              <div className="flex-1 flex items-center justify-center">
+                <div className="text-center korean-text max-w-md mx-auto">
+                  <div className="w-20 h-20 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center mx-auto mb-6">
+                    <Settings className="text-white w-10 h-10" />
+                  </div>
+                  <h3 className="text-xl font-medium text-foreground mb-3 text-center">
+                    {activeTab === "chat" ? t('home.selectAgent') : t('home.manageAgent')}
+                  </h3>
+                  <p className="text-muted-foreground text-center leading-relaxed">
+                    {activeTab === "chat" 
+                      ? t('home.selectAgentDesc')
+                      : t('home.manageAgentDesc')
+                    }
+                  </p>
                 </div>
-                <h3 className="text-xl font-medium text-foreground mb-3 text-center">
-                  {activeTab === "chat" ? t('home.selectAgent') : t('home.manageAgent')}
-                </h3>
-                <p className="text-muted-foreground text-center leading-relaxed">
-                  {activeTab === "chat" 
-                    ? t('home.selectAgentDesc')
-                    : t('home.manageAgentDesc')
-                  }
-                </p>
               </div>
-            </div>
-          )}
+            );
+          })()}
         </div>
       </div>
 

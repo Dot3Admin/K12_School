@@ -57,8 +57,8 @@ function Router() {
               <Route path="/chat/:agentId" component={TabletLayout} />
               <Route path="/management" component={TabletLayout} />
               <Route path="/management/:agentId" component={TabletLayout} />
-              <Route path="/create-group-chat" component={CreateGroupChat} />
-              <Route path="/group-chat/:groupChatId" component={GroupChat} />
+              <Route path="/create-group-chat" component={TabletLayout} />
+              <Route path="/group-chat/:groupChatId" component={TabletLayout} />
             </>
           ) : (
             <>
