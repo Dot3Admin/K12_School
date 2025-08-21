@@ -97,156 +97,188 @@ export default function AgentList({ agents, conversations, groupChats = [] }: Ag
     };
   }, []);
 
-  // Sort agents: prioritize those with recent messages, then by category
-  const sortedAgents = useMemo(() => {
-    return [...agents].sort((a, b) => {
-      const conversationA = getConversationForAgent(a.id);
-      const conversationB = getConversationForAgent(b.id);
-      
-      // Check for recent message activity using lastMessageAt
-      const hasRecentA = conversationA?.lastMessageAt;
-      const hasRecentB = conversationB?.lastMessageAt;
+  // 통합 대화방 목록: 그룹 채팅 + 개별 대화를 최근 활동 순으로 정렬
+  const sortedCombinedChats = useMemo(() => {
+    const allChats: Array<{
+      type: 'group' | 'individual';
+      id: number;
+      title: string;
+      lastMessageAt?: string;
+      agent?: any;
+      groupChat?: any;
+    }> = [];
+
+    // 그룹 채팅 추가
+    groupChats.forEach(groupChat => {
+      allChats.push({
+        type: 'group',
+        id: groupChat.id,
+        title: groupChat.title,
+        lastMessageAt: groupChat.lastMessageAt,
+        groupChat
+      });
+    });
+
+    // 개별 에이전트 대화 추가
+    agents.forEach(agent => {
+      const conversation = getConversationForAgent(agent.id);
+      allChats.push({
+        type: 'individual',
+        id: agent.id,
+        title: agent.name,
+        lastMessageAt: conversation?.lastMessageAt,
+        agent
+      });
+    });
+
+    // 최근 활동 순으로 정렬
+    return allChats.sort((a, b) => {
+      const hasRecentA = a.lastMessageAt;
+      const hasRecentB = b.lastMessageAt;
       
       if (hasRecentA && hasRecentB) {
-        // Both have messages - sort by most recent message timestamp (newest first)
-        const timeA = new Date(conversationA.lastMessageAt).getTime();
-        const timeB = new Date(conversationB.lastMessageAt).getTime();
+        // 둘 다 메시지가 있으면 최근 메시지 시간 기준으로 정렬
+        const timeA = new Date(a.lastMessageAt!).getTime();
+        const timeB = new Date(b.lastMessageAt!).getTime();
         return timeB - timeA;
       } else if (hasRecentA && !hasRecentB) {
-        // Only A has messages - A comes first
+        // A만 메시지가 있으면 A가 위로
         return -1;
       } else if (!hasRecentA && hasRecentB) {
-        // Only B has messages - B comes first
+        // B만 메시지가 있으면 B가 위로
         return 1;
       } else {
-        // Neither has messages - sort by category priority (학교, 교수, 그룹, 학생, 기능형)
-        return getCategoryPriority(a.category) - getCategoryPriority(b.category);
+        // 둘 다 메시지가 없으면 타입별 정렬 (그룹 > 개별)
+        if (a.type === 'group' && b.type === 'individual') return -1;
+        if (a.type === 'individual' && b.type === 'group') return 1;
+        
+        // 같은 타입이면 카테고리 우선순위 또는 제목 알파벳순
+        if (a.type === 'individual' && b.type === 'individual') {
+          const categoryA = a.agent?.category || '';
+          const categoryB = b.agent?.category || '';
+          const priorityDiff = getCategoryPriority(categoryA) - getCategoryPriority(categoryB);
+          return priorityDiff !== 0 ? priorityDiff : a.title.localeCompare(b.title);
+        }
+        
+        return a.title.localeCompare(b.title);
       }
     });
-  }, [agents, conversations, getConversationForAgent, getCategoryPriority]);
+  }, [agents, groupChats, conversations, getConversationForAgent, getCategoryPriority]);
 
   return (
     <div className="space-y-1 px-4">
-      {/* 그룹 채팅 목록 - PC와 모바일에서 모두 잘 보이도록 개선 */}
-      {groupChats.length > 0 && (
-        <div className="mb-4 md:mb-6">
-          <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2 px-1 md:text-lg md:font-semibold">그룹 채팅</h3>
-          <div className="space-y-1">
-            {groupChats.map((groupChat) => (
-        <Link key={`group-${groupChat.id}`} href={`/group-chat/${groupChat.id}`} className="block w-full">
-          <div className={`p-3 md:p-4 rounded-lg transition-all duration-200 cursor-pointer border border-gray-100 dark:border-gray-800 hover:border-gray-200 dark:hover:border-gray-700 mb-2 last:mb-0 shadow-sm hover:shadow-md ${
-            location === `/group-chat/${groupChat.id}`
-              ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800' 
-              : 'bg-white dark:bg-gray-900 hover:bg-gray-50/50 dark:hover:bg-gray-800/20'
-          }`}>
-            <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-purple-600 rounded-lg flex items-center justify-center flex-shrink-0 md:w-12 md:h-12 shadow-sm">
-                <User className="w-5 h-5 text-white md:w-6 md:h-6" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate korean-text">
-                    {groupChat.title}
-                  </h3>
-                </div>
-                <div className="flex items-center gap-2 mt-1">
-                  <span className="category-badge group">그룹</span>
-                  {groupChat.lastMessageAt && (
-                    <span className="text-xs text-gray-500 dark:text-gray-400">
-                      {getTimeAgo(groupChat.lastMessageAt)}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-            </Link>
-            ))}
-          </div>
-        </div>
-      )}
-      
-      {/* 개별 에이전트 목록 */}
-      {sortedAgents.length > 0 && (
-        <div>
-          <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2 px-1 mt-4 md:text-base md:font-medium">에이전트</h3>
-          <div className="space-y-1">
-            {sortedAgents.map((agent) => {
-        const conversation = getConversationForAgent(agent.id);
-        const IconComponent = iconMap[agent.icon] || User;
-        const bgColor = backgroundColorMap[agent.backgroundColor] || "bg-gray-600";
-        
-        const isActive = location === `/chat/${agent.id}`;
-        
-        return (
-          <Link key={agent.id} href={`/chat/${agent.id}`} className="block w-full">
-            <div className={`p-3 md:p-4 rounded-lg transition-all duration-200 cursor-pointer border border-gray-100 dark:border-gray-800 hover:border-gray-200 dark:hover:border-gray-700 mb-2 last:mb-0 shadow-sm hover:shadow-md ${
-              isActive 
-                ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800' 
-                : 'bg-white dark:bg-gray-900 hover:bg-gray-50/50 dark:hover:bg-gray-800/20'
-            }`}>
-              <div className="flex items-center space-x-3">
-                <div className={`w-10 h-10 ${bgColor} rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden md:w-12 md:h-12 shadow-sm`}>
-                  {(agent.isCustomIcon && agent.icon?.startsWith('/uploads/')) ? (
-                    <img 
-                      src={agent.icon} 
-                      alt={`${agent.name} icon`}
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        console.log(`Failed to load custom icon: ${agent.icon}`);
-                        const target = e.target as HTMLImageElement;
-                        target.style.display = 'none';
-                        target.nextElementSibling?.classList.remove('hidden');
-                      }}
-                    />
-                  ) : (
-                    <IconComponent className="text-white w-5 h-5" />
-                  )}
-                  {(agent.isCustomIcon && agent.icon?.startsWith('/uploads/')) && (
-                    <IconComponent className="text-white w-5 h-5 hidden" />
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between mb-1">
-                    <div className="flex items-center space-x-2">
-                      <h3 className={`font-medium truncate korean-text text-sm md:text-base ${
-                        isActive ? 'text-blue-900 dark:text-blue-100' : 'text-gray-900 dark:text-gray-100'
-                      }`}>
-                        {agent.name}
-                      </h3>
-                      <span className={`${getCategoryBadgeStyle(agent.category)} text-xs px-2 py-0.5 rounded-md`}>
-                        {t(`category.${agent.category === '학교' ? 'school' : agent.category === '교수' ? 'professor' : agent.category === '학생' ? 'student' : agent.category === '그룹' ? 'group' : 'function'}`)}
-                      </span>
+      {/* 통합 대화방 목록 - 최근 활동 순 정렬 */}
+      <div className="space-y-1">
+        {sortedCombinedChats.map((chat) => {
+          if (chat.type === 'group') {
+            // 그룹 채팅 렌더링
+            return (
+              <Link key={`group-${chat.id}`} href={`/group-chat/${chat.id}`} className="block w-full">
+                <div className={`p-3 md:p-4 rounded-lg transition-all duration-200 cursor-pointer border border-gray-100 dark:border-gray-800 hover:border-gray-200 dark:hover:border-gray-700 mb-2 last:mb-0 shadow-sm hover:shadow-md ${
+                  location === `/group-chat/${chat.id}`
+                    ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800' 
+                    : 'bg-white dark:bg-gray-900 hover:bg-gray-50/50 dark:hover:bg-gray-800/20'
+                }`}>
+                  <div className="flex items-center space-x-3">
+                    <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-purple-600 rounded-lg flex items-center justify-center flex-shrink-0 md:w-12 md:h-12 shadow-sm">
+                      <User className="w-5 h-5 text-white md:w-6 md:h-6" />
                     </div>
-                    {conversation?.lastMessageAt && (
-                      <span className={`text-xs korean-text flex-shrink-0 ${
-                        isActive ? 'text-blue-700 dark:text-blue-300' : 'text-gray-500 dark:text-gray-400'
-                      }`}>
-                        {getTimeAgo(conversation.lastMessageAt)}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <p className={`text-sm truncate korean-text flex-1 ${
-                      isActive ? 'text-blue-700 dark:text-blue-300' : 'text-gray-600 dark:text-gray-400'
-                    }`}>
-                      {conversation?.lastMessage?.content || agent.description}
-                    </p>
-                    {conversation && conversation.unreadCount > 0 && (
-                      <span className="bg-red-500 text-white text-xs font-bold rounded-full px-2 py-0.5 min-w-[18px] h-[18px] flex items-center justify-center ml-2 flex-shrink-0 shadow-lg border-2 border-white dark:border-gray-800">
-                        {conversation.unreadCount}
-                      </span>
-                    )}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate korean-text">
+                          {chat.title}
+                        </h3>
+                      </div>
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="category-badge group">그룹</span>
+                        {chat.lastMessageAt && (
+                          <span className="text-xs text-gray-500 dark:text-gray-400">
+                            {getTimeAgo(chat.lastMessageAt)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </div>
-            </Link>
-          );
+              </Link>
+            );
+          } else {
+            // 개별 에이전트 렌더링
+            const agent = chat.agent;
+            const conversation = getConversationForAgent(agent.id);
+            const IconComponent = iconMap[agent.icon] || User;
+            const bgColor = backgroundColorMap[agent.backgroundColor] || "bg-gray-600";
+            
+            const isActive = location === `/chat/${agent.id}`;
+            
+            return (
+              <Link key={agent.id} href={`/chat/${agent.id}`} className="block w-full">
+                <div className={`p-3 md:p-4 rounded-lg transition-all duration-200 cursor-pointer border border-gray-100 dark:border-gray-800 hover:border-gray-200 dark:hover:border-gray-700 mb-2 last:mb-0 shadow-sm hover:shadow-md ${
+                  isActive 
+                    ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800' 
+                    : 'bg-white dark:bg-gray-900 hover:bg-gray-50/50 dark:hover:bg-gray-800/20'
+                }`}>
+                  <div className="flex items-center space-x-3">
+                    <div className={`w-10 h-10 ${bgColor} rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden md:w-12 md:h-12 shadow-sm`}>
+                      {(agent.isCustomIcon && agent.icon?.startsWith('/uploads/')) ? (
+                        <img 
+                          src={agent.icon} 
+                          alt={`${agent.name} icon`}
+                          className="w-full h-full object-cover"
+                          onError={(e) => {
+                            console.log(`Failed to load custom icon: ${agent.icon}`);
+                            const target = e.target as HTMLImageElement;
+                            target.style.display = 'none';
+                            target.nextElementSibling?.classList.remove('hidden');
+                          }}
+                        />
+                      ) : (
+                        <IconComponent className="text-white w-5 h-5" />
+                      )}
+                      {(agent.isCustomIcon && agent.icon?.startsWith('/uploads/')) && (
+                        <IconComponent className="text-white w-5 h-5 hidden" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between mb-1">
+                        <div className="flex items-center space-x-2">
+                          <h3 className={`font-medium truncate korean-text text-sm md:text-base ${
+                            isActive ? 'text-blue-900 dark:text-blue-100' : 'text-gray-900 dark:text-gray-100'
+                          }`}>
+                            {agent.name}
+                          </h3>
+                          <span className={`${getCategoryBadgeStyle(agent.category)} text-xs px-2 py-0.5 rounded-md`}>
+                            {t(`category.${agent.category === '학교' ? 'school' : agent.category === '교수' ? 'professor' : agent.category === '학생' ? 'student' : agent.category === '그룹' ? 'group' : 'function'}`)}
+                          </span>
+                        </div>
+                        {conversation?.lastMessageAt && (
+                          <span className={`text-xs korean-text flex-shrink-0 ${
+                            isActive ? 'text-blue-700 dark:text-blue-300' : 'text-gray-500 dark:text-gray-400'
+                          }`}>
+                            {getTimeAgo(conversation.lastMessageAt)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <p className={`text-sm truncate korean-text flex-1 ${
+                          isActive ? 'text-blue-700 dark:text-blue-300' : 'text-gray-600 dark:text-gray-400'
+                        }`}>
+                          {conversation?.lastMessage?.content || agent.description}
+                        </p>
+                        {conversation && conversation.unreadCount > 0 && (
+                          <span className="bg-red-500 text-white text-xs font-bold rounded-full px-2 py-0.5 min-w-[18px] h-[18px] flex items-center justify-center ml-2 flex-shrink-0 shadow-lg border-2 border-white dark:border-gray-800">
+                            {conversation.unreadCount}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </Link>
+            );
+          }
         })}
-          </div>
-        </div>
-      )}
+      </div>
     </div>
   );
 }

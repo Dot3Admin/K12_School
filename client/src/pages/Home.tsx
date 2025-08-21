@@ -302,16 +302,20 @@ function Home() {
       <main className="flex-1 main-content pt-32 md:pt-6">
         {activeTab === "chat" && (
           <div className="agent-list-container">
-            {/* PC에서 그룹방 섹션 제목 추가 */}
+            {/* 통합 대화방 목록 제목 */}
             <div className="px-4 mb-6">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 md:text-xl">채팅방 목록</h2>
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 md:text-xl">대화방</h2>
                 <Link href="/create-group-chat" className="hidden md:inline-flex text-sm text-blue-500 hover:text-blue-600 font-medium bg-blue-50 dark:bg-blue-900/20 hover:bg-blue-100 dark:hover:bg-blue-900/30 px-3 py-1.5 rounded-lg transition-colors">
                   + 그룹방 만들기
                 </Link>
               </div>
-              {Array.isArray(groupChats) && groupChats.length > 0 && (
-                <p className="text-sm text-gray-500 dark:text-gray-400 mb-4 md:text-base">그룹 채팅방 {groupChats.length}개 · 에이전트 {(filteredAgents as any[])?.length || 0}개</p>
+              {((Array.isArray(groupChats) && groupChats.length > 0) || (Array.isArray(filteredAgents) && filteredAgents.length > 0)) && (
+                <p className="text-sm text-gray-500 dark:text-gray-400 mb-4 md:text-base">
+                  {Array.isArray(groupChats) && groupChats.length > 0 && `그룹 채팅방 ${groupChats.length}개`}
+                  {Array.isArray(groupChats) && groupChats.length > 0 && Array.isArray(filteredAgents) && filteredAgents.length > 0 && ' · '}
+                  {Array.isArray(filteredAgents) && filteredAgents.length > 0 && `에이전트 ${filteredAgents.length}개`}
+                </p>
               )}
             </div>
             <AgentList 
