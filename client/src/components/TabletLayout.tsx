@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, Link } from "wouter";
 import { formatDistanceToNow } from "date-fns";
@@ -14,7 +14,7 @@ import { LanguageSelector } from "@/components/LanguageSelector";
 import { AccountSettingsModal } from "@/components/AccountSettingsModal";
 import { useLanguage } from "@/contexts/LanguageContext";
 import IconChangeModal from "@/components/IconChangeModal";
-import { Search, ChevronDown, LogOut, Settings, GraduationCap, Code, Bot, User, FlaskRound, Map, Languages, Dumbbell, Database, Lightbulb, Heart, Calendar, Pen, FileText, Files, Edit, Bell, BarChart3, MessageCircle, Plus } from "lucide-react";
+import { Search, ChevronDown, LogOut, Settings, GraduationCap, Code, Bot, User, FlaskRound, Map, Languages, Dumbbell, Database, Lightbulb, Heart, Calendar, Pen, FileText, Files, Edit, Bell, BarChart3, MessageCircle, Plus, Users } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -368,6 +368,11 @@ export default function TabletLayout() {
     refetchIntervalInBackground: true,
   });
 
+  // 그룹 채팅 목록 조회
+  const { data: groupChats = [] } = useQuery<any[]>({
+    queryKey: ["/api/group-chats"],
+  });
+
   // Listen for agent update events
   useEffect(() => {
     console.log("TabletLayout: Setting up eventBus listeners...");
@@ -425,6 +430,78 @@ export default function TabletLayout() {
 
   // Filter and sort agents based on search, category, and recent messages
   const filteredAgents = agents
+    .filter((agent: Agent) => {
+      const matchesSearch = searchQuery === "" || 
+        agent.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        agent.description.toLowerCase().includes(searchQuery.toLowerCase());
+      
+      const matchesCategory = selectedCategory === "전체" || agent.category === selectedCategory;
+      
+      return matchesSearch && matchesCategory;
+    });
+
+  // 통합 대화방 목록: 그룹 채팅 + 개별 대화를 최근 활동 순으로 정렬
+  const sortedCombinedChats = useMemo(() => {
+    const allChats: Array<{
+      type: 'group' | 'individual';
+      id: number;
+      title: string;
+      lastMessageAt?: string;
+      agent?: any;
+      groupChat?: any;
+    }> = [];
+
+    // 그룹 채팅 추가
+    groupChats.forEach((groupChat: any) => {
+      allChats.push({
+        type: 'group',
+        id: groupChat.id,
+        title: groupChat.title,
+        lastMessageAt: groupChat.lastMessageAt,
+        groupChat
+      });
+    });
+
+    // 개별 에이전트 대화 추가
+    filteredAgents.forEach(agent => {
+      const conversation = conversations.find(conv => conv.agentId === agent.id);
+      allChats.push({
+        type: 'individual',
+        id: agent.id,
+        title: agent.name,
+        lastMessageAt: conversation?.lastMessageAt,
+        agent
+      });
+    });
+
+    // 최근 활동 순으로 정렬
+    return allChats.sort((a, b) => {
+      const hasRecentA = a.lastMessageAt;
+      const hasRecentB = b.lastMessageAt;
+      
+      if (hasRecentA && hasRecentB) {
+        // 둘 다 메시지가 있으면 최근 메시지 시간 기준으로 정렬
+        const timeA = new Date(a.lastMessageAt!).getTime();
+        const timeB = new Date(b.lastMessageAt!).getTime();
+        return timeB - timeA;
+      } else if (hasRecentA && !hasRecentB) {
+        // A만 메시지가 있으면 A가 위로
+        return -1;
+      } else if (!hasRecentA && hasRecentB) {
+        // B만 메시지가 있으면 B가 위로
+        return 1;
+      } else {
+        // 둘 다 메시지가 없으면 타입별 정렬 (그룹 > 개별)
+        if (a.type === 'group' && b.type === 'individual') return -1;
+        if (a.type === 'individual' && b.type === 'group') return 1;
+        
+        // 같은 타입이면 제목 알파벳순
+        return a.title.localeCompare(b.title);
+      }
+    });
+  }, [filteredAgents, groupChats, conversations]);
+
+  const filteredAgentsLegacy = agents
     .filter((agent: Agent) => {
       const matchesSearch = searchQuery === "" || 
         agent.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -612,9 +689,50 @@ export default function TabletLayout() {
         <div className="flex-1 overflow-y-auto">
           {activeTab === "chat" && (
             <div className="p-3 space-y-3">
-              {filteredAgents.map((agent) => {
-                const conversation = conversations.find(conv => conv.agentId === agent.id);
-                const isSelected = selectedAgentId === agent.id;
+              {sortedCombinedChats.map((chat) => {
+                if (chat.type === 'group') {
+                  // 그룹 채팅 렌더링
+                  return (
+                    <Link key={`group-${chat.id}`} href={`/group-chat/${chat.id}`} className="block w-full">
+                      <div className="relative bg-card rounded-2xl p-5 shadow-sm hover:shadow-md transition-all cursor-pointer border-2 min-h-[80px] border-transparent">
+                        <div className="flex items-center space-x-3">
+                          <div className="w-11 h-11 bg-purple-600 rounded-2xl flex items-center justify-center flex-shrink-0">
+                            <Users className="text-white w-6 h-6" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between mb-1">
+                              <div className="flex items-center space-x-2">
+                                <h3 className="font-medium text-foreground truncate korean-text">
+                                  {chat.title}
+                                </h3>
+                                <span className="category-badge group">
+                                  그룹
+                                </span>
+                              </div>
+                              {chat.lastMessageAt && (
+                                <span className="text-xs text-muted-foreground korean-text">
+                                  {formatDistanceToNow(new Date(chat.lastMessageAt), { 
+                                    addSuffix: true, 
+                                    locale: ko 
+                                  })}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center justify-between space-x-2">
+                              <p className="text-sm text-muted-foreground truncate korean-text flex-1">
+                                {chat.groupChat?.lastMessage?.content || "그룹 채팅방"}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </Link>
+                  );
+                } else {
+                  // 개별 에이전트 렌더링
+                  const agent = chat.agent;
+                  const conversation = conversations.find(conv => conv.agentId === agent.id);
+                  const isSelected = selectedAgentId === agent.id;
                 
                 return (
                   <div
@@ -682,6 +800,7 @@ export default function TabletLayout() {
                     </div>
                   </div>
                 );
+                }
               })}
             </div>
           )}
