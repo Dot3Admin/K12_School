@@ -126,6 +126,7 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Fetch current user information
   const { data: user } = useQuery({
@@ -585,6 +586,22 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
       }
     };
   }, [longPressTimer]);
+
+  // Auto-resize textarea height
+  useEffect(() => {
+    if (textareaRef.current) {
+      const textarea = textareaRef.current;
+      textarea.style.height = 'auto';
+      textarea.style.height = Math.min(textarea.scrollHeight, 120) + 'px';
+    }
+  }, [message]);
+
+  // Initialize textarea height on mount
+  useEffect(() => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = '40px';
+    }
+  }, []);
 
   // Global click handler to dismiss reaction UI
   useEffect(() => {
@@ -1376,6 +1393,7 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
       {/* Message Input */}
       <div className={`minimal-input-container ${isTablet ? "chat-input-area" : "fixed-chat-input"}`}>
         <textarea
+          ref={textareaRef}
           placeholder={t('chat.inputPlaceholder')}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
@@ -1386,6 +1404,9 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
           style={{
             scrollbarWidth: 'none',
             msOverflowStyle: 'none',
+            height: '40px',
+            minHeight: '40px',
+            maxHeight: '120px',
           }}
           onInput={(e) => {
             const target = e.target as HTMLTextAreaElement;
