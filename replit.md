@@ -49,6 +49,8 @@ Performance optimization priority: Fast startup and responsive UI.
 - **XLSX library**: For Excel file processing (import/export).
 
 ## Recent Changes (August 21, 2025)
+- **Unified Chat List**: Integrated 1:1 conversations and group chats into a single list sorted by recent activity. Removed separate sections and combined all chat rooms under unified "대화방" title for improved user experience and intuitive navigation.
+- **Improved Time Display**: Fixed time formatting in chat list to show accurate times instead of confusing relative times. Now displays: today's messages as "오후 6:05", yesterday as "어제", this week as weekday names, and older messages as "1/15" format.
 - **Persona Permission Fix**: Fixed agent persona update permissions issue where `agent_admin` role users couldn't save persona modifications. Updated authorization logic in `/api/agents/:id/persona`, `/api/agents/:id/basic-info`, and `/api/agents/:id/performance` endpoints to properly recognize `agent_admin` and `master_admin` roles.
 - **Enhanced Bot Debate System**: Significantly improved bot-to-bot interaction system to encourage more active discussions and debates when opinions differ:
   - **Expanded disagreement detection**: Added comprehensive keyword sets for strong/moderate disagreement detection (논란, 논쟁, 비판, 이견, etc.)

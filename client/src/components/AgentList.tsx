@@ -72,11 +72,32 @@ export default function AgentList({ agents, conversations, groupChats = [] }: Ag
   const getTimeAgo = useMemo(() => {
     return (date: string) => {
       try {
-        const locale = language === 'ko' ? ko : enUS;
-        return formatDistanceToNow(new Date(date), { 
-          addSuffix: true, 
-          locale 
-        });
+        const messageDate = new Date(date);
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000);
+        const messageDay = new Date(messageDate.getFullYear(), messageDate.getMonth(), messageDate.getDate());
+        
+        if (messageDay.getTime() === today.getTime()) {
+          // 오늘 메시지: 시간만 표시 (오후 6:05)
+          return messageDate.toLocaleTimeString('ko-KR', {
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true
+          });
+        } else if (messageDay.getTime() === yesterday.getTime()) {
+          // 어제 메시지: "어제"로 표시
+          return '어제';
+        } else if (now.getTime() - messageDate.getTime() < 7 * 24 * 60 * 60 * 1000) {
+          // 일주일 이내: 요일로 표시
+          return messageDate.toLocaleDateString('ko-KR', { weekday: 'short' });
+        } else {
+          // 그 이전: 날짜로 표시 (1/15)
+          return messageDate.toLocaleDateString('ko-KR', {
+            month: 'numeric',
+            day: 'numeric'
+          });
+        }
       } catch {
         return t('time.recent');
       }
