@@ -2168,17 +2168,15 @@ export async function setupDocumentFix(app: Express) {
       const groupChatId = parseInt(req.params.groupChatId);
       const userId = req.user.id;
 
-      // 사용자가 이 그룹 채팅의 멤버인지 확인
-      const members = await storage.getGroupChatMembers(groupChatId);
-      console.log(`Checking membership for user ${userId} in group ${groupChatId}`);
-      console.log('Members:', members.map(m => ({ userId: m.userId, type: typeof m.userId })));
-      
-      const isMember = members.some(member => String(member.userId) === String(userId));
-      console.log('Is member:', isMember);
-      
-      if (!isMember) {
-        console.log('Access denied for user:', userId);
-        return res.status(403).json({ message: "Access denied" });
+      // Master Admin은 모든 그룹 채팅에 접근 가능
+      if (userId !== 'master_admin') {
+        // 사용자가 이 그룹 채팅의 멤버인지 확인
+        const members = await storage.getGroupChatMembers(groupChatId);
+        const isMember = members.some(member => String(member.userId) === String(userId));
+        
+        if (!isMember) {
+          return res.status(403).json({ message: "Access denied" });
+        }
       }
 
       const messages = await storage.getGroupChatMessages(groupChatId);
@@ -2219,12 +2217,15 @@ export async function setupDocumentFix(app: Express) {
       const userId = req.user.id;
       const { content, targetAgentIds, replyOrder } = req.body;
 
-      // 사용자가 이 그룹 채팅의 멤버인지 확인
-      const members = await storage.getGroupChatMembers(groupChatId);
-      const isMember = members.some(member => String(member.userId) === String(userId));
-      
-      if (!isMember) {
-        return res.status(403).json({ message: "Access denied" });
+      // Master Admin은 모든 그룹 채팅에 접근 가능
+      if (userId !== 'master_admin') {
+        // 사용자가 이 그룹 채팅의 멤버인지 확인
+        const members = await storage.getGroupChatMembers(groupChatId);
+        const isMember = members.some(member => String(member.userId) === String(userId));
+        
+        if (!isMember) {
+          return res.status(403).json({ message: "Access denied" });
+        }
       }
 
       // 챗봇 응답 시작 알림 (전송 버튼 비활성화)
@@ -2322,7 +2323,7 @@ export async function setupDocumentFix(app: Express) {
                     timestamp: new Date(response.createdAt || Date.now())
                   })),
                   currentAgent: {
-                    id: agent.id,
+                    id: String(agent.id),
                     name: agent.name,
                     personality: agent.personality || '친절하고 전문적인 성격',
                     speechStyle: agent.speechStyle || '친근하고 도움이 되는 말투'
@@ -2482,7 +2483,7 @@ export async function setupDocumentFix(app: Express) {
         return res.status(404).json({ message: "Group chat not found" });
       }
 
-      const isMember = groupChat.members.some(member => member.userId === userId);
+      const isMember = groupChat.members.some((member: any) => member.userId === userId);
       if (!isMember) {
         return res.status(403).json({ message: "Access denied" });
       }
