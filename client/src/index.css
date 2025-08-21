@@ -432,7 +432,7 @@
 .minimal-input {
   @apply flex-1 resize-none border-0 px-4 py-3;
   @apply bg-white dark:bg-gray-700 text-gray-900 dark:text-white;
-  min-height: 44px;
+  min-height: 40px;
   max-height: 120px;
   width: 100%;
   font-size: 16px;

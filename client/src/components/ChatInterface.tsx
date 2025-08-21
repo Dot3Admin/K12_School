@@ -599,9 +599,20 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
   // Initialize textarea height on mount
   useEffect(() => {
     if (textareaRef.current) {
-      textareaRef.current.style.height = '40px';
+      const textarea = textareaRef.current;
+      textarea.style.height = '40px';
+      textarea.style.minHeight = '40px';
+      textarea.style.maxHeight = '120px';
     }
   }, []);
+
+  // Reset textarea height when message is cleared
+  useEffect(() => {
+    if (!message && textareaRef.current) {
+      const textarea = textareaRef.current;
+      textarea.style.height = '40px';
+    }
+  }, [message]);
 
   // Global click handler to dismiss reaction UI
   useEffect(() => {
