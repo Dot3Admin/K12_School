@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
@@ -348,6 +349,15 @@ export default function GroupChat() {
     setIsTyping(sendMessageMutation.isPending);
   }, [sendMessageMutation.isPending]);
 
+  // 입력창 높이 자동 조절
+  useEffect(() => {
+    if (inputRef.current) {
+      const textarea = inputRef.current as HTMLTextAreaElement;
+      textarea.style.height = 'auto';
+      textarea.style.height = Math.min(textarea.scrollHeight, 120) + 'px';
+    }
+  }, [message]);
+
   if (isLoading || !groupChat) {
     return (
       <div className="min-h-screen bg-white flex items-center justify-center">
@@ -623,9 +633,9 @@ export default function GroupChat() {
 
         {/* 입력 영역 */}
         <div className="p-4">
-          <div className="flex items-center gap-2">
+          <div className="flex items-end gap-2">
             <div className="flex-1 relative">
-              <Input
+              <Textarea
                 ref={inputRef}
                 placeholder="메시지를 입력하세요... (@로 챗봇 멘션)"
                 value={message}
@@ -636,10 +646,21 @@ export default function GroupChat() {
                     handleSendMessage();
                   }
                 }}
-                className="pr-10"
+                className="pr-10 min-h-[40px] max-h-[120px] resize-none"
+                rows={1}
+                style={{
+                  height: 'auto',
+                  minHeight: '40px',
+                  maxHeight: '120px'
+                }}
+                onInput={(e) => {
+                  const target = e.target as HTMLTextAreaElement;
+                  target.style.height = 'auto';
+                  target.style.height = Math.min(target.scrollHeight, 120) + 'px';
+                }}
               />
               {message.includes('@') && (
-                <AtSign className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                <AtSign className="absolute right-3 top-3 text-gray-400 w-4 h-4" />
               )}
             </div>
             <Button
