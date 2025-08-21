@@ -197,9 +197,9 @@ export default function CreateGroupChat() {
   const canCreate = groupTitle.trim() && selectedAgents.length > 0;
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="h-full bg-gray-50 flex flex-col">
       {/* 헤더 */}
-      <div className="bg-white border-b border-gray-200 px-4 py-3">
+      <div className="bg-white border-b border-gray-200 px-4 py-3 flex-shrink-0">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Button
@@ -217,7 +217,7 @@ export default function CreateGroupChat() {
         </div>
       </div>
 
-      <div className="p-4 space-y-6">
+      <div className="flex-1 overflow-y-auto p-4 space-y-6">
         {/* 그룹 채팅방 제목 */}
         <Card>
           <CardContent className="p-4">

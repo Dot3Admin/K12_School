@@ -433,9 +433,9 @@ export default function GroupChat() {
   };
 
   return (
-    <div className="min-h-screen bg-white flex flex-col">
+    <div className="h-full bg-white flex flex-col">
       {/* 헤더 */}
-      <div className="bg-white border-b border-gray-200 px-4 py-3 flex-shrink-0 sticky top-0 z-10">
+      <div className="bg-white border-b border-gray-200 px-4 py-3 flex-shrink-0">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link href="/">
@@ -503,7 +503,7 @@ export default function GroupChat() {
       </div>
 
       {/* 메시지 영역 - 입력 영역 위까지만 스크롤 */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 pb-32">
+      <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {messages.map((msg) => (
           <div
             key={msg.id}
@@ -561,8 +561,8 @@ export default function GroupChat() {
         <div ref={messagesEndRef} />
       </div>
 
-      {/* 고정된 입력 프레임 컨테이너 */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-20">
+      {/* 입력 프레임 컨테이너 */}
+      <div className="bg-white border-t border-gray-200 flex-shrink-0">
         {/* 멘션 제안 목록 */}
         {showMentionList && (
           <div className="border-b border-gray-200 bg-white max-h-40 overflow-y-auto">
@@ -699,9 +699,9 @@ export default function GroupChat() {
                     <SelectValue placeholder="추가할 챗봇 선택" />
                   </SelectTrigger>
                   <SelectContent>
-                    {availableAgents
-                      ?.filter(agent => !groupChat.agents?.some(ga => ga.agentId === agent.id))
-                      ?.map((agent: any) => (
+                    {(availableAgents || [])
+                      .filter((agent: any) => !groupChat.agents?.some(ga => ga.agentId === agent.id))
+                      .map((agent: any) => (
                         <SelectItem key={agent.id} value={agent.id.toString()}>
                           <div className="flex items-center gap-2">
                             <span className="text-xs">{agent.icon || '🤖'}</span>
@@ -737,9 +737,9 @@ export default function GroupChat() {
                   <SelectValue placeholder="추가할 사용자 선택" />
                 </SelectTrigger>
                 <SelectContent>
-                  {availableUsers
-                    ?.filter((user: any) => !groupChat.members?.some(member => member.userId === user.id))
-                    ?.map((user: any) => (
+                  {(availableUsers || [])
+                    .filter((user: any) => !groupChat.members?.some(member => member.userId === user.id))
+                    .map((user: any) => (
                       <SelectItem key={user.id} value={user.id}>
                         <div className="flex items-center gap-2">
                           <span>{user.name || user.username}</span>
