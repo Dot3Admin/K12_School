@@ -48,8 +48,14 @@ Performance optimization priority: Fast startup and responsive UI.
 - **React Hook Form**: Form management and validation.
 - **XLSX library**: For Excel file processing (import/export).
 
-## Recent Changes (August 20, 2025)
-- **Chatbot Response Formatting**: Fixed issue where AI responses contained unwanted markdown formatting and role labels. Implemented comprehensive formatting filters to ensure chatbots only provide clean conversational text without markdown symbols or meta-commentary like "RESEARCHER", "PLANNER", or "종합 의견".
-- **Advanced Conversational Diversity System**: Implemented comprehensive anti-uniformity system for chatbot responses. Created dynamic response templates with varying lengths (from ultra-short to detailed), natural conversation starters, and real-time similarity detection with instant rewriting. Eliminated formal greetings, disclaimers, and structured patterns to achieve completely natural dialogue variations across all chatbots.
-- **Bot-to-Bot Interaction System**: Implemented intelligent cross-bot conversation system where chatbots listen to each other's responses and react with 30% probability. Features dynamic reaction types (agree, disagree, add_info, ask_question), contextual response generation, and automatic length limiting for natural group conversations. Includes probability adjustments based on conversation context, recent bot activity, and disagreement detection.
-- **@Mention System**: Special handling for @-prefixed questions where ALL chatbots must respond at least once to the original question, then additionally have 30% random chance to react to other bots' responses. This ensures comprehensive coverage for important questions while maintaining natural conversation flow.
+## Recent Changes (August 21, 2025)
+- **Persona Permission Fix**: Fixed agent persona update permissions issue where `agent_admin` role users couldn't save persona modifications. Updated authorization logic in `/api/agents/:id/persona`, `/api/agents/:id/basic-info`, and `/api/agents/:id/performance` endpoints to properly recognize `agent_admin` and `master_admin` roles.
+- **Enhanced Bot Debate System**: Significantly improved bot-to-bot interaction system to encourage more active discussions and debates when opinions differ:
+  - **Expanded disagreement detection**: Added comprehensive keyword sets for strong/moderate disagreement detection (논란, 논쟁, 비판, 이견, etc.)
+  - **Increased debate probability**: When disagreements are detected, bot reaction probability increases by 2.5x (up to 85% max)
+  - **Continuous debate support**: Same bot can re-enter discussion when strong disagreements exist (70% probability retention)
+  - **Enhanced reaction types**: Improved 'disagree' prompts to encourage constructive debate and follow-up questions
+  - **Extended discussion depth**: Considers up to 4 recent responses for context (previously 3)
+- **Chatbot Response Formatting**: Fixed issue where AI responses contained unwanted markdown formatting and role labels. Implemented comprehensive formatting filters to ensure chatbots only provide clean conversational text without markdown symbols or meta-commentary.
+- **Advanced Conversational Diversity System**: Implemented comprehensive anti-uniformity system for chatbot responses with dynamic response templates, natural conversation starters, and real-time similarity detection.
+- **@Mention System**: Special handling for @-prefixed questions where ALL chatbots must respond at least once to the original question, then additionally have random chance to react to other bots' responses.
