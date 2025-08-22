@@ -225,24 +225,31 @@ ${responsesText}
 
 // 반응 메시지 길이 제한
 export function limitReactionLength(message: string, maxLength: number = 150): string {
-  // 자연스러운 다양성을 위해 길이 제한을 20-40% 범위로 랜덤화
-  const variance = 0.2 + Math.random() * 0.4; // 0.2 ~ 0.6
-  const adjustedMaxLength = Math.floor(maxLength * variance) + Math.floor(maxLength * 0.6);
-  
-  if (message.length <= adjustedMaxLength) {
-    return message;
+  // 매우 긴 응답만 제한 (500자 이상)
+  if (message.length <= 500) {
+    return message; // 대부분의 응답은 그대로 유지
   }
   
-  // 문장 단위로 자르기
-  const sentences = message.split(/[.!?]/);
+  // 문장 단위로 자연스럽게 자르기 (완전한 문장만 유지)
+  const sentences = message.split(/(?<=[.!?])\s+/);
   let result = '';
   
   for (const sentence of sentences) {
-    if ((result + sentence).length > adjustedMaxLength) {
+    if ((result + sentence).length > maxLength * 1.5) { // 더 관대한 길이 제한
       break;
     }
-    result += sentence + (sentence.endsWith('.') || sentence.endsWith('!') || sentence.endsWith('?') ? '' : '.');
+    result += (result ? ' ' : '') + sentence;
   }
   
-  return result.trim() || message.substring(0, adjustedMaxLength) + '...';
+  // 완전한 문장이 없으면 원본 반환
+  if (!result.trim() || result.length < 20) {
+    return message;
+  }
+  
+  // 문장 부호로 끝나지 않으면 적절히 마무리
+  if (!result.match(/[.!?]$/)) {
+    result = result.trim() + '.';
+  }
+  
+  return result.trim();
 }

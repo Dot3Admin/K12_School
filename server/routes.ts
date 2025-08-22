@@ -2882,15 +2882,9 @@ export async function setupDocumentFix(app: Express) {
               // 응답에서 설정값이나 메타데이터 먼저 필터링
               responseContent = filterBotResponse(responseContent);
               
-              // 자연스러운 응답을 위한 동적 길이 제한
-              if (previousBotResponses.length > 0 && !isAtMention) {
-                // 일반 반응: 100-300자 사이에서 랜덤
-                const randomLength = 100 + Math.random() * 200;
-                responseContent = limitReactionLength(responseContent, randomLength);
-              } else if (isAtMention && previousBotResponses.length > 0 && i > 0) {
-                // @질문에서 추가 반응: 80-200자 사이에서 랜덤
-                const randomLength = 80 + Math.random() * 120;
-                responseContent = limitReactionLength(responseContent, randomLength);
+              // 매우 긴 응답만 자연스럽게 제한 (500자 이상인 경우만)
+              if (responseContent.length > 500) {
+                responseContent = limitReactionLength(responseContent, 400);
               }
               
               // 완전한 메시지로 한 번에 생성
