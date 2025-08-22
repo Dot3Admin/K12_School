@@ -1249,7 +1249,7 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
             </div>
           ) : allMessages.length === 0 ? (
             <div className="flex justify-start">
-              <div className="bg-gray-100 rounded-2xl px-4 py-2 text-gray-900">
+              <div className="bg-gray-200 rounded-2xl px-4 py-2 text-gray-900">
                 <p className="whitespace-pre-wrap">
                   {t('chat.agentGreeting', { name: agent.name })}
                 </p>
@@ -1374,7 +1374,7 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
               
           {isTyping && (
             <div className="flex justify-start">
-              <div className="bg-gray-100 rounded-2xl px-4 py-2">
+              <div className="bg-gray-200 rounded-2xl px-4 py-2">
                 <div className="flex items-center gap-2">
                   <div className="flex items-center gap-1">
                     <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse"></div>

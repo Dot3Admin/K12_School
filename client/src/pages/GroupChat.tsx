@@ -674,7 +674,7 @@ export default function GroupChat() {
                   className={`${
                     isMyMessage(msg)
                       ? 'minimal-message user'
-                      : 'bg-gray-100 text-gray-900 rounded-2xl px-4 py-2'
+                      : 'bg-gray-200 text-gray-900 rounded-2xl px-4 py-2'
                   }`}
                 >
                   <p className="whitespace-pre-wrap">
@@ -705,7 +705,7 @@ export default function GroupChat() {
               )}
               
               {/* 타이핑 스피너 */}
-              <div className="bg-gray-100 rounded-2xl px-4 py-2">
+              <div className="bg-gray-200 rounded-2xl px-4 py-2">
                 <div className="flex items-center gap-1">
                   <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse"></div>
                   <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style={{ animationDelay: '0.2s' }}></div>
