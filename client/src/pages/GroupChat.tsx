@@ -318,19 +318,20 @@ export default function GroupChat() {
         
         if (data.type === 'group_chat_status' && data.groupChatId === parseInt(groupChatId)) {
           if (data.status === 'typing_start') {
-            setIsGroupChatBusy(true);
-            // 응답 중인 봇 정보 설정
+            // 응답 중인 봇 정보 설정 (각 봇별로 개별 관리)
             if (data.botInfo) {
               setTypingBotInfo({
                 name: data.botInfo.name,
                 icon: data.botInfo.icon || '🤖',
                 backgroundColor: data.botInfo.backgroundColor || '#6B7280'
               });
+              setIsGroupChatBusy(true);
             }
             console.log('그룹 채팅에서 챗봇이 응답 중입니다. 전송 버튼을 비활성화합니다.');
           } else if (data.status === 'typing_end') {
+            // 현재 응답 중인 봇이 완료되었으면 타이핑 상태 초기화
             setIsGroupChatBusy(false);
-            setTypingBotInfo(null); // 응답 완료 시 정보 초기화
+            setTypingBotInfo(null);
             console.log('챗봇 응답이 완료되었습니다. 전송 버튼을 활성화합니다.');
           }
         } else if (data.type === 'group_chat_deleted' && data.groupChatId === parseInt(groupChatId)) {
