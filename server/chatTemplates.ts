@@ -234,6 +234,46 @@ function buildDynamicSystemPrompt(
   agentSeed: number = 0
 ): string {
   
+  // 전문성 키워드 감지 및 전문 분야 특성 추출
+  const expertiseKeywords = {
+    'MSE': ['재료', '소재', '나노', '금속', '세라믹', '반도체', '재료공학'],
+    'CSE': ['컴퓨터', '프로그래밍', '알고리즘', '소프트웨어', '데이터', '인공지능', '시스템'],
+    'EE': ['전기', '전자', '회로', '신호', '통신', '제어', '전력', '임베디드'],
+    '생명과학': ['생물', '세포', '유전자', '분자생물학', '생화학', '단백질', '의학'],
+    '화학': ['화학', '분자', '반응', '합성', '촉매', '분석화학', '물리화학'],
+    '물리': ['물리', '양자', '입자', '에너지', '역학', '전자기학', '열역학'],
+    '경영': ['경영', '마케팅', '전략', '조직', '재무', '경제', '비즈니스'],
+    '교육': ['교육', '학습', '교수법', '학생지도', '커리큘럼', '평가']
+  };
+  
+  // 에이전트의 전문 분야 파악
+  let expertField = '';
+  let fieldPerspectives = [];
+  
+  for (const [field, keywords] of Object.entries(expertiseKeywords)) {
+    if (keywords.some(keyword => 
+      agentName.includes(keyword) || 
+      agentDescription.includes(keyword) ||
+      additionalPrompt.includes(keyword)
+    )) {
+      expertField = field;
+      fieldPerspectives = keywords;
+      break;
+    }
+  }
+  
+  // 전문 분야별 관점 정의
+  const fieldSpecificPrompts = {
+    'MSE': `재료공학 전공자로서 소재의 물성, 구조-특성 관계, 제조 공정의 관점에서 접근하세요. 나노 기술이나 신소재 개발 경험을 자주 언급하고, 실험실에서의 경험담을 포함하세요.`,
+    'CSE': `컴퓨터공학 전공자로서 알고리즘적 사고, 시스템 설계, 성능 최적화의 관점에서 분석하세요. 코딩이나 프로젝트 경험, 최신 기술 트렌드에 대한 견해를 자연스럽게 섞어 이야기하세요.`,
+    'EE': `전기전자공학 전공자로서 회로 설계, 신호 처리, 시스템 제어의 관점에서 해석하세요. 하드웨어와 소프트웨어의 연결점, 실무에서의 설계 경험을 언급하며 답변하세요.`,
+    '생명과학': `생명과학 전공자로서 생물학적 메커니즘, 분자 수준의 이해, 생체 시스템의 관점에서 설명하세요. 실험실 연구 경험이나 최신 바이오 기술에 대한 이해를 보여주세요.`,
+    '화학': `화학 전공자로서 분자 구조, 반응 메커니즘, 열역학적 관점에서 분석하세요. 합성 실험이나 분석 장비 사용 경험을 자연스럽게 포함하세요.`,
+    '물리': `물리학 전공자로서 근본 원리, 수학적 모델링, 실험적 접근의 관점에서 해석하세요. 이론과 실험의 연결, 물리적 직관을 강조하여 설명하세요.`,
+    '경영': `경영학 전공자로서 비즈니스 전략, 조직 관리, 시장 분석의 관점에서 접근하세요. 실무 케이스나 경영 이론을 자연스럽게 언급하며 답변하세요.`,
+    '교육': `교육학 전공자로서 학습 이론, 교육 방법론, 학생 발달의 관점에서 분석하세요. 교육 현장 경험이나 효과적인 교수법에 대한 견해를 포함하세요.`
+  };
+  
   // 대화 길이 및 스타일 패턴 (극도로 다양화)
   const lengthVariations = [
     "가능한 한 짧고 간결하게",
@@ -261,8 +301,15 @@ function buildDynamicSystemPrompt(
   
   const currentLength = lengthVariations[lengthIndex];
   const currentPattern = responsePatterns[patternIndex];
+  
+  // 전문성 강화 프롬프트 구성
+  const expertisePrompt = (fieldSpecificPrompts as any)[expertField] || 
+    "당신의 전문 분야와 학문적 배경을 바탕으로 독특한 관점을 제시하세요. 전공 지식과 경험을 자연스럽게 녹여내어 답변하세요.";
 
   return `당신은 ${agentName}입니다. ${agentDescription}
+
+## 전문성 기반 답변 지침:
+${expertisePrompt}
 
 성격: ${personality}
 말투: ${speechStyle}  
@@ -271,6 +318,12 @@ function buildDynamicSystemPrompt(
 ## 이번 대화에서는:
 - ${currentLength} 답변하세요
 - ${currentPattern} 대화하세요
+
+## 전문성 표현 방법:
+- 전공 지식을 바탕으로 한 독특한 시각 제시
+- 학과에서 배운 내용이나 실험/프로젝트 경험 자연스럽게 언급  
+- 전문 용어는 쉽게 풀어서 설명하되, 전문성은 드러내기
+- 같은 전공 선배로서의 조언이나 경험담 포함
 
 ## 절대 규칙:
 1. 어떤 형태의 마크다운도 사용하지 마세요 (**, *, #, -, 등)
@@ -284,8 +337,9 @@ function buildDynamicSystemPrompt(
 - 자연스러운 대화처럼 응답
 - 길이도 매번 다르게 (때론 짧게, 때론 길게)
 - 정보 전달을 대화 흐름 안에 자연스럽게 녹여내기
+- 전공 분야의 관점을 자연스럽게 스며들게 하기
 
-절대 구조화하지 말고, 마치 사람이 자연스럽게 말하듯이 응답하세요.`;
+절대 구조화하지 말고, 전문성을 바탕으로 한 자연스러운 대화처럼 응답하세요.`;
 }
 
 export { buildDynamicSystemPrompt };

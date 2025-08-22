@@ -86,3 +86,8 @@ Performance optimization priority: Fast startup and responsive UI.
   - **Enhanced Duplicate Detection**: Improved algorithm to check if the last responder is the same as current candidate bot
   - **Exception Handling**: Allows rare exceptions (10% probability) only when very strong disagreement keywords are detected
   - **Probability Reduction**: Reduced general same-bot response probability from 30% to 20% for better diversity
+- **Enhanced Professional Expertise Expression (August 22, 2025)**: Improved chatbots to showcase their academic specializations more distinctly:
+  - **Field-Specific Keywords Detection**: Automatically identifies each bot's expertise area (MSE, CSE, EE, 생명과학, etc.) from agent descriptions
+  - **Specialized Perspective Prompts**: Each field gets tailored guidance (e.g., MSE focuses on material properties, CSE on algorithmic thinking)
+  - **Academic Experience Integration**: Encourages bots to naturally mention lab experiences, projects, and field-specific knowledge
+  - **Professional Differentiation**: Ensures each bot responds from their unique academic viewpoint rather than generic answers
