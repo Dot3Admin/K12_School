@@ -80,12 +80,12 @@ export function broadcastGroupChatDeleted(groupChatId: number, memberIds: string
 }
 
 // Broadcast group chat status updates
-export function broadcastGroupChatStatus(groupChatId: number, status: 'typing_start' | 'typing_end', agentName?: string) {
+export function broadcastGroupChatStatus(groupChatId: number, status: 'typing_start' | 'typing_end', botInfo?: {name: string, icon?: string, backgroundColor?: string}) {
   const message = JSON.stringify({
     type: 'group_chat_status',
     groupChatId,
     status,
-    agentName,
+    botInfo,
     timestamp: new Date().toISOString()
   });
   

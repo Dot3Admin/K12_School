@@ -2291,9 +2291,7 @@ export async function setupDocumentFix(app: Express) {
         }
       }
 
-      // 챗봇 응답 시작 알림 (전송 버튼 비활성화)
       const { broadcastGroupChatStatus } = await import('./index');
-      broadcastGroupChatStatus(groupChatId, 'typing_start');
 
       // 사용자 메시지 생성
       const userMessage = await storage.createGroupChatMessage({
@@ -2327,6 +2325,13 @@ export async function setupDocumentFix(app: Express) {
         if (!agent) continue;
 
         try {
+          // 현재 응답 중인 챗봇 정보로 브로드캐스트
+          broadcastGroupChatStatus(groupChatId, 'typing_start', {
+            name: agent.name,
+            icon: agent.icon || '🤖',
+            backgroundColor: agent.backgroundColor || '#6B7280'
+          });
+
           // 현재까지의 모든 메시지를 가져와서 컨텍스트로 사용
           const allMessages = await storage.getGroupChatMessages(groupChatId);
           
@@ -2477,6 +2482,9 @@ export async function setupDocumentFix(app: Express) {
             replyOrder: replyOrder ? replyOrder + i : undefined
           });
 
+          // 현재 봇의 응답 완료 알림
+          broadcastGroupChatStatus(groupChatId, 'typing_end');
+
           // 순차 응답인 경우 잠시 대기
           if (replyOrder && i < targetAgents.length - 1) {
             await new Promise(resolve => setTimeout(resolve, 1000));
@@ -2491,10 +2499,13 @@ export async function setupDocumentFix(app: Express) {
             agentId: agent.id,
             replyOrder: replyOrder ? replyOrder + i : undefined
           });
+          
+          // 오류 시에도 현재 봇의 응답 완료 알림
+          broadcastGroupChatStatus(groupChatId, 'typing_end');
         }
       }
 
-      // 모든 에이전트 응답 완료 후 전송 버튼 재활성화
+      // 최종 응답 완료 알림 (중복 방지를 위해 제거 가능하지만 안전을 위해 유지)
       broadcastGroupChatStatus(groupChatId, 'typing_end');
 
       res.json(userMessage);

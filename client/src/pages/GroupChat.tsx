@@ -87,6 +87,7 @@ export default function GroupChat() {
   const [isTyping, setIsTyping] = useState(false);
   const [isSendingDisabled, setIsSendingDisabled] = useState(false);
   const [isGroupChatBusy, setIsGroupChatBusy] = useState(false);
+  const [typingBotInfo, setTypingBotInfo] = useState<{name: string, icon: string, backgroundColor: string} | null>(null);
   
   // 모달 상태 관리
   const [showAgentModal, setShowAgentModal] = useState(false);
@@ -318,9 +319,18 @@ export default function GroupChat() {
         if (data.type === 'group_chat_status' && data.groupChatId === parseInt(groupChatId)) {
           if (data.status === 'typing_start') {
             setIsGroupChatBusy(true);
+            // 응답 중인 봇 정보 설정
+            if (data.botInfo) {
+              setTypingBotInfo({
+                name: data.botInfo.name,
+                icon: data.botInfo.icon || '🤖',
+                backgroundColor: data.botInfo.backgroundColor || '#6B7280'
+              });
+            }
             console.log('그룹 채팅에서 챗봇이 응답 중입니다. 전송 버튼을 비활성화합니다.');
           } else if (data.status === 'typing_end') {
             setIsGroupChatBusy(false);
+            setTypingBotInfo(null); // 응답 완료 시 정보 초기화
             console.log('챗봇 응답이 완료되었습니다. 전송 버튼을 활성화합니다.');
           }
         } else if (data.type === 'group_chat_deleted' && data.groupChatId === parseInt(groupChatId)) {
@@ -600,19 +610,24 @@ export default function GroupChat() {
           </div>
         ))}
 
-        {/* 타이핑 인디케이터 */}
+        {/* 타이핑 인디케이터 - 메시지와 동일한 형식 */}
         {(isTyping || isGroupChatBusy) && (
           <div className="flex justify-start">
-            <div className="bg-gray-100 rounded-2xl px-4 py-2">
-              <div className="flex items-center gap-2">
+            <div className="max-w-[70%]">
+              {/* 봇 이름 표시 (그룹 채팅 전용) */}
+              {isGroupChatBusy && typingBotInfo && (
+                <div className="text-xs text-gray-500 mb-1 px-2">
+                  {typingBotInfo.name}
+                </div>
+              )}
+              
+              {/* 타이핑 스피너 */}
+              <div className="bg-gray-100 rounded-2xl px-4 py-2">
                 <div className="flex items-center gap-1">
                   <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse"></div>
                   <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style={{ animationDelay: '0.2s' }}></div>
                   <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style={{ animationDelay: '0.4s' }}></div>
                 </div>
-                {isGroupChatBusy && (
-                  <span className="text-xs text-gray-500">챗봇이 답변 중입니다...</span>
-                )}
               </div>
             </div>
           </div>
