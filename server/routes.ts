@@ -2975,6 +2975,21 @@ export async function setupDocumentFix(app: Express) {
 
       // 에이전트 추가
       await storage.addAgentToGroupChat(groupChatId, agentId);
+      
+      // 에이전트 정보 조회
+      const agent = await storage.getAgent(agentId);
+      
+      // 참여 알림 메시지 생성 (시스템 메시지)
+      const joinMessage = `🤖 ${agent?.name || '챗봇'}이 대화방에 참여했습니다.`;
+      
+      await storage.createGroupChatMessage({
+        groupChatId,
+        content: joinMessage,
+        senderId: null, // 시스템 메시지
+        agentId: null,
+        replyOrder: undefined
+      });
+
       res.json({ success: true });
     } catch (error) {
       console.error("Error adding agent to group chat:", error);
@@ -3000,8 +3015,23 @@ export async function setupDocumentFix(app: Express) {
         return res.status(403).json({ message: "Access denied" });
       }
 
+      // 에이전트 정보 조회 (제거하기 전)
+      const agent = await storage.getAgent(agentId);
+      
       // 에이전트 제거
       await storage.removeAgentFromGroupChat(groupChatId, agentId);
+      
+      // 퇴장 알림 메시지 생성 (시스템 메시지)
+      const leaveMessage = `👋 ${agent?.name || '챗봇'}이 대화방을 나갔습니다.`;
+      
+      await storage.createGroupChatMessage({
+        groupChatId,
+        content: leaveMessage,
+        senderId: null, // 시스템 메시지
+        agentId: null,
+        replyOrder: undefined
+      });
+
       res.json({ success: true });
     } catch (error) {
       console.error("Error removing agent from group chat:", error);
@@ -3035,10 +3065,83 @@ export async function setupDocumentFix(app: Express) {
 
       // 사용자 추가
       await storage.addMemberToGroupChat(groupChatId, newUserId);
+      
+      // 사용자 정보 조회
+      const newUser = await storage.getUser(newUserId);
+      
+      // 참여 알림 메시지 생성 (시스템 메시지)
+      const joinMessage = `👤 ${newUser?.firstName || newUser?.username || newUserId}님이 대화방에 참여했습니다.`;
+      
+      await storage.createGroupChatMessage({
+        groupChatId,
+        content: joinMessage,
+        senderId: null, // 시스템 메시지
+        agentId: null,
+        replyOrder: undefined
+      });
+
       res.json({ success: true });
     } catch (error) {
       console.error("Error adding user to group chat:", error);
       res.status(500).json({ message: "Failed to add user" });
+    }
+  });
+
+  // 그룹 채팅에서 사용자 제거 (방장만 가능, 또는 본인 탈퇴)
+  app.delete('/api/group-chats/:groupChatId/members/:targetUserId', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.groupChatId);
+      const targetUserId = req.params.targetUserId;
+      const userId = req.user.id;
+
+      // 그룹 채팅 조회
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      if (!groupChat) {
+        return res.status(404).json({ message: "Group chat not found" });
+      }
+
+      // 권한 확인: 방장이거나 본인을 제거하는 경우만 허용
+      const isCreator = groupChat.createdBy === userId;
+      const isSelfRemoval = targetUserId === userId;
+      
+      if (!isCreator && !isSelfRemoval) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      // 대상 사용자가 멤버인지 확인
+      const isMember = groupChat.members.some((member: any) => member.userId === targetUserId);
+      if (!isMember) {
+        return res.status(400).json({ message: "User is not a member of this group chat" });
+      }
+
+      // 방장은 자기 자신을 제거할 수 없음
+      if (isCreator && isSelfRemoval) {
+        return res.status(400).json({ message: "Creator cannot leave the group. Transfer ownership or delete the group." });
+      }
+
+      // 사용자 정보 조회 (제거하기 전)
+      const targetUser = await storage.getUser(targetUserId);
+      
+      // 사용자 제거
+      await storage.removeGroupChatMember(groupChatId, targetUserId);
+      
+      // 퇴장 알림 메시지 생성 (시스템 메시지)
+      const leaveMessage = isSelfRemoval 
+        ? `👋 ${targetUser?.firstName || targetUser?.username || targetUserId}님이 대화방을 나갔습니다.`
+        : `👋 ${targetUser?.firstName || targetUser?.username || targetUserId}님이 대화방에서 제거되었습니다.`;
+      
+      await storage.createGroupChatMessage({
+        groupChatId,
+        content: leaveMessage,
+        senderId: null, // 시스템 메시지
+        agentId: null,
+        replyOrder: undefined
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing user from group chat:", error);
+      res.status(500).json({ message: "Failed to remove user" });
     }
   });
 

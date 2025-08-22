@@ -281,6 +281,32 @@ export default function GroupChat() {
     },
   });
 
+  // 사용자 제거 뮤테이션
+  const removeUserMutation = useMutation({
+    mutationFn: async (targetUserId: string) => {
+      const response = await fetch(`/api/group-chats/${groupChatId}/members/${targetUserId}`, {
+        method: 'DELETE'
+      });
+      if (!response.ok) throw new Error('Failed to remove user');
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "사용자 제거 완료",
+        description: "그룹 채팅에서 사용자가 제거되었습니다.",
+      });
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
+    },
+    onError: () => {
+      toast({
+        title: "사용자 제거 실패",
+        description: "사용자 제거 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    },
+  });
+
   // 그룹 채팅 삭제 뮤테이션
   const deleteGroupChatMutation = useMutation({
     mutationFn: async () => {
@@ -880,6 +906,18 @@ export default function GroupChat() {
                         <div className="flex items-center gap-2">
                           {member.userId === groupChat?.createdBy && (
                             <Badge variant="secondary" className="text-xs">방장</Badge>
+                          )}
+                          {/* 방장이 아니면서 본인이 방장이거나 본인 계정인 경우 제거 버튼 표시 */}
+                          {member.userId !== groupChat?.createdBy && (user?.id === groupChat?.createdBy || member.userId === user?.id) && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => removeUserMutation.mutate(member.userId)}
+                              disabled={removeUserMutation.isPending}
+                              className="h-6 w-6 p-0"
+                            >
+                              <X className="w-3 h-3" />
+                            </Button>
                           )}
                         </div>
                       </div>
