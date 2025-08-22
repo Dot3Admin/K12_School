@@ -81,3 +81,8 @@ Performance optimization priority: Fast startup and responsive UI.
   - **Truncation Detection**: Added pattern matching to detect responses ending with connecting words or incomplete sentences
   - **Automatic Retry System**: Implemented retry logic with additional tokens when incomplete responses are detected
   - **Completion Validation**: Enhanced post-processing to ensure all responses end with proper punctuation and complete thoughts
+- **Consecutive Bot Response Prevention (August 22, 2025)**: Fixed issue where same chatbot could respond multiple times in a row:
+  - **Sequential Response Blocking**: Added logic to prevent the same bot from responding immediately after its own message
+  - **Enhanced Duplicate Detection**: Improved algorithm to check if the last responder is the same as current candidate bot
+  - **Exception Handling**: Allows rare exceptions (10% probability) only when very strong disagreement keywords are detected
+  - **Probability Reduction**: Reduced general same-bot response probability from 30% to 20% for better diversity

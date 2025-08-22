@@ -33,10 +33,14 @@ export function shouldBotReact(context: BotReactionContext, isAtMention: boolean
     baseProbability *= 0.6; // 약간 감소하되 토론 가능성 유지
   }
   
-  // 같은 봇이 최근에 응답했으면 확률 감소 (하지만 의견차이 있으면 예외)
+  // 같은 봇이 최근에 응답했는지 확인 - 강화된 중복 방지
   const recentSameBot = recentResponses.some(response => 
     response.agentId === context.currentAgent.id
   );
+  
+  // 가장 최근 응답자가 같은 봇인지 확인 (연속 응답 방지)
+  const lastResponseSameBot = recentResponses.length > 0 && 
+    recentResponses[recentResponses.length - 1].agentId === context.currentAgent.id;
   
   // 강화된 반박/의견차이 키워드 감지
   const strongDisagreementKeywords = [
@@ -49,14 +53,24 @@ export function shouldBotReact(context: BotReactionContext, isAtMention: boolean
     strongDisagreementKeywords.some(keyword => response.content.includes(keyword))
   );
   
-  // 의견 차이가 있을 때는 같은 봇의 재응답도 허용 (토론 활성화)
+  // 연속 응답 방지 (가장 최근 응답자가 같은 봇인 경우 거의 차단)
+  if (lastResponseSameBot) {
+    // 매우 강한 의견 차이가 있어야만 예외적으로 허용
+    if (hasStrongDisagreement && Math.random() < 0.1) { // 10% 예외 확률
+      baseProbability *= 0.15; // 매우 낮은 확률로만 허용
+    } else {
+      return false; // 연속 응답 완전 차단
+    }
+  }
+  
+  // 의견 차이가 있을 때는 같은 봇의 재응답도 허용 (하지만 연속은 아님)
   if (hasStrongDisagreement) {
     baseProbability *= 2.5; // 의견 차이가 있으면 확률 대폭 증가
-    if (recentSameBot) {
-      baseProbability *= 0.7; // 같은 봇이라도 70% 확률 유지 (토론 연속성)
+    if (recentSameBot && !lastResponseSameBot) {
+      baseProbability *= 0.5; // 최근 응답했지만 연속은 아닌 경우 50% 확률
     }
   } else if (recentSameBot) {
-    baseProbability *= 0.3; // 일반적인 경우 같은 봇 확률 감소
+    baseProbability *= 0.2; // 일반적인 경우 같은 봇 확률 더욱 감소
   }
   
   // 중간 정도의 반박이나 의견 제시 키워드
