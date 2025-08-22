@@ -9,6 +9,51 @@ import { cache } from "./cache";
 import { setupAuth, isAuthenticated } from "./auth";
 import { setupAdminRoutes } from "./admin";
 import { generateChatResponse, generateManagementResponse, analyzeDocument, extractTextFromContent } from "./openai";
+
+// 챗봇 응답에서 설정값이나 메타데이터를 필터링하는 함수
+function filterBotResponse(response: string): string {
+  if (!response || typeof response !== 'string') {
+    return response;
+  }
+
+  // 설정값이나 메타데이터가 포함된 패턴들
+  const unwantedPatterns = [
+    /\*\*[^*]*\*\*/g,  // **텍스트** 패턴 제거
+    /\[[^\]]*\]/g,     // [텍스트] 패턴 제거  
+    /- POSTECH.*$/gm,  // - POSTECH으로 시작하는 라인들
+    /- 전공.*$/gm,     // - 전공으로 시작하는 라인들
+    /- 취업.*$/gm,     // - 취업으로 시작하는 라인들
+    /- 좌우명.*$/gm,   // - 좌우명으로 시작하는 라인들
+    /\[.*?\]/g,        // 대괄호로 감싸진 텍스트들
+    /시간 인사:.*$/gm, // 시간 인사 관련
+    /시스템.*$/gm,     // 시스템으로 시작하는 라인들
+    /관심 분야.*$/gm,  // 관심 분야 관련
+    /전공:.*$/gm,      // 전공: 으로 시작하는 라인들
+    /학과:.*$/gm,      // 학과: 으로 시작하는 라인들
+    /관심.*연구.*$/gm,  // 관심 연구 관련
+    /교육.*$/gm,       // 교육 관련 설정들
+    /.*specialization.*$/gm, // specialization 관련
+    /.*major.*$/gm,    // major 관련
+    /.*specialty.*$/gm // specialty 관련
+  ];
+
+  let filteredResponse = response;
+  
+  // 패턴별로 필터링
+  unwantedPatterns.forEach(pattern => {
+    filteredResponse = filteredResponse.replace(pattern, '');
+  });
+  
+  // 여러 줄바꿈을 하나로 정리
+  filteredResponse = filteredResponse.replace(/\n\s*\n/g, '\n').trim();
+  
+  // 빈 문자열인 경우 기본 응답 제공
+  if (!filteredResponse || filteredResponse.length < 10) {
+    return "질문에 대해 답변드리겠습니다.";
+  }
+  
+  return filteredResponse;
+}
 import mammoth from 'mammoth';
 import OpenAI from 'openai';
 
@@ -660,10 +705,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         );
       }
 
+      // Filter AI response to remove unwanted content
+      const filteredResponse = filterBotResponse(aiResponse.message);
+      
       // Save AI message
       const aiMessage = await storage.createMessage({
         conversationId,
-        content: aiResponse.message,
+        content: filteredResponse,
         isFromUser: false,
       });
 
@@ -2404,6 +2452,9 @@ export async function setupDocumentFix(app: Express) {
               responseContent = typeof aiResponse === 'object' && aiResponse !== null 
                 ? (aiResponse as any).message || aiResponse.toString()
                 : aiResponse;
+              
+              // 응답에서 설정값이나 메타데이터 필터링
+              responseContent = filterBotResponse(responseContent);
               
               // 반응 메시지인 경우 길이 제한 적용 (단, @질문은 예외)
               if (previousBotResponses.length > 0 && !isAtMention) {

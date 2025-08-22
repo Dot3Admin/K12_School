@@ -359,14 +359,7 @@ export async function generateChatResponse(
     );
 
     // 언어별 프롬프트 추가
-    const languageInstruction = `
-🚨 CRITICAL LANGUAGE OVERRIDE 🚨
-${responseLanguage}
-THIS IS THE ONLY LANGUAGE YOU ARE ALLOWED TO USE.
-KOREAN IS FORBIDDEN UNLESS EXPLICITLY REQUESTED.
-ANY RESPONSE IN KOREAN WHEN ANOTHER LANGUAGE IS SPECIFIED IS A FAILURE.
-${responseLanguage}
-REPEAT: ${responseLanguage}`;
+    const languageInstruction = `응답은 반드시 ${responseLanguage}`;
     
     // 최종 시스템 프롬프트 구성
     let finalSystemPrompt = "";
@@ -421,111 +414,29 @@ Rules:
       default:
         finalSystemPrompt = `${languageInstruction}
 
-${systemPrompt}
+당신의 이름: ${agentName}
+설명: ${agentDescription}
+말투: ${speechStyle}
+성격: ${personality}
 
-GENERAL KNOWLEDGE MODE:
-- Use your general knowledge to answer questions
-- Be helpful and informative
+중요한 규칙:
+- 자연스러운 대화체로만 응답하세요
+- 마크다운 포맷팅(**, *, #, -, 1., 2. 등) 절대 사용 금지
+- 역할 라벨이나 메타 정보 포함 금지 (예: **PLANNER**, [분석], Assignment: 등)
+- 설정값이나 시스템 메시지 형태의 내용 절대 포함 금지
+- 오직 자연스러운 대화 응답만 제공
+- 친근하고 도움이 되는 답변 제공
 
-${documentContext}`;
+${documentContext ? `참고 문서: ${documentContext}` : ''}`;
         break;
     }
 
-    // Debug log the final system prompt
     console.log("Final system prompt:", finalSystemPrompt);
-
-    // 극단적으로 다른 응답 스타일 프롬프트 (에이전트별 완전히 다른 접근)
-    const extremePersonalities = [
-      {
-        style: "초간결형",
-        instruction: "3-8단어로만 답변하세요. 불필요한 설명은 하지 마세요. 핵심만 딱 잘라서.",
-        start: ["음", "네", "그게", "맞네요", "그럼"],
-        end: ["요.", "네.", "거든요.", "이에요.", "죠."]
-      },
-      {
-        style: "일상대화형", 
-        instruction: "친구랑 대화하듯이 자연스럽게. 반말과 존댓말을 섞어서 편하게 말하세요.",
-        start: ["아", "어", "음...", "실제로는", "그게"],
-        end: ["그런 거 같아.", "이지.", "거든.", "이야.", "어."]
-      },
-      {
-        style: "전문가형",
-        instruction: "상세하고 분석적으로. 여러 측면을 고려해서 길게 설명하세요. 전문 용어도 사용하세요.",
-        start: ["구체적으로 말씀드리면", "분석해보면", "전문적 관점에서", "여러 요소를 고려할 때", "종합적으로 보면"],
-        end: ["입니다.", "것으로 판단됩니다.", "고려해야 합니다.", "필요합니다.", "바람직합니다."]
-      },
-      {
-        style: "친근한선배형",
-        instruction: "선배가 후배에게 조언하듯이. 경험담을 섞어서 친근하게 말하세요.",
-        start: ["어", "아 맞다", "그런 경우엔", "경험상", "내가 봤을 때"],
-        end: ["야.", "어봐.", "지.", "할 거야.", "좋을 거야."]
-      },
-      {
-        style: "분석형",
-        instruction: "논리적으로 단계별로 설명. 원인과 결과를 명확히 구분해서 설명하세요.",
-        start: ["논리적으로 보면", "원인을 분석하면", "단계별로 말하면", "핵심 요소는", "결론적으로"],
-        end: ["됩니다.", "있습니다.", "필요합니다.", "중요합니다.", "바람직합니다."]
-      },
-      {
-        style: "감성공감형",
-        instruction: "공감하고 이해한다는 표현을 많이 쓰세요. 감정적으로 따뜻하게 답변하세요.",
-        start: ["아, 정말", "와, 그러네요", "맞아요", "이해해요", "공감돼요"],
-        end: ["네요.", "해요.", "거예요.", "같아요.", "돼요."]
-      },
-      {
-        style: "질문형",
-        instruction: "답변에 질문을 많이 포함하세요. 상대방의 생각을 물어보세요.",
-        start: ["그런데", "근데", "혹시", "만약에", "어떤"],
-        end: ["어떠세요?", "어때요?", "될까요?", "맞나요?", "좋을까요?"]
-      },
-      {
-        style: "의외시작형",
-        instruction: "예상치 못한 방식으로 시작하세요. 뜬금없지만 논리적인 연결로.",
-        start: ["잠깐만요", "생각해보니", "사실은", "결론부터 말하면", "의외로"],
-        end: ["예요.", "거든요.", "입니다.", "네요.", "죠."]
-      }
-    ];
-    
-    const personalityIndex = agentSeed % extremePersonalities.length;
-    const selectedPersonality = extremePersonalities[personalityIndex];
-    
-    const personalizedStart = selectedPersonality.start[agentSeed % selectedPersonality.start.length];
-    const personalizedEnd = selectedPersonality.end[(agentSeed + 3) % selectedPersonality.end.length];
-    
-    // 극단적 개인화된 응답 지시 (완전히 다른 스타일 강제)
-    const enhancedUserMessage = `${languageInstruction}
-
-🔥 EXTREME PERSONALIZATION FOR ${agentName} 🔥
-RESPONSE STYLE: ${selectedPersonality.style}
-STYLE INSTRUCTION: ${selectedPersonality.instruction}
-
-MANDATORY REQUIREMENTS:
-- Start with: "${personalizedStart}"  
-- End with: "${personalizedEnd}"
-- Follow EXACTLY this style: ${selectedPersonality.style}
-- Your personality: ${personality}
-- Your speech style: ${speechStyle}
-- BE COMPLETELY DIFFERENT FROM ALL OTHER BOTS
-- If others wrote long, you write short. If others wrote short, you write long.
-- NEVER use the same patterns as other bots
-- NEVER start with common greetings like "안녕하세요", "반갑습니다"
-
-FORBIDDEN PATTERNS (DO NOT USE):
-- "도와드릴까요", "도움이 되었기를 바랍니다", "감사합니다"
-- "안녕하세요", "반갑습니다", "좋은 하루"
-- Any structured format (1., 2., 가., 나.)
-- Any markdown (**, *, #, -)
-
-IMPORTANT: The user is communicating in ${userLanguage.toUpperCase()}. You MUST respond in the same language.
-
-User's message: ${userMessage}
-
-REMINDER: BE EXTREME IN YOUR UNIQUENESS. Respond in ${responseLanguage}`;
 
     const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
       { role: "system", content: finalSystemPrompt },
       ...conversationHistory.slice(-10), // Keep last 10 messages for context
-      { role: "user", content: enhancedUserMessage },
+      { role: "user", content: userMessage },
     ];
 
     // Apply grumpy speaking style but still provide proper answers
