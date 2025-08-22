@@ -933,48 +933,6 @@ function MasterAdmin() {
     setAgentCurrentPage(1);
   };
 
-  // 에이전트 필터링 및 정렬 로직
-  const filteredSortedAgents = useMemo(() => {
-    if (!agents) return [];
-    
-    let filtered = [...agents];
-    
-    if (agentHasSearched) {
-      if (agentSearchTerm.trim()) {
-        const searchTerm = agentSearchTerm.toLowerCase();
-        filtered = filtered.filter(agent =>
-          agent.name.toLowerCase().includes(searchTerm) ||
-          agent.description?.toLowerCase().includes(searchTerm)
-        );
-      }
-      
-      if (agentCategoryFilter !== "all") {
-        filtered = filtered.filter(agent =>
-          agent.category === agentCategoryFilter
-        );
-      }
-    }
-    
-    return filtered.sort((a, b) => a.name.localeCompare(b.name));
-  }, [agents, agentSearchTerm, agentCategoryFilter, agentHasSearched]);
-
-  // 에이전트 페이지네이션
-  const totalAgentPages = Math.ceil(filteredSortedAgents.length / ITEMS_PER_PAGE);
-  const paginatedAgents = useMemo(() => {
-    const startIndex = (agentCurrentPage - 1) * ITEMS_PER_PAGE;
-    return filteredSortedAgents.slice(startIndex, startIndex + ITEMS_PER_PAGE);
-  }, [filteredSortedAgents, agentCurrentPage]);
-
-  // 에이전트 로딩 상태
-  const { isLoading: agentIsLoading } = useQuery({
-    queryKey: ['/api/admin/agents'],
-    queryFn: async () => {
-      const response = await fetch('/api/admin/agents');
-      if (!response.ok) throw new Error('Failed to fetch agents');
-      return response.json();
-    }
-  });
-
   // 헬퍼 함수들
   const getUserRoleForAgent = (userData: any, agent: any) => {
     if (!userData || !agent) return 'user';
@@ -1230,7 +1188,7 @@ function MasterAdmin() {
   });
 
   // 에이전트 목록 조회
-  const { data: agents } = useQuery<Agent[]>({
+  const { data: agents, isLoading: agentIsLoading } = useQuery<Agent[]>({
     queryKey: ['/api/admin/agents'],
     queryFn: async () => {
       const response = await fetch('/api/admin/agents');
@@ -1238,6 +1196,78 @@ function MasterAdmin() {
       return response.json();
     }
   });
+
+  // 에이전트 필터링 및 정렬 로직 (agents 선언 후 위치)
+  const filteredSortedAgents = useMemo(() => {
+    if (!agents) return [];
+    
+    let filtered = [...agents];
+    
+    if (agentHasSearched) {
+      if (agentSearchTerm.trim()) {
+        const searchTerm = agentSearchTerm.toLowerCase();
+        filtered = filtered.filter(agent =>
+          agent.name.toLowerCase().includes(searchTerm) ||
+          agent.description?.toLowerCase().includes(searchTerm)
+        );
+      }
+      
+      if (agentCategoryFilter !== "all") {
+        filtered = filtered.filter(agent =>
+          agent.category === agentCategoryFilter
+        );
+      }
+    }
+    
+    return filtered.sort((a, b) => a.name.localeCompare(b.name));
+  }, [agents, agentSearchTerm, agentCategoryFilter, agentHasSearched]);
+
+  // 에이전트 페이지네이션
+  const totalAgentPages = Math.ceil(filteredSortedAgents.length / ITEMS_PER_PAGE);
+  const paginatedAgents = useMemo(() => {
+    const startIndex = (agentCurrentPage - 1) * ITEMS_PER_PAGE;
+    return filteredSortedAgents.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  }, [filteredSortedAgents, agentCurrentPage]);
+
+  // 에이전트 생성 폼
+  const agentForm = useForm<AgentFormData>({
+    resolver: zodResolver(agentSchema),
+    defaultValues: {
+      name: "",
+      description: "",
+      category: "",
+      isActive: true,
+    },
+  });
+
+  // 에이전트 생성 뮤테이션
+  const createAgentMutation = useMutation({
+    mutationFn: async (data: AgentFormData) => {
+      const response = await apiRequest('/api/admin/agents', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+      return response;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/agents'] });
+      setIsAgentDialogOpen(false);
+      agentForm.reset();
+      toast({
+        title: "에이전트 생성 완료",
+        description: "새 에이전트가 성공적으로 생성되었습니다.",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "에이전트 생성 실패",
+        description: error.message || "에이전트 생성 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    },
+  });
+
+
 
   // 실제 conversation 로그 데이터 조회
   const { data: conversationLogs, error: conversationLogsError, isLoading: conversationLogsLoading } = useQuery({
@@ -3175,93 +3205,11 @@ function MasterAdmin() {
 
 
 
-  // 에이전트 생성 폼
-  const agentForm = useForm<AgentFormData>({
-    resolver: zodResolver(agentSchema),
-    defaultValues: {
-      // 📌 기본 정보
-      name: "",
-      description: "",
-      category: "",
-      icon: "Bot",
-      backgroundColor: "#3B82F6",
-      
-      // 📌 소속 및 상태
-      upperCategory: "",
-      lowerCategory: "",
-      detailCategory: "",
-      status: "active",
-      
-      // 📌 모델 및 응답 설정
-      llmModel: "gpt-4o",
-      chatbotType: "doc-fallback-llm",
-      maxInputLength: 2048,
-      maxOutputLength: 1024,
-      
-      // 📌 역할 및 페르소나 설정
-      personaNickname: "",
-      speechStyle: "",
-      personality: "",
-      additionalPrompt: "",
-      
-      // 📌 권한 및 접근 설정
-      visibility: "organization",
-      managerId: "",
-      agentEditorIds: [],
-      documentManagerIds: [],
-    },
-  });
 
 
 
-  // 에이전트 생성 뮤테이션
-  const createAgentMutation = useMutation({
-    mutationFn: async (data: AgentFormData) => {
-      const payload = {
-        ...data,
-        icon: "User", // 기본 아이콘
-        backgroundColor: "blue", // 기본 배경색
-        creatorId: "admin", // 기본 생성자
-        isActive: data.status === "active",
-        // 관리자 정보 추가
-        managerId: selectedAgentManagers.length > 0 ? selectedAgentManagers[0].id : undefined,
-        agentManagerIds: selectedAgentManagers.map(m => m.id),
-        documentManagerIds: selectedDocumentManagers.map(m => m.id),
-        qaManagerIds: selectedQaManagers.map(m => m.id),
-      };
-      const response = await apiRequest("POST", "/api/admin/agents", payload);
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/admin/agents'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/agents'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/agents/managed'] });
-      toast({
-        title: "성공",
-        description: "새 에이전트가 생성되었습니다.",
-      });
-      setIsAgentDialogOpen(false);
-      agentForm.reset();
-      // 관리자 선정 상태 초기화
-      setSelectedAgentManagers([]);
-      setSelectedDocumentManagers([]);
-      setSelectedQaManagers([]);
-      setSelectedFiles([]);
-      setManagerSearchQuery('');
-      setAgentCreationTab('basic');
-      setUploadedAgentDocuments([]);
-      setAgentDocumentType('기타');
-      setAgentDocumentDescription('');
-      setAgentDocumentVisible(true);
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "오류",
-        description: "에이전트 생성에 실패했습니다.",
-        variant: "destructive",
-      });
-    },
-  });
+
+
 
   // 에이전트 Excel 내보내기 뮤테이션
   const exportAgentsMutation = useMutation({
