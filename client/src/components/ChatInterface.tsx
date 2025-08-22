@@ -596,13 +596,12 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
     }
   }, [message]);
 
-  // Initialize textarea height on mount
+  // Initialize textarea height on mount  
   useEffect(() => {
     if (textareaRef.current) {
       const textarea = textareaRef.current;
-      textarea.style.height = '40px';
-      textarea.style.minHeight = '40px';
-      textarea.style.maxHeight = '120px';
+      textarea.style.height = 'auto';
+      textarea.style.height = Math.max(40, Math.min(textarea.scrollHeight, 120)) + 'px';
     }
   }, []);
 
@@ -610,6 +609,7 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
   useEffect(() => {
     if (!message && textareaRef.current) {
       const textarea = textareaRef.current;
+      textarea.style.height = 'auto';
       textarea.style.height = '40px';
     }
   }, [message]);
@@ -1415,7 +1415,6 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
           style={{
             scrollbarWidth: 'none',
             msOverflowStyle: 'none',
-            height: '40px',
             minHeight: '40px',
             maxHeight: '120px',
           }}
