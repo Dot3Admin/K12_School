@@ -36,8 +36,8 @@ async function prioritizeAgentsByExpertise(
   console.log('Agent expertise scoring for question:', userQuestion.substring(0, 50));
   console.log(`Score distribution - Max: ${maxScore}, Avg: ${avgScore.toFixed(1)}`);
   
-  // 더 민감한 전문성 판별: 최고 점수가 평균보다 30% 이상 높거나, 절대 점수가 5 이상일 때 전문성 인정
-  const hasExpertise = (maxScore > avgScore * 1.3 && maxScore > 2) || maxScore > 5;
+  // 더 민감한 전문성 판별: 최고 점수가 평균보다 25% 이상 높거나, 절대 점수가 10 이상일 때 전문성 인정
+  const hasExpertise = (maxScore > avgScore * 1.25 && maxScore > 3) || maxScore > 10;
   
   if (hasExpertise) {
     // 전문성이 명확한 경우: 점수 순으로 정렬
@@ -72,6 +72,42 @@ function calculateRelevanceScore(question: string, agent: any): number {
     score += 10;
   }
   
+  // 전공/학과명 직접 매칭 (최고 우선순위)
+  const majorKeywords = ['재료공학', '컴퓨터공학', '기계공학', '전자공학', '화학공학', '토목공학', '건축학', '의학', '법학', '물리학', '화학', '생물학', '수학', '영문학', '국문학', '경제학', '심리학', '사회학'];
+  const agentText = `${agent.name || ''} ${agent.description || ''}`.toLowerCase();
+  
+  for (const major of majorKeywords) {
+    if (questionLower.includes(major) && agentText.includes(major)) {
+      score += 20; // 전공명 직접 매칭시 최고 점수
+      console.log(`Major match found: ${major} for agent ${agent.name} (+20 points)`);
+    }
+  }
+  
+  // 부분 매칭도 고려 (예: "재료" 키워드만으로도 재료공학과 매칭)
+  const partialMajorMatches = {
+    '재료': ['재료공학', '재료과학'],
+    '컴퓨터': ['컴퓨터공학', 'CSE', 'CS'],
+    '기계': ['기계공학'],
+    '전자': ['전자공학', '전기전자'],
+    '화학': ['화학공학', '화학과'],
+    '토목': ['토목공학'],
+    '건축': ['건축학', '건축공학'],
+    '의학': ['의학과', '의대'],
+    '법학': ['법학과', '법대']
+  };
+  
+  for (const [keyword, relatedMajors] of Object.entries(partialMajorMatches)) {
+    if (questionLower.includes(keyword)) {
+      for (const relatedMajor of relatedMajors) {
+        if (agentText.includes(relatedMajor.toLowerCase()) || agentText.includes(keyword)) {
+          score += 18; // 부분 매칭시에도 높은 점수
+          console.log(`Partial major match found: ${keyword} -> ${relatedMajor} for agent ${agent.name} (+18 points)`);
+          break; // 하나만 매칭되면 중복 점수 방지
+        }
+      }
+    }
+  }
+  
   // 설명과의 매칭
   if (agent.description) {
     const descWords = agent.description.toLowerCase().split(/\s+/);
@@ -85,7 +121,7 @@ function calculateRelevanceScore(question: string, agent: any): number {
   // 카테고리별 전문성 판단 - 더 포괄적인 키워드
   const categoryKeywords = {
     '교수': ['교수', '연구', '학술', '논문', '강의', '수업', '학문', '전공', '연구실', '대학원', '박사', '석사'],
-    '학과': ['학과', '전공', '커리큘럼', '과목', '졸업', '학점', '수강', '컴퓨터', '공학', '과학', '경영', '인문'],
+    '학과': ['학과', '전공', '커리큘럼', '과목', '졸업', '학점', '수강', '컴퓨터', '공학', '과학', '경영', '인문', '재료공학', '재료', '기계공학', '전자공학', '화학공학', '토목공학', '건축학', '의학', '법학', '물리학', '화학', '생물학', '수학', '영문학', '국문학', '경제학', '심리학', '사회학'],
     '행정': ['등록', '학사', '행정', '신청', '접수', '서류', '절차', '학적', '증명서', '휴학', '복학'],
     '상담': ['상담', '고민', '조언', '심리', '문제', '해결', '걱정', '스트레스', '우울', '진로고민'],
     '취업': ['취업', '진로', '인턴', '채용', '면접', '이력서', '경력', '회사', '직업', '직장', '자격증'],
@@ -94,8 +130,7 @@ function calculateRelevanceScore(question: string, agent: any): number {
     '장학': ['장학금', '학비', '지원금', '재정', '등록금', '생활비', '대출', '면제', '지원']
   };
   
-  // 에이전트 이름이나 설명에서 카테고리 키워드 찾기
-  const agentText = `${agent.name || ''} ${agent.description || ''}`.toLowerCase();
+  // 에이전트 이름이나 설명에서 카테고리 키워드 찾기 (이미 위에서 선언됨)
   let bestCategoryMatch = 0;
   
   for (const [category, keywords] of Object.entries(categoryKeywords)) {
@@ -139,8 +174,8 @@ async function checkExpertiseAdvantage(agents: any[], question: string, storage:
   const maxScore = Math.max(...agentDetails);
   const avgScore = agentDetails.reduce((a, b) => a + b, 0) / agentDetails.length;
   
-  // 더 민감한 전문성 판별: 최고 점수가 평균보다 30% 이상 높거나, 절대 점수가 5 이상일 때 전문성 인정
-  return (maxScore > avgScore * 1.3 && maxScore > 2) || maxScore > 5;
+  // 더 민감한 전문성 판별: 최고 점수가 평균보다 25% 이상 높거나, 절대 점수가 10 이상일 때 전문성 인정
+  return (maxScore > avgScore * 1.25 && maxScore > 3) || maxScore > 10;
 }
 
 // 질문 복잡도 분석 함수
