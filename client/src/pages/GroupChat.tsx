@@ -407,11 +407,11 @@ export default function GroupChat() {
       // DOM 렌더링 완료를 위해 약간의 지연
       setTimeout(() => {
         messagesEndRef.current?.scrollIntoView({ 
-          behavior: "auto",
+          behavior: "smooth",
           block: "end", // 메시지가 화면 하단에 완전히 보이도록
           inline: "nearest"
         });
-      }, 100);
+      }, 150);
     }
   }, [messages]);
 
@@ -421,7 +421,7 @@ export default function GroupChat() {
       // 더 긴 지연으로 완전한 렌더링 대기
       setTimeout(() => {
         messagesEndRef.current?.scrollIntoView({ 
-          behavior: "auto",
+          behavior: "auto", // 페이지 진입 시에는 즉시 이동
           block: "end", // 메시지가 화면 하단에 완전히 보이도록
           inline: "nearest"
         });
@@ -452,6 +452,20 @@ export default function GroupChat() {
   useEffect(() => {
     setIsTyping(sendMessageMutation.isPending);
   }, [sendMessageMutation.isPending]);
+
+  // 타이핑 상태가 변경될 때 부드럽게 스크롤
+  useEffect(() => {
+    if (isTyping) {
+      // 타이핑 인디케이터가 나타날 때 부드럽게 스크롤
+      setTimeout(() => {
+        messagesEndRef.current?.scrollIntoView({ 
+          behavior: "smooth",
+          block: "end",
+          inline: "nearest"
+        });
+      }, 100);
+    }
+  }, [isTyping]);
 
   // 입력창 높이 자동 조절
   useEffect(() => {
