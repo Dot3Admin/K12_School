@@ -919,20 +919,6 @@ function MasterAdmin() {
   // 페이지네이션 설정 (모든 관리 섹션에 일관된 15개 항목)
   const ITEMS_PER_PAGE = 15;
 
-  // 에이전트 관리 상태
-  const [agentSearchTerm, setAgentSearchTerm] = useState("");
-  const [agentCategoryFilter, setAgentCategoryFilter] = useState("all");
-  const [agentHasSearched, setAgentHasSearched] = useState(false);
-  const [isAgentDialogOpen, setIsAgentDialogOpen] = useState(false);
-  const [editingAgent, setEditingAgent] = useState<any>(null);
-  const [agentCreationTab, setAgentCreationTab] = useState<'basic' | 'persona' | 'model' | 'upload'>('basic');
-
-  // 에이전트 검색 함수
-  const handleAgentSearch = () => {
-    setAgentHasSearched(true);
-    setAgentCurrentPage(1);
-  };
-
   // 헬퍼 함수들
   const getUserRoleForAgent = (userData: any, agent: any) => {
     if (!userData || !agent) return 'user';
@@ -1188,7 +1174,7 @@ function MasterAdmin() {
   });
 
   // 에이전트 목록 조회
-  const { data: agents, isLoading: agentIsLoading } = useQuery<Agent[]>({
+  const { data: agents } = useQuery<Agent[]>({
     queryKey: ['/api/admin/agents'],
     queryFn: async () => {
       const response = await fetch('/api/admin/agents');
@@ -1196,78 +1182,6 @@ function MasterAdmin() {
       return response.json();
     }
   });
-
-  // 에이전트 필터링 및 정렬 로직 (agents 선언 후 위치)
-  const filteredSortedAgents = useMemo(() => {
-    if (!agents) return [];
-    
-    let filtered = [...agents];
-    
-    if (agentHasSearched) {
-      if (agentSearchTerm.trim()) {
-        const searchTerm = agentSearchTerm.toLowerCase();
-        filtered = filtered.filter(agent =>
-          agent.name.toLowerCase().includes(searchTerm) ||
-          agent.description?.toLowerCase().includes(searchTerm)
-        );
-      }
-      
-      if (agentCategoryFilter !== "all") {
-        filtered = filtered.filter(agent =>
-          agent.category === agentCategoryFilter
-        );
-      }
-    }
-    
-    return filtered.sort((a, b) => a.name.localeCompare(b.name));
-  }, [agents, agentSearchTerm, agentCategoryFilter, agentHasSearched]);
-
-  // 에이전트 페이지네이션
-  const totalAgentPages = Math.ceil(filteredSortedAgents.length / ITEMS_PER_PAGE);
-  const paginatedAgents = useMemo(() => {
-    const startIndex = (agentCurrentPage - 1) * ITEMS_PER_PAGE;
-    return filteredSortedAgents.slice(startIndex, startIndex + ITEMS_PER_PAGE);
-  }, [filteredSortedAgents, agentCurrentPage]);
-
-  // 에이전트 생성 폼
-  const agentForm = useForm<AgentFormData>({
-    resolver: zodResolver(agentSchema),
-    defaultValues: {
-      name: "",
-      description: "",
-      category: "",
-      isActive: true,
-    },
-  });
-
-  // 에이전트 생성 뮤테이션
-  const createAgentMutation = useMutation({
-    mutationFn: async (data: AgentFormData) => {
-      const response = await apiRequest('/api/admin/agents', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      });
-      return response;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/admin/agents'] });
-      setIsAgentDialogOpen(false);
-      agentForm.reset();
-      toast({
-        title: "에이전트 생성 완료",
-        description: "새 에이전트가 성공적으로 생성되었습니다.",
-      });
-    },
-    onError: (error) => {
-      toast({
-        title: "에이전트 생성 실패",
-        description: error.message || "에이전트 생성 중 오류가 발생했습니다.",
-        variant: "destructive",
-      });
-    },
-  });
-
-
 
   // 실제 conversation 로그 데이터 조회
   const { data: conversationLogs, error: conversationLogsError, isLoading: conversationLogsLoading } = useQuery({
@@ -1365,6 +1279,7 @@ function MasterAdmin() {
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [isNewUserDialogOpen, setIsNewUserDialogOpen] = useState(false);
   const [selectedAgent, setSelectedAgent] = useState<Agent | null>(null);
+  const [isAgentDialogOpen, setIsAgentDialogOpen] = useState(false);
   const [isAgentDetailDialogOpen, setIsAgentDetailDialogOpen] = useState(false);
 
 
@@ -1469,6 +1384,7 @@ function MasterAdmin() {
   
   // 에이전트 생성 탭 상태
   type AgentCreationTab = 'basic' | 'persona' | 'model' | 'upload' | 'sharing' | 'managers';
+  const [agentCreationTab, setAgentCreationTab] = useState<AgentCreationTab>('basic');
   
   // 관리자 선정 상태
   type ManagerInfo = {
@@ -2928,7 +2844,11 @@ function MasterAdmin() {
   const [agentFilterStatus, setAgentFilterStatus] = useState('all');
   const [hasAgentSearched, setHasAgentSearched] = useState(true);
 
-
+  // 에이전트 검색 함수
+  const handleAgentSearch = () => {
+    setHasAgentSearched(true);
+    setAgentCurrentPage(1); // 검색 시 페이지 리셋
+  };
 
 
 
@@ -3181,6 +3101,14 @@ function MasterAdmin() {
     });
   }, [agents, filteredAgents, agentSortField, agentSortDirection, hasAgentSearched]);
 
+  // 에이전트 페이지네이션 처리
+  const paginatedAgents = useMemo(() => {
+    if (!sortedAgents) return [];
+    const startIndex = (agentCurrentPage - 1) * AGENTS_PER_PAGE;
+    const endIndex = startIndex + AGENTS_PER_PAGE;
+    return sortedAgents.slice(startIndex, endIndex);
+  }, [sortedAgents, agentCurrentPage, AGENTS_PER_PAGE]);
+
   const agentTotalPages = Math.ceil((sortedAgents?.length || 0) / AGENTS_PER_PAGE);
 
   // 사용자 목록 페이지네이션
@@ -3205,11 +3133,93 @@ function MasterAdmin() {
 
 
 
+  // 에이전트 생성 폼
+  const agentForm = useForm<AgentFormData>({
+    resolver: zodResolver(agentSchema),
+    defaultValues: {
+      // 📌 기본 정보
+      name: "",
+      description: "",
+      category: "",
+      icon: "Bot",
+      backgroundColor: "#3B82F6",
+      
+      // 📌 소속 및 상태
+      upperCategory: "",
+      lowerCategory: "",
+      detailCategory: "",
+      status: "active",
+      
+      // 📌 모델 및 응답 설정
+      llmModel: "gpt-4o",
+      chatbotType: "doc-fallback-llm",
+      maxInputLength: 2048,
+      maxOutputLength: 1024,
+      
+      // 📌 역할 및 페르소나 설정
+      personaNickname: "",
+      speechStyle: "",
+      personality: "",
+      additionalPrompt: "",
+      
+      // 📌 권한 및 접근 설정
+      visibility: "organization",
+      managerId: "",
+      agentEditorIds: [],
+      documentManagerIds: [],
+    },
+  });
 
 
 
-
-
+  // 에이전트 생성 뮤테이션
+  const createAgentMutation = useMutation({
+    mutationFn: async (data: AgentFormData) => {
+      const payload = {
+        ...data,
+        icon: "User", // 기본 아이콘
+        backgroundColor: "blue", // 기본 배경색
+        creatorId: "admin", // 기본 생성자
+        isActive: data.status === "active",
+        // 관리자 정보 추가
+        managerId: selectedAgentManagers.length > 0 ? selectedAgentManagers[0].id : undefined,
+        agentManagerIds: selectedAgentManagers.map(m => m.id),
+        documentManagerIds: selectedDocumentManagers.map(m => m.id),
+        qaManagerIds: selectedQaManagers.map(m => m.id),
+      };
+      const response = await apiRequest("POST", "/api/admin/agents", payload);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/agents'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/agents'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/agents/managed'] });
+      toast({
+        title: "성공",
+        description: "새 에이전트가 생성되었습니다.",
+      });
+      setIsAgentDialogOpen(false);
+      agentForm.reset();
+      // 관리자 선정 상태 초기화
+      setSelectedAgentManagers([]);
+      setSelectedDocumentManagers([]);
+      setSelectedQaManagers([]);
+      setSelectedFiles([]);
+      setManagerSearchQuery('');
+      setAgentCreationTab('basic');
+      setUploadedAgentDocuments([]);
+      setAgentDocumentType('기타');
+      setAgentDocumentDescription('');
+      setAgentDocumentVisible(true);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "오류",
+        description: "에이전트 생성에 실패했습니다.",
+        variant: "destructive",
+      });
+    },
+  });
 
   // 에이전트 Excel 내보내기 뮤테이션
   const exportAgentsMutation = useMutation({
@@ -5251,213 +5261,29 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
 
           {/* 에이전트 관리 */}
           <TabsContent value="agents" className="space-y-6">
-            <h2 className="text-2xl font-bold">에이전트 관리</h2>
-
-            {/* 에이전트 수동 추가 카드 */}
-            <Card className="border-blue-200 bg-blue-50 dark:bg-blue-900/20">
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-3">
-                    <Plus className="w-6 h-6 text-blue-600" />
-                    <div>
-                      <h3 className="font-semibold text-blue-900 dark:text-blue-100">에이전트 수동 추가</h3>
-                      <p className="text-sm text-blue-700 dark:text-blue-300">새로운 에이전트를 직접 생성하고 설정합니다.</p>
-                    </div>
-                  </div>
-                  <Button 
-                    onClick={() => setIsAgentDialogOpen(true)}
-                    className="bg-blue-600 hover:bg-blue-700 text-white"
-                  >
-                    추가
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-
-
-
-            {/* 에이전트 검색 및 관리 */}
-            <Card>
-              <CardHeader>
-                <CardTitle>에이전트 검색 및 관리</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div>
-                    <label className="text-sm font-medium">상위 카테고리</label>
-                    <Select value={agentCategoryFilter} onValueChange={setAgentCategoryFilter}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="전체" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">전체</SelectItem>
-                        <SelectItem value="학교">학교</SelectItem>
-                        <SelectItem value="교수">교수</SelectItem>
-                        <SelectItem value="기능">기능</SelectItem>
-                        <SelectItem value="학과">학과</SelectItem>
-                        <SelectItem value="학생">학생</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  
-                  <div>
-                    <label className="text-sm font-medium">하위 카테고리</label>
-                    <Select>
-                      <SelectTrigger>
-                        <SelectValue placeholder="전체" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">전체</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  
-                  <div>
-                    <label className="text-sm font-medium">세부 카테고리</label>
-                    <Input placeholder="전체" disabled />
-                  </div>
-                </div>
-                
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div>
-                    <label className="text-sm font-medium">에이전트 유형</label>
-                    <Select>
-                      <SelectTrigger>
-                        <SelectValue placeholder="전체" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">전체</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  
-                  <div>
-                    <label className="text-sm font-medium">상태</label>
-                    <Select>
-                      <SelectTrigger>
-                        <SelectValue placeholder="전체" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">전체</SelectItem>
-                        <SelectItem value="active">활성</SelectItem>
-                        <SelectItem value="inactive">비활성</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  
-                  <div className="flex items-end">
-                    <Button onClick={handleAgentSearch} className="w-full">
-                      필터 추가
-                    </Button>
-                  </div>
-                </div>
-                
-                <div>
-                  <label className="text-sm font-medium">검색어</label>
-                  <div className="flex gap-2">
-                    <Input 
-                      placeholder="에이전트 이름 또는 설명 키워드를 입력하세요."
-                      value={agentSearchTerm}
-                      onChange={(e) => setAgentSearchTerm(e.target.value)}
-                      className="flex-1"
-                    />
-                    <Button onClick={handleAgentSearch}>검색</Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* 에이전트 목록 */}
-            <Card>
-              <CardHeader>
-                <div className="flex justify-between items-center">
-                  <CardTitle>에이전트 목록</CardTitle>
-                  <div className="text-sm text-gray-500">
-                    전체 3개 중 1-3개 표시
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="border-b">
-                        <th className="text-left py-3 px-4 font-medium">에이전트명</th>
-                        <th className="text-left py-3 px-4 font-medium">에이전트 유형</th>
-                        <th className="text-left py-3 px-4 font-medium">소속</th>
-                        <th className="text-left py-3 px-4 font-medium">문서 수</th>
-                        <th className="text-left py-3 px-4 font-medium">사용자 수</th>
-                        <th className="text-left py-3 px-4 font-medium">수정</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {agentIsLoading ? (
-                        <tr>
-                          <td colSpan={6} className="text-center py-8">
-                            <Loader2 className="w-6 h-6 animate-spin mx-auto" />
-                          </td>
-                        </tr>
-                      ) : !agents || agents.length === 0 ? (
-                        <tr>
-                          <td colSpan={6} className="text-center py-8 text-gray-500">
-                            에이전트가 없습니다.
-                          </td>
-                        </tr>
-                      ) : (
-                        agents.slice(0, 3).map((agent) => (
-                          <tr key={agent.id} className="border-b hover:bg-gray-50">
-                            <td className="py-4 px-4">
-                              <div className="flex items-center space-x-3">
-                                <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center">
-                                  <User className="w-5 h-5 text-gray-600" />
-                                </div>
-                                <div>
-                                  <div className="font-medium">{agent.name}</div>
-                                  <div className="text-sm text-gray-500">{agent.description?.substring(0, 30)}...</div>
-                                </div>
-                              </div>
-                            </td>
-                            <td className="py-4 px-4">
-                              <span className="px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-800">
-                                {agent.category}
-                              </span>
-                            </td>
-                            <td className="py-4 px-4">
-                              <div className="text-sm">
-                                <div className="text-blue-600">{agent.category === '교수' ? '공과대학' : 'AI 응답엔진'}</div>
-                                <div className="text-gray-500">{agent.category === '교수' ? '정보컴퓨터공학부' : '자연어처리부'}</div>
-                                <div className="text-gray-400">{agent.category === '교수' ? '소프트웨어응용전공' : '한국과학기술원'}</div>
-                              </div>
-                            </td>
-                            <td className="py-4 px-4 text-center">
-                              <span className="text-lg font-medium">{Math.floor(Math.random() * 100)}</span>
-                            </td>
-                            <td className="py-4 px-4 text-center">
-                              <span className="text-lg font-medium">0</span>
-                            </td>
-                            <td className="py-4 px-4">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                  setEditingAgent(agent);
-                                  setIsAgentDialogOpen(true);
-                                }}
-                              >
-                                <Edit className="w-4 h-4" />
-                              </Button>
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* 에이전트 생성 모달 */}
-            <Dialog open={isAgentDialogOpen} onOpenChange={setIsAgentDialogOpen}>
+            <div className="flex justify-between items-center">
+              <h2 className="text-2xl font-bold">{t('admin.agentManagement')}</h2>
+              <div className="flex items-center space-x-2">
+                <Button
+                  variant="outline"
+                  onClick={exportAgentsToExcel}
+                  disabled={exportAgentsMutation.isPending}
+                  className="flex items-center space-x-2"
+                >
+                  {exportAgentsMutation.isPending ? (
+                    <>
+                      <span className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-600"></span>
+                      <span>{t('common.downloading')}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Download className="w-4 h-4" />
+                      <span>{t('agent.downloadAgentList')}</span>
+                    </>
+                  )}
+                </Button>
+              </div>
+              <Dialog open={isAgentDialogOpen} onOpenChange={setIsAgentDialogOpen}>
                 <DialogContent className="max-w-4xl h-[80vh] max-h-[80vh] flex flex-col" style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 50 }}>
                   <DialogHeader className="flex-shrink-0">
                     <DialogTitle>{t('agent.createNewAgent')}</DialogTitle>
@@ -6118,6 +5944,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                   </Tabs>
                 </DialogContent>
               </Dialog>
+            </div>
           </TabsContent>
         </Tabs>
       </main>
