@@ -48,6 +48,45 @@ const iconMap: Record<string, any> = {
   "fas fa-file-alt": FileText,
 };
 
+const backgroundColorMap: Record<string, string> = {
+  "bg-slate-800": "bg-slate-800",
+  "bg-gray-600": "bg-gray-600",
+  "bg-red-600": "bg-red-600",
+  "bg-orange-600": "bg-orange-600",
+  "bg-amber-600": "bg-amber-600",
+  "bg-yellow-600": "bg-yellow-600",
+  "bg-lime-600": "bg-lime-600",
+  "bg-green-600": "bg-green-600",
+  "bg-emerald-600": "bg-emerald-600",
+  "bg-teal-600": "bg-teal-600",
+  "bg-cyan-600": "bg-cyan-600",
+  "bg-sky-600": "bg-sky-600",
+  "bg-blue-600": "bg-blue-600",
+  "bg-indigo-600": "bg-indigo-600",
+  "bg-violet-600": "bg-violet-600",
+  "bg-purple-600": "bg-purple-600",
+  "bg-fuchsia-600": "bg-fuchsia-600",
+  "bg-pink-600": "bg-pink-600",
+  "bg-rose-600": "bg-rose-600",
+};
+
+function getCategoryBadgeStyle(category: string) {
+  switch (category) {
+    case "학교":
+      return "category-badge school";
+    case "교수":
+      return "category-badge professor";
+    case "학생":
+      return "category-badge student";
+    case "그룹":
+      return "category-badge group";
+    case "기능형":
+      return "category-badge feature";
+    default:
+      return "category-badge school";
+  }
+}
+
 function TabletLayout() {
   const [location, navigate] = useLocation();
   const [activeTab, setActiveTab] = useState<"chat" | "management">("chat");
@@ -62,6 +101,72 @@ function TabletLayout() {
   const { data: agents = [], isLoading: agentsLoading } = useQuery<Agent[]>({ queryKey: ["/api/agents"] });
   const { data: conversations = [] } = useQuery<(Conversation & { agent: Agent; lastMessage?: any })[]>({ queryKey: ["/api/conversations"] });
   const { data: groupChats = [] } = useQuery({ queryKey: ["/api/group-chats"] });
+
+  // Filter agents based on search and category
+  const filteredAgents = agents.filter((agent: Agent) => {
+    const matchesSearch = searchQuery === "" || 
+      agent.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      agent.description.toLowerCase().includes(searchQuery.toLowerCase());
+    
+    const matchesCategory = selectedCategory === "전체" || agent.category === selectedCategory;
+    
+    return matchesSearch && matchesCategory;
+  });
+
+  // Combined and sorted chats (groups + individual)
+  const sortedCombinedChats = useMemo(() => {
+    const allChats: Array<{
+      type: 'group' | 'individual';
+      id: number;
+      title: string;
+      lastMessageAt?: string;
+      agent?: any;
+      groupChat?: any;
+    }> = [];
+
+    // Add group chats
+    groupChats.forEach((groupChat: any) => {
+      allChats.push({
+        type: 'group',
+        id: groupChat.id,
+        title: groupChat.title,
+        lastMessageAt: groupChat.lastMessageAt,
+        groupChat
+      });
+    });
+
+    // Add individual agent conversations
+    filteredAgents.forEach(agent => {
+      const conversation = conversations.find(conv => conv.agentId === agent.id);
+      allChats.push({
+        type: 'individual',
+        id: agent.id,
+        title: agent.name,
+        lastMessageAt: conversation?.lastMessageAt,
+        agent
+      });
+    });
+
+    // Sort by recent activity
+    return allChats.sort((a, b) => {
+      const hasRecentA = a.lastMessageAt;
+      const hasRecentB = b.lastMessageAt;
+      
+      if (hasRecentA && hasRecentB) {
+        const timeA = new Date(a.lastMessageAt!).getTime();
+        const timeB = new Date(b.lastMessageAt!).getTime();
+        return timeB - timeA;
+      } else if (hasRecentA && !hasRecentB) {
+        return -1;
+      } else if (!hasRecentA && hasRecentB) {
+        return 1;
+      } else {
+        if (a.type === 'group' && b.type === 'individual') return -1;
+        if (a.type === 'individual' && b.type === 'group') return 1;
+        return a.title.localeCompare(b.title);
+      }
+    });
+  }, [filteredAgents, groupChats, conversations]);
 
   const categories = [
     { value: "전체", label: t('home.categories.all') },
@@ -132,7 +237,7 @@ function TabletLayout() {
           <div className="h-full border-r border-border bg-muted/50 flex flex-col">
             <div className="p-4 border-b border-border">
               <div className="flex items-center mb-4">
-                <div className="relative flex-1 mr-2">
+                <div className="relative" style={{ width: 'calc(100% - 200px)' }}>
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
                   <Input
                     type="text"
@@ -142,9 +247,73 @@ function TabletLayout() {
                     className="bg-muted border-none korean-text h-11 w-full pl-10 pr-3"
                   />
                 </div>
-                <Button variant="outline" size="sm" className="korean-text h-11 px-4 flex-shrink-0">
-                  <Settings className="w-4 h-4" />
-                </Button>
+                
+                {/* Group Chat Creation Button */}
+                <div className="relative group flex-shrink-0">
+                  <Link href="/create-group-chat">
+                    <button className="w-11 h-11 flex items-center justify-center transition-all duration-200 flex-shrink-0 relative shadow-sm hover:shadow-md ml-2">
+                      <div className="relative">
+                        <div className="w-8 h-6 bg-black hover:bg-gray-800 rounded-full flex items-center justify-center relative transition-colors duration-200">
+                          <Plus className="w-4 h-4 text-white stroke-[3]" />
+                        </div>
+                        <div className="absolute -bottom-1 left-2.5">
+                          <div className="w-0 h-0 border-l-[3px] border-l-transparent border-r-[3px] border-r-transparent border-t-[3px] border-t-black group-hover:border-t-gray-800 transition-colors duration-200"></div>
+                        </div>
+                      </div>
+                    </button>
+                  </Link>
+                </div>
+                
+                {/* Category Filter */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="sm" className="h-11 px-4 text-sm korean-text flex-shrink-0 ml-2">
+                      {selectedCategory === "전체" ? t('home.categories.all') :
+                       selectedCategory === "학교" ? t('home.categories.school') :
+                       selectedCategory === "교수" ? t('home.categories.professor') :
+                       selectedCategory === "학생" ? t('home.categories.student') :
+                       selectedCategory === "그룹" ? t('home.categories.group') :
+                       selectedCategory === "기능형" ? t('home.categories.function') :
+                       selectedCategory} <ChevronDown className="ml-1 w-3 h-3" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-32 z-[99999]" sideOffset={5}>
+                    {categories.map((category) => (
+                      <DropdownMenuItem
+                        key={category.value}
+                        className="korean-text cursor-pointer"
+                        onClick={() => setSelectedCategory(category.value)}
+                      >
+                        {category.label}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="sm" className="korean-text h-11 px-4 flex-shrink-0 ml-2">
+                      <Settings className="w-4 h-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-48 z-[99999]" sideOffset={5}>
+                    <DropdownMenuItem
+                      className="korean-text cursor-pointer"
+                      onClick={() => setShowAccountModal(true)}
+                    >
+                      <User className="mr-2 h-4 w-4" />
+                      {t('home.accountSettings')}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className="korean-text cursor-pointer"
+                      onClick={() => logout.mutate()}
+                    >
+                      <LogOut className="mr-2 h-4 w-4" />
+                      {t('common.logout')}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
               
               {(user?.role === 'agent_admin' || user?.role === 'master_admin') && (
@@ -174,49 +343,117 @@ function TabletLayout() {
             <div className="flex-1 overflow-y-auto">
               {activeTab === "chat" && (
                 <div className="p-3 space-y-3">
-                  {agents.map((agent) => {
-                    const conversation = conversations.find(conv => conv.agentId === agent.id);
-                    const isSelected = selectedAgentId === agent.id;
-                    
-                    return (
-                      <div
-                        key={agent.id}
-                        onClick={() => handleAgentSelect(agent.id)}
-                        className={`relative bg-card rounded-2xl p-5 shadow-sm hover:shadow-md transition-all cursor-pointer border-2 min-h-[80px] ${
-                          isSelected ? 'border-primary bg-primary/5' : 'border-transparent'
-                        }`}
-                      >
-                        <div className="flex items-center space-x-3">
-                          <div 
-                            className="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0"
-                            style={{ backgroundColor: agent.backgroundColor }}
-                          >
-                            {iconMap[agent.icon] && (() => {
-                              const IconComponent = iconMap[agent.icon];
-                              return <IconComponent className="text-white w-6 h-6" />;
-                            })()}
+                  {sortedCombinedChats.map((chat) => {
+                    if (chat.type === 'group') {
+                      // Group chat rendering
+                      return (
+                        <Link key={`group-${chat.id}`} href={`/group-chat/${chat.id}`} className="block w-full">
+                          <div className="relative bg-card rounded-2xl p-5 shadow-sm hover:shadow-md transition-all cursor-pointer border-2 min-h-[80px] border-transparent">
+                            <div className="flex items-center space-x-3">
+                              <div className="w-11 h-11 bg-purple-600 rounded-2xl flex items-center justify-center flex-shrink-0">
+                                <Users className="text-white w-6 h-6" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center justify-between mb-1">
+                                  <div className="flex items-center space-x-2">
+                                    <h3 className="font-medium text-foreground truncate korean-text">
+                                      {chat.title}
+                                    </h3>
+                                    <span className="category-badge group">그룹</span>
+                                  </div>
+                                  {chat.lastMessageAt && (
+                                    <span className="text-xs text-muted-foreground korean-text">
+                                      {formatDistanceToNow(new Date(chat.lastMessageAt), { 
+                                        addSuffix: true, 
+                                        locale: ko 
+                                      })}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex items-center justify-between space-x-2">
+                                  <p className="text-sm text-muted-foreground truncate korean-text flex-1">
+                                    {chat.groupChat?.lastMessage?.content || "그룹 채팅방"}
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
                           </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between mb-1">
-                              <h3 className="font-medium text-foreground truncate korean-text">
-                                {agent.name}
-                              </h3>
-                              {conversation?.lastMessageAt && (
-                                <span className="text-xs text-muted-foreground korean-text">
-                                  {formatDistanceToNow(new Date(conversation.lastMessageAt), { 
-                                    addSuffix: true, 
-                                    locale: ko 
-                                  })}
-                                </span>
+                        </Link>
+                      );
+                    } else {
+                      // Individual agent rendering
+                      const agent = chat.agent;
+                      const conversation = conversations.find(conv => conv.agentId === agent.id);
+                      const isSelected = selectedAgentId === agent.id;
+                    
+                      return (
+                        <div
+                          key={agent.id}
+                          onClick={() => handleAgentSelect(agent.id)}
+                          className={`relative bg-card rounded-2xl p-5 shadow-sm hover:shadow-md transition-all cursor-pointer border-2 min-h-[80px] ${
+                            isSelected ? 'border-primary bg-primary/5' : 'border-transparent'
+                          }`}
+                        >
+                          <div className="flex items-center space-x-3">
+                            <div 
+                              className={`w-11 h-11 ${backgroundColorMap[agent.backgroundColor] || "bg-gray-600"} rounded-2xl flex items-center justify-center flex-shrink-0 overflow-hidden`}
+                            >
+                              {(agent.isCustomIcon && agent.icon?.startsWith('/uploads/')) ? (
+                                <img 
+                                  src={agent.icon} 
+                                  alt={`${agent.name} icon`}
+                                  className="w-full h-full object-cover"
+                                  onError={(e) => {
+                                    const target = e.target as HTMLImageElement;
+                                    target.style.display = 'none';
+                                    target.nextElementSibling?.classList.remove('hidden');
+                                  }}
+                                />
+                              ) : (
+                                (() => {
+                                  const IconComponent = iconMap[agent.icon] || User;
+                                  return <IconComponent className="text-white w-6 h-6" />;
+                                })()
+                              )}
+                              {(agent.isCustomIcon && agent.icon?.startsWith('/uploads/')) && (
+                                (() => {
+                                  const IconComponent = iconMap[agent.icon] || User;
+                                  return <IconComponent className="text-white w-6 h-6 hidden" />;
+                                })()
                               )}
                             </div>
-                            <p className="text-sm text-muted-foreground truncate korean-text">
-                              {conversation?.lastMessage?.content || agent.description}
-                            </p>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between mb-1">
+                                <div className="flex items-center space-x-2">
+                                  <h3 className="font-medium text-foreground truncate korean-text">
+                                    {agent.name}
+                                  </h3>
+                                  <span className={getCategoryBadgeStyle(agent.category)}>
+                                    {agent.category}
+                                  </span>
+                                </div>
+                                {conversation?.lastMessageAt && (
+                                  <span className="text-xs text-muted-foreground korean-text">
+                                    {formatDistanceToNow(new Date(conversation.lastMessageAt), { 
+                                      addSuffix: true, 
+                                      locale: ko 
+                                    })}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center justify-between space-x-2">
+                                <p className="text-sm text-muted-foreground truncate korean-text flex-1">
+                                  {conversation?.lastMessage?.content || agent.description}
+                                </p>
+                                {conversation && conversation.unreadCount > 0 && (
+                                  <span className="bg-red-500 text-white text-xs font-bold rounded-full px-2 py-0.5 min-w-[18px] h-[18px] flex items-center justify-center ml-2 flex-shrink-0 shadow-lg border-2 border-white dark:border-gray-800">{conversation.unreadCount}</span>
+                                )}
+                              </div>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    );
+                      );
+                    }
                   })}
                 </div>
               )}
