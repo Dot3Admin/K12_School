@@ -466,13 +466,22 @@ export function generateAlternativeResponse(
   let rewrittenResponse = selectedStyle();
   
   // 빈 문자열이나 너무 짧으면 보완 (하지만 극단적 다양성 유지)
-  if (rewrittenResponse.trim().length < 5) {
-    const emergencyResponses = [
-      `${coreInfo.split(' ').slice(0, 6).join(' ')}요.`,
-      `간단히 말하면 ${coreInfo.split('.')[0]}이에요.`,
-      `핵심은 ${coreInfo.split(' ').slice(0, 8).join(' ')}죠.`
-    ];
-    rewrittenResponse = emergencyResponses[agentSeed % emergencyResponses.length];
+  if (rewrittenResponse.trim().length < 10 || rewrittenResponse.includes('undefined') || rewrittenResponse.includes('null')) {
+    console.log(`[응답 재생성] 불완전한 응답 감지: "${rewrittenResponse}" -> 원본으로 복구`);
+    // 너무 짧거나 오류가 있는 경우 원본 응답의 핵심 내용만 간단히 정리해서 반환
+    const simplifiedOriginal = originalResponse
+      .split('.')[0] // 첫 번째 문장만
+      .replace(/^(구체적으로|상세히|자세히|정확히)\s*(설명드리면|말씀드리면|살펴보면)/i, '') // 문제 패턴 제거
+      .trim();
+    
+    if (simplifiedOriginal.length > 10) {
+      rewrittenResponse = simplifiedOriginal + '.';
+    } else {
+      // 마지막 수단: 원본 응답을 그대로 사용하되 문제 패턴만 제거
+      rewrittenResponse = originalResponse
+        .replace(/^(구체적으로|상세히|자세히|정확히)\s*(설명드리면|말씀드리면|살펴보면)/i, '사실')
+        .trim();
+    }
   }
   
   return rewrittenResponse.trim();
@@ -480,17 +489,34 @@ export function generateAlternativeResponse(
 
 function extractCoreInformation(response: string): string {
   // 마크다운, 구조화 요소 제거 후 핵심 내용만 추출
-  return response
+  let core = response
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/\*([^*]+)\*/g, '$1')
     .replace(/#{1,6}\s*/g, '')
     .replace(/^\s*[-*+]\s+/gm, '')
     .replace(/^\s*\d+\.\s+/gm, '')
-    .replace(/^(분석|결론|요약):\s*/gim, '')
+    .replace(/^(분석|결론|요약|구체적으로|상세히|자세히)[:：]\s*/gim, '')
+    .replace(/^(구체적으로|상세히|자세히|정확히)\s*(설명드리면|말씀드리면|살펴보면)/gim, '')
     .split('\n')
     .filter(line => line.trim().length > 0)
     .join(' ')
     .trim();
+  
+  // 추출된 핵심 정보가 너무 짧거나 의미 없는 경우 원본의 첫 번째 의미있는 문장 사용
+  if (core.length < 15 || core.match(/^(질문에\s*대해|답변|설명)[\s드\.]*/)) {
+    const sentences = response.split(/[.!?]/);
+    for (const sentence of sentences) {
+      const cleaned = sentence
+        .replace(/^(구체적으로|상세히|자세히|정확히)\s*(설명드리면|말씀드리면|살펴보면)/i, '')
+        .trim();
+      if (cleaned.length > 15 && !cleaned.match(/^(질문에\s*대해|답변|설명)/)) {
+        core = cleaned;
+        break;
+      }
+    }
+  }
+  
+  return core;
 }
 
 function getRandomElement<T>(array: T[]): T {
@@ -502,9 +528,11 @@ function getSeededElement<T>(array: T[], seed: number): T {
   return array[seed % array.length];
 }
 
-// 고급 응답 후처리 - 획일적 패턴 완전 제거
+// 고급 응답 후처리 - 획일적 패턴 완전 제거 (응답 내용 보존 강화)
 export function cleanupResponse(response: string): string {
-  return response
+  const originalLength = response.length;
+  
+  let cleaned = response
     // 모든 마크다운 요소 완전 제거
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/\*([^*]+)\*/g, '$1')
@@ -519,33 +547,48 @@ export function cleanupResponse(response: string): string {
     .replace(/\*\*(RESEARCHER|PLANNER|ANALYST|ADVISOR|AI|ASSISTANT|BOT)\*\*[:：]?\s*/gim, '')
     .replace(/\[(RESEARCHER|PLANNER|ANALYST|ADVISOR|AI|ASSISTANT|BOT)\]\s*/gim, '')
     
-    // 한국어 메타 표현 제거
-    .replace(/^(종합\s*의견|분석\s*결과|검토\s*결과|판단\s*결과|결론|요약|정리)[:：]\s*/gim, '')
-    .replace(/\*\*(종합\s*의견|분석\s*결과|검토\s*결과|판단\s*결과|결론|요약|정리)\*\*[:：]?\s*/gim, '')
-    .replace(/\[(종합\s*의견|분석\s*결과|검토\s*결과|판단\s*결과|결론|요약|정리)\]\s*/gim, '')
+    // 한국어 메타 표현 제거 (하지만 내용이 있는 경우 보존)
+    .replace(/^(종합\s*의견|분석\s*결과|검토\s*결과|판단\s*결과)[:：]\s*/gim, '')
+    .replace(/\*\*(종합\s*의견|분석\s*결과|검토\s*결과|판단\s*결과)\*\*[:：]?\s*/gim, '')
+    .replace(/\[(종합\s*의견|분석\s*결과|검토\s*결과|판단\s*결과)\]\s*/gim, '')
     
-    // 구조화 접두사 제거
-    .replace(/^(분석|검토|판단|고려사항|핵심|요점|포인트)[:：]\s*/gim, '')
+    // 구조화 접두사 제거 (너무 공격적이지 않게)
+    .replace(/^(고려사항|핵심|요점|포인트)[:：]\s*/gim, '')
     .replace(/^\d+[\.\)]\s*/gm, '')
-    .replace(/^[가-힣]\.\s*/gm, '')
     
-    // 인사 및 면책 패턴 제거
-    .replace(/^(안녕하세요|반갑습니다|좋은\s*(하루|오후|아침|저녁)입니다)[!?.]?\s*/gim, '')
-    .replace(/(도움이\s*되었기를\s*바랍니다|감사합니다|언제든\s*문의하세요)[!?.]?\s*$/gim, '')
-    .replace(/^(저는|제가)\s*[^,\.!?]*입니다[,\.]?\s*/gim, '')
+    // 과도한 인사말만 제거 (필요한 내용은 보존)
+    .replace(/^(안녕하세요|반갑습니다|좋은\s*(하루|오후|아침|저녁)입니다)[!?.]?\s+/gim, '')
+    .replace(/(언제든\s*문의하세요)[!?.]?\s*$/gim, '')
     
-    // 구조화 표시 완전 제거
+    // 구조화 표시 제거
     .replace(/^##\s*/gm, '')
     .replace(/^###\s*/gm, '')
     .replace(/^####\s*/gm, '')
     .replace(/^\>\s*/gm, '')
-    
-    // 반복적 연결어 제거
-    .replace(/^(그런데\s*말이죠|이와\s*관련해서|추가로\s*말씀드리면|더불어)[,\.]?\s*/gim, '')
     
     // 불필요한 공백 및 줄바꿈 정리
     .replace(/\n\s*\n\s*\n/g, '\n\n')
     .replace(/^\s+/gm, '')
     .replace(/\s+$/gm, '')
     .trim();
+  
+  // 응답이 너무 많이 잘렸는지 검사 (원본의 50% 이상 제거되면 경고)
+  const cleanedLength = cleaned.length;
+  if (originalLength > 50 && cleanedLength < originalLength * 0.5) {
+    console.log(`[응답 후처리 경고] 원본 ${originalLength}자 -> 정리 후 ${cleanedLength}자 (${Math.round(cleanedLength/originalLength*100)}% 남음)`);
+  }
+  
+  // 응답이 너무 짧아졌거나 의미 없는 내용만 남은 경우 원본 일부 복구
+  if (cleanedLength < 10 || cleaned.match(/^(질문에\s*대해|답변|설명)[\s드\.]*(드리겠습니다|하겠습니다)?[.\s]*$/)) {
+    console.log(`[응답 후처리] 과도한 정리 감지, 원본 응답으로 부분 복구`);
+    // 원본에서 마크다운만 제거한 버전 사용
+    cleaned = response
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/\*([^*]+)\*/g, '$1')
+      .replace(/#{1,6}\s*/g, '')
+      .replace(/`([^`]+)`/g, '$1')
+      .trim();
+  }
+  
+  return cleaned;
 }

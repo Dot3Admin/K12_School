@@ -71,3 +71,8 @@ Performance optimization priority: Fast startup and responsive UI.
   - **Enhanced Alternative Response Generation**: Expanded from 8 to 11 diverse response styles with completely different tones and lengths
   - **Stricter Similarity Thresholds**: Reduced similarity tolerance from 0.4 to 0.3, and main threshold from 0.2 to 0.15
   - **Improved Pattern Recognition**: Enhanced detection of repetitive starting phrases and problematic patterns with immediate rewrite triggers
+- **Response Quality & Completeness Fix (August 22, 2025)**: Resolved issues with incomplete and meaningless chatbot responses:
+  - **Incomplete Response Detection**: Added validation for responses shorter than 10 characters or containing undefined/null values
+  - **Core Information Extraction Enhancement**: Improved algorithm to find meaningful content from original responses when rewriting fails
+  - **Response Preservation Logic**: Enhanced cleanupResponse function to prevent over-aggressive content removal (warns when >50% content removed)
+  - **Fallback Response System**: Implemented multi-level fallback to ensure responses always contain meaningful content rather than generic phrases like "질문에 대해 답변드리겠습니다"
