@@ -5251,36 +5251,28 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
 
           {/* 에이전트 관리 */}
           <TabsContent value="agents" className="space-y-6">
-            <div className="flex justify-between items-center">
-              <h2 className="text-2xl font-bold">에이전트 관리</h2>
-              <div className="flex items-center space-x-2">
-                <Button
-                  variant="outline"
-                  onClick={exportAgentsToExcel}
-                  disabled={exportAgentsMutation.isPending}
-                  className="flex items-center space-x-2"
-                >
-                  {exportAgentsMutation.isPending ? (
-                    <>
-                      <span className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-600"></span>
-                      <span>다운로드 중...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Download className="w-4 h-4" />
-                      <span>에이전트 목록 다운로드</span>
-                    </>
-                  )}
-                </Button>
-                <Button 
-                  onClick={() => setIsAgentDialogOpen(true)}
-                  className="bg-blue-600 hover:bg-blue-700 text-white"
-                >
-                  <Plus className="w-4 h-4 mr-2" />
-                  새 에이전트 수동 추가
-                </Button>
-              </div>
-            </div>
+            <h2 className="text-2xl font-bold">에이전트 관리</h2>
+
+            {/* 에이전트 수동 추가 카드 */}
+            <Card className="border-blue-200 bg-blue-50 dark:bg-blue-900/20">
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-3">
+                    <Plus className="w-6 h-6 text-blue-600" />
+                    <div>
+                      <h3 className="font-semibold text-blue-900 dark:text-blue-100">에이전트 수동 추가</h3>
+                      <p className="text-sm text-blue-700 dark:text-blue-300">새로운 에이전트를 직접 생성하고 설정합니다.</p>
+                    </div>
+                  </div>
+                  <Button 
+                    onClick={() => setIsAgentDialogOpen(true)}
+                    className="bg-blue-600 hover:bg-blue-700 text-white"
+                  >
+                    추가
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
 
 
 
