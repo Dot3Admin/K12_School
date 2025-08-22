@@ -10,6 +10,110 @@ import { setupAuth, isAuthenticated } from "./auth";
 import { setupAdminRoutes } from "./admin";
 import { generateChatResponse, generateManagementResponse, analyzeDocument, extractTextFromContent } from "./openai";
 
+// 전문성 기반 에이전트 우선순위 결정 함수
+async function prioritizeAgentsByExpertise(
+  agents: any[], 
+  userQuestion: string, 
+  storage: any
+): Promise<any[]> {
+  const agentDetails = await Promise.all(
+    agents.map(async (groupAgent) => {
+      const agent = await storage.getAgent(groupAgent.agentId);
+      return {
+        ...groupAgent,
+        agent,
+        relevanceScore: calculateRelevanceScore(userQuestion, agent)
+      };
+    })
+  );
+
+  // 관련성 점수 기준으로 내림차순 정렬 (점수가 높을수록 먼저)
+  const sortedAgents = agentDetails.sort((a, b) => b.relevanceScore - a.relevanceScore);
+  
+  // 점수 로깅
+  console.log('Agent expertise scoring for question:', userQuestion.substring(0, 50));
+  sortedAgents.forEach(agent => {
+    console.log(`- ${agent.agent?.name}: ${agent.relevanceScore} points`);
+  });
+  
+  return sortedAgents;
+}
+
+// 질문과 에이전트의 관련성 점수 계산
+function calculateRelevanceScore(question: string, agent: any): number {
+  if (!agent) return 0;
+  
+  const questionLower = question.toLowerCase();
+  let score = 0;
+  
+  // 기본 점수
+  const baseScore = 1;
+  
+  // 에이전트 이름과의 매칭 (가장 높은 가중치)
+  if (agent.name && questionLower.includes(agent.name.toLowerCase())) {
+    score += 10;
+  }
+  
+  // 설명과의 매칭
+  if (agent.description) {
+    const descWords = agent.description.toLowerCase().split(/\s+/);
+    const questionWords = questionLower.split(/\s+/);
+    const matchingWords = questionWords.filter(qWord => 
+      descWords.some(dWord => dWord.includes(qWord) || qWord.includes(dWord))
+    );
+    score += matchingWords.length * 2;
+  }
+  
+  // 카테고리별 전문성 판단
+  const categoryKeywords = {
+    '교수': ['교수', '연구', '학술', '논문', '강의', '수업', '학과', '전공'],
+    '학과': ['학과', '전공', '커리큘럼', '과목', '졸업', '학점', '수강'],
+    '행정': ['등록', '학사', '행정', '신청', '접수', '서류', '절차', '문의'],
+    '상담': ['상담', '고민', '조언', '도움', '문제', '해결', '지원'],
+    '취업': ['취업', '진로', '인턴', '채용', '면접', '이력서', '경력'],
+    '학생생활': ['동아리', '활동', '행사', '축제', '생활', '기숙사', '식당'],
+    '국제': ['교환', '해외', '유학', '언어', '국제', '외국', '영어'],
+    '장학': ['장학금', '학비', '지원금', '재정', '등록금', '혜택']
+  };
+  
+  // 에이전트 이름이나 설명에서 카테고리 키워드 찾기
+  const agentText = `${agent.name || ''} ${agent.description || ''}`.toLowerCase();
+  let agentCategory = '';
+  let maxCategoryScore = 0;
+  
+  for (const [category, keywords] of Object.entries(categoryKeywords)) {
+    const categoryScore = keywords.filter(keyword => 
+      agentText.includes(keyword)
+    ).length;
+    
+    if (categoryScore > maxCategoryScore) {
+      maxCategoryScore = categoryScore;
+      agentCategory = category;
+    }
+  }
+  
+  // 질문이 해당 카테고리와 관련있는지 확인
+  if (agentCategory) {
+    const categoryKeywordList = categoryKeywords[agentCategory as keyof typeof categoryKeywords];
+    const questionMatchCount = categoryKeywordList.filter(keyword => 
+      questionLower.includes(keyword)
+    ).length;
+    
+    if (questionMatchCount > 0) {
+      score += questionMatchCount * 5; // 카테고리 매치는 높은 점수
+    }
+  }
+  
+  // 전문성을 나타내는 키워드 보너스
+  const expertiseKeywords = ['교수', '박사', '전문', '담당', '전담', '책임', '관리'];
+  const expertiseMatches = expertiseKeywords.filter(keyword => 
+    agentText.includes(keyword)
+  ).length;
+  score += expertiseMatches * 3;
+  
+  return score + baseScore;
+}
+
 // 챗봇 응답에서 설정값이나 메타데이터를 필터링하는 함수
 function filterBotResponse(response: string): string {
   if (!response || typeof response !== 'string') {
@@ -2313,9 +2417,14 @@ export async function setupDocumentFix(app: Express) {
       const groupAgents = await storage.getGroupChatAgents(groupChatId);
       
       // 타겟 에이전트가 지정된 경우 해당 에이전트들만, 아니면 모든 에이전트가 응답
-      const targetAgents = targetAgentIds && targetAgentIds.length > 0
+      let targetAgents = targetAgentIds && targetAgentIds.length > 0
         ? groupAgents.filter(ga => targetAgentIds.includes(ga.agentId))
         : groupAgents;
+
+      // 전문성 기반 우선순위 정렬 (@질문의 경우)
+      if (content.trim().startsWith('@') && targetAgents.length > 1) {
+        targetAgents = await prioritizeAgentsByExpertise(targetAgents, content, storage);
+      }
 
       // 첫 번째 에이전트 응답 시작 시에만 타이핑 상태 시작
       if (targetAgents.length > 0) {
@@ -2415,9 +2524,11 @@ export async function setupDocumentFix(app: Express) {
                 if (isAtMention) {
                   // @질문: 모든 봇이 반드시 한 번은 응답 + 30% 확률로 추가 반응
                   if (i === 0) {
-                    // 첫 번째 봇은 항상 원본 질문에 답변
-                    contextPrompt = content;
-                    console.log(`Bot ${agent.name} responding to @mention (mandatory first response)`);
+                    // 첫 번째 봇(가장 전문적)은 주도적인 답변으로 프롬프트 강화
+                    contextPrompt = `${content}
+
+당신은 이 질문에 대해 가장 전문적인 지식을 가진 챗봇입니다. 다른 챗봇들이 참고할 수 있도록 포괄적이고 정확한 답변을 제공해주세요. 주도권을 가지고 핵심적인 정보를 먼저 제시하세요.`;
+                    console.log(`Expert bot ${agent.name} providing authoritative first response with leadership role`);
                   } else {
                     // 나머지 봇들은 30% 확률로 상호작용
                     const willReact = shouldBotReact(reactionContext, true);
@@ -2426,9 +2537,11 @@ export async function setupDocumentFix(app: Express) {
                       contextPrompt = generateReactionPrompt(reactionContext, reactionType, true);
                       console.log(`Bot ${agent.name} will react to @mention with type: ${reactionType}`);
                     } else {
-                      // @질문에서는 반응하지 않더라도 원본 질문에는 답변
-                      contextPrompt = content;
-                      console.log(`Bot ${agent.name} responding to @mention (mandatory response, no reaction)`);
+                      // @질문에서는 반응하지 않더라도 보조적인 답변 제공
+                      contextPrompt = `${content}
+
+앞서 다른 전문 챗봇이 주요 답변을 제공했습니다. 당신은 보완적인 관점이나 추가적인 도움이 될 만한 정보를 간단히 제공해주세요.`;
+                      console.log(`Bot ${agent.name} providing supplementary response to @mention`);
                     }
                   }
                 } else {
