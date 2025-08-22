@@ -529,8 +529,8 @@ Rules:
 - Respond in plain text without any markdown or formatting symbols${documentContext}`;
     }
 
-    // Increase token limit for document analysis responses
-    const maxTokens = hasDocumentQuestion ? 800 : 400; // More tokens for document analysis
+    // Increase token limit to prevent response truncation
+    const maxTokens = hasDocumentQuestion ? 1200 : 800; // Prevent response cutoff issues
     
     const response = await openai.chat.completions.create({
       model: "gpt-4o",
@@ -549,6 +549,36 @@ Rules:
     };
     
     let assistantMessage = response.choices[0].message.content || errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
+    
+    // 응답 완성도 검사 (중간 끊김 방지)
+    const isIncompleteResponse = 
+      assistantMessage.trim().length < 20 || // 너무 짧은 응답
+      assistantMessage.match(/[가-힣a-zA-Z]$/m) || // 문장이 중간에 끊긴 경우 (문자로 끝남)
+      assistantMessage.match(/(에서|에게|하는|되는|있는|하고|하며|이며|그런|그리고|하지만|그러나)$/m) || // 연결어로 끝남
+      !assistantMessage.match(/[.!?。！？]$/m); // 문장 종결 기호가 없음
+    
+    if (isIncompleteResponse) {
+      console.log(`[${agentName}] 불완전한 응답 감지, 재생성 시도: "${assistantMessage.slice(-50)}"`);
+      
+      // 더 높은 토큰 수로 재생성
+      try {
+        const retryResponse = await openai.chat.completions.create({
+          model: "gpt-4o",
+          messages,
+          max_tokens: maxTokens + 400, // 추가 토큰으로 완전한 응답 보장
+          temperature: 0.85 + (agentSeed % 100) / 1000,
+          seed: agentSeed + 1, // 다른 시드로 다른 응답 패턴
+        });
+        
+        const retryMessage = retryResponse.choices[0].message.content;
+        if (retryMessage && retryMessage.trim().length > assistantMessage.trim().length) {
+          assistantMessage = retryMessage;
+          console.log(`[${agentName}] 응답 재생성 성공`);
+        }
+      } catch (retryError) {
+        console.log(`[${agentName}] 응답 재생성 실패, 원본 사용:`, retryError);
+      }
+    }
     
     // 고급 응답 품질 검사: 유사도 분석 및 즉시 재작성 (더 엄격한 기준)
     const similarityAnalysis = analyzeResponseSimilarity(assistantMessage, recentResponses);

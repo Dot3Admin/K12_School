@@ -579,7 +579,7 @@ export function cleanupResponse(response: string): string {
   }
   
   // 응답이 너무 짧아졌거나 의미 없는 내용만 남은 경우 원본 일부 복구
-  if (cleanedLength < 10 || cleaned.match(/^(질문에\s*대해|답변|설명)[\s드\.]*(드리겠습니다|하겠습니다)?[.\s]*$/)) {
+  if (cleanedLength < 15 || cleaned.match(/^(질문에\s*대해|답변|설명)[\s드\.]*(드리겠습니다|하겠습니다)?[.\s]*$/)) {
     console.log(`[응답 후처리] 과도한 정리 감지, 원본 응답으로 부분 복구`);
     // 원본에서 마크다운만 제거한 버전 사용
     cleaned = response
@@ -588,6 +588,20 @@ export function cleanupResponse(response: string): string {
       .replace(/#{1,6}\s*/g, '')
       .replace(/`([^`]+)`/g, '$1')
       .trim();
+  }
+  
+  // 최종 응답 완성도 검사 - 중간에 끊어진 응답 감지
+  const finalIncomplete = 
+    cleaned.match(/[가-힣a-zA-Z]$/m) || // 문자로 끝남 (비정상적 종료)
+    cleaned.match(/(에서|에게|하는|되는|있는|하고|하며|이며|그런|그리고|하지만|그러나|에\s*$)/m) || // 연결어로 끝남
+    !cleaned.match(/[.!?。！？]$/m); // 문장 종결 기호가 없음
+  
+  if (finalIncomplete && cleaned.length > 20) {
+    console.log(`[응답 후처리] 불완전한 종료 감지, 적절한 마무리 추가: "${cleaned.slice(-20)}"`);
+    // 자연스러운 마무리 추가
+    if (!cleaned.match(/[.!?。！？]$/)) {
+      cleaned = cleaned.trim() + '.';
+    }
   }
   
   return cleaned;

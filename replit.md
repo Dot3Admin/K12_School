@@ -76,3 +76,8 @@ Performance optimization priority: Fast startup and responsive UI.
   - **Core Information Extraction Enhancement**: Improved algorithm to find meaningful content from original responses when rewriting fails
   - **Response Preservation Logic**: Enhanced cleanupResponse function to prevent over-aggressive content removal (warns when >50% content removed)
   - **Fallback Response System**: Implemented multi-level fallback to ensure responses always contain meaningful content rather than generic phrases like "질문에 대해 답변드리겠습니다"
+- **Response Truncation Prevention (August 22, 2025)**: Eliminated mid-sentence cutoffs that made responses end abruptly:
+  - **Token Limit Increase**: Raised max_tokens from 400 to 800 (1200 for document analysis) to prevent response truncation
+  - **Truncation Detection**: Added pattern matching to detect responses ending with connecting words or incomplete sentences
+  - **Automatic Retry System**: Implemented retry logic with additional tokens when incomplete responses are detected
+  - **Completion Validation**: Enhanced post-processing to ensure all responses end with proper punctuation and complete thoughts
