@@ -221,13 +221,19 @@ function Home() {
               />
             </div>
 
-            {/* 그룹 채팅 생성 버튼 - PC와 모바일에서 모두 잘 보이도록 개선 */}
+            {/* 그룹 채팅 생성 버튼 - 검은 말풍선 + 흰색 플러스 아이콘 */}
             <div className="relative group flex-shrink-0">
               <Link href="/create-group-chat">
-                <button className="w-10 h-10 md:w-12 md:h-12 flex items-center justify-center bg-blue-500 hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-700 border border-blue-500 dark:border-blue-600 rounded-lg transition-all duration-200 flex-shrink-0 relative shadow-sm hover:shadow-md ring-2 ring-blue-500/20 dark:ring-blue-400/20">
+                <button className="w-10 h-10 md:w-12 md:h-12 flex items-center justify-center bg-black hover:bg-gray-800 dark:bg-gray-900 dark:hover:bg-gray-800 rounded-full transition-all duration-200 flex-shrink-0 relative shadow-sm hover:shadow-md">
+                  {/* 말풍선 모양 배경 */}
                   <div className="relative">
-                    <MessageCircle className="w-4 h-4 md:w-5 md:h-5 text-white" />
-                    <Plus className="absolute -top-1 -right-1 w-3 h-3 md:w-3.5 md:h-3.5 text-white bg-blue-600 dark:bg-blue-700 rounded-full border border-white" />
+                    {/* 메인 말풍선 영역 */}
+                    <div className="w-8 h-6 md:w-9 md:h-7 bg-black rounded-full flex items-center justify-center relative">
+                      {/* 흰색 + 아이콘 */}
+                      <Plus className="w-4 h-4 md:w-5 md:h-5 text-white stroke-[2.5]" />
+                    </div>
+                    {/* 말풍선 꼬리 부분 */}
+                    <div className="absolute -bottom-1 left-2 w-0 h-0 border-l-[4px] border-l-transparent border-r-[4px] border-r-transparent border-t-[4px] border-t-black"></div>
                   </div>
                 </button>
               </Link>
