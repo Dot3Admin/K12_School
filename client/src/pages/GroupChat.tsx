@@ -671,10 +671,10 @@ export default function GroupChat() {
                 
                 {/* 메시지 내용 */}
                 <div
-                  className={`rounded-2xl px-4 py-2 ${
+                  className={`${
                     isMyMessage(msg)
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-gray-100 text-gray-900'
+                      ? 'minimal-message user'
+                      : 'bg-gray-100 text-gray-900 rounded-2xl px-4 py-2'
                   }`}
                 >
                   <p className="whitespace-pre-wrap">
@@ -682,7 +682,7 @@ export default function GroupChat() {
                   </p>
                   <div
                     className={`text-xs mt-1 ${
-                      isMyMessage(msg) ? 'text-primary-foreground/70' : 'text-gray-500'
+                      isMyMessage(msg) ? 'text-white/70' : 'text-gray-500'
                     }`}
                   >
                     {formatMessageTime(msg.createdAt)}
