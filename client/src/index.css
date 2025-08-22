@@ -730,6 +730,19 @@
   }
 }
 
+/* 채팅 인터페이스 컨테이너 */
+.chat-interface-container {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-page-container {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
 /* 모바일 메신저 스타일 입력창 */
 .fixed-chat-input {
   position: fixed;
