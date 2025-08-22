@@ -143,6 +143,82 @@ async function checkExpertiseAdvantage(agents: any[], question: string, storage:
   return maxScore > avgScore * 1.5 && maxScore > 3;
 }
 
+// 질문 복잡도 분석 함수
+function analyzeQuestionComplexity(question: string): 'simple' | 'medium' | 'complex' {
+  const lowerQuestion = question.toLowerCase();
+  
+  // 복잡한 질문 키워드들
+  const complexKeywords = [
+    '분석', '비교', '평가', '연구', '논문', '이론', '방법론', '전략', '시스템', '구조',
+    '과정', '절차', '해결방안', '대안', '추천', '제안', '계획', '설계', '개발',
+    '어떻게', '왜', '무엇', '언제', '어디서', '누구', '얼마나'
+  ];
+  
+  // 단순한 질문 키워드들  
+  const simpleKeywords = [
+    '안녕', '하이', '헬로', '좋아', '싫어', '맞아', '아니', '네', '예',
+    '고마워', '감사', '미안', '죄송', '괜찮', '좋은', '나쁜', '맛있'
+  ];
+  
+  const complexMatches = complexKeywords.filter(keyword => lowerQuestion.includes(keyword)).length;
+  const simpleMatches = simpleKeywords.filter(keyword => lowerQuestion.includes(keyword)).length;
+  
+  // 질문 길이도 고려
+  const questionLength = question.length;
+  
+  if (complexMatches >= 2 || (complexMatches >= 1 && questionLength > 50)) {
+    return 'complex';
+  } else if (simpleMatches >= 1 || questionLength < 15) {
+    return 'simple';
+  } else {
+    return 'medium';
+  }
+}
+
+// 에이전트별 맞춤 프롬프트 생성 함수
+function generateContextualPrompt(agent: any, question: string, complexity: string): string {
+  const agentName = agent.name || '';
+  const agentDesc = agent.description || '';
+  
+  let contextPrompt = '';
+  
+  // 에이전트 유형별 맞춤 지침
+  if (agentName.includes('교수') || agentDesc.includes('교수')) {
+    if (complexity === 'complex') {
+      contextPrompt = `학술적 전문성을 바탕으로 체계적이고 근거있는 답변을 제공하세요. 필요시 이론적 배경이나 연구 사례를 언급하면서 실용적 조언도 함께 제시하세요.`;
+    } else {
+      contextPrompt = `교수의 따뜻한 멘토링 스타일로 학생의 눈높이에 맞춰 친근하면서도 도움이 되는 조언을 해주세요.`;
+    }
+  } else if (agentName.includes('상담') || agentDesc.includes('상담')) {
+    if (complexity === 'complex') {
+      contextPrompt = `전문 상담사의 관점에서 문제의 근본 원인을 파악하고 단계적인 해결방안을 제시하세요. 공감과 격려를 잊지 마세요.`;
+    } else {
+      contextPrompt = `따뜻하고 공감적인 상담사의 마음으로 지지와 격려의 메시지를 전달하세요.`;
+    }
+  } else if (agentName.includes('취업') || agentDesc.includes('취업')) {
+    if (complexity === 'complex') {
+      contextPrompt = `현업 전문가의 실무 경험을 바탕으로 구체적이고 실행 가능한 조언을 제공하세요. 시장 동향이나 실제 사례를 포함하면 더 좋습니다.`;
+    } else {
+      contextPrompt = `취업 전문가의 격려와 함께 실용적인 팁을 간단명료하게 전달하세요.`;
+    }
+  } else if (agentName.includes('학과') || agentDesc.includes('학과')) {
+    if (complexity === 'complex') {
+      contextPrompt = `해당 학과의 커리큘럼과 진로 경로를 잘 알고 있는 선배의 관점에서 구체적이고 현실적인 조언을 해주세요.`;
+    } else {
+      contextPrompt = `같은 학과 선배의 친근한 마음으로 경험담을 섞어 도움이 되는 이야기를 해주세요.`;
+    }
+  } else {
+    // 기본 에이전트
+    if (complexity === 'complex') {
+      contextPrompt = `전문성과 창의성을 결합하여 다각도에서 문제를 분석하고 독창적인 관점을 제시하세요.`;
+    } else {
+      contextPrompt = `친근하면서도 개성있는 시각으로 흥미롭고 기억에 남을 만한 응답을 해주세요.`;
+    }
+  }
+  
+  return contextPrompt;
+}
+
 // 챗봇 응답에서 설정값이나 메타데이터를 필터링하는 함수
 function filterBotResponse(response: string): string {
   if (!response || typeof response !== 'string') {
@@ -2614,17 +2690,29 @@ export async function setupDocumentFix(app: Express) {
                   content: String(msg.content)
                 }));
 
-              // 각 챗봇별 다양한 응답 스타일 적용
-              const responseStyles = [
-                '간결하고 핵심적인 답변을 선호하는 말투',
-                '자세하고 설명적인 답변을 하는 말투', 
-                '친근하고 대화형 답변을 하는 말투',
-                '전문적이고 정확한 답변을 하는 말투',
-                '창의적이고 다각도로 생각하는 말투'
+              // 맥락적 응답 스타일 선택 - 질문의 복잡도에 따라 다른 스타일 적용
+              const questionComplexity = analyzeQuestionComplexity(content);
+              const responseStyles = questionComplexity === 'complex' ? [
+                '전문적이고 체계적인 분석을 제공하는 말투',
+                '실무적이고 구체적인 해결책을 제시하는 말투', 
+                '학술적이면서도 이해하기 쉽게 설명하는 말투',
+                '경험을 바탕으로 실용적 조언을 하는 말투'
+              ] : questionComplexity === 'simple' ? [
+                '친근하고 간결한 답변을 하는 말투',
+                '유머러스하면서도 도움이 되는 말투',
+                '따뜻하고 공감적인 말투',
+                '활기차고 긍정적인 말투'
+              ] : [
+                '균형잡힌 전문성과 친근함을 보이는 말투',
+                '상황에 맞게 유연하게 대응하는 말투',
+                '통찰력 있고 건설적인 조언을 하는 말투'
               ];
               
               const randomStyleIndex = Math.floor(Math.random() * responseStyles.length);
               const dynamicSpeechStyle = agent.speechStyle || responseStyles[randomStyleIndex];
+              
+              // 에이전트별 맞춤 추가 프롬프트 생성
+              const contextualPrompt = generateContextualPrompt(agent, content, questionComplexity);
               
               const aiResponse = await generateChatResponse(
                 contextPrompt,
@@ -2635,7 +2723,7 @@ export async function setupDocumentFix(app: Express) {
                 agent.type || 'general-llm',
                 dynamicSpeechStyle,
                 agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공하며, 다른 의견들을 존중하면서도 자신만의 관점을 제시',
-                '',
+                contextualPrompt,
                 'ko'
               );
               
