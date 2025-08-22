@@ -469,8 +469,8 @@ export function generateAlternativeResponse(
       `그런 경우엔 ${coreInfo}지. 경험상 그래.`
     ], agentSeed + 3),
     
-    // 5. 분석형 (논리적)
-    () => `${coreInfo}라는 점에서 볼 때, ${getSeededElement(['중요한 포인트가 있습니다.', '핵심 요소를 파악할 수 있어요.', '의미있는 결론을 내릴 수 있죠.'], agentSeed + 4)}`,
+    // 5. 분석형 (논리적) - 안전한 버전
+    () => `${coreInfo}입니다.`,
     
     // 6. 감성적 공감형
     () => getSeededElement([
@@ -479,18 +479,11 @@ export function generateAlternativeResponse(
       `와, ${coreInfo}네요. 신기해요.`
     ], agentSeed + 5),
     
-    // 7. 질문 던지기형
-    () => `${coreInfo}인데, ${getSeededElement(['어떻게 생각하세요?', '이해되시나요?', '도움이 될까요?', '맞는 방향일까요?'], agentSeed + 6)}`,
+    // 7. 질문 던지기형 - 안전한 버전
+    () => `${coreInfo}인데요.`,
     
-    // 8. 의외성 있는 시작형
-    () => getSeededElement([
-      `잠깐만요, ${coreInfo}예요.`,
-      `생각해보니 ${coreInfo}네요.`,
-      `사실은 ${coreInfo}거든요.`,
-      `결론부터 말하면 ${coreInfo}입니다.`,
-      `한 가지 흥미로운 점은 ${coreInfo}라는 거예요.`,
-      `이거 재미있는데, ${coreInfo}이거든요.`
-    ], agentSeed + 7),
+    // 8. 의외성 있는 시작형 - 안전한 버전
+    () => `사실 ${coreInfo}예요.`,
     
     // 9. 간결한 응답형 (추가)
     () => getSeededElement([
@@ -507,12 +500,8 @@ export function generateAlternativeResponse(
       `앗, ${coreInfo}이구나.`
     ], agentSeed + 9),
     
-    // 11. 대화형 참여 유도 (추가)
-    () => getSeededElement([
-      `${coreInfo}인데 어떠세요?`,
-      `${coreInfo}죠. 맞나요?`,
-      `${coreInfo}라고 생각하는데 어때요?`
-    ], agentSeed + 10)
+    // 11. 대화형 참여 유도 - 안전한 버전
+    () => `${coreInfo}예요.`
   ];
   
   // 에이전트별 완전히 다른 스타일 선택
@@ -647,40 +636,8 @@ export function cleanupResponse(response: string): string {
       .trim();
   }
   
-  // 최종 응답 완성도 검사 - 정말 불완전한 경우만 감지 (더 보수적으로)
-  const finalIncomplete = 
-    cleaned.match(/(하는|되는|있는|하고|하며|이며|그런데|근데|그래서|아니면|또는|등등|에\s*$)/m) || // 명확한 연결어로 끝남
-    (cleaned.length > 30 && !cleaned.match(/[.!?。！？요죠네다]$/m)); // 긴 응답인데 적절한 종결이 없음
-  
-  if (finalIncomplete && cleaned.length > 15) {
-    console.log(`[응답 후처리] 불완전한 종료 감지, 적절한 마무리 추가: "${cleaned.slice(-30)}"`);
-    
-    // 더 자연스러운 마무리 방식들
-    const naturalEndings = [
-      '요.', '어요.', '죠.', '네요.', '습니다.', '니다.', '해요.', '예요.'
-    ];
-    
-    // 끝나는 문자에 따라 적절한 종결 어미 선택
-    let properEnding = '.';
-    
-    if (cleaned.match(/(입|슴|함|음|됨)$/)) {
-      properEnding = '니다.';
-    } else if (cleaned.match(/(어|아|지|히|게)$/)) {
-      properEnding = '요.';
-    } else if (cleaned.match(/[가-힣]$/)) {
-      // 한국어 문자로 끝나는 경우 자연스러운 어미 추가
-      if (cleaned.match(/(이런|저런|그런|이|그|저)$/)) {
-        // "이런", "그런" 등으로 끝나는 경우 더 완전한 마무리
-        cleaned = cleaned.replace(/(이런|저런|그런)$/, '$1 것들이에요.');
-      } else {
-        properEnding = '요.';
-      }
-    }
-    
-    if (!cleaned.match(/[.!?。！？요니다]$/)) {
-      cleaned = cleaned.trim() + properEnding;
-    }
-  }
+  // 완성도 검사 비활성화 - 응답 원본 보존 우선
+  // 이상한 어미나 마무리를 붙이지 않고 원본 응답 그대로 유지
   
   return cleaned;
 }

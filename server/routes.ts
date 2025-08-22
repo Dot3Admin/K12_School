@@ -2733,46 +2733,9 @@ export async function setupDocumentFix(app: Express) {
                 };
 
                 if (isAtMention) {
-                  // @질문: 모든 봇이 반드시 한 번은 응답 + 30% 확률로 추가 반응
-                  if (i === 0) {
-                    // 전문성 분석 결과 확인
-                    const hasExpertiseAdvantage = await checkExpertiseAdvantage(targetAgents, content, storage);
-                    
-                    if (hasExpertiseAdvantage) {
-                      // 전문성이 명확한 경우: 첫 번째 봇이 주도권 가짐
-                      contextPrompt = `${content}
-
-당신은 이 질문에 대해 가장 전문적인 지식을 가진 챗봇입니다. 다른 챗봇들이 참고할 수 있도록 포괄적이고 정확한 답변을 제공해주세요. 주도권을 가지고 핵심적인 정보를 먼저 제시하세요.`;
-                      console.log(`Expert bot ${agent.name} providing authoritative first response with leadership role`);
-                    } else {
-                      // 전문성이 불분명한 경우: 평등한 첫 응답
-                      contextPrompt = content;
-                      console.log(`Bot ${agent.name} responding equally to @mention (no expertise advantage)`);
-                    }
-                  } else {
-                    // 나머지 봇들은 30% 확률로 상호작용
-                    const willReact = shouldBotReact(reactionContext, true);
-                    if (willReact) {
-                      const reactionType = determineReactionType(reactionContext);
-                      contextPrompt = generateReactionPrompt(reactionContext, reactionType, true);
-                      console.log(`Bot ${agent.name} will react to @mention with type: ${reactionType}`);
-                    } else {
-                      // 전문성 분석 결과에 따라 다른 프롬프트 제공
-                      const hasExpertiseAdvantage = await checkExpertiseAdvantage(targetAgents, content, storage);
-                      
-                      if (hasExpertiseAdvantage) {
-                        // 전문성이 명확한 경우: 보조적인 답변
-                        contextPrompt = `${content}
-
-앞서 다른 전문 챗봇이 주요 답변을 제공했습니다. 당신은 보완적인 관점이나 추가적인 도움이 될 만한 정보를 간단히 제공해주세요.`;
-                        console.log(`Bot ${agent.name} providing supplementary response to @mention`);
-                      } else {
-                        // 전문성이 불분명한 경우: 평등한 답변
-                        contextPrompt = content;
-                        console.log(`Bot ${agent.name} responding equally to @mention (no expertise hierarchy)`);
-                      }
-                    }
-                  }
+                  // @질문: 모든 봇이 반드시 원본 질문에 대해 한 번은 응답
+                  contextPrompt = content; // 모든 봇이 원본 질문에 직접 응답
+                  console.log(`Bot ${agent.name} responding to @mention question directly`);
                 } else {
                   // 일반 질문: 30% 확률로만 반응
                   shouldThisBotReact = shouldBotReact(reactionContext);
