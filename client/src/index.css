@@ -342,7 +342,7 @@
 /* 메시지 스타일링 - Minimal Flat UI with Bubble Shapes */
 .minimal-message {
   @apply px-4 py-3;
-  max-width: 40em; /* 한글 40자, 영문 70자 기준 */
+  max-width: 20em; /* 한글 20자, 영문 35자 기준 */
   word-wrap: break-word;
   overflow-wrap: anywhere;
   position: relative;
@@ -421,7 +421,7 @@
   margin: 8px auto;
   text-align: left;
   font-size: 0.875rem;
-  max-width: 40em; /* 한글 40자, 영문 70자 기준 */
+  max-width: 20em; /* 한글 20자, 영문 35자 기준 */
   float: none;
   border-radius: 12px;
   border-left: 4px solid #f59e0b;
@@ -620,7 +620,7 @@
   }
 
   .message-bubble {
-    max-width: 40em; /* 한글 40자, 영문 70자 기준 - 모바일에서도 동일 */
+    max-width: 20em; /* 한글 20자, 영문 35자 기준 - 모바일에서도 동일 */
   }
 
   .apple-nav-tab {
