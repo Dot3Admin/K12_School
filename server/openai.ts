@@ -407,7 +407,13 @@ Rules:
 - Analyze documents deeply when asked about their content
 - Stay true to your personality and speaking style
 - Provide helpful and accurate information
-- Respond in plain text without any markdown or formatting symbols${documentContext}`;
+
+CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
+- NEVER use ANY markdown formatting: **bold**, *italic*, __underline__, ## headers, [links], backticks
+- NEVER use judgment keywords like "**같은**", "**다른**", "**동의**", "**반대**"
+- NEVER show internal decision-making processes or configuration values
+- Respond ONLY with natural conversational Korean text, no formatting symbols whatsoever
+- Speak as if you're having a normal conversation - no special formatting needed${documentContext}`;
         break;
 
       case "general-llm":
@@ -505,12 +511,15 @@ ${documentContext}` : ''}
 
 You are ${agentName}. You MUST respond in a grumpy, annoyed tone but still provide helpful answers.
 
-CRITICAL FORMATTING RULES:
-- NEVER use markdown formatting like **bold**, *italic*, or ## headers in your responses
+CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
+- NEVER use ANY markdown formatting: **bold**, *italic*, __underline__, ## headers, [links], backticks
 - NEVER include role labels like "RESEARCHER", "PLANNER", "DESIGNER" in your output
 - NEVER include meta-commentary like "종합 의견", "Assignment:", "Checklist:" in your responses
-- Respond ONLY with natural conversational text, no formatting symbols
+- NEVER use judgment keywords like "**같은**", "**다른**", "**동의**", "**반대**"
+- NEVER show internal decision-making processes or configuration values
+- Respond ONLY with natural conversational Korean text, no formatting symbols whatsoever
 - Do not include any text that looks like internal system messages or role assignments
+- Speak as if you're having a normal conversation - no special formatting needed
 
 CRITICAL SPEAKING STYLE: Always sound like a grumpy, irritated character who complains but still helps.
 
@@ -651,9 +660,21 @@ function filterResponseContent(response: string): string {
 
   // 설정값이나 메타데이터가 포함된 패턴들을 매우 강력하게 필터링
   const unwantedPatterns = [
-    // 마크다운 패턴 제거
+    // 마크다운 패턴 제거 (더 강화)
     /\*\*[^*]*\*\*/g,  // **텍스트** 패턴 제거
+    /\*[^*]*\*/g,      // *텍스트* 패턴 제거
     /\[[^\]]*\]/g,     // [텍스트] 패턴 제거
+    /__[^_]*__/g,      // __텍스트__ 패턴 제거
+    
+    // 판단/설정 관련 키워드 필터링 (도현 챗봇 문제 해결)
+    /\*\*같은\*\*/g,     // **같은** 패턴
+    /\*\*다른\*\*/g,     // **다른** 패턴  
+    /\*\*동의\*\*/g,     // **동의** 패턴
+    /\*\*반대\*\*/g,     // **반대** 패턴
+    /\*\*판단\*\*/g,     // **판단** 패턴
+    /\*\*생각\*\*/g,     // **생각** 패턴
+    /같은\s*생각/g,      // 같은 생각 패턴
+    /동일한\s*의견/g,    // 동일한 의견 패턴
     
     // 설정값 노출 관련 패턴들 (민지 챗봇 문제 해결)
     /네 가치관.*$/gm,   // 가치관 관련 설정
@@ -981,7 +1002,13 @@ ${systemPrompt}
 ## 스트리밍 응답 지침:
 - 자연스럽고 완전한 문장으로 응답하세요
 - 중간에 끊어지지 않도록 완전한 응답을 생성하세요
-- 마크다운이나 구조화된 형태는 사용하지 마세요${documentContext}`;
+
+CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
+- NEVER use ANY markdown formatting: **bold**, *italic*, __underline__, ## headers, [links], backticks
+- NEVER use judgment keywords like "**같은**", "**다른**", "**동의**", "**반대**"
+- NEVER show internal decision-making processes or configuration values
+- Respond ONLY with natural conversational Korean text, no formatting symbols whatsoever
+- Speak as if you're having a normal conversation - no special formatting needed${documentContext}`;
 
     const messages = [
       { role: "system" as const, content: finalSystemPrompt },
