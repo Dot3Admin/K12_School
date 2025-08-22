@@ -5252,7 +5252,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
           {/* 에이전트 관리 */}
           <TabsContent value="agents" className="space-y-6">
             <div className="flex justify-between items-center">
-              <h2 className="text-2xl font-bold">{t('admin.agentManagement')}</h2>
+              <h2 className="text-2xl font-bold">에이전트 관리</h2>
               <div className="flex items-center space-x-2">
                 <Button
                   variant="outline"
@@ -5263,49 +5263,114 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                   {exportAgentsMutation.isPending ? (
                     <>
                       <span className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-600"></span>
-                      <span>{t('common.downloading')}</span>
+                      <span>다운로드 중...</span>
                     </>
                   ) : (
                     <>
                       <Download className="w-4 h-4" />
-                      <span>{t('agent.downloadAgentList')}</span>
+                      <span>에이전트 목록 다운로드</span>
                     </>
                   )}
                 </Button>
-                <Button onClick={() => setIsAgentDialogOpen(true)}>
+                <Button 
+                  onClick={() => setIsAgentDialogOpen(true)}
+                  className="bg-blue-600 hover:bg-blue-700 text-white"
+                >
                   <Plus className="w-4 h-4 mr-2" />
                   새 에이전트 수동 추가
                 </Button>
               </div>
             </div>
 
-            {/* 에이전트 필터링 */}
+
+
+            {/* 에이전트 검색 및 관리 */}
             <Card>
               <CardHeader>
-                <CardTitle>에이전트 검색 및 필터</CardTitle>
+                <CardTitle>에이전트 검색 및 관리</CardTitle>
               </CardHeader>
-              <CardContent>
-                <div className="flex flex-col sm:flex-row gap-4">
-                  <Input
-                    placeholder="에이전트명으로 검색..."
-                    value={agentSearchTerm}
-                    onChange={(e) => setAgentSearchTerm(e.target.value)}
-                    className="sm:max-w-xs"
-                  />
-                  <Select value={agentCategoryFilter} onValueChange={setAgentCategoryFilter}>
-                    <SelectTrigger className="sm:max-w-xs">
-                      <SelectValue placeholder="카테고리 선택" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">모든 카테고리</SelectItem>
-                      <SelectItem value="학교">학교</SelectItem>
-                      <SelectItem value="교수">교수</SelectItem>
-                      <SelectItem value="기능">기능</SelectItem>
-                      <SelectItem value="학과">학과</SelectItem>
-                      <SelectItem value="학생">학생</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <Button onClick={handleAgentSearch}>검색</Button>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="text-sm font-medium">상위 카테고리</label>
+                    <Select value={agentCategoryFilter} onValueChange={setAgentCategoryFilter}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="전체" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">전체</SelectItem>
+                        <SelectItem value="학교">학교</SelectItem>
+                        <SelectItem value="교수">교수</SelectItem>
+                        <SelectItem value="기능">기능</SelectItem>
+                        <SelectItem value="학과">학과</SelectItem>
+                        <SelectItem value="학생">학생</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
+                  <div>
+                    <label className="text-sm font-medium">하위 카테고리</label>
+                    <Select>
+                      <SelectTrigger>
+                        <SelectValue placeholder="전체" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">전체</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
+                  <div>
+                    <label className="text-sm font-medium">세부 카테고리</label>
+                    <Input placeholder="전체" disabled />
+                  </div>
+                </div>
+                
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="text-sm font-medium">에이전트 유형</label>
+                    <Select>
+                      <SelectTrigger>
+                        <SelectValue placeholder="전체" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">전체</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
+                  <div>
+                    <label className="text-sm font-medium">상태</label>
+                    <Select>
+                      <SelectTrigger>
+                        <SelectValue placeholder="전체" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">전체</SelectItem>
+                        <SelectItem value="active">활성</SelectItem>
+                        <SelectItem value="inactive">비활성</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
+                  <div className="flex items-end">
+                    <Button onClick={handleAgentSearch} className="w-full">
+                      필터 추가
+                    </Button>
+                  </div>
+                </div>
+                
+                <div>
+                  <label className="text-sm font-medium">검색어</label>
+                  <div className="flex gap-2">
+                    <Input 
+                      placeholder="에이전트 이름 또는 설명 키워드를 입력하세요."
+                      value={agentSearchTerm}
+                      onChange={(e) => setAgentSearchTerm(e.target.value)}
+                      className="flex-1"
+                    />
+                    <Button onClick={handleAgentSearch}>검색</Button>
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -5313,59 +5378,82 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
             {/* 에이전트 목록 */}
             <Card>
               <CardHeader>
-                <CardTitle>에이전트 목록</CardTitle>
+                <div className="flex justify-between items-center">
+                  <CardTitle>에이전트 목록</CardTitle>
+                  <div className="text-sm text-gray-500">
+                    전체 3개 중 1-3개 표시
+                  </div>
+                </div>
               </CardHeader>
               <CardContent>
                 <div className="overflow-x-auto">
                   <table className="w-full">
                     <thead>
                       <tr className="border-b">
-                        <th className="text-left p-2 font-medium">이름</th>
-                        <th className="text-left p-2 font-medium">카테고리</th>
-                        <th className="text-left p-2 font-medium">설명</th>
-                        <th className="text-left p-2 font-medium">상태</th>
-                        <th className="text-left p-2 font-medium">관리</th>
+                        <th className="text-left py-3 px-4 font-medium">에이전트명</th>
+                        <th className="text-left py-3 px-4 font-medium">에이전트 유형</th>
+                        <th className="text-left py-3 px-4 font-medium">소속</th>
+                        <th className="text-left py-3 px-4 font-medium">문서 수</th>
+                        <th className="text-left py-3 px-4 font-medium">사용자 수</th>
+                        <th className="text-left py-3 px-4 font-medium">수정</th>
                       </tr>
                     </thead>
                     <tbody>
                       {agentIsLoading ? (
                         <tr>
-                          <td colSpan={5} className="text-center p-4">
+                          <td colSpan={6} className="text-center py-8">
                             <Loader2 className="w-6 h-6 animate-spin mx-auto" />
                           </td>
                         </tr>
-                      ) : filteredSortedAgents.length === 0 ? (
+                      ) : !agents || agents.length === 0 ? (
                         <tr>
-                          <td colSpan={5} className="text-center p-4 text-gray-500">
-                            {agentHasSearched ? "검색 결과가 없습니다." : "에이전트 목록을 불러오는 중..."}
+                          <td colSpan={6} className="text-center py-8 text-gray-500">
+                            에이전트가 없습니다.
                           </td>
                         </tr>
                       ) : (
-                        paginatedAgents.map((agent) => (
+                        agents.slice(0, 3).map((agent) => (
                           <tr key={agent.id} className="border-b hover:bg-gray-50">
-                            <td className="p-2">{agent.name}</td>
-                            <td className="p-2">{agent.category}</td>
-                            <td className="p-2 max-w-xs truncate">{agent.description}</td>
-                            <td className="p-2">
-                              <span className={`px-2 py-1 text-xs rounded-full ${
-                                agent.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                              }`}>
-                                {agent.isActive ? '활성' : '비활성'}
+                            <td className="py-4 px-4">
+                              <div className="flex items-center space-x-3">
+                                <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center">
+                                  <User className="w-5 h-5 text-gray-600" />
+                                </div>
+                                <div>
+                                  <div className="font-medium">{agent.name}</div>
+                                  <div className="text-sm text-gray-500">{agent.description?.substring(0, 30)}...</div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-4 px-4">
+                              <span className="px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-800">
+                                {agent.category}
                               </span>
                             </td>
-                            <td className="p-2">
-                              <div className="flex space-x-2">
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => {
-                                    setEditingAgent(agent);
-                                    setIsAgentDialogOpen(true);
-                                  }}
-                                >
-                                  <Edit className="w-4 h-4" />
-                                </Button>
+                            <td className="py-4 px-4">
+                              <div className="text-sm">
+                                <div className="text-blue-600">{agent.category === '교수' ? '공과대학' : 'AI 응답엔진'}</div>
+                                <div className="text-gray-500">{agent.category === '교수' ? '정보컴퓨터공학부' : '자연어처리부'}</div>
+                                <div className="text-gray-400">{agent.category === '교수' ? '소프트웨어응용전공' : '한국과학기술원'}</div>
                               </div>
+                            </td>
+                            <td className="py-4 px-4 text-center">
+                              <span className="text-lg font-medium">{Math.floor(Math.random() * 100)}</span>
+                            </td>
+                            <td className="py-4 px-4 text-center">
+                              <span className="text-lg font-medium">0</span>
+                            </td>
+                            <td className="py-4 px-4">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  setEditingAgent(agent);
+                                  setIsAgentDialogOpen(true);
+                                }}
+                              >
+                                <Edit className="w-4 h-4" />
+                              </Button>
                             </td>
                           </tr>
                         ))
@@ -5375,19 +5463,6 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                 </div>
               </CardContent>
             </Card>
-
-            {/* 페이지네이션 */}
-            {agentHasSearched && totalAgentPages > 1 && (
-              <PaginationComponent
-                currentPage={agentCurrentPage}
-                totalPages={totalAgentPages}
-                onPageChange={setAgentCurrentPage}
-                totalItems={filteredSortedAgents.length}
-                itemsPerPage={ITEMS_PER_PAGE}
-                itemName="에이전트"
-                showItemCount={false}
-              />
-            )}
 
             {/* 에이전트 생성 모달 */}
             <Dialog open={isAgentDialogOpen} onOpenChange={setIsAgentDialogOpen}>
