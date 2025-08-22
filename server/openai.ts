@@ -554,8 +554,8 @@ Rules:
     const similarityAnalysis = analyzeResponseSimilarity(assistantMessage, recentResponses);
     console.log(`[${agentName}] 응답 유사도: ${similarityAnalysis.similarity.toFixed(2)}, 패턴: ${similarityAnalysis.patterns.length}개`);
     
-    // 더욱 엄격한 중복 감지 (0.2 이상이면 재작성)
-    if (similarityAnalysis.needsRewrite || similarityAnalysis.similarity > 0.2) {
+    // 더욱 엄격한 중복 감지 (0.15 이상이거나 패턴 감지되면 재작성)
+    if (similarityAnalysis.needsRewrite || similarityAnalysis.similarity > 0.15) {
       console.log(`[${agentName}] 획일적 패턴 감지, 즉시 재작성 실행:`, similarityAnalysis.patterns);
       
       // 에이전트별 고유성 강화된 재작성

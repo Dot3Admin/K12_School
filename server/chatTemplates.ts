@@ -22,7 +22,7 @@ export const RESPONSE_STYLES = {
     "맞습니다, 그런 경우가 있어요."
   ],
   
-  // 자연스러운 정보 연결 (완전히 다양한 길이)
+  // 자연스러운 정보 연결 (완전히 다양한 길이) - 유사 표현 제거
   information_delivery: [
     "보통은",
     "대부분의 경우",
@@ -30,7 +30,7 @@ export const RESPONSE_STYLES = {
     "제가 아는 바로는",
     "경험적으로 보면",
     "실제로는 이래요.",
-    "구체적으로 살펴보면 말이죠,",
+    "자세히 살펴보면 말이죠,",
     "그런 맥락에서 보자면",
     "현실적으로는",
     "좀 더 정확히 말하면",
@@ -38,7 +38,13 @@ export const RESPONSE_STYLES = {
     "이런 식으로 이해하시면 돼요.",
     "정말 중요한 건",
     "핵심만 말씀드리면",
-    "간단하게 정리하자면"
+    "간단하게 정리하자면",
+    "실무에서 보면",
+    "다시 말해",
+    "요점은",
+    "결론적으로는",
+    "한마디로",
+    "쉽게 말하면"
   ],
   
   // 자연스러운 대화 흐름 (길이 차이 극대화)
@@ -322,9 +328,27 @@ export function analyzeResponseSimilarity(newResponse: string, previousResponses
     }
   }
   
-  // 시작/끝 패턴 검사 (더 엄격하게)
-  const commonStarters = ["안녕하세요", "반갑습니다", "좋은", "네", "감사합니다", "그런데", "실제로", "사실"];
+  // 시작/끝 패턴 검사 (더 엄격하게) - 특히 "구체적으로" 류 패턴 강화
+  const commonStarters = ["안녕하세요", "반갑습니다", "좋은", "네", "감사합니다", "그런데", "실제로", "사실", "구체적으로", "상세히", "자세히"];
   const commonEnders = ["감사합니다", "도움이", "문의", "언제든", "바랍니다", "도와드릴까요", "어떠세요", "그렇습니다"];
+  
+  // 특별히 문제가 되는 패턴들 (더 엄격한 검사)
+  const problematicPatterns = [
+    "구체적으로 설명드리면",
+    "구체적으로 말씀드리면", 
+    "구체적으로 살펴보면",
+    "상세히 설명드리면",
+    "자세히 설명드리면",
+    "정확히 말씀드리면"
+  ];
+  
+  // 문제 패턴 검사
+  for (const pattern of problematicPatterns) {
+    if (newResponse.includes(pattern) && previousResponses.some(prev => prev.includes(pattern))) {
+      detectedPatterns.push(`반복된 문제 패턴: ${pattern}`);
+      maxSimilarity = Math.max(maxSimilarity, 0.8); // 강제로 높은 유사도 설정
+    }
+  }
   
   for (const starter of commonStarters) {
     if (newResponse.startsWith(starter) && previousResponses.some(prev => prev.startsWith(starter))) {
@@ -338,7 +362,7 @@ export function analyzeResponseSimilarity(newResponse: string, previousResponses
     }
   }
   
-  const needsRewrite = maxSimilarity > 0.4 || detectedPatterns.length > 1;
+  const needsRewrite = maxSimilarity > 0.3 || detectedPatterns.length > 0; // 더 엄격한 기준
   
   return { similarity: maxSimilarity, patterns: detectedPatterns, needsRewrite };
 }
@@ -381,8 +405,8 @@ export function generateAlternativeResponse(
       `그게 바로 ${coreInfo}거든요.`
     ], agentSeed + 1),
     
-    // 3. 전문가형 (길고 상세함)  
-    () => `구체적으로 설명드리면 ${coreInfo}입니다. ${getSeededElement(['이런 점들을 고려해야 해요.', '여러 측면에서 검토가 필요하죠.', '복합적인 요소들이 있거든요.'], agentSeed + 2)}`,
+    // 3. 전문가형 (길고 상세함) - "구체적으로" 패턴 제거  
+    () => `${getSeededElement(['상세히 말씀드리자면', '자세히 살펴보면', '이 문제를 분석해보면', '전문적으로 접근하면', '깊이 들어가면'], agentSeed + 2)} ${coreInfo}입니다. ${getSeededElement(['이런 점들을 고려해야 해요.', '여러 측면에서 검토가 필요하죠.', '복합적인 요소들이 있거든요.', '다각도로 살펴봐야 합니다.', '종합적 관점이 필요해요.'], agentSeed + 12)}`,
     
     // 4. 친근한 선배형
     () => getSeededElement([
@@ -409,8 +433,32 @@ export function generateAlternativeResponse(
       `잠깐만요, ${coreInfo}예요.`,
       `생각해보니 ${coreInfo}네요.`,
       `사실은 ${coreInfo}거든요.`,
-      `결론부터 말하면 ${coreInfo}입니다.`
-    ], agentSeed + 7)
+      `결론부터 말하면 ${coreInfo}입니다.`,
+      `한 가지 흥미로운 점은 ${coreInfo}라는 거예요.`,
+      `이거 재미있는데, ${coreInfo}이거든요.`
+    ], agentSeed + 7),
+    
+    // 9. 간결한 응답형 (추가)
+    () => getSeededElement([
+      `${coreInfo.split(' ').slice(0, 5).join(' ')}예요.`,
+      `간단히 ${coreInfo.split('.')[0]}요.`,
+      `요약하면 ${coreInfo.split(' ').slice(0, 7).join(' ')}죠.`
+    ], agentSeed + 8),
+    
+    // 10. 감탄사 시작형 (추가)
+    () => getSeededElement([
+      `와, ${coreInfo}이네요!`,
+      `어머, ${coreInfo}군요.`,
+      `오오, ${coreInfo}예요.`,
+      `앗, ${coreInfo}이구나.`
+    ], agentSeed + 9),
+    
+    // 11. 대화형 참여 유도 (추가)
+    () => getSeededElement([
+      `${coreInfo}인데 어떠세요?`,
+      `${coreInfo}죠. 맞나요?`,
+      `${coreInfo}라고 생각하는데 어때요?`
+    ], agentSeed + 10)
   ];
   
   // 에이전트별 완전히 다른 스타일 선택

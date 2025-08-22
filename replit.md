@@ -62,3 +62,12 @@ Performance optimization priority: Fast startup and responsive UI.
 - **Advanced Conversational Diversity System**: Implemented comprehensive anti-uniformity system for chatbot responses with dynamic response templates, natural conversation starters, and real-time similarity detection.
 - **@Mention System**: Special handling for @-prefixed questions where ALL chatbots must respond at least once to the original question, then additionally have random chance to react to other bots' responses.
 - **UI Consistency Fix (August 22, 2025)**: Completely resolved UI inconsistencies between 1:1 chat and group chat input field spacing. Modified ChatInterface structure to match GroupChat layout exactly, removing 120px paddingBottom and complex styling to achieve unified design across all chat interfaces.
+- **Group Chat Participant Management System (August 22, 2025)**: 
+  - **Participant Change Notifications**: Implemented comprehensive notification system for group chat member/bot additions and removals with system-style centered blue messages
+  - **User Removal Interface**: Added UI controls for group chat owners to remove other users, with proper permission management
+  - **Real-time Updates**: SSE-based real-time synchronization for immediate UI updates on participant changes
+- **Chatbot Response Diversity Enhancement (August 22, 2025)**: Eliminated repetitive response openings like "구체적으로 설명드리면":
+  - **Problematic Pattern Detection**: Added specific detection for repetitive phrases ("구체적으로", "상세히", "자세히" patterns)
+  - **Enhanced Alternative Response Generation**: Expanded from 8 to 11 diverse response styles with completely different tones and lengths
+  - **Stricter Similarity Thresholds**: Reduced similarity tolerance from 0.4 to 0.3, and main threshold from 0.2 to 0.15
+  - **Improved Pattern Recognition**: Enhanced detection of repetitive starting phrases and problematic patterns with immediate rewrite triggers
