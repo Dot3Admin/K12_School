@@ -140,14 +140,47 @@ export default function GroupChat() {
       }
       return response.json();
     },
+    onMutate: async (variables) => {
+      // 즉시 UI 업데이트를 위한 optimistic update
+      await queryClient.cancelQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
+
+      const previousMessages = queryClient.getQueryData([`/api/group-chats/${groupChatId}/messages`]);
+
+      // 사용자 메시지를 즉시 추가
+      const optimisticUserMessage = {
+        id: Date.now(), // 임시 ID
+        groupChatId: Number(groupChatId),
+        content: variables.content,
+        senderId: user?.id || '',
+        senderName: user?.firstName || '사용자',
+        createdAt: new Date().toISOString(),
+        isBot: false,
+        targetAgentIds: variables.targetAgentIds || null,
+        replyOrder: variables.replyOrder || null,
+      };
+
+      queryClient.setQueryData(
+        [`/api/group-chats/${groupChatId}/messages`],
+        (oldMessages: any) => {
+          return [...(oldMessages || []), optimisticUserMessage];
+        }
+      );
+
+      return { previousMessages };
+    },
     onSuccess: () => {
+      // 서버에서 최신 데이터 가져와서 optimistic update 덮어쓰기
       queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
       // 커서를 입력창으로 돌리기
       setTimeout(() => {
         inputRef.current?.focus();
       }, 100);
     },
-    onError: () => {
+    onError: (err, variables, context: any) => {
+      // 오류 발생 시 이전 상태로 되돌리기
+      if (context?.previousMessages) {
+        queryClient.setQueryData([`/api/group-chats/${groupChatId}/messages`], context.previousMessages);
+      }
       toast({
         title: "메시지 전송 실패",
         description: "메시지 전송 중 오류가 발생했습니다.",
