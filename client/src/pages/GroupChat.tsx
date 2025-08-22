@@ -762,22 +762,19 @@ export default function GroupChat() {
                       <div className="flex items-center gap-3">
                         <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
                           <span className="text-sm font-medium text-blue-600">
-                            {(member.user?.name || member.user?.username || member.userId)?.charAt(0)?.toUpperCase() || 'U'}
+                            {(member.user?.name || member.userId)?.charAt(0)?.toUpperCase() || 'U'}
                           </span>
                         </div>
                         <div>
                           <p className="text-sm font-medium text-gray-900">
-                            {member.user?.name || member.user?.username || member.userId}
+                            {member.user?.name || member.userId}
                           </p>
-                          <p className="text-xs text-gray-500">{member.user?.email}</p>
+                          <p className="text-xs text-gray-500">{member.user?.email || `${member.userId}@univ.edu`}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        {member.role === 'owner' && (
+                        {member.userId === groupChat?.createdBy && (
                           <Badge variant="secondary" className="text-xs">방장</Badge>
-                        )}
-                        {member.role === 'admin' && (
-                          <Badge variant="outline" className="text-xs">관리자</Badge>
                         )}
                         <span className="text-xs text-gray-400">
                           {new Date(member.joinedAt).toLocaleDateString('ko-KR', { 
