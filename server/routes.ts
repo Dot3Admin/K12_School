@@ -2543,9 +2543,48 @@ export async function setupDocumentFix(app: Express) {
         }
       }
 
-      // 에이전트 응답 생성 (순서대로 또는 동시에)
-      for (let i = 0; i < targetAgents.length; i++) {
-        const groupAgent = targetAgents[i];
+      // 순차적 응답을 위한 에이전트 순서 재배치
+      const shuffledAgents = [...targetAgents];
+      const hasExpertiseAdvantage = await checkExpertiseAdvantage(targetAgents, content, storage);
+      
+      if (hasExpertiseAdvantage) {
+        // 전문가가 있는 경우: 전문가를 앞쪽으로 배치
+        const expertAgent = shuffledAgents[0]; // 이미 전문성 순으로 정렬된 상태
+        const otherAgents = shuffledAgents.slice(1);
+        
+        // 다른 챗봇들을 랜덤 섞기
+        for (let i = otherAgents.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [otherAgents[i], otherAgents[j]] = [otherAgents[j], otherAgents[i]];
+        }
+        
+        // 전문가 배치 확률 결정
+        const expertFirstChance = Math.random() < 0.5; // 50% 확률로 첫 번째
+        const expertSecondChance = Math.random() < 0.8; // 80% 확률로 두 번째 안에
+        
+        if (expertFirstChance) {
+          shuffledAgents.splice(0, shuffledAgents.length, expertAgent, ...otherAgents);
+        } else if (expertSecondChance && otherAgents.length > 0) {
+          shuffledAgents.splice(0, shuffledAgents.length, otherAgents[0], expertAgent, ...otherAgents.slice(1));
+        } else {
+          // 전문가를 랜덤 위치에 배치
+          const randomPos = Math.floor(Math.random() * shuffledAgents.length);
+          shuffledAgents.splice(randomPos, 1, expertAgent);
+        }
+        
+        console.log(`Expert agent ${expertAgent.agent?.name || 'Unknown'} positioning applied`);
+      } else {
+        // 전문가가 없는 경우: 완전 랜덤 순서
+        for (let i = shuffledAgents.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [shuffledAgents[i], shuffledAgents[j]] = [shuffledAgents[j], shuffledAgents[i]];
+        }
+        console.log('No expertise advantage, using random order');
+      }
+
+      // 에이전트 순차적 응답 생성
+      for (let i = 0; i < shuffledAgents.length; i++) {
+        const groupAgent = shuffledAgents[i];
         const agent = await storage.getAgent(groupAgent.agentId);
         
         if (!agent) continue;
@@ -2760,9 +2799,54 @@ export async function setupDocumentFix(app: Express) {
             replyOrder: replyOrder ? replyOrder + i : undefined
           });
 
-          // 순차 응답인 경우 잠시 대기
-          if (replyOrder && i < targetAgents.length - 1) {
-            await new Promise(resolve => setTimeout(resolve, 1000));
+          // 순차 응답을 위한 대기 시간
+          if (i < shuffledAgents.length - 1) {
+            const waitTime = 2000 + Math.random() * 1500; // 2~3.5초 대기
+            await new Promise(resolve => setTimeout(resolve, waitTime));
+          }
+          
+          // 전문가 챗봇의 추가 응답 기회 (40% 확률)
+          const isExpertAgent = hasExpertiseAdvantage && shuffledAgents[0] === groupAgent; // 첫 번째가 전문가인지 확인
+          if (isExpertAgent && Math.random() < 0.4) {
+            console.log(`Expert agent ${agent.name} gets additional response opportunity`);
+            // 추가 응답을 위해 4~6초 후 추가 응답
+            const additionalResponseDelay = 4000 + Math.random() * 2000;
+            setTimeout(async () => {
+              try {
+                // 간단한 추가 응답 생성
+                const followUpPrompt = `이전 답변에 추가로, 더 도움이 될 만한 실용적인 팁이나 주의사항이 있다면 간단히 말해주세요.`;
+                
+                const followUpResponse = await generateChatResponse(
+                  followUpPrompt,
+                  agent.name,
+                  agent.description || '',
+                  [],
+                  [],
+                  agent.type || 'general-llm',
+                  '간결하고 핵심적인 추가 조언을 하는 말투',
+                  agent.personality || '친절하고 전문적인 성격',
+                  '추가적인 실용적 조언이나 팁을 제공하는 역할입니다.',
+                  'ko'
+                );
+                
+                const followUpContent = typeof followUpResponse === 'object' 
+                  ? (followUpResponse as any).message || followUpResponse.toString()
+                  : followUpResponse;
+                
+                const filteredFollowUp = filterBotResponse(followUpContent);
+                
+                await storage.createGroupChatMessage({
+                  groupChatId,
+                  content: `💡 ${filteredFollowUp}`,
+                  agentId: agent.id,
+                  replyOrder: undefined
+                });
+                
+                console.log(`Expert follow-up response sent by ${agent.name}`);
+              } catch (error) {
+                console.error(`Follow-up response error for ${agent.name}:`, error);
+              }
+            }, additionalResponseDelay);
           }
         } catch (error) {
           console.error(`Error generating response for agent ${agent.name}:`, error);
