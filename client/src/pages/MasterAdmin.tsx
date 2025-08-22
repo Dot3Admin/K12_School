@@ -5282,8 +5282,125 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                     </>
                   )}
                 </Button>
+                <Button onClick={() => setIsAgentDialogOpen(true)}>
+                  <Plus className="w-4 h-4 mr-2" />
+                  새 에이전트 수동 추가
+                </Button>
               </div>
-              <Dialog open={isAgentDialogOpen} onOpenChange={setIsAgentDialogOpen}>
+            </div>
+
+            {/* 에이전트 필터링 */}
+            <Card>
+              <CardHeader>
+                <CardTitle>에이전트 검색 및 필터</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex flex-col sm:flex-row gap-4">
+                  <Input
+                    placeholder="에이전트명으로 검색..."
+                    value={agentSearchTerm}
+                    onChange={(e) => setAgentSearchTerm(e.target.value)}
+                    className="sm:max-w-xs"
+                  />
+                  <Select value={agentCategoryFilter} onValueChange={setAgentCategoryFilter}>
+                    <SelectTrigger className="sm:max-w-xs">
+                      <SelectValue placeholder="카테고리 선택" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">모든 카테고리</SelectItem>
+                      <SelectItem value="학교">학교</SelectItem>
+                      <SelectItem value="교수">교수</SelectItem>
+                      <SelectItem value="기능">기능</SelectItem>
+                      <SelectItem value="학과">학과</SelectItem>
+                      <SelectItem value="학생">학생</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Button onClick={handleAgentSearch}>검색</Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* 에이전트 목록 */}
+            <Card>
+              <CardHeader>
+                <CardTitle>에이전트 목록</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead>
+                      <tr className="border-b">
+                        <th className="text-left p-2 font-medium">이름</th>
+                        <th className="text-left p-2 font-medium">카테고리</th>
+                        <th className="text-left p-2 font-medium">설명</th>
+                        <th className="text-left p-2 font-medium">상태</th>
+                        <th className="text-left p-2 font-medium">관리</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {agentIsLoading ? (
+                        <tr>
+                          <td colSpan={5} className="text-center p-4">
+                            <Loader2 className="w-6 h-6 animate-spin mx-auto" />
+                          </td>
+                        </tr>
+                      ) : filteredSortedAgents.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="text-center p-4 text-gray-500">
+                            {agentHasSearched ? "검색 결과가 없습니다." : "에이전트 목록을 불러오는 중..."}
+                          </td>
+                        </tr>
+                      ) : (
+                        paginatedAgents.map((agent) => (
+                          <tr key={agent.id} className="border-b hover:bg-gray-50">
+                            <td className="p-2">{agent.name}</td>
+                            <td className="p-2">{agent.category}</td>
+                            <td className="p-2 max-w-xs truncate">{agent.description}</td>
+                            <td className="p-2">
+                              <span className={`px-2 py-1 text-xs rounded-full ${
+                                agent.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                              }`}>
+                                {agent.isActive ? '활성' : '비활성'}
+                              </span>
+                            </td>
+                            <td className="p-2">
+                              <div className="flex space-x-2">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    setEditingAgent(agent);
+                                    setIsAgentDialogOpen(true);
+                                  }}
+                                >
+                                  <Edit className="w-4 h-4" />
+                                </Button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* 페이지네이션 */}
+            {agentHasSearched && totalAgentPages > 1 && (
+              <PaginationComponent
+                currentPage={agentCurrentPage}
+                totalPages={totalAgentPages}
+                onPageChange={setAgentCurrentPage}
+                totalItems={filteredSortedAgents.length}
+                itemsPerPage={ITEMS_PER_PAGE}
+                itemName="에이전트"
+                showItemCount={false}
+              />
+            )}
+
+            {/* 에이전트 생성 모달 */}
+            <Dialog open={isAgentDialogOpen} onOpenChange={setIsAgentDialogOpen}>
                 <DialogContent className="max-w-4xl h-[80vh] max-h-[80vh] flex flex-col" style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 50 }}>
                   <DialogHeader className="flex-shrink-0">
                     <DialogTitle>{t('agent.createNewAgent')}</DialogTitle>
@@ -5944,7 +6061,6 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                   </Tabs>
                 </DialogContent>
               </Dialog>
-            </div>
           </TabsContent>
         </Tabs>
       </main>
