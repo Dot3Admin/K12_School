@@ -515,6 +515,9 @@ export default function GroupChat() {
       if (selectedAgents.some(agent => agent.order)) {
         replyOrder = Math.min(...selectedAgents.map(agent => agent.order || 999));
       }
+    } else if (message.trim().startsWith('@')) {
+      // @로 시작하지만 특정 챗봇이 선택되지 않은 경우 모든 챗봇이 응답하도록 함
+      targetAgentIds = [];
     }
 
     // 메시지 전송 전에 즉시 입력창 클리어
