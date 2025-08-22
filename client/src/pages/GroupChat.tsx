@@ -591,41 +591,63 @@ export default function GroupChat() {
 
       {/* 메시지 영역 - 입력 영역 위까지만 스크롤 */}
       <div className={`flex-1 overflow-y-auto p-4 space-y-4 ${!isTablet ? 'pt-20 pb-32' : 'pb-8'}`} style={{ minHeight: 0 }}>
-        {messages.map((msg) => (
-          <div
-            key={msg.id}
-            className={`flex ${isMyMessage(msg) ? 'justify-end' : 'justify-start'}`}
-          >
-            <div className={`max-w-[80%] ${isMyMessage(msg) ? 'order-2' : 'order-1'}`}>
-              {/* 발신자 이름 (내 메시지가 아닌 경우) */}
-              {!isMyMessage(msg) && (
-                <div className="text-xs text-gray-500 mb-1 px-2">
-                  {msg.agent?.name || msg.sender?.name || msg.sender?.username}
+        {messages.map((msg) => {
+          // 시스템 메시지 확인 (senderId와 agentId가 모두 null)
+          const isSystemMessage = !msg.senderId && !msg.agentId;
+          
+          if (isSystemMessage) {
+            // 시스템 메시지는 중앙 정렬로 특별 표시
+            return (
+              <div key={msg.id} className="flex justify-center">
+                <div className="max-w-[90%] text-center">
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 text-sm text-blue-700">
+                    <p className="whitespace-pre-wrap">{msg.content}</p>
+                    <div className="text-xs text-blue-500 mt-2">
+                      {formatMessageTime(msg.createdAt)}
+                    </div>
+                  </div>
                 </div>
-              )}
-              
-              {/* 메시지 내용 */}
-              <div
-                className={`rounded-2xl px-4 py-2 ${
-                  isMyMessage(msg)
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bg-gray-100 text-gray-900'
-                }`}
-              >
-                <p className="whitespace-pre-wrap">
-                  {typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content)}
-                </p>
+              </div>
+            );
+          }
+
+          // 일반 메시지 렌더링
+          return (
+            <div
+              key={msg.id}
+              className={`flex ${isMyMessage(msg) ? 'justify-end' : 'justify-start'}`}
+            >
+              <div className={`max-w-[80%] ${isMyMessage(msg) ? 'order-2' : 'order-1'}`}>
+                {/* 발신자 이름 (내 메시지가 아닌 경우) */}
+                {!isMyMessage(msg) && (
+                  <div className="text-xs text-gray-500 mb-1 px-2">
+                    {msg.agent?.name || msg.sender?.name || msg.sender?.username}
+                  </div>
+                )}
+                
+                {/* 메시지 내용 */}
                 <div
-                  className={`text-xs mt-1 ${
-                    isMyMessage(msg) ? 'text-primary-foreground/70' : 'text-gray-500'
+                  className={`rounded-2xl px-4 py-2 ${
+                    isMyMessage(msg)
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-gray-100 text-gray-900'
                   }`}
                 >
-                  {formatMessageTime(msg.createdAt)}
+                  <p className="whitespace-pre-wrap">
+                    {typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content)}
+                  </p>
+                  <div
+                    className={`text-xs mt-1 ${
+                      isMyMessage(msg) ? 'text-primary-foreground/70' : 'text-gray-500'
+                    }`}
+                  >
+                    {formatMessageTime(msg.createdAt)}
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
 
         {/* 타이핑 인디케이터 - 메시지와 동일한 형식 */}
         {(isTyping || isAnyBotTyping) && (

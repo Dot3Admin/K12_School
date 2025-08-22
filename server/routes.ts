@@ -2406,6 +2406,17 @@ export async function setupDocumentFix(app: Express) {
         });
       }
 
+      // 환영 메시지 생성 (시스템 메시지)
+      const welcomeMessage = `🎉 "${title}" 대화방이 생성되었습니다!\n\n👥 참여자들과 함께 즐거운 대화를 나누어보세요. 챗봇들에게 @를 붙여서 질문하거나, 자유롭게 대화를 시작할 수 있습니다.`;
+      
+      await storage.createGroupChatMessage({
+        groupChatId: groupChat.id,
+        content: welcomeMessage,
+        senderId: null, // 시스템 메시지
+        agentId: null,
+        replyOrder: undefined
+      });
+
       res.json(groupChat);
     } catch (error) {
       console.error("Error creating group chat:", error);
