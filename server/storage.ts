@@ -717,6 +717,19 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  async updateGroupChatMessage(messageId: number, content: string): Promise<any> {
+    try {
+      const [result] = await db.update(groupChatMessages)
+        .set({ content })
+        .where(eq(groupChatMessages.id, messageId))
+        .returning();
+      return result[0];
+    } catch (error) {
+      console.error('Error updating group chat message:', error);
+      throw error;
+    }
+  }
+
   // Missing Group Chat methods implementation
   async updateGroupChat(id: number, updates: any): Promise<any> {
     try {

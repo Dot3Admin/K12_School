@@ -89,6 +89,7 @@ export default function GroupChat() {
   const [isGroupChatBusy, setIsGroupChatBusy] = useState(false);
   const [typingBotInfo, setTypingBotInfo] = useState<{name: string, icon: string, backgroundColor: string} | null>(null);
   const [isAnyBotTyping, setIsAnyBotTyping] = useState(false);
+  const [streamingMessages, setStreamingMessages] = useState<{[messageId: number]: string}>({});
   
   // 모달 상태 관리
   const [showAgentModal, setShowAgentModal] = useState(false);
@@ -369,6 +370,25 @@ export default function GroupChat() {
               setIsGroupChatBusy(false);
             }, 100);
             console.log('챗봇 응답이 완료되었습니다. 전송 버튼을 활성화합니다.');
+          } else if (data.status === 'message_update') {
+            // 스트리밍 메시지 업데이트
+            if (data.messageId && data.content) {
+              setStreamingMessages(prev => ({
+                ...prev,
+                [data.messageId]: data.content
+              }));
+            }
+          } else if (data.status === 'message_complete') {
+            // 스트리밍 완료 - 스트리밍 상태 제거 및 캐시 무효화
+            if (data.messageId) {
+              setStreamingMessages(prev => {
+                const newState = { ...prev };
+                delete newState[data.messageId];
+                return newState;
+              });
+              // 메시지 목록 새로고침
+              queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
+            }
           }
         } else if (data.type === 'group_chat_deleted' && data.groupChatId === parseInt(groupChatId)) {
           // 현재 보고 있는 그룹 채팅이 삭제됨
@@ -660,7 +680,14 @@ export default function GroupChat() {
                   }`}
                 >
                   <p className="whitespace-pre-wrap">
-                    {typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content)}
+                    {/* 스트리밍 중인 메시지가 있으면 스트리밍 콘텐츠 표시, 없으면 원본 콘텐츠 */}
+                    {streamingMessages[msg.id] 
+                      ? streamingMessages[msg.id]
+                      : (typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content))
+                    }
+                    {streamingMessages[msg.id] && (
+                      <span className="animate-pulse">|</span>
+                    )}
                   </p>
                   <div
                     className={`text-xs mt-1 ${

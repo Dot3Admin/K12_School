@@ -753,3 +753,232 @@ export async function extractTextFromContent(filePath: string, mimeType: string)
     return `파일 텍스트 추출 실패: ${filePath.split('/').pop() || 'unknown'}`;
   }
 }
+
+// 스트리밍 챗봇 응답 생성 함수
+export async function generateStreamingChatResponse(
+  userMessage: string,
+  agentName: string,
+  agentDescription: string,
+  conversationHistory: Array<{ role: "user" | "assistant"; content: string }>,
+  availableDocuments: Array<{ filename: string; content: string }> = [],
+  chatbotType: string = "general-llm",
+  speechStyle: string = "친근하고 도움이 되는 말투",
+  personality: string = "친절하고 전문적인 성격으로 정확한 정보를 제공",
+  additionalPrompt: string = "",
+  userLanguage: string = "ko",
+  onChunk: (chunk: string) => void, // 스트리밍 콜백
+  conversationId?: number
+): Promise<ChatResponse> {
+  try {
+    console.log("OpenAI streaming response for:", agentName);
+
+    // 기존 언어 처리 로직 재사용
+    if (userLanguage === "en" && containsKorean(userMessage)) {
+      userMessage = await translateKoreanToEnglish(userMessage);
+    }
+
+    if (userLanguage === "en") {
+      if (containsKorean(agentName)) {
+        agentName = await translateKoreanToEnglish(agentName);
+      }
+      if (containsKorean(agentDescription)) {
+        agentDescription = await translateKoreanToEnglish(agentDescription);
+      }
+      if (containsKorean(speechStyle)) {
+        speechStyle = await translateKoreanToEnglish(speechStyle);
+      }
+      if (containsKorean(personality)) {
+        personality = await translateKoreanToEnglish(personality);
+      }
+    }
+
+    // 문서 컨텍스트 준비
+    let documentContext = "";
+    if (availableDocuments.length > 0) {
+      if (userLanguage === "en") {
+        const translatedDocs = [];
+        for (const doc of availableDocuments) {
+          let translatedContent = doc.content;
+          if (containsKorean(doc.content)) {
+            translatedContent = await translateKoreanToEnglish(doc.content);
+          }
+          translatedDocs.push({
+            filename: doc.filename,
+            content: translatedContent
+          });
+        }
+        documentContext = `\n\nReference Documents:\n${translatedDocs.map(doc => 
+          `[Document: ${doc.filename}]\n${doc.content}`
+        ).join('\n\n')}`;
+      } else {
+        documentContext = `\n\n참고 문서:\n${availableDocuments.map(doc => 
+          `[문서명: ${doc.filename}]\n${doc.content}`
+        ).join('\n\n')}`;
+      }
+    }
+
+    const hasDocumentQuestion = userMessage.includes("문서") || userMessage.includes("내용") || 
+                               userMessage.includes("세계관") || userMessage.includes("파일") ||
+                               availableDocuments.some(doc => 
+                                 userMessage.includes(doc.filename.replace('.docx', '').replace('.pdf', ''))
+                               );
+
+    const languageInstructions = {
+      'ko': '한국어로 응답하세요.',
+      'en': 'Respond in English.',
+      'zh': '请用中文回复。',
+      'vi': 'Hãy trả lời bằng tiếng Việt.',
+      'ja': '日本語で応答してください。'
+    };
+    
+    const responseLanguage = languageInstructions[userLanguage as keyof typeof languageInstructions] || languageInstructions['ko'];
+    
+    let agentType: 'warm' | 'professional' | 'casual' | 'analytical' = 'professional';
+    
+    if (speechStyle.includes("친근") || speechStyle.includes("따뜻") || speechStyle.includes("친숙") || 
+        personality.includes("친근") || personality.includes("따뜻")) {
+      agentType = 'warm';
+    } else if (speechStyle.includes("캐주얼") || speechStyle.includes("편안") || speechStyle.includes("자유") ||
+               personality.includes("캐주얼") || personality.includes("편안")) {
+      agentType = 'casual';
+    } else if (speechStyle.includes("분석") || speechStyle.includes("논리") || speechStyle.includes("체계") ||
+               personality.includes("분석") || personality.includes("논리")) {
+      agentType = 'analytical';
+    }
+
+    const recentResponses = conversationHistory
+      .filter(msg => msg.role === 'assistant')
+      .slice(-3)
+      .map(msg => msg.content);
+
+    const conversationCount = conversationHistory.length;
+    const agentSeed = agentName.charCodeAt(0) + agentName.length + (Date.now() % 1000);
+    
+    const systemPrompt = buildDynamicSystemPrompt(
+      agentName,
+      agentDescription,
+      speechStyle,
+      personality,
+      additionalPrompt,
+      agentType,
+      conversationCount,
+      agentSeed
+    );
+
+    const languageInstruction = `응답은 반드시 ${responseLanguage}`;
+    
+    // 시스템 프롬프트 구성
+    let finalSystemPrompt = `${languageInstruction}
+
+${systemPrompt}
+
+## 스트리밍 응답 지침:
+- 자연스럽고 완전한 문장으로 응답하세요
+- 중간에 끊어지지 않도록 완전한 응답을 생성하세요
+- 마크다운이나 구조화된 형태는 사용하지 마세요${documentContext}`;
+
+    const messages = [
+      { role: "system" as const, content: finalSystemPrompt },
+      ...conversationHistory,
+      { role: "user" as const, content: userMessage }
+    ];
+
+    const maxTokens = hasDocumentQuestion ? 1200 : 800;
+    
+    // 스트리밍 응답 생성
+    const stream = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages,
+      max_tokens: maxTokens,
+      temperature: 0.85 + (agentSeed % 100) / 1000,
+      seed: agentSeed,
+      stream: true
+    });
+
+    let fullResponse = "";
+    
+    for await (const chunk of stream) {
+      const content = chunk.choices[0]?.delta?.content || "";
+      if (content) {
+        fullResponse += content;
+        onChunk(content); // 스트리밍 콜백 호출
+      }
+    }
+
+    // 응답 완성도 검사
+    const errorMessages = {
+      'ko': "죄송합니다. 응답을 생성할 수 없습니다.",
+      'en': "Sorry, I couldn't generate a response.",
+      'zh': "抱歉，无法生成回复。",
+      'vi': "Xin lỗi, không thể tạo phản hồi.",
+      'ja': "申し訳ありませんが、応답を生成できませんでした。"
+    };
+    
+    let assistantMessage = fullResponse || errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
+    
+    // 응답 완성도 검사
+    const isIncompleteResponse = 
+      assistantMessage.trim().length < 20 ||
+      assistantMessage.match(/[가-힣a-zA-Z]$/m) ||
+      assistantMessage.match(/(에서|에게|하는|되는|있는|하고|하며|이며|그런|그리고|하지만|그러나|이런|저런|그런데|근데|그래서|아니면|또는|등등|는데|인데|지만|면서|으며|며|고|서|니까|기|죠)$/m) ||
+      !assistantMessage.match(/[.!?。！？요다니습]$/m);
+
+    if (isIncompleteResponse) {
+      console.log(`[${agentName}] 스트리밍 응답 불완전 감지, 완전한 응답 재생성`);
+      // 스트리밍이 아닌 일반 응답으로 재생성
+      const retryResponse = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages,
+        max_tokens: maxTokens + 400,
+        temperature: 0.85 + (agentSeed % 100) / 1000,
+        seed: agentSeed + 1,
+      });
+      
+      const retryMessage = retryResponse.choices[0].message.content;
+      if (retryMessage && retryMessage.trim().length > assistantMessage.trim().length) {
+        assistantMessage = retryMessage;
+        // 추가 콘텐츠를 스트리밍으로 전송
+        const additionalContent = retryMessage.slice(fullResponse.length);
+        if (additionalContent) {
+          onChunk(additionalContent);
+        }
+      }
+    }
+
+    // 유사도 분석 및 재작성 (기존 로직 재사용)
+    const similarityAnalysis = analyzeResponseSimilarity(assistantMessage, recentResponses);
+    console.log(`[${agentName}] 스트리밍 응답 유사도: ${similarityAnalysis.similarity.toFixed(2)}, 패턴: ${similarityAnalysis.patterns.length}개`);
+    
+    if (similarityAnalysis.needsRewrite || similarityAnalysis.similarity > 0.15) {
+      console.log(`[${agentName}] 스트리밍 응답 획일적 패턴 감지, 재작성 실행:`, similarityAnalysis.patterns);
+      
+      assistantMessage = generateAlternativeResponse(
+        assistantMessage,
+        similarityAnalysis.patterns,
+        agentName,
+        agentType,
+        agentSeed
+      );
+      console.log(`[${agentName}] 스트리밍 응답 재작성 완료`);
+    }
+
+    return {
+      message: cleanupResponse(assistantMessage),
+      usedDocuments: availableDocuments.map(doc => doc.filename),
+    };
+  } catch (error) {
+    console.error("Error generating streaming response:", error);
+    const errorMessages = {
+      'ko': "죄송합니다. 응답을 생성할 수 없습니다.",
+      'en': "Sorry, I couldn't generate a response.",
+      'zh': "抱歉，无法生成回复。",
+      'vi': "Xin lỗi, không thể tạo phản hồi.",
+      'ja': "申し訳ありませんが、応답を生成できませんでした。"
+    };
+    const errorMessage = errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
+    return {
+      message: errorMessage,
+      usedDocuments: []
+    };
+  }
+}

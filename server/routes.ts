@@ -2799,7 +2799,19 @@ export async function setupDocumentFix(app: Express) {
               // 에이전트별 맞춤 추가 프롬프트 생성
               const contextualPrompt = generateContextualPrompt(agent, content, questionComplexity);
               
-              const aiResponse = await generateChatResponse(
+              // 빈 메시지를 먼저 생성하여 스트리밍 업데이트용 ID 확보
+              const tempMessage = await storage.createGroupChatMessage({
+                groupChatId,
+                content: "",
+                agentId: agent.id,
+                replyOrder: replyOrder ? replyOrder + i : undefined
+              });
+
+              let streamingContent = "";
+              
+              // 스트리밍 응답 생성 with 실시간 업데이트
+              const { generateStreamingChatResponse } = await import('./openai');
+              const aiResponse = await generateStreamingChatResponse(
                 contextPrompt,
                 agent.name,
                 agent.description || '',
@@ -2809,13 +2821,38 @@ export async function setupDocumentFix(app: Express) {
                 dynamicSpeechStyle,
                 agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공하며, 다른 의견들을 존중하면서도 자신만의 관점을 제시',
                 contextualPrompt,
-                'ko'
+                'ko',
+                async (chunk: string) => {
+                  // 스트리밍 콜백: 메시지를 실시간으로 업데이트
+                  streamingContent += chunk;
+                  try {
+                    await storage.updateGroupChatMessage(tempMessage.id, streamingContent);
+                    // SSE로 실시간 업데이트 전송
+                    broadcastGroupChatStatus(groupChatId, 'message_update', {
+                      messageId: tempMessage.id,
+                      content: streamingContent,
+                      agentName: agent.name,
+                      isStreaming: true
+                    });
+                  } catch (error) {
+                    console.error('Error updating streaming message:', error);
+                  }
+                }
               );
               
               // aiResponse가 객체인 경우 message 속성만 추출
               responseContent = typeof aiResponse === 'object' && aiResponse !== null 
                 ? (aiResponse as any).message || aiResponse.toString()
                 : aiResponse;
+              
+              // 최종 메시지로 업데이트
+              await storage.updateGroupChatMessage(tempMessage.id, responseContent);
+              
+              // 스트리밍 완료 알림
+              broadcastGroupChatStatus(groupChatId, 'message_complete', {
+                messageId: tempMessage.id,
+                agentName: agent.name
+              });
               
               // 응답에서 설정값이나 메타데이터 필터링
               responseContent = filterBotResponse(responseContent);
@@ -2837,13 +2874,7 @@ export async function setupDocumentFix(app: Express) {
             }
           }
           
-          // 에이전트 응답 메시지 생성
-          await storage.createGroupChatMessage({
-            groupChatId,
-            content: responseContent,
-            agentId: agent.id,
-            replyOrder: replyOrder ? replyOrder + i : undefined
-          });
+          // 스트리밍으로 이미 메시지가 생성되었으므로 별도 메시지 생성 불필요
 
           // 순차 응답을 위한 대기 시간
           if (i < shuffledAgents.length - 1) {
