@@ -634,7 +634,7 @@ export default function GroupChat() {
       </div>
 
       {/* 메시지 영역 - 입력 영역 위까지만 스크롤 */}
-      <div className={`flex-1 overflow-y-auto p-4 space-y-4 ${!isTablet ? 'pt-20 pb-32' : 'pb-8'}`} style={{ minHeight: 0 }}>
+      <div className={`flex-1 overflow-y-auto p-4 space-y-4 ${!isTablet ? 'pt-20 pb-32' : 'pb-8'} max-w-4xl mx-auto w-full`} style={{ minHeight: 0 }}>
         {messages.map((msg) => {
           // 시스템 메시지 확인 (senderId와 agentId가 모두 null)
           const isSystemMessage = !msg.senderId && !msg.agentId;
