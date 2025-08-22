@@ -747,36 +747,96 @@ export default function GroupChat() {
 
       {/* 사용자 추가 모달 */}
       <Dialog open={showUserModal} onOpenChange={setShowUserModal}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>사용자 추가</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4">
-            <div className="flex gap-2">
-              <Select value={selectedUserToAdd} onValueChange={setSelectedUserToAdd}>
-                <SelectTrigger className="flex-1">
-                  <SelectValue placeholder="추가할 사용자 선택" />
-                </SelectTrigger>
-                <SelectContent>
-                  {(availableUsers || [])
-                    .filter((user: any) => !groupChat.members?.some(member => member.userId === user.id))
-                    .map((user: any) => (
-                      <SelectItem key={user.id} value={user.id}>
-                        <div className="flex items-center gap-2">
-                          <span>{user.name || user.username}</span>
-                          <span className="text-xs text-gray-500">({user.email})</span>
+          <div className="space-y-6">
+            {/* 현재 참여자 목록 */}
+            <div>
+              <h3 className="text-sm font-medium mb-3 text-gray-700">현재 참여 중인 사용자 ({groupChat?.members?.length || 0}명)</h3>
+              <div className="max-h-32 overflow-y-auto space-y-2 bg-gray-50 rounded-lg p-3">
+                {groupChat?.members && groupChat.members.length > 0 ? (
+                  groupChat.members.map((member: any) => (
+                    <div key={member.userId} className="flex items-center justify-between py-2 px-3 bg-white rounded-md border border-gray-100">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
+                          <span className="text-sm font-medium text-blue-600">
+                            {(member.user?.name || member.user?.username || member.userId)?.charAt(0)?.toUpperCase() || 'U'}
+                          </span>
                         </div>
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-              <Button
-                onClick={() => selectedUserToAdd && addUserMutation.mutate(selectedUserToAdd)}
-                disabled={!selectedUserToAdd || addUserMutation.isPending}
-                size="sm"
-              >
-                추가
-              </Button>
+                        <div>
+                          <p className="text-sm font-medium text-gray-900">
+                            {member.user?.name || member.user?.username || member.userId}
+                          </p>
+                          <p className="text-xs text-gray-500">{member.user?.email}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {member.role === 'owner' && (
+                          <Badge variant="secondary" className="text-xs">방장</Badge>
+                        )}
+                        {member.role === 'admin' && (
+                          <Badge variant="outline" className="text-xs">관리자</Badge>
+                        )}
+                        <span className="text-xs text-gray-400">
+                          {new Date(member.joinedAt).toLocaleDateString('ko-KR', { 
+                            month: 'short', 
+                            day: 'numeric' 
+                          })}
+                        </span>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-sm text-gray-500 text-center py-4">참여 중인 사용자가 없습니다.</p>
+                )}
+              </div>
+            </div>
+
+            {/* 새 사용자 추가 */}
+            <div>
+              <h3 className="text-sm font-medium mb-3 text-gray-700">새 사용자 초대</h3>
+              <div className="flex gap-2">
+                <Select value={selectedUserToAdd} onValueChange={setSelectedUserToAdd}>
+                  <SelectTrigger className="flex-1">
+                    <SelectValue placeholder="초대할 사용자 선택" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(availableUsers || [])
+                      .filter((user: any) => !groupChat?.members?.some(member => member.userId === user.id))
+                      .map((user: any) => (
+                        <SelectItem key={user.id} value={user.id}>
+                          <div className="flex items-center gap-3">
+                            <div className="w-6 h-6 bg-gray-100 rounded-full flex items-center justify-center">
+                              <span className="text-xs font-medium text-gray-600">
+                                {(user.name || user.username)?.charAt(0)?.toUpperCase() || 'U'}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="font-medium">{user.name || user.username}</span>
+                              <span className="text-xs text-gray-500 ml-2">({user.email})</span>
+                              {user.upper_category && (
+                                <div className="text-xs text-gray-400">
+                                  {[user.upper_category, user.lower_category, user.detail_category]
+                                    .filter(Boolean).join(' · ')}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  onClick={() => selectedUserToAdd && addUserMutation.mutate(selectedUserToAdd)}
+                  disabled={!selectedUserToAdd || addUserMutation.isPending}
+                  size="sm"
+                  className="px-4"
+                >
+                  {addUserMutation.isPending ? "초대 중..." : "초대"}
+                </Button>
+              </div>
             </div>
           </div>
         </DialogContent>
