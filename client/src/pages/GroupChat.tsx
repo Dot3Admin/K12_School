@@ -752,38 +752,42 @@ export default function GroupChat() {
             <DialogTitle>사용자 추가</DialogTitle>
           </DialogHeader>
           <div className="space-y-6">
-            {/* 현재 참여자 목록 */}
-            <div>
-              <h3 className="text-sm font-medium mb-3 text-gray-700">현재 참여 중인 사용자 ({groupChat?.members?.length || 0}명)</h3>
-              <div className="max-h-32 overflow-y-auto space-y-2 bg-gray-50 rounded-lg p-3">
-                {groupChat?.members && groupChat.members.length > 0 ? (
-                  groupChat.members.map((member: any) => (
-                    <div key={member.userId} className="flex items-center justify-between py-2 px-3 bg-white rounded-md border border-gray-100">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
-                          <span className="text-sm font-medium text-blue-600">
-                            {(member.user?.name || member.userId)?.charAt(0)?.toUpperCase() || 'U'}
-                          </span>
+            {/* 현재 참여자 목록 - 항상 표시 */}
+            {groupChat && (
+              <div>
+                <h3 className="text-sm font-medium mb-3 text-gray-700">현재 참여 중인 사용자 ({groupChat?.members?.length || 0}명)</h3>
+                <div className="max-h-32 overflow-y-auto space-y-2 bg-gray-50 rounded-lg p-3">
+                  {groupChat?.members && groupChat.members.length > 0 ? (
+                    groupChat.members.map((member: any) => (
+                      <div key={member.userId} className="flex items-center justify-between py-2 px-3 bg-white rounded-md border border-gray-100">
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
+                            <span className="text-sm font-medium text-blue-600">
+                              {(member.user?.name || member.userId)?.charAt(0)?.toUpperCase() || 'U'}
+                            </span>
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium text-gray-900">
+                              {member.user?.name || member.userId}
+                            </p>
+                            <p className="text-xs text-gray-500">{member.user?.email || `${member.userId}@univ.edu`}</p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="text-sm font-medium text-gray-900">
-                            {member.user?.name || member.userId}
-                          </p>
-                          <p className="text-xs text-gray-500">{member.user?.email || `${member.userId}@univ.edu`}</p>
+                        <div className="flex items-center gap-2">
+                          {member.userId === groupChat?.createdBy && (
+                            <Badge variant="secondary" className="text-xs">방장</Badge>
+                          )}
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        {member.userId === groupChat?.createdBy && (
-                          <Badge variant="secondary" className="text-xs">방장</Badge>
-                        )}
-                      </div>
+                    ))
+                  ) : (
+                    <div className="text-center py-4">
+                      <p className="text-sm text-gray-500">멤버 정보를 로딩 중입니다...</p>
                     </div>
-                  ))
-                ) : (
-                  <p className="text-sm text-gray-500 text-center py-4">참여 중인 사용자가 없습니다.</p>
-                )}
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* 새 사용자 추가 */}
             <div>

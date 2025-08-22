@@ -2141,6 +2141,17 @@ export async function setupDocumentFix(app: Express) {
         return res.status(403).json({ message: "Access denied" });
       }
 
+      // 멤버 정보에 사용자 세부 정보 포함
+      const membersWithUserDetails = await Promise.all(
+        members.map(async (member) => {
+          const user = await storage.getUser(member.userId);
+          return {
+            ...member,
+            user: user || { id: member.userId, email: `${member.userId}@univ.edu` }
+          };
+        })
+      );
+
       // 에이전트 목록
       const agents = await storage.getGroupChatAgents(groupChatId);
       
@@ -2157,7 +2168,7 @@ export async function setupDocumentFix(app: Express) {
 
       res.json({
         ...groupChat,
-        members,
+        members: membersWithUserDetails,
         agents: agentsWithDetails
       });
     } catch (error) {
