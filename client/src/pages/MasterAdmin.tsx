@@ -5281,7 +5281,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                 </Button>
               </div>
               <Dialog open={isAgentDialogOpen} onOpenChange={setIsAgentDialogOpen}>
-                <DialogContent className="max-w-4xl h-[80vh] max-h-[80vh] flex flex-col relative">
+                <DialogContent className="max-w-4xl h-[80vh] max-h-[80vh] flex flex-col" style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 50 }}>
                   <DialogHeader className="flex-shrink-0">
                     <DialogTitle>{t('agent.createNewAgent')}</DialogTitle>
                   </DialogHeader>
