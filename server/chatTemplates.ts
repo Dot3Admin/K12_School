@@ -633,22 +633,24 @@ export function cleanupResponse(response: string): string {
   }
   
   // 응답이 너무 짧아졌거나 의미 없는 내용만 남은 경우 원본 일부 복구
-  if (cleanedLength < 15 || cleaned.match(/^(질문에\s*대해|답변|설명)[\s드\.]*(드리겠습니다|하겠습니다)?[.\s]*$/)) {
+  if (cleanedLength < 10 || cleaned.match(/^(질문에\s*대해|답변|설명)[\s드\.]*(드리겠습니다|하겠습니다)?[.\s]*$/)) {
     console.log(`[응답 후처리] 과도한 정리 감지, 원본 응답으로 부분 복구`);
-    // 원본에서 마크다운만 제거한 버전 사용
+    // 원본에서 마크다운과 역할 표시만 제거한 버전 사용
     cleaned = response
       .replace(/\*\*([^*]+)\*\*/g, '$1')
       .replace(/\*([^*]+)\*/g, '$1')
       .replace(/#{1,6}\s*/g, '')
       .replace(/`([^`]+)`/g, '$1')
+      .replace(/^(RESEARCHER|PLANNER|ANALYST|ADVISOR|AI|ASSISTANT|BOT)[:：]\s*/gim, '')
+      .replace(/\*\*(RESEARCHER|PLANNER|ANALYST|ADVISOR|AI|ASSISTANT|BOT)\*\*[:：]?\s*/gim, '')
+      .replace(/\[(RESEARCHER|PLANNER|ANALYST|ADVISOR|AI|ASSISTANT|BOT)\]\s*/gim, '')
       .trim();
   }
   
-  // 최종 응답 완성도 검사 - 중간에 끊어진 응답 감지 (강화된 버전)
+  // 최종 응답 완성도 검사 - 정말 불완전한 경우만 감지 (더 보수적으로)
   const finalIncomplete = 
-    cleaned.match(/[가-힣a-zA-Z]$/m) || // 문자로 끝남 (비정상적 종료)
-    cleaned.match(/(에서|에게|하는|되는|있는|하고|하며|이며|그런|그리고|하지만|그러나|이런|저런|그런데|근데|그래서|아니면|또는|등등|에\s*$)/m) || // 연결어로 끝남 (확장)
-    !cleaned.match(/[.!?。！？]$/m); // 문장 종결 기호가 없음
+    cleaned.match(/(하는|되는|있는|하고|하며|이며|그런데|근데|그래서|아니면|또는|등등|에\s*$)/m) || // 명확한 연결어로 끝남
+    (cleaned.length > 30 && !cleaned.match(/[.!?。！？요죠네다]$/m)); // 긴 응답인데 적절한 종결이 없음
   
   if (finalIncomplete && cleaned.length > 15) {
     console.log(`[응답 후처리] 불완전한 종료 감지, 적절한 마무리 추가: "${cleaned.slice(-30)}"`);
