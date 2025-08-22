@@ -100,7 +100,7 @@ function TabletLayout() {
   const { data: user } = useQuery<any>({ queryKey: ["/api/user"] });
   const { data: agents = [], isLoading: agentsLoading } = useQuery<Agent[]>({ queryKey: ["/api/agents"] });
   const { data: conversations = [] } = useQuery<(Conversation & { agent: Agent; lastMessage?: any })[]>({ queryKey: ["/api/conversations"] });
-  const { data: groupChats = [] } = useQuery({ queryKey: ["/api/group-chats"] });
+  const { data: groupChats = [] } = useQuery<any[]>({ queryKey: ["/api/group-chats"] });
 
   // Filter agents based on search and category
   const filteredAgents = agents.filter((agent: Agent) => {
@@ -233,7 +233,7 @@ function TabletLayout() {
     <div className="h-screen bg-background">
       <PanelGroup direction="horizontal">
         {/* Left Panel - Agent List */}
-        <Panel defaultSize={40} minSize={25} maxSize={60}>
+        <Panel defaultSize={35} minSize={30} maxSize={45}>
           <div className="h-full border-r border-border bg-muted/50 flex flex-col">
             <div className="p-4 border-b border-border">
               <div className="flex items-center mb-4">
@@ -356,7 +356,7 @@ function TabletLayout() {
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center justify-between mb-1">
                                   <div className="flex items-center space-x-2">
-                                    <h3 className="font-medium text-foreground truncate korean-text">
+                                    <h3 className="font-medium text-foreground truncate korean-text chat-list-title">
                                       {chat.title}
                                     </h3>
                                     <span className="category-badge group">그룹</span>
@@ -371,7 +371,7 @@ function TabletLayout() {
                                   )}
                                 </div>
                                 <div className="flex items-center justify-between space-x-2">
-                                  <p className="text-sm text-muted-foreground truncate korean-text flex-1">
+                                  <p className="text-sm text-muted-foreground truncate korean-text chat-list-preview flex-1">
                                     {chat.groupChat?.lastMessage?.content || "그룹 채팅방"}
                                   </p>
                                 </div>
@@ -425,7 +425,7 @@ function TabletLayout() {
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center justify-between mb-1">
                                 <div className="flex items-center space-x-2">
-                                  <h3 className="font-medium text-foreground truncate korean-text">
+                                  <h3 className="font-medium text-foreground truncate korean-text chat-list-title">
                                     {agent.name}
                                   </h3>
                                   <span className={getCategoryBadgeStyle(agent.category)}>
@@ -442,7 +442,7 @@ function TabletLayout() {
                                 )}
                               </div>
                               <div className="flex items-center justify-between space-x-2">
-                                <p className="text-sm text-muted-foreground truncate korean-text flex-1">
+                                <p className="text-sm text-muted-foreground truncate korean-text chat-list-preview flex-1">
                                   {conversation?.lastMessage?.content || agent.description}
                                 </p>
                                 {conversation && conversation.unreadCount > 0 && (
@@ -469,7 +469,7 @@ function TabletLayout() {
         </PanelResizeHandle>
         
         {/* Right Panel - Chat Interface */}
-        <Panel defaultSize={60} minSize={40} maxSize={75}>
+        <Panel defaultSize={65} minSize={55} maxSize={70}>
           <div className="h-full bg-white">
             {(() => {
               if (location.startsWith("/group-chat/")) {

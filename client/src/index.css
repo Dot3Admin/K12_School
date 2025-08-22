@@ -155,6 +155,21 @@
     word-break: break-all;
     overflow-wrap: anywhere;
   }
+
+  /* 채팅방 목록 텍스트 너비 제한 */
+  .chat-list-title {
+    max-width: 32ch; /* 한글 32자 기준 */
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chat-list-preview {
+    max-width: 32ch; /* 한글 32자 기준 */
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 /* Neumorphism Component Styles */
@@ -327,7 +342,7 @@
 /* 메시지 스타일링 - Minimal Flat UI with Bubble Shapes */
 .minimal-message {
   @apply px-4 py-3;
-  max-width: 80%;
+  max-width: 32em; /* 한글 32자, 영문 55자 기준 */
   word-wrap: break-word;
   overflow-wrap: anywhere;
   position: relative;
@@ -335,6 +350,7 @@
   border-radius: 20px;
   box-shadow: none;
   margin: 4px 0;
+  hyphens: auto;
 }
 
 /* 사용자 메시지 - 미니멀 플랫 스타일 with 말풍선 tail */
@@ -405,11 +421,13 @@
   margin: 8px auto;
   text-align: left;
   font-size: 0.875rem;
-  max-width: 70%;
+  max-width: 32em; /* 한글 32자, 영문 55자 기준 */
   float: none;
   border-radius: 12px;
   border-left: 4px solid #f59e0b;
   white-space: pre-line;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
 }
 
 .dark .minimal-message.system-message {
@@ -602,7 +620,7 @@
   }
 
   .message-bubble {
-    max-width: 85%;
+    max-width: 32em; /* 한글 32자, 영문 55자 기준 - 모바일에서도 동일 */
   }
 
   .apple-nav-tab {
