@@ -648,14 +648,17 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
     }
   }, [isManagementMode, messages?.length, conversation?.id, agent.name]);
 
-  // Auto-scroll to bottom when new messages arrive
+  // Auto-scroll to bottom when new messages arrive - with better spacing
   const scrollToBottom = () => {
-    if (messagesContainerRef.current) {
-      messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
-    }
-    if (messagesEndRef.current) {
-      messagesEndRef.current.scrollIntoView({ behavior: "auto" });
-    }
+    setTimeout(() => {
+      if (messagesEndRef.current) {
+        messagesEndRef.current.scrollIntoView({ 
+          behavior: "auto",
+          block: "end", // 메시지가 화면 하단에 완전히 보이도록
+          inline: "nearest"
+        });
+      }
+    }, 100);
   };
 
   // Auto-mark conversation as read when new messages arrive while user is viewing
@@ -758,10 +761,10 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
       setOptimisticMessages([]);
       setIsTyping(false);
       
-      // Update conversation list cache with new message data
+      // Update conversation list cache with new message data and re-sort
       queryClient.setQueryData(["/api/conversations"], (oldData: any[]) => {
         if (!oldData) return oldData;
-        return oldData.map(conv => 
+        const updatedData = oldData.map(conv => 
           conv.id === conversation?.id 
             ? { 
                 ...conv, 
@@ -771,6 +774,13 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
               }
             : conv
         );
+        
+        // Re-sort conversations by lastMessageAt in descending order
+        return updatedData.sort((a, b) => {
+          const aTime = new Date(a.lastMessageAt || a.createdAt || 0).getTime();
+          const bTime = new Date(b.lastMessageAt || b.createdAt || 0).getTime();
+          return bTime - aTime;
+        });
       });
     },
     onError: (error: Error) => {
@@ -877,13 +887,17 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
   
   useEffect(() => {
     if (conversation?.id && messages && messages.length > 0 && !hasInitialScrolled) {
-      // Only scroll once when first entering a conversation
-      requestAnimationFrame(() => {
-        if (messagesContainerRef.current) {
-          messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+      // Only scroll once when first entering a conversation - with more generous spacing
+      setTimeout(() => {
+        if (messagesEndRef.current) {
+          messagesEndRef.current.scrollIntoView({ 
+            behavior: "auto",
+            block: "end", // 메시지가 화면 하단에 완전히 보이도록
+            inline: "nearest"
+          });
           setHasInitialScrolled(true);
         }
-      });
+      }, 200);
     }
   }, [conversation?.id, messages, hasInitialScrolled]);
 

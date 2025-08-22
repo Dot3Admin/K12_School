@@ -95,7 +95,7 @@ export default function GroupChat() {
   const [selectedUserToAdd, setSelectedUserToAdd] = useState("");
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // 그룹 채팅 정보 조회
   const { data: groupChat, isLoading } = useQuery<GroupChatWithDetails>({
@@ -171,6 +171,10 @@ export default function GroupChat() {
     onSuccess: () => {
       // 서버에서 최신 데이터 가져와서 optimistic update 덮어쓰기
       queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
+      
+      // 그룹 채팅 목록도 업데이트 (대화 목록 정렬을 위해)
+      queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
+      
       // 커서를 입력창으로 돌리기
       setTimeout(() => {
         inputRef.current?.focus();
@@ -343,22 +347,33 @@ export default function GroupChat() {
     };
   }, [groupChatId, navigate, toast]);
 
-  // 스크롤을 맨 아래로 (처음 로드 시에는 즉시, 이후에는 부드럽게)
+  // 스크롤을 맨 아래로 (더 여유있게 완전히 보이도록)
   useEffect(() => {
     if (messages.length > 0) {
-      const isFirstLoad = messages.length <= 5; // 처음 로드인지 판단
-      messagesEndRef.current?.scrollIntoView({ 
-        behavior: isFirstLoad ? "auto" : "smooth" 
-      });
+      // DOM 렌더링 완료를 위해 약간의 지연
+      setTimeout(() => {
+        messagesEndRef.current?.scrollIntoView({ 
+          behavior: "auto",
+          block: "end", // 메시지가 화면 하단에 완전히 보이도록
+          inline: "nearest"
+        });
+      }, 100);
     }
   }, [messages]);
 
-  // 페이지 진입 시 즉시 최근 메시지로 스크롤
+  // 페이지 진입 시 최신 메시지로 스크롤 (더 여유있게)
   useEffect(() => {
     if (messages.length > 0) {
-      messagesEndRef.current?.scrollIntoView({ behavior: "auto" });
+      // 더 긴 지연으로 완전한 렌더링 대기
+      setTimeout(() => {
+        messagesEndRef.current?.scrollIntoView({ 
+          behavior: "auto",
+          block: "end", // 메시지가 화면 하단에 완전히 보이도록
+          inline: "nearest"
+        });
+      }, 200);
     }
-  }, [groupChatId]); // groupChatId가 변경될 때마다 실행
+  }, [groupChatId]);
 
   // @ 멘션 처리
   useEffect(() => {
@@ -548,7 +563,7 @@ export default function GroupChat() {
       </div>
 
       {/* 메시지 영역 - 입력 영역 위까지만 스크롤 */}
-      <div className={`flex-1 overflow-y-auto p-4 space-y-4 ${!isTablet ? 'pt-20 pb-20' : 'pb-20'}`} style={{ minHeight: 0 }}>
+      <div className={`flex-1 overflow-y-auto p-4 space-y-4 ${!isTablet ? 'pt-20 pb-32' : 'pb-8'}`} style={{ minHeight: 0 }}>
         {messages.map((msg) => (
           <div
             key={msg.id}
@@ -603,7 +618,7 @@ export default function GroupChat() {
           </div>
         )}
         
-        <div ref={messagesEndRef} />
+        <div ref={messagesEndRef} className="h-8" />
       </div>
 
       {/* 입력 프레임 컨테이너 */}
@@ -755,7 +770,7 @@ export default function GroupChat() {
                     <SelectValue placeholder="추가할 챗봇 선택" />
                   </SelectTrigger>
                   <SelectContent>
-                    {(availableAgents || [])
+                    {(Array.isArray(availableAgents) ? availableAgents : [])
                       .filter((agent: any) => !groupChat.agents?.some(ga => ga.agentId === agent.id))
                       .map((agent: any) => (
                         <SelectItem key={agent.id} value={agent.id.toString()}>
@@ -833,7 +848,7 @@ export default function GroupChat() {
                     <SelectValue placeholder="초대할 사용자 선택" />
                   </SelectTrigger>
                   <SelectContent>
-                    {(availableUsers || [])
+                    {(Array.isArray(availableUsers) ? availableUsers : [])
                       .filter((user: any) => !groupChat?.members?.some(member => member.userId === user.id))
                       .map((user: any) => (
                         <SelectItem key={user.id} value={user.id}>
