@@ -590,17 +590,39 @@ export function cleanupResponse(response: string): string {
       .trim();
   }
   
-  // 최종 응답 완성도 검사 - 중간에 끊어진 응답 감지
+  // 최종 응답 완성도 검사 - 중간에 끊어진 응답 감지 (강화된 버전)
   const finalIncomplete = 
     cleaned.match(/[가-힣a-zA-Z]$/m) || // 문자로 끝남 (비정상적 종료)
-    cleaned.match(/(에서|에게|하는|되는|있는|하고|하며|이며|그런|그리고|하지만|그러나|에\s*$)/m) || // 연결어로 끝남
+    cleaned.match(/(에서|에게|하는|되는|있는|하고|하며|이며|그런|그리고|하지만|그러나|이런|저런|그런데|근데|그래서|아니면|또는|등등|에\s*$)/m) || // 연결어로 끝남 (확장)
     !cleaned.match(/[.!?。！？]$/m); // 문장 종결 기호가 없음
   
-  if (finalIncomplete && cleaned.length > 20) {
-    console.log(`[응답 후처리] 불완전한 종료 감지, 적절한 마무리 추가: "${cleaned.slice(-20)}"`);
-    // 자연스러운 마무리 추가
-    if (!cleaned.match(/[.!?。！？]$/)) {
-      cleaned = cleaned.trim() + '.';
+  if (finalIncomplete && cleaned.length > 15) {
+    console.log(`[응답 후처리] 불완전한 종료 감지, 적절한 마무리 추가: "${cleaned.slice(-30)}"`);
+    
+    // 더 자연스러운 마무리 방식들
+    const naturalEndings = [
+      '요.', '어요.', '죠.', '네요.', '습니다.', '니다.', '해요.', '예요.'
+    ];
+    
+    // 끝나는 문자에 따라 적절한 종결 어미 선택
+    let properEnding = '.';
+    
+    if (cleaned.match(/(입|슴|함|음|됨)$/)) {
+      properEnding = '니다.';
+    } else if (cleaned.match(/(어|아|지|히|게)$/)) {
+      properEnding = '요.';
+    } else if (cleaned.match(/[가-힣]$/)) {
+      // 한국어 문자로 끝나는 경우 자연스러운 어미 추가
+      if (cleaned.match(/(이런|저런|그런|이|그|저)$/)) {
+        // "이런", "그런" 등으로 끝나는 경우 더 완전한 마무리
+        cleaned = cleaned.replace(/(이런|저런|그런)$/, '$1 것들이에요.');
+      } else {
+        properEnding = '요.';
+      }
+    }
+    
+    if (!cleaned.match(/[.!?。！？요니다]$/)) {
+      cleaned = cleaned.trim() + properEnding;
     }
   }
   

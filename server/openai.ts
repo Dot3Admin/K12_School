@@ -550,12 +550,12 @@ Rules:
     
     let assistantMessage = response.choices[0].message.content || errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
     
-    // 응답 완성도 검사 (중간 끊김 방지)
+    // 응답 완성도 검사 (중간 끊김 방지) - 강화된 버전
     const isIncompleteResponse = 
       assistantMessage.trim().length < 20 || // 너무 짧은 응답
       assistantMessage.match(/[가-힣a-zA-Z]$/m) || // 문장이 중간에 끊긴 경우 (문자로 끝남)
-      assistantMessage.match(/(에서|에게|하는|되는|있는|하고|하며|이며|그런|그리고|하지만|그러나)$/m) || // 연결어로 끝남
-      !assistantMessage.match(/[.!?。！？]$/m); // 문장 종결 기호가 없음
+      assistantMessage.match(/(에서|에게|하는|되는|있는|하고|하며|이며|그런|그리고|하지만|그러나|이런|저런|그런데|근데|그래서|아니면|또는|등등|는데|인데|지만|면서|으며|며|고|서|니까|기|죠)$/m) || // 연결어로 끝남 (대폭 확장)
+      !assistantMessage.match(/[.!?。！？요다니습]$/m); // 문장 종결 기호나 한국어 어미가 없음
     
     if (isIncompleteResponse) {
       console.log(`[${agentName}] 불완전한 응답 감지, 재생성 시도: "${assistantMessage.slice(-50)}"`);
