@@ -1226,33 +1226,22 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
       {/* Chat Messages */}
       <div 
         ref={messagesContainerRef}
-        className={`chat-interface-messages px-4 ${isTablet ? "md:px-12" : "md:px-6"}`}
-        style={{ 
-          height: isTablet ? 'calc(100vh - 240px)' : (isManagementMode ? 'calc(100vh - 100px)' : 'calc(100vh - 200px)'),
-          overflowY: 'scroll',
-          overflowX: 'hidden',
-          paddingTop: isTablet ? '1rem' : (isManagementMode ? '1rem' : '70px'), 
-          paddingBottom: isTablet ? '1rem' : '120px',
-          scrollBehavior: 'smooth',
-          WebkitOverflowScrolling: 'touch'
-        }}
+        className="flex-1 overflow-y-auto p-4 space-y-4"
       >
-        <div className="space-y-4">
           {messagesLoading ? (
             <div className="flex justify-center items-center py-8">
               <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
             </div>
           ) : allMessages.length === 0 ? (
-            <div className="mb-2">
-              <div className="flex justify-start">
-                <div className="minimal-message assistant text-sm md:text-base leading-relaxed korean-text">
+            <div className="flex justify-start">
+              <div className="bg-gray-100 rounded-2xl px-4 py-2 text-gray-900">
+                <p className="whitespace-pre-wrap">
                   {t('chat.agentGreeting', { name: agent.name })}
-                </div>
+                </p>
               </div>
             </div>
           ) : (
-            <>
-              {allMessages.map((msg, index) => {
+            allMessages.map((msg, index) => {
                 const isSystem = !msg.isFromUser && isSystemMessage(msg.content);
                 const showReactionOptions = activeReactionMessageId === msg.id;
                 const messageReaction = messageReactions[msg.id];
@@ -1365,38 +1354,26 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
                     </div>
                   </div>
                 );
-              })}
+            })
+          )}
               
-              {/* Typing Indicator */}
-              {isTyping && (
-                <div className="message-row">
-                  <div className="relative w-full flex flex-col items-start">
-                    <div className="minimal-message assistant max-w-[120px]">
-                      <div className="flex items-center justify-center py-1">
-                        <div className="flex space-x-1">
-                          <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
-                          <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
-                          <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="text-xs text-muted-foreground mt-1 text-left">
-                      {new Date().toLocaleTimeString('ko-KR', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        hour12: false
-                      })}
-                    </div>
+          {isTyping && (
+            <div className="flex justify-start">
+              <div className="bg-gray-100 rounded-2xl px-4 py-2">
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1">
+                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse"></div>
+                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style={{ animationDelay: '0.2s' }}></div>
+                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style={{ animationDelay: '0.4s' }}></div>
                   </div>
                 </div>
-              )}
-              
-              {/* Auto-scroll anchor */}
-              <div ref={messagesEndRef} />
-            </>
+              </div>
+            </div>
           )}
-        </div>
+        
+        <div ref={messagesEndRef} />
       </div>
+      
       {/* Message Input */}
       <div className="bg-white border-t border-gray-200 flex-shrink-0">
         <div className="p-4">
