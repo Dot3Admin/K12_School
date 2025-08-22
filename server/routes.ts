@@ -260,15 +260,30 @@ function filterBotResponse(response: string): string {
     return response;
   }
 
-  // 설정값이나 메타데이터가 포함된 패턴들
+  // 설정값이나 메타데이터가 포함된 패턴들을 매우 강력하게 필터링
   const unwantedPatterns = [
+    // 마크다운 패턴 제거
     /\*\*[^*]*\*\*/g,  // **텍스트** 패턴 제거
-    /\[[^\]]*\]/g,     // [텍스트] 패턴 제거  
+    /\[[^\]]*\]/g,     // [텍스트] 패턴 제거
+    
+    // 설정값 노출 관련 패턴들 (민지 챗봇 문제 해결)
+    /네 가치관.*$/gm,   // 가치관 관련 설정
+    /연구.*임상.*산업.*선호.*$/gm, // 연구/임상/산업 선호 설정
+    /.*선호를.*함께.*볼게.*$/gm,  // 설정값 확인 문구
+    /가치관과.*연구.*$/gm,        // 가치관과 연구 관련
+    
+    // 챗봇 설정 노출 방지 (준호 챗봇 문제 해결)
+    /.*설정.*같은.*$/gm,          // 설정 관련 언급
+    /.*Configuration.*$/gm,      // Configuration 설정
+    /.*config.*$/gm,             // config 관련
+    /.*parameter.*$/gm,          // parameter 관련
+    /.*variable.*$/gm,           // variable 관련
+    
+    // 대학 관련 설정값들
     /- POSTECH.*$/gm,  // - POSTECH으로 시작하는 라인들
     /- 전공.*$/gm,     // - 전공으로 시작하는 라인들
     /- 취업.*$/gm,     // - 취업으로 시작하는 라인들
     /- 좌우명.*$/gm,   // - 좌우명으로 시작하는 라인들
-    /\[.*?\]/g,        // 대괄호로 감싸진 텍스트들
     /시간 인사:.*$/gm, // 시간 인사 관련
     /시스템.*$/gm,     // 시스템으로 시작하는 라인들
     /관심 분야.*$/gm,  // 관심 분야 관련
@@ -276,9 +291,24 @@ function filterBotResponse(response: string): string {
     /학과:.*$/gm,      // 학과: 으로 시작하는 라인들
     /관심.*연구.*$/gm,  // 관심 연구 관련
     /교육.*$/gm,       // 교육 관련 설정들
+    
+    // 영어 설정값들
     /.*specialization.*$/gm, // specialization 관련
     /.*major.*$/gm,    // major 관련
-    /.*specialty.*$/gm // specialty 관련
+    /.*specialty.*$/gm, // specialty 관련
+    /.*preference.*$/gm, // preference 관련
+    /.*domain.*$/gm,   // domain 관련
+    
+    // 메타 정보 필터링
+    /\[.*?\]/g,        // 대괄호로 감싸진 텍스트들
+    /Agent.*$/gm,      // Agent 관련
+    /Bot.*$/gm,        // Bot 관련
+    /Model.*$/gm,      // Model 관련
+    /Role.*$/gm,       // Role 관련
+    /Persona.*$/gm,    // Persona 관련
+    
+    // 중간에 끊어진 문장 패턴 (서연 챗봇 문제 해결)
+    /안녕하세요!\s*어떻게\s*지내고\s*있나요.*무슨\s*이야기.*나누고.*$/gm
   ];
 
   let filteredResponse = response;
@@ -288,12 +318,30 @@ function filterBotResponse(response: string): string {
     filteredResponse = filteredResponse.replace(pattern, '');
   });
   
-  // 여러 줄바꿈을 하나로 정리
-  filteredResponse = filteredResponse.replace(/\n\s*\n/g, '\n').trim();
+  // 추가 정리 작업
+  filteredResponse = filteredResponse
+    .replace(/\n\s*\n/g, '\n')  // 여러 줄바꿈을 하나로 정리
+    .replace(/^\s+|\s+$/g, '')  // 앞뒤 공백 제거
+    .replace(/^[.\s]*$/gm, '')  // 점이나 공백만 있는 줄 제거
+    .trim();
   
-  // 빈 문자열인 경우 기본 응답 제공
+  // 응답이 너무 짧거나 의미없는 경우 복구 시도
   if (!filteredResponse || filteredResponse.length < 10) {
-    return "질문에 대해 답변드리겠습니다.";
+    // 원본에서 의미있는 내용 추출 시도
+    const sentences = response.split(/[.!?]/);
+    for (const sentence of sentences) {
+      const cleanSentence = sentence.trim();
+      if (cleanSentence.length > 15 && 
+          !cleanSentence.includes('설정') && 
+          !cleanSentence.includes('가치관') &&
+          !cleanSentence.includes('선호') &&
+          !cleanSentence.includes('연구') &&
+          !cleanSentence.includes('임상') &&
+          !cleanSentence.includes('산업')) {
+        return cleanSentence + '.';
+      }
+    }
+    return "네, 무엇을 도와드릴까요?";
   }
   
   return filteredResponse;
@@ -2825,12 +2873,16 @@ export async function setupDocumentFix(app: Express) {
                 async (chunk: string) => {
                   // 스트리밍 콜백: 메시지를 실시간으로 업데이트
                   streamingContent += chunk;
+                  
+                  // 실시간으로 필터링된 콘텐츠만 전송
+                  const filteredContent = filterBotResponse(streamingContent);
+                  
                   try {
-                    await storage.updateGroupChatMessage(tempMessage.id, streamingContent);
-                    // SSE로 실시간 업데이트 전송
+                    await storage.updateGroupChatMessage(tempMessage.id, filteredContent);
+                    // SSE로 실시간 업데이트 전송 (필터링된 내용만)
                     broadcastGroupChatStatus(groupChatId, 'message_update', {
                       messageId: tempMessage.id,
-                      content: streamingContent,
+                      content: filteredContent,
                       agentName: agent.name,
                       isStreaming: true
                     });
@@ -2845,16 +2897,7 @@ export async function setupDocumentFix(app: Express) {
                 ? (aiResponse as any).message || aiResponse.toString()
                 : aiResponse;
               
-              // 최종 메시지로 업데이트
-              await storage.updateGroupChatMessage(tempMessage.id, responseContent);
-              
-              // 스트리밍 완료 알림
-              broadcastGroupChatStatus(groupChatId, 'message_complete', {
-                messageId: tempMessage.id,
-                agentName: agent.name
-              });
-              
-              // 응답에서 설정값이나 메타데이터 필터링
+              // 응답에서 설정값이나 메타데이터 먼저 필터링
               responseContent = filterBotResponse(responseContent);
               
               // 자연스러운 응답을 위한 동적 길이 제한
@@ -2867,6 +2910,15 @@ export async function setupDocumentFix(app: Express) {
                 const randomLength = 80 + Math.random() * 120;
                 responseContent = limitReactionLength(responseContent, randomLength);
               }
+              
+              // 필터링된 최종 메시지로 업데이트
+              await storage.updateGroupChatMessage(tempMessage.id, responseContent);
+              
+              // 스트리밍 완료 알림
+              broadcastGroupChatStatus(groupChatId, 'message_complete', {
+                messageId: tempMessage.id,
+                agentName: agent.name
+              });
               // 첫 번째 응답이나 @질문의 첫 응답은 길이 제한 없음 (더 자연스러운 답변)
             } catch (error) {
               console.error(`OpenAI API error for agent ${agent.name}:`, error);
