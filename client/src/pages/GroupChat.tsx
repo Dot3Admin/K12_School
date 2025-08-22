@@ -776,12 +776,6 @@ export default function GroupChat() {
                         {member.userId === groupChat?.createdBy && (
                           <Badge variant="secondary" className="text-xs">방장</Badge>
                         )}
-                        <span className="text-xs text-gray-400">
-                          {new Date(member.joinedAt).toLocaleDateString('ko-KR', { 
-                            month: 'short', 
-                            day: 'numeric' 
-                          })}
-                        </span>
                       </div>
                     </div>
                   ))
