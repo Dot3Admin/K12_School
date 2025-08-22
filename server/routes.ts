@@ -36,8 +36,8 @@ async function prioritizeAgentsByExpertise(
   console.log('Agent expertise scoring for question:', userQuestion.substring(0, 50));
   console.log(`Score distribution - Max: ${maxScore}, Avg: ${avgScore.toFixed(1)}`);
   
-  // 최고 점수가 평균보다 50% 이상 높을 때만 전문성 인정
-  const hasExpertise = maxScore > avgScore * 1.5 && maxScore > 3;
+  // 더 민감한 전문성 판별: 최고 점수가 평균보다 30% 이상 높거나, 절대 점수가 5 이상일 때 전문성 인정
+  const hasExpertise = (maxScore > avgScore * 1.3 && maxScore > 2) || maxScore > 5;
   
   if (hasExpertise) {
     // 전문성이 명확한 경우: 점수 순으로 정렬
@@ -76,22 +76,22 @@ function calculateRelevanceScore(question: string, agent: any): number {
   if (agent.description) {
     const descWords = agent.description.toLowerCase().split(/\s+/);
     const questionWords = questionLower.split(/\s+/);
-    const matchingWords = questionWords.filter(qWord => 
-      descWords.some(dWord => dWord.includes(qWord) || qWord.includes(dWord))
+    const matchingWords = questionWords.filter((qWord: string) => 
+      descWords.some((dWord: string) => dWord.includes(qWord) || qWord.includes(dWord))
     );
     score += matchingWords.length * 2;
   }
   
-  // 카테고리별 전문성 판단
+  // 카테고리별 전문성 판단 - 더 포괄적인 키워드
   const categoryKeywords = {
-    '교수': ['교수', '연구', '학술', '논문', '강의', '수업'],
-    '학과': ['학과', '전공', '커리큘럼', '과목', '졸업', '학점', '수강'],
-    '행정': ['등록', '학사', '행정', '신청', '접수', '서류', '절차'],
-    '상담': ['상담', '고민', '조언', '심리', '문제', '해결'],
-    '취업': ['취업', '진로', '인턴', '채용', '면접', '이력서', '경력'],
-    '학생생활': ['동아리', '활동', '행사', '축제', '기숙사', '식당'],
-    '국제': ['교환', '해외', '유학', '언어', '국제', '외국'],
-    '장학': ['장학금', '학비', '지원금', '재정', '등록금']
+    '교수': ['교수', '연구', '학술', '논문', '강의', '수업', '학문', '전공', '연구실', '대학원', '박사', '석사'],
+    '학과': ['학과', '전공', '커리큘럼', '과목', '졸업', '학점', '수강', '컴퓨터', '공학', '과학', '경영', '인문'],
+    '행정': ['등록', '학사', '행정', '신청', '접수', '서류', '절차', '학적', '증명서', '휴학', '복학'],
+    '상담': ['상담', '고민', '조언', '심리', '문제', '해결', '걱정', '스트레스', '우울', '진로고민'],
+    '취업': ['취업', '진로', '인턴', '채용', '면접', '이력서', '경력', '회사', '직업', '직장', '자격증'],
+    '학생생활': ['동아리', '활동', '행사', '축제', '기숙사', '식당', '생활', '친구', '선후배', '동기'],
+    '국제': ['교환', '해외', '유학', '언어', '국제', '외국', '영어', '중국어', '일본어', '어학연수'],
+    '장학': ['장학금', '학비', '지원금', '재정', '등록금', '생활비', '대출', '면제', '지원']
   };
   
   // 에이전트 이름이나 설명에서 카테고리 키워드 찾기
@@ -139,8 +139,8 @@ async function checkExpertiseAdvantage(agents: any[], question: string, storage:
   const maxScore = Math.max(...agentDetails);
   const avgScore = agentDetails.reduce((a, b) => a + b, 0) / agentDetails.length;
   
-  // 최고 점수가 평균보다 50% 이상 높고, 최소 점수가 3 이상일 때만 전문성 인정
-  return maxScore > avgScore * 1.5 && maxScore > 3;
+  // 더 민감한 전문성 판별: 최고 점수가 평균보다 30% 이상 높거나, 절대 점수가 5 이상일 때 전문성 인정
+  return (maxScore > avgScore * 1.3 && maxScore > 2) || maxScore > 5;
 }
 
 // 질문 복잡도 분석 함수
