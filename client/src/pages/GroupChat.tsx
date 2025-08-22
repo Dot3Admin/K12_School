@@ -55,6 +55,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { apiRequest } from "@/lib/queryClient";
 import { Link, useLocation } from "wouter";
+import { useIsTablet } from "@/hooks/use-tablet";
 import type { 
   GroupChatWithDetails, 
   GroupChatMessage, 
@@ -77,6 +78,7 @@ export default function GroupChat() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [, navigate] = useLocation();
+  const isTablet = useIsTablet();
 
   const [message, setMessage] = useState("");
   const [showMentionList, setShowMentionList] = useState(false);
@@ -445,7 +447,7 @@ export default function GroupChat() {
   return (
     <div className="h-screen bg-white flex flex-col">
       {/* 헤더 */}
-      <div className="bg-white border-b border-gray-200 px-4 py-3 flex-shrink-0">
+      <div className={`bg-white border-b border-gray-200 px-4 py-3 flex-shrink-0 ${!isTablet ? "fixed top-0 left-0 right-0 z-50" : ""}`}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link href="/">
@@ -513,7 +515,7 @@ export default function GroupChat() {
       </div>
 
       {/* 메시지 영역 - 입력 영역 위까지만 스크롤 */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 pb-20" style={{ minHeight: 0 }}>
+      <div className={`flex-1 overflow-y-auto p-4 space-y-4 ${!isTablet ? 'pt-20 pb-20' : 'pb-20'}`} style={{ minHeight: 0 }}>
         {messages.map((msg) => (
           <div
             key={msg.id}
@@ -572,7 +574,7 @@ export default function GroupChat() {
       </div>
 
       {/* 입력 프레임 컨테이너 */}
-      <div className="bg-white border-t border-gray-200 flex-shrink-0 fixed bottom-0 left-0 right-0 z-40">
+      <div className={`bg-white border-t border-gray-200 flex-shrink-0 ${!isTablet ? 'fixed bottom-0 left-0 right-0 z-40' : ''}`}>
         {/* 멘션 제안 목록 */}
         {showMentionList && (
           <div className="border-b border-gray-200 bg-white max-h-40 overflow-y-auto">
