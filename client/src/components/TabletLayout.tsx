@@ -592,13 +592,21 @@ export default function TabletLayout() {
               />
             </div>
             
-            {/* 그룹 채팅 생성 버튼 - PC에서도 잘 보이도록 추가 */}
+            {/* 그룹 채팅 생성 버튼 - 검은 말풍선 + 흰색 플러스 아이콘 */}
             <div className="relative group flex-shrink-0">
               <Link href="/create-group-chat">
-                <button className="w-11 h-11 flex items-center justify-center bg-blue-500 hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-700 border border-blue-500 dark:border-blue-600 rounded-lg transition-all duration-200 flex-shrink-0 relative shadow-sm hover:shadow-md ring-2 ring-blue-500/20 dark:ring-blue-400/20 ml-2">
+                <button className="w-11 h-11 flex items-center justify-center transition-all duration-200 flex-shrink-0 relative shadow-sm hover:shadow-md ml-2">
+                  {/* 말풍선 모양 */}
                   <div className="relative">
-                    <MessageCircle className="w-4 h-4 text-white" />
-                    <Plus className="absolute -top-1 -right-1 w-3 h-3 text-white bg-blue-600 dark:bg-blue-700 rounded-full border border-white" />
+                    {/* 메인 말풍선 타원 영역 */}
+                    <div className="w-8 h-6 bg-black hover:bg-gray-800 dark:bg-black dark:hover:bg-gray-800 rounded-full flex items-center justify-center relative transition-colors duration-200">
+                      {/* 흰색 + 아이콘 */}
+                      <Plus className="w-4 h-4 text-white stroke-[3]" />
+                    </div>
+                    {/* 말풍선 꼬리 (삼각형) */}
+                    <div className="absolute -bottom-1 left-2.5">
+                      <div className="w-0 h-0 border-l-[3px] border-l-transparent border-r-[3px] border-r-transparent border-t-[3px] border-t-black group-hover:border-t-gray-800 dark:border-t-black dark:group-hover:border-t-gray-800 transition-colors duration-200"></div>
+                    </div>
                   </div>
                 </button>
               </Link>
