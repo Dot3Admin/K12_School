@@ -295,8 +295,13 @@ export default function GroupChat() {
         title: "대화방 삭제 완료",
         description: "그룹 채팅이 삭제되었습니다.",
       });
-      // 홈으로 이동
-      window.location.href = '/';
+      // 그룹 채팅 목록에서 삭제된 채팅 제거 (부드러운 UI 업데이트)
+      queryClient.setQueryData(["/api/group-chats"], (oldData: any) => {
+        if (!oldData) return [];
+        return oldData.filter((chat: any) => chat.id !== parseInt(groupChatId));
+      });
+      // 부드러운 네비게이션으로 홈 이동
+      navigate('/');
     },
     onError: () => {
       toast({
@@ -341,7 +346,13 @@ export default function GroupChat() {
           }
         } else if (data.type === 'group_chat_deleted' && data.groupChatId === parseInt(groupChatId)) {
           // 현재 보고 있는 그룹 채팅이 삭제됨
+          console.log('그룹 채팅 삭제 이벤트 수신됨 (채팅방 ID: ' + data.groupChatId + ')');
           console.log('현재 그룹 채팅이 삭제되었습니다. 홈으로 이동합니다.');
+          // 그룹 채팅 목록에서 삭제된 채팅 제거 (부드러운 UI 업데이트)
+          queryClient.setQueryData(["/api/group-chats"], (oldData: any) => {
+            if (!oldData) return [];
+            return oldData.filter((chat: any) => chat.id !== data.groupChatId);
+          });
           toast({
             title: "채팅방이 삭제되었습니다",
             description: "방장에 의해 이 채팅방이 삭제되었습니다.",

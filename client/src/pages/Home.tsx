@@ -60,14 +60,49 @@ function Home() {
   // 그룹 채팅 목록 조회
   const { data: groupChats = [] } = useQuery({
     queryKey: ["/api/group-chats"],
+    staleTime: 0, // 항상 최신 데이터 유지
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
   });
 
-  // Listen for agent update events from IconChangeModal
+  // SSE 연결 및 실시간 업데이트
   useEffect(() => {
-    console.log("Home.tsx: Setting up eventBus listeners...");
+    const eventSource = new EventSource('/events');
+    console.log("SSE connection opened for real-time agent updates");
+    
+    eventSource.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        
+        if (data.type === 'group_chat_deleted') {
+          console.log('그룹 채팅 삭제 이벤트 수신됨 (채팅방 ID: ' + data.groupChatId + ')');
+          // 그룹 채팅 목록에서 삭제된 채팅 제거 (부드러운 UI 업데이트)
+          queryClient.setQueryData(["/api/group-chats"], (oldData: any) => {
+            if (!oldData) return [];
+            return oldData.filter((chat: any) => chat.id !== data.groupChatId);
+          });
+        }
+      } catch (error) {
+        console.error('SSE 메시지 파싱 오류:', error);
+      }
+    };
+
+    eventSource.onerror = (error) => {
+      console.error('SSE 연결 오류:', error);
+    };
+
+    return () => {
+      eventSource.close();
+    };
+  }, [queryClient]);
+
+  // Listen for agent update events from IconChangeModal  
+  useEffect(() => {
+    console.log("TabletLayout: Setting up eventBus listeners...");
     
     const handleAgentUpdate = () => {
-      console.log("Home.tsx: Received agent update event, forcing refresh...");
+      console.log("TabletLayout: Received agent update event, forcing refresh...");
       // Force remove all cached agent data
       queryClient.removeQueries({ queryKey: ["/api/agents"] });
       queryClient.removeQueries({ queryKey: ["/api/conversations"] });
@@ -84,14 +119,14 @@ function Home() {
     
     // Register global window function for direct refresh fallback
     (window as any).forceRefreshAgents = () => {
-      console.log("Home.tsx: Global window function called for force refresh");
+      console.log("TabletLayout: Global window function called for force refresh");
       handleAgentUpdate();
     };
     
-    console.log("Home.tsx: EventBus listeners and window function registered");
+    console.log("TabletLayout: EventBus listeners and window function registered");
 
     return () => {
-      console.log("Home.tsx: Cleaning up eventBus listeners");
+      console.log("TabletLayout: Cleaning up eventBus listeners");
       eventBus.off(EVENTS.FORCE_REFRESH_AGENTS, handleAgentUpdate);
       eventBus.off(EVENTS.AGENT_ICON_CHANGED, handleAgentUpdate);
       // Don't delete window function as other components might be using it
