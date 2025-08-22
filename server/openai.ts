@@ -418,9 +418,24 @@ CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
 
       case "general-llm":
       default:
+        // 사용자가 특정 구조화된 포맷을 요청했는지 감지
+        const requestedStructuredFormat = userMessage.match(/["']([^"']*[:]\s*[^"']*)+["']/) || 
+                                        userMessage.includes('판단/근거') || 
+                                        userMessage.includes('판단:') || 
+                                        userMessage.includes('근거:') || 
+                                        userMessage.includes('리스크:') || 
+                                        userMessage.includes('분석:') || 
+                                        userMessage.includes('결론:') || 
+                                        userMessage.includes('요약:') ||
+                                        userMessage.includes('포맷으로') ||
+                                        userMessage.includes('형식으로');
+        
+        const formatInstructions = requestedStructuredFormat ? 
+          `\n\n## 특별 지침 - 사용자 요청 포맷 우선:\n- 사용자가 특정 구조화된 포맷(판단:, 근거:, 리스크: 등)을 요청한 경우, 해당 포맷을 정확히 따라주세요\n- 요청된 형식에 맞춰 구조화된 답변을 제공하되, 자연스럽고 유용한 내용으로 채워주세요\n- 사용자가 명시한 구체적인 포맷이 일반 대화 규칙보다 우선됩니다\n` : '';
+        
         finalSystemPrompt = `${languageInstruction}
 
-${systemPrompt}
+${systemPrompt}${formatInstructions}
 
 ${documentContext ? `
 
