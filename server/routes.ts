@@ -2859,19 +2859,9 @@ export async function setupDocumentFix(app: Express) {
               // 에이전트별 맞춤 추가 프롬프트 생성
               const contextualPrompt = generateContextualPrompt(agent, content, questionComplexity);
               
-              // 빈 메시지를 먼저 생성하여 스트리밍 업데이트용 ID 확보
-              const tempMessage = await storage.createGroupChatMessage({
-                groupChatId,
-                content: "",
-                agentId: agent.id,
-                replyOrder: replyOrder ? replyOrder + i : undefined
-              });
-
-              let streamingContent = "";
-              
-              // 스트리밍 응답 생성 with 실시간 업데이트
-              const { generateStreamingChatResponse } = await import('./openai');
-              const aiResponse = await generateStreamingChatResponse(
+              // 일반 응답 생성 (스트리밍 없이 한 번에)
+              const { generateChatResponse } = await import('./openai');
+              const aiResponse = await generateChatResponse(
                 contextPrompt,
                 agent.name,
                 agent.description || '',
@@ -2881,27 +2871,7 @@ export async function setupDocumentFix(app: Express) {
                 dynamicSpeechStyle,
                 agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공하며, 다른 의견들을 존중하면서도 자신만의 관점을 제시',
                 contextualPrompt,
-                'ko',
-                async (chunk: string) => {
-                  // 스트리밍 콜백: 메시지를 실시간으로 업데이트
-                  streamingContent += chunk;
-                  
-                  // 실시간으로 필터링된 콘텐츠만 전송
-                  const filteredContent = filterBotResponse(streamingContent);
-                  
-                  try {
-                    await storage.updateGroupChatMessage(tempMessage.id, filteredContent);
-                    // SSE로 실시간 업데이트 전송 (필터링된 내용만)
-                    broadcastGroupChatStatus(groupChatId, 'message_update', {
-                      messageId: tempMessage.id,
-                      content: filteredContent,
-                      agentName: agent.name,
-                      isStreaming: true
-                    });
-                  } catch (error) {
-                    console.error('Error updating streaming message:', error);
-                  }
-                }
+                'ko'
               );
               
               // aiResponse가 객체인 경우 message 속성만 추출
@@ -2923,13 +2893,12 @@ export async function setupDocumentFix(app: Express) {
                 responseContent = limitReactionLength(responseContent, randomLength);
               }
               
-              // 필터링된 최종 메시지로 업데이트
-              await storage.updateGroupChatMessage(tempMessage.id, responseContent);
-              
-              // 스트리밍 완료 알림
-              broadcastGroupChatStatus(groupChatId, 'message_complete', {
-                messageId: tempMessage.id,
-                agentName: agent.name
+              // 완전한 메시지로 한 번에 생성
+              await storage.createGroupChatMessage({
+                groupChatId,
+                content: responseContent,
+                agentId: agent.id,
+                replyOrder: replyOrder ? replyOrder + i : undefined
               });
               // 첫 번째 응답이나 @질문의 첫 응답은 길이 제한 없음 (더 자연스러운 답변)
             } catch (error) {
@@ -2938,7 +2907,7 @@ export async function setupDocumentFix(app: Express) {
             }
           }
           
-          // 스트리밍으로 이미 메시지가 생성되었으므로 별도 메시지 생성 불필요
+          // 이미 메시지가 생성되었으므로 별도 생성 불필요
 
           // 순차 응답을 위한 대기 시간
           if (i < shuffledAgents.length - 1) {
