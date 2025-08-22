@@ -919,6 +919,62 @@ function MasterAdmin() {
   // 페이지네이션 설정 (모든 관리 섹션에 일관된 15개 항목)
   const ITEMS_PER_PAGE = 15;
 
+  // 에이전트 관리 상태
+  const [agentSearchTerm, setAgentSearchTerm] = useState("");
+  const [agentCategoryFilter, setAgentCategoryFilter] = useState("all");
+  const [agentHasSearched, setAgentHasSearched] = useState(false);
+  const [isAgentDialogOpen, setIsAgentDialogOpen] = useState(false);
+  const [editingAgent, setEditingAgent] = useState<any>(null);
+  const [agentCreationTab, setAgentCreationTab] = useState<'basic' | 'persona' | 'model' | 'upload'>('basic');
+
+  // 에이전트 검색 함수
+  const handleAgentSearch = () => {
+    setAgentHasSearched(true);
+    setAgentCurrentPage(1);
+  };
+
+  // 에이전트 필터링 및 정렬 로직
+  const filteredSortedAgents = useMemo(() => {
+    if (!agents) return [];
+    
+    let filtered = [...agents];
+    
+    if (agentHasSearched) {
+      if (agentSearchTerm.trim()) {
+        const searchTerm = agentSearchTerm.toLowerCase();
+        filtered = filtered.filter(agent =>
+          agent.name.toLowerCase().includes(searchTerm) ||
+          agent.description?.toLowerCase().includes(searchTerm)
+        );
+      }
+      
+      if (agentCategoryFilter !== "all") {
+        filtered = filtered.filter(agent =>
+          agent.category === agentCategoryFilter
+        );
+      }
+    }
+    
+    return filtered.sort((a, b) => a.name.localeCompare(b.name));
+  }, [agents, agentSearchTerm, agentCategoryFilter, agentHasSearched]);
+
+  // 에이전트 페이지네이션
+  const totalAgentPages = Math.ceil(filteredSortedAgents.length / ITEMS_PER_PAGE);
+  const paginatedAgents = useMemo(() => {
+    const startIndex = (agentCurrentPage - 1) * ITEMS_PER_PAGE;
+    return filteredSortedAgents.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  }, [filteredSortedAgents, agentCurrentPage]);
+
+  // 에이전트 로딩 상태
+  const { isLoading: agentIsLoading } = useQuery({
+    queryKey: ['/api/admin/agents'],
+    queryFn: async () => {
+      const response = await fetch('/api/admin/agents');
+      if (!response.ok) throw new Error('Failed to fetch agents');
+      return response.json();
+    }
+  });
+
   // 헬퍼 함수들
   const getUserRoleForAgent = (userData: any, agent: any) => {
     if (!userData || !agent) return 'user';
@@ -1279,7 +1335,6 @@ function MasterAdmin() {
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [isNewUserDialogOpen, setIsNewUserDialogOpen] = useState(false);
   const [selectedAgent, setSelectedAgent] = useState<Agent | null>(null);
-  const [isAgentDialogOpen, setIsAgentDialogOpen] = useState(false);
   const [isAgentDetailDialogOpen, setIsAgentDetailDialogOpen] = useState(false);
 
 
@@ -1384,7 +1439,6 @@ function MasterAdmin() {
   
   // 에이전트 생성 탭 상태
   type AgentCreationTab = 'basic' | 'persona' | 'model' | 'upload' | 'sharing' | 'managers';
-  const [agentCreationTab, setAgentCreationTab] = useState<AgentCreationTab>('basic');
   
   // 관리자 선정 상태
   type ManagerInfo = {
@@ -2844,11 +2898,7 @@ function MasterAdmin() {
   const [agentFilterStatus, setAgentFilterStatus] = useState('all');
   const [hasAgentSearched, setHasAgentSearched] = useState(true);
 
-  // 에이전트 검색 함수
-  const handleAgentSearch = () => {
-    setHasAgentSearched(true);
-    setAgentCurrentPage(1); // 검색 시 페이지 리셋
-  };
+
 
 
 
@@ -3100,14 +3150,6 @@ function MasterAdmin() {
       return 0;
     });
   }, [agents, filteredAgents, agentSortField, agentSortDirection, hasAgentSearched]);
-
-  // 에이전트 페이지네이션 처리
-  const paginatedAgents = useMemo(() => {
-    if (!sortedAgents) return [];
-    const startIndex = (agentCurrentPage - 1) * AGENTS_PER_PAGE;
-    const endIndex = startIndex + AGENTS_PER_PAGE;
-    return sortedAgents.slice(startIndex, endIndex);
-  }, [sortedAgents, agentCurrentPage, AGENTS_PER_PAGE]);
 
   const agentTotalPages = Math.ceil((sortedAgents?.length || 0) / AGENTS_PER_PAGE);
 
