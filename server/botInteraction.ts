@@ -211,7 +211,11 @@ ${responsesText}
 
 // 반응 메시지 길이 제한
 export function limitReactionLength(message: string, maxLength: number = 150): string {
-  if (message.length <= maxLength) {
+  // 자연스러운 다양성을 위해 길이 제한을 20-40% 범위로 랜덤화
+  const variance = 0.2 + Math.random() * 0.4; // 0.2 ~ 0.6
+  const adjustedMaxLength = Math.floor(maxLength * variance) + Math.floor(maxLength * 0.6);
+  
+  if (message.length <= adjustedMaxLength) {
     return message;
   }
   
@@ -220,11 +224,11 @@ export function limitReactionLength(message: string, maxLength: number = 150): s
   let result = '';
   
   for (const sentence of sentences) {
-    if ((result + sentence).length > maxLength) {
+    if ((result + sentence).length > adjustedMaxLength) {
       break;
     }
     result += sentence + (sentence.endsWith('.') || sentence.endsWith('!') || sentence.endsWith('?') ? '' : '.');
   }
   
-  return result.trim() || message.substring(0, maxLength) + '...';
+  return result.trim() || message.substring(0, adjustedMaxLength) + '...';
 }

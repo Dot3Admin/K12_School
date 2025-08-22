@@ -2454,6 +2454,18 @@ export async function setupDocumentFix(app: Express) {
                   content: String(msg.content)
                 }));
 
+              // 각 챗봇별 다양한 응답 스타일 적용
+              const responseStyles = [
+                '간결하고 핵심적인 답변을 선호하는 말투',
+                '자세하고 설명적인 답변을 하는 말투', 
+                '친근하고 대화형 답변을 하는 말투',
+                '전문적이고 정확한 답변을 하는 말투',
+                '창의적이고 다각도로 생각하는 말투'
+              ];
+              
+              const randomStyleIndex = Math.floor(Math.random() * responseStyles.length);
+              const dynamicSpeechStyle = agent.speechStyle || responseStyles[randomStyleIndex];
+              
               const aiResponse = await generateChatResponse(
                 contextPrompt,
                 agent.name,
@@ -2461,7 +2473,7 @@ export async function setupDocumentFix(app: Express) {
                 formattedHistory,
                 [], // 빈 문서 배열
                 agent.type || 'general-llm',
-                agent.speechStyle || '친근하고 도움이 되는 말투',
+                dynamicSpeechStyle,
                 agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공하며, 다른 의견들을 존중하면서도 자신만의 관점을 제시',
                 '',
                 'ko'
@@ -2475,13 +2487,17 @@ export async function setupDocumentFix(app: Express) {
               // 응답에서 설정값이나 메타데이터 필터링
               responseContent = filterBotResponse(responseContent);
               
-              // 반응 메시지인 경우 길이 제한 적용 (단, @질문은 예외)
+              // 자연스러운 응답을 위한 동적 길이 제한
               if (previousBotResponses.length > 0 && !isAtMention) {
-                responseContent = limitReactionLength(responseContent, 200);
+                // 일반 반응: 100-300자 사이에서 랜덤
+                const randomLength = 100 + Math.random() * 200;
+                responseContent = limitReactionLength(responseContent, randomLength);
               } else if (isAtMention && previousBotResponses.length > 0 && i > 0) {
-                // @질문에서 추가 반응인 경우에만 길이 제한
-                responseContent = limitReactionLength(responseContent, 150);
+                // @질문에서 추가 반응: 80-200자 사이에서 랜덤
+                const randomLength = 80 + Math.random() * 120;
+                responseContent = limitReactionLength(responseContent, randomLength);
               }
+              // 첫 번째 응답이나 @질문의 첫 응답은 길이 제한 없음 (더 자연스러운 답변)
             } catch (error) {
               console.error(`OpenAI API error for agent ${agent.name}:`, error);
               responseContent = `안녕하세요! 저는 ${agent.name}입니다. 현재 API 연결에 문제가 있어서 임시 메시지를 보내드립니다.`;

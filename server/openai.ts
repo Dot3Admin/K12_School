@@ -414,20 +414,18 @@ Rules:
       default:
         finalSystemPrompt = `${languageInstruction}
 
-당신의 이름: ${agentName}
-설명: ${agentDescription}
-말투: ${speechStyle}
-성격: ${personality}
+${systemPrompt}
 
-중요한 규칙:
-- 자연스러운 대화체로만 응답하세요
-- 마크다운 포맷팅(**, *, #, -, 1., 2. 등) 절대 사용 금지
-- 역할 라벨이나 메타 정보 포함 금지 (예: **PLANNER**, [분석], Assignment: 등)
-- 설정값이나 시스템 메시지 형태의 내용 절대 포함 금지
-- 오직 자연스러운 대화 응답만 제공
-- 친근하고 도움이 되는 답변 제공
+${documentContext ? `
 
-${documentContext ? `참고 문서: ${documentContext}` : ''}`;
+참고 문서 정보:
+${documentContext}` : ''}
+
+## 응답 다양성을 위한 추가 지침:
+- 매번 다른 길이로 답변하세요 (짧은 답변과 긴 답변을 번갈아 사용)
+- 동일한 패턴의 시작말이나 마무리말 반복하지 마세요
+- 자연스러운 대화체를 유지하면서도 개성 있게 답변하세요
+- 정보 전달도 대화 흐름 안에서 자연스럽게 하세요`;
         break;
     }
 

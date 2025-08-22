@@ -216,7 +216,7 @@ export function selectTransitionTemplate(
   return selectedTemplate;
 }
 
-// 완전히 자연스러운 대화 시스템 - 획일성 완전 제거
+// 완전히 자연스럽고 다양한 대화 시스템 - 획일성 완전 제거
 function buildDynamicSystemPrompt(
   agentName: string,
   agentDescription: string,
