@@ -342,7 +342,7 @@
 /* 메시지 스타일링 - Minimal Flat UI with Bubble Shapes */
 .minimal-message {
   @apply px-4 py-3;
-  max-width: 14em !important; /* 한글 14자, 영문 25자 기준 */
+  max-width: 40ch !important; /* 한글 40자, 영문 70자 기준 */
   width: auto;
   word-wrap: break-word;
   overflow-wrap: anywhere;
@@ -363,7 +363,7 @@
   float: right;
   clear: both;
   border-radius: 20px 20px 4px 20px;
-  max-width: 14em !important;
+  max-width: 40ch !important;
 }
 
 /* 사용자 메시지 말풍선 tail - 오른쪽 하단 */
@@ -389,7 +389,7 @@
   float: left;
   clear: both;
   border-radius: 20px 20px 20px 4px;
-  max-width: 14em !important;
+  max-width: 40ch !important;
 }
 
 /* AI 메시지 말풍선 tail - 왼쪽 하단 */
@@ -424,7 +424,7 @@
   margin: 8px auto;
   text-align: left;
   font-size: 0.875rem;
-  max-width: 14em !important; /* 한글 14자, 영문 25자 기준 */
+  max-width: 40ch !important; /* 한글 40자, 영문 70자 기준 */
   float: none;
   border-radius: 12px;
   border-left: 4px solid #f59e0b;
@@ -623,7 +623,7 @@
   }
 
   .message-bubble {
-    max-width: 14em; /* 한글 14자, 영문 25자 기준 - 모바일에서도 동일 */
+    max-width: 40ch; /* 한글 40자, 영문 70자 기준 - 모바일에서도 동일 */
   }
 
   .apple-nav-tab {
