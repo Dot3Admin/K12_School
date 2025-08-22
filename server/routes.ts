@@ -27,16 +27,34 @@ async function prioritizeAgentsByExpertise(
     })
   );
 
-  // 관련성 점수 기준으로 내림차순 정렬 (점수가 높을수록 먼저)
-  const sortedAgents = agentDetails.sort((a, b) => b.relevanceScore - a.relevanceScore);
+  // 최고 점수와 평균 점수 계산
+  const scores = agentDetails.map(a => a.relevanceScore);
+  const maxScore = Math.max(...scores);
+  const avgScore = scores.reduce((a, b) => a + b, 0) / scores.length;
   
   // 점수 로깅
   console.log('Agent expertise scoring for question:', userQuestion.substring(0, 50));
-  sortedAgents.forEach(agent => {
-    console.log(`- ${agent.agent?.name}: ${agent.relevanceScore} points`);
-  });
+  console.log(`Score distribution - Max: ${maxScore}, Avg: ${avgScore.toFixed(1)}`);
   
-  return sortedAgents;
+  // 최고 점수가 평균보다 50% 이상 높을 때만 전문성 인정
+  const hasExpertise = maxScore > avgScore * 1.5 && maxScore > 3;
+  
+  if (hasExpertise) {
+    // 전문성이 명확한 경우: 점수 순으로 정렬
+    const sortedAgents = agentDetails.sort((a, b) => b.relevanceScore - a.relevanceScore);
+    console.log('Expert prioritization activated:');
+    sortedAgents.forEach(agent => {
+      console.log(`- ${agent.agent?.name}: ${agent.relevanceScore} points`);
+    });
+    return sortedAgents;
+  } else {
+    // 전문성이 불분명한 경우: 원래 순서 유지 (평등한 참여)
+    console.log('No clear expertise found, maintaining equal participation');
+    agentDetails.forEach(agent => {
+      console.log(`- ${agent.agent?.name}: ${agent.relevanceScore} points (no prioritization)`);
+    });
+    return agentDetails; // 원래 순서대로
+  }
 }
 
 // 질문과 에이전트의 관련성 점수 계산
@@ -49,7 +67,7 @@ function calculateRelevanceScore(question: string, agent: any): number {
   // 기본 점수
   const baseScore = 1;
   
-  // 에이전트 이름과의 매칭 (가장 높은 가중치)
+  // 에이전트 이름과의 직접 매칭 (가장 높은 가중치)
   if (agent.name && questionLower.includes(agent.name.toLowerCase())) {
     score += 10;
   }
@@ -66,52 +84,63 @@ function calculateRelevanceScore(question: string, agent: any): number {
   
   // 카테고리별 전문성 판단
   const categoryKeywords = {
-    '교수': ['교수', '연구', '학술', '논문', '강의', '수업', '학과', '전공'],
+    '교수': ['교수', '연구', '학술', '논문', '강의', '수업'],
     '학과': ['학과', '전공', '커리큘럼', '과목', '졸업', '학점', '수강'],
-    '행정': ['등록', '학사', '행정', '신청', '접수', '서류', '절차', '문의'],
-    '상담': ['상담', '고민', '조언', '도움', '문제', '해결', '지원'],
+    '행정': ['등록', '학사', '행정', '신청', '접수', '서류', '절차'],
+    '상담': ['상담', '고민', '조언', '심리', '문제', '해결'],
     '취업': ['취업', '진로', '인턴', '채용', '면접', '이력서', '경력'],
-    '학생생활': ['동아리', '활동', '행사', '축제', '생활', '기숙사', '식당'],
-    '국제': ['교환', '해외', '유학', '언어', '국제', '외국', '영어'],
-    '장학': ['장학금', '학비', '지원금', '재정', '등록금', '혜택']
+    '학생생활': ['동아리', '활동', '행사', '축제', '기숙사', '식당'],
+    '국제': ['교환', '해외', '유학', '언어', '국제', '외국'],
+    '장학': ['장학금', '학비', '지원금', '재정', '등록금']
   };
   
   // 에이전트 이름이나 설명에서 카테고리 키워드 찾기
   const agentText = `${agent.name || ''} ${agent.description || ''}`.toLowerCase();
-  let agentCategory = '';
-  let maxCategoryScore = 0;
+  let bestCategoryMatch = 0;
   
   for (const [category, keywords] of Object.entries(categoryKeywords)) {
-    const categoryScore = keywords.filter(keyword => 
+    const agentCategoryScore = keywords.filter(keyword => 
       agentText.includes(keyword)
     ).length;
     
-    if (categoryScore > maxCategoryScore) {
-      maxCategoryScore = categoryScore;
-      agentCategory = category;
-    }
-  }
-  
-  // 질문이 해당 카테고리와 관련있는지 확인
-  if (agentCategory) {
-    const categoryKeywordList = categoryKeywords[agentCategory as keyof typeof categoryKeywords];
-    const questionMatchCount = categoryKeywordList.filter(keyword => 
+    // 질문이 해당 카테고리와 관련있는지 확인
+    const questionCategoryScore = keywords.filter(keyword => 
       questionLower.includes(keyword)
     ).length;
     
-    if (questionMatchCount > 0) {
-      score += questionMatchCount * 5; // 카테고리 매치는 높은 점수
+    // 둘 다 해당 카테고리에 속하는 경우에만 점수 부여
+    if (agentCategoryScore > 0 && questionCategoryScore > 0) {
+      const categoryMatchScore = agentCategoryScore * questionCategoryScore * 3;
+      bestCategoryMatch = Math.max(bestCategoryMatch, categoryMatchScore);
     }
   }
   
-  // 전문성을 나타내는 키워드 보너스
-  const expertiseKeywords = ['교수', '박사', '전문', '담당', '전담', '책임', '관리'];
+  score += bestCategoryMatch;
+  
+  // 전문성을 나타내는 키워드 보너스 (적당히)
+  const expertiseKeywords = ['교수', '박사', '전문', '담당'];
   const expertiseMatches = expertiseKeywords.filter(keyword => 
     agentText.includes(keyword)
   ).length;
-  score += expertiseMatches * 3;
+  score += expertiseMatches * 2;
   
   return score + baseScore;
+}
+
+// 전문성 우위가 있는지 확인하는 함수
+async function checkExpertiseAdvantage(agents: any[], question: string, storage: any): Promise<boolean> {
+  const agentDetails = await Promise.all(
+    agents.map(async (groupAgent) => {
+      const agent = await storage.getAgent(groupAgent.agentId);
+      return calculateRelevanceScore(question, agent);
+    })
+  );
+
+  const maxScore = Math.max(...agentDetails);
+  const avgScore = agentDetails.reduce((a, b) => a + b, 0) / agentDetails.length;
+  
+  // 최고 점수가 평균보다 50% 이상 높고, 최소 점수가 3 이상일 때만 전문성 인정
+  return maxScore > avgScore * 1.5 && maxScore > 3;
 }
 
 // 챗봇 응답에서 설정값이나 메타데이터를 필터링하는 함수
@@ -2524,11 +2553,20 @@ export async function setupDocumentFix(app: Express) {
                 if (isAtMention) {
                   // @질문: 모든 봇이 반드시 한 번은 응답 + 30% 확률로 추가 반응
                   if (i === 0) {
-                    // 첫 번째 봇(가장 전문적)은 주도적인 답변으로 프롬프트 강화
-                    contextPrompt = `${content}
+                    // 전문성 분석 결과 확인
+                    const hasExpertiseAdvantage = await checkExpertiseAdvantage(targetAgents, content, storage);
+                    
+                    if (hasExpertiseAdvantage) {
+                      // 전문성이 명확한 경우: 첫 번째 봇이 주도권 가짐
+                      contextPrompt = `${content}
 
 당신은 이 질문에 대해 가장 전문적인 지식을 가진 챗봇입니다. 다른 챗봇들이 참고할 수 있도록 포괄적이고 정확한 답변을 제공해주세요. 주도권을 가지고 핵심적인 정보를 먼저 제시하세요.`;
-                    console.log(`Expert bot ${agent.name} providing authoritative first response with leadership role`);
+                      console.log(`Expert bot ${agent.name} providing authoritative first response with leadership role`);
+                    } else {
+                      // 전문성이 불분명한 경우: 평등한 첫 응답
+                      contextPrompt = content;
+                      console.log(`Bot ${agent.name} responding equally to @mention (no expertise advantage)`);
+                    }
                   } else {
                     // 나머지 봇들은 30% 확률로 상호작용
                     const willReact = shouldBotReact(reactionContext, true);
@@ -2537,11 +2575,20 @@ export async function setupDocumentFix(app: Express) {
                       contextPrompt = generateReactionPrompt(reactionContext, reactionType, true);
                       console.log(`Bot ${agent.name} will react to @mention with type: ${reactionType}`);
                     } else {
-                      // @질문에서는 반응하지 않더라도 보조적인 답변 제공
-                      contextPrompt = `${content}
+                      // 전문성 분석 결과에 따라 다른 프롬프트 제공
+                      const hasExpertiseAdvantage = await checkExpertiseAdvantage(targetAgents, content, storage);
+                      
+                      if (hasExpertiseAdvantage) {
+                        // 전문성이 명확한 경우: 보조적인 답변
+                        contextPrompt = `${content}
 
 앞서 다른 전문 챗봇이 주요 답변을 제공했습니다. 당신은 보완적인 관점이나 추가적인 도움이 될 만한 정보를 간단히 제공해주세요.`;
-                      console.log(`Bot ${agent.name} providing supplementary response to @mention`);
+                        console.log(`Bot ${agent.name} providing supplementary response to @mention`);
+                      } else {
+                        // 전문성이 불분명한 경우: 평등한 답변
+                        contextPrompt = content;
+                        console.log(`Bot ${agent.name} responding equally to @mention (no expertise hierarchy)`);
+                      }
                     }
                   }
                 } else {
