@@ -88,6 +88,7 @@ export default function GroupChat() {
   const [isSendingDisabled, setIsSendingDisabled] = useState(false);
   const [isGroupChatBusy, setIsGroupChatBusy] = useState(false);
   const [typingBotInfo, setTypingBotInfo] = useState<{name: string, icon: string, backgroundColor: string} | null>(null);
+  const [isAnyBotTyping, setIsAnyBotTyping] = useState(false);
   
   // 모달 상태 관리
   const [showAgentModal, setShowAgentModal] = useState(false);
@@ -318,20 +319,24 @@ export default function GroupChat() {
         
         if (data.type === 'group_chat_status' && data.groupChatId === parseInt(groupChatId)) {
           if (data.status === 'typing_start') {
-            // 응답 중인 봇 정보 설정 (각 봇별로 개별 관리)
+            // 응답 중인 봇 정보 설정
             if (data.botInfo) {
               setTypingBotInfo({
                 name: data.botInfo.name,
                 icon: data.botInfo.icon || '🤖',
                 backgroundColor: data.botInfo.backgroundColor || '#6B7280'
               });
+              setIsAnyBotTyping(true);
               setIsGroupChatBusy(true);
             }
             console.log('그룹 채팅에서 챗봇이 응답 중입니다. 전송 버튼을 비활성화합니다.');
           } else if (data.status === 'typing_end') {
-            // 현재 응답 중인 봇이 완료되었으면 타이핑 상태 초기화
-            setIsGroupChatBusy(false);
-            setTypingBotInfo(null);
+            // 타이핑 종료를 약간 지연시켜서 깜빡임 방지
+            setTimeout(() => {
+              setIsAnyBotTyping(false);
+              setTypingBotInfo(null);
+              setIsGroupChatBusy(false);
+            }, 100);
             console.log('챗봇 응답이 완료되었습니다. 전송 버튼을 활성화합니다.');
           }
         } else if (data.type === 'group_chat_deleted' && data.groupChatId === parseInt(groupChatId)) {
@@ -612,11 +617,11 @@ export default function GroupChat() {
         ))}
 
         {/* 타이핑 인디케이터 - 메시지와 동일한 형식 */}
-        {(isTyping || isGroupChatBusy) && (
+        {(isTyping || isAnyBotTyping) && (
           <div className="flex justify-start">
             <div className="max-w-[70%]">
               {/* 봇 이름 표시 (그룹 채팅 전용) */}
-              {isGroupChatBusy && typingBotInfo && (
+              {isAnyBotTyping && typingBotInfo && (
                 <div className="text-xs text-gray-500 mb-1 px-2">
                   {typingBotInfo.name}
                 </div>

@@ -2317,6 +2317,18 @@ export async function setupDocumentFix(app: Express) {
         ? groupAgents.filter(ga => targetAgentIds.includes(ga.agentId))
         : groupAgents;
 
+      // 첫 번째 에이전트 응답 시작 시에만 타이핑 상태 시작
+      if (targetAgents.length > 0) {
+        const firstAgent = await storage.getAgent(targetAgents[0].agentId);
+        if (firstAgent) {
+          broadcastGroupChatStatus(groupChatId, 'typing_start', {
+            name: firstAgent.name,
+            icon: firstAgent.icon || '🤖',
+            backgroundColor: firstAgent.backgroundColor || '#6B7280'
+          });
+        }
+      }
+
       // 에이전트 응답 생성 (순서대로 또는 동시에)
       for (let i = 0; i < targetAgents.length; i++) {
         const groupAgent = targetAgents[i];
@@ -2325,12 +2337,14 @@ export async function setupDocumentFix(app: Express) {
         if (!agent) continue;
 
         try {
-          // 현재 응답 중인 챗봇 정보로 브로드캐스트
-          broadcastGroupChatStatus(groupChatId, 'typing_start', {
-            name: agent.name,
-            icon: agent.icon || '🤖',
-            backgroundColor: agent.backgroundColor || '#6B7280'
-          });
+          // 첫 번째가 아닌 봇들은 이전 봇 완료 후 새로운 타이핑 시작
+          if (i > 0) {
+            broadcastGroupChatStatus(groupChatId, 'typing_start', {
+              name: agent.name,
+              icon: agent.icon || '🤖',
+              backgroundColor: agent.backgroundColor || '#6B7280'
+            });
+          }
 
           // 현재까지의 모든 메시지를 가져와서 컨텍스트로 사용
           const allMessages = await storage.getGroupChatMessages(groupChatId);
@@ -2482,9 +2496,6 @@ export async function setupDocumentFix(app: Express) {
             replyOrder: replyOrder ? replyOrder + i : undefined
           });
 
-          // 현재 봇의 응답 완료 알림
-          broadcastGroupChatStatus(groupChatId, 'typing_end');
-
           // 순차 응답인 경우 잠시 대기
           if (replyOrder && i < targetAgents.length - 1) {
             await new Promise(resolve => setTimeout(resolve, 1000));
@@ -2499,13 +2510,10 @@ export async function setupDocumentFix(app: Express) {
             agentId: agent.id,
             replyOrder: replyOrder ? replyOrder + i : undefined
           });
-          
-          // 오류 시에도 현재 봇의 응답 완료 알림
-          broadcastGroupChatStatus(groupChatId, 'typing_end');
         }
       }
 
-      // 최종 응답 완료 알림 (중복 방지를 위해 제거 가능하지만 안전을 위해 유지)
+      // 모든 에이전트 응답 완료 후 타이핑 종료
       broadcastGroupChatStatus(groupChatId, 'typing_end');
 
       res.json(userMessage);
