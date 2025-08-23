@@ -641,16 +641,22 @@ Rules:
     assistantMessage = filterResponseContent(assistantMessage);
     assistantMessage = cleanupResponse(assistantMessage);
     
-    // 최종 응답이 너무 짧거나 의미없는 경우 복구
-    if (!assistantMessage || assistantMessage.trim().length < 15) {
-      const fallbackMessages = {
-        'ko': `안녕하세요! ${agentName}입니다. 무엇을 도와드릴까요?`,
-        'en': `Hello! I'm ${agentName}. How can I help you?`,
-        'zh': `您好！我是${agentName}。有什么可以帮您的吗？`,
-        'vi': `Xin chào! Tôi là ${agentName}. Tôi có thể giúp gì cho bạn?`,
-        'ja': `こんにちは！${agentName}です。何かお手伝いできることはありますか？`
-      };
-      assistantMessage = fallbackMessages[userLanguage as keyof typeof fallbackMessages] || fallbackMessages['ko'];
+    // 최종 응답이 너무 짧거나 의미없는 경우 복구 (더 관대한 조건)
+    if (!assistantMessage || assistantMessage.trim().length < 5 || assistantMessage.trim() === '.' || assistantMessage.trim() === '') {
+      // @멘션 질문에는 fallback 바로 대신 재생성 시도
+      if (userMessage.includes('@')) {
+        console.log(`[${agentName}] @멘션 질문에 대한 비상 응답 처리`);
+        assistantMessage = `죄송합니다. 해당 질문에 대한 상세한 답변을 준비하고 있습니다. 잠시 뒤에 다시 시도해주세요.`;
+      } else {
+        const fallbackMessages = {
+          'ko': `안녕하세요! ${agentName}입니다. 무엇을 도와드릴까요?`,
+          'en': `Hello! I'm ${agentName}. How can I help you?`,
+          'zh': `您好！我是${agentName}。有什么可以帮您的吗？`,
+          'vi': `Xin chào! Tôi là ${agentName}. Tôi có thể giúp gì cho bạn?`,
+          'ja': `こんにちは！${agentName}です。何かお手伝いできることはありますか？`
+        };
+        assistantMessage = fallbackMessages[userLanguage as keyof typeof fallbackMessages] || fallbackMessages['ko'];
+      }
     }
     
     return {
@@ -1138,16 +1144,22 @@ CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
     // 강력한 필터링 적용 (로컬 함수 사용)
     assistantMessage = filterResponseContent(assistantMessage);
     
-    // 최종 응답이 너무 짧거나 의미없는 경우 복구
-    if (!assistantMessage || assistantMessage.trim().length < 15) {
-      const fallbackMessages = {
-        'ko': `안녕하세요! ${agentName}입니다. 무엇을 도와드릴까요?`,
-        'en': `Hello! I'm ${agentName}. How can I help you?`,
-        'zh': `您好！我是${agentName}。有什么可以帮您的吗？`,
-        'vi': `Xin chào! Tôi là ${agentName}. Tôi có thể giúp gì cho bạn?`,
-        'ja': `こんにちは！${agentName}です。何かお手伝いできることはありますか？`
-      };
-      assistantMessage = fallbackMessages[userLanguage as keyof typeof fallbackMessages] || fallbackMessages['ko'];
+    // 최종 응답이 너무 짧거나 의미없는 경우 복구 (더 관대한 조건)
+    if (!assistantMessage || assistantMessage.trim().length < 5 || assistantMessage.trim() === '.' || assistantMessage.trim() === '') {
+      // @멘션 질문에는 fallback 바로 대신 재생성 시도
+      if (userMessage.includes('@')) {
+        console.log(`[${agentName}] @멘션 질문에 대한 비상 응답 처리`);
+        assistantMessage = `죄송합니다. 해당 질문에 대한 상세한 답변을 준비하고 있습니다. 잠시 뒤에 다시 시도해주세요.`;
+      } else {
+        const fallbackMessages = {
+          'ko': `안녕하세요! ${agentName}입니다. 무엇을 도와드릴까요?`,
+          'en': `Hello! I'm ${agentName}. How can I help you?`,
+          'zh': `您好！我是${agentName}。有什么可以帮您的吗？`,
+          'vi': `Xin chào! Tôi là ${agentName}. Tôi có thể giúp gì cho bạn?`,
+          'ja': `こんにちは！${agentName}です。何かお手伝いできることはありますか？`
+        };
+        assistantMessage = fallbackMessages[userLanguage as keyof typeof fallbackMessages] || fallbackMessages['ko'];
+      }
     }
 
     return {

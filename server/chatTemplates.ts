@@ -509,7 +509,7 @@ export function generateAlternativeResponse(
   let rewrittenResponse = selectedStyle();
   
   // 빈 문자열이나 너무 짧으면 보완 (하지만 극단적 다양성 유지)
-  if (rewrittenResponse.trim().length < 10 || rewrittenResponse.includes('undefined') || rewrittenResponse.includes('null')) {
+  if (rewrittenResponse.trim().length < 10 || rewrittenResponse.includes('undefined') || rewrittenResponse.includes('null') || rewrittenResponse.includes('${coreInfo}')) {
     console.log(`[응답 재생성] 불완전한 응답 감지: "${rewrittenResponse}" -> 원본으로 복구`);
     // 너무 짧거나 오류가 있는 경우 원본 응답의 핵심 내용만 간단히 정리해서 반환
     const simplifiedOriginal = originalResponse
@@ -524,6 +524,11 @@ export function generateAlternativeResponse(
       rewrittenResponse = originalResponse
         .replace(/^(구체적으로|상세히|자세히|정확히)\s*(설명드리면|말씀드리면|살펴보면)/i, '사실')
         .trim();
+      
+      // 최후 수단: 그래도 너무 짧으면 안전한 최소 응답
+      if (rewrittenResponse.length < 10) {
+        rewrittenResponse = `네, 그런 부분이 있을 수 있겠네요.`;
+      }
     }
   }
   
@@ -557,6 +562,12 @@ function extractCoreInformation(response: string): string {
         break;
       }
     }
+  }
+  
+  // 여전히 빈 경우 안전한 fallback 사용
+  if (!core || core.length < 5) {
+    console.log(`[extractCoreInformation] 원본 응답에서 핵심 정보 추출 실패: "${response.slice(0, 50)}"`);
+    core = response.length > 20 ? response.slice(0, 50).trim() : "답변 내용";
   }
   
   return core;
