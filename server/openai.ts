@@ -622,28 +622,15 @@ Rules:
       }
     }
     
-    // 고급 응답 품질 검사: 유사도 분석 및 즉시 재작성 (더 엄격한 기준)
-    const similarityAnalysis = analyzeResponseSimilarity(assistantMessage, recentResponses);
-    console.log(`[${agentName}] 응답 유사도: ${similarityAnalysis.similarity.toFixed(2)}, 패턴: ${similarityAnalysis.patterns.length}개`);
-    
-    // 더욱 엄격한 중복 감지 (0.15 이상이거나 패턴 감지되면 재작성)
-    if (similarityAnalysis.needsRewrite || similarityAnalysis.similarity > 0.15) {
-      console.log(`[${agentName}] 획일적 패턴 감지, 즉시 재작성 실행:`, similarityAnalysis.patterns);
-      
-      // 에이전트별 고유성 강화된 재작성
-      assistantMessage = generateAlternativeResponse(
-        assistantMessage,
-        similarityAnalysis.patterns,
-        agentName,
-        agentType,
-        agentSeed // 에이전트별 고유성을 위한 시드 전달
-      );
-      console.log(`[${agentName}] 완전히 다른 응답으로 재작성 완료`);
-    }
-    
-    // 설정값 필터링과 응답 후처리를 순차적으로 적용
+    // 최소한의 후처리: 마크다운과 시스템 표시만 제거
     assistantMessage = filterResponseContent(assistantMessage);
-    assistantMessage = cleanupResponse(assistantMessage);
+    assistantMessage = assistantMessage
+      .replace(/\*\*([^*]+)\*\*/g, '$1') // **굵은글씨** 제거
+      .replace(/\*([^*]+)\*/g, '$1') // *기울임* 제거
+      .replace(/#{1,6}\s*/g, '') // ### 헤더 제거
+      .replace(/`([^`]+)`/g, '$1') // `코드` 제거
+      .replace(/^(RESEARCHER|PLANNER|ANALYST|ADVISOR|AI|ASSISTANT|BOT)[:：]\s*/gim, '') // 역할 표시 제거
+      .trim();
     
     // 최종 응답이 너무 짧거나 의미없는 경우 복구 (더 관대한 조건)
     if (!assistantMessage || assistantMessage.trim().length < 5 || assistantMessage.trim() === '.' || assistantMessage.trim() === '') {
@@ -1094,7 +1081,7 @@ CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
     
     // 이상한 단어/어미 패턴 감지 강화
     const hasStrangeWords = assistantMessage.match(/(첫실|메러치|리스크실|시안실|업실|작실|험실|전실|구실|절실|개실|설실|체실|급실|정실|용실|조실|획실|뽐실|실험실을|실을|실이|실에|실의)/g);
-    const hasStrangeEndings = assistantMessage.match(/(기를보아요|나기도요|거예아야|아에오|보아요|도요|예아야|들어보셔요|풀어보셔요|찾아보셔요|나다이|니다아|에요아|죠아|네요아|습니다아|나기|도기|예아|러치|보오|셔요오|다이아|습니다오|리스크을|메러치을|거야\.예요|다\.예요|요\.예요|네\.예요|어\.예요|지\.예요|게\.예요|것요|거예요\.)/g);
+    const hasStrangeEndings = assistantMessage.match(/(거야예요|다예요|요예요|네예요|어예요|지예요|게예요|거야\.예요|다\.예요|요\.예요|네\.예요|어\.예요|지\.예요|게\.예요|것요|거예요\.|예요예요|니다예요|습니다예요|죠예요|어요예요|기를보아요|나기도요|거예아야|아에오|보아요|도요|예아야|들어보셔요|풀어보셔요|찾아보셔요|나다이|니다아|에요아|죠아|네요아|습니다아|나기|도기|예아|러치|보오|셔요오|다이아|습니다오)/g);
     
     // 응답 완성도 검사
     const isIncompleteResponse = 
@@ -1132,25 +1119,15 @@ CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
       }
     }
 
-    // 유사도 분석 및 재작성 (기존 로직 재사용)
-    const similarityAnalysis = analyzeResponseSimilarity(assistantMessage, recentResponses);
-    console.log(`[${agentName}] 스트리밍 응답 유사도: ${similarityAnalysis.similarity.toFixed(2)}, 패턴: ${similarityAnalysis.patterns.length}개`);
-    
-    if (similarityAnalysis.needsRewrite || similarityAnalysis.similarity > 0.15) {
-      console.log(`[${agentName}] 스트리밍 응답 획일적 패턴 감지, 재작성 실행:`, similarityAnalysis.patterns);
-      
-      assistantMessage = generateAlternativeResponse(
-        assistantMessage,
-        similarityAnalysis.patterns,
-        agentName,
-        agentType,
-        agentSeed
-      );
-      console.log(`[${agentName}] 스트리밍 응답 재작성 완료`);
-    }
-
-    // 강력한 필터링 적용 (로컬 함수 사용)
+    // 최소한의 후처리: 마크다운과 시스템 표시만 제거
     assistantMessage = filterResponseContent(assistantMessage);
+    assistantMessage = assistantMessage
+      .replace(/\*\*([^*]+)\*\*/g, '$1') // **굵은글씨** 제거
+      .replace(/\*([^*]+)\*/g, '$1') // *기울임* 제거
+      .replace(/#{1,6}\s*/g, '') // ### 헤더 제거
+      .replace(/`([^`]+)`/g, '$1') // `코드` 제거
+      .replace(/^(RESEARCHER|PLANNER|ANALYST|ADVISOR|AI|ASSISTANT|BOT)[:：]\s*/gim, '') // 역할 표시 제거
+      .trim();
     
     // 최종 응답이 너무 짧거나 의미없는 경우 복구 (더 관대한 조건)
     if (!assistantMessage || assistantMessage.trim().length < 5 || assistantMessage.trim() === '.' || assistantMessage.trim() === '') {
@@ -1171,7 +1148,7 @@ CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
     }
 
     return {
-      message: cleanupResponse(assistantMessage),
+      message: assistantMessage,
       usedDocuments: availableDocuments.map(doc => doc.filename),
     };
   } catch (error) {
