@@ -557,15 +557,11 @@ export async function generateChatResponse(
     
     let assistantMessage = response.choices[0].message.content || errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
     
-    // 기관명 자동 교정 적용
+    // 기관명 자동 교정만 적용 (유일한 후처리)
     assistantMessage = correctInstitutionNames(assistantMessage);
     
-    // @멘션 질문의 경우 더 높은 기준 적용 (더 긴 응답 보장)
-    const isMentionQuestion = userMessage.includes('@');
-    const minLength = isMentionQuestion ? 120 : 80; // @멘션의 경우 120자, 일반 80자 이상
-    
-    // 완결성 가드 체크 (자연스러운 완성도만 확인)
-    const hasCompletenessGuard = checkCompletenessGuard(assistantMessage);
+    // OpenAI API 원본 응답을 그대로 사용 - 모든 후처리 제거됨
+    console.log('[' + agentName + '] 원본 응답 사용: ' + assistantMessage.slice(0, 50) + '...');
     
     // 응답 완성도 검사 (매우 완화된 버전 - 명백한 오류만)
     const isIncompleteResponse = 
@@ -606,28 +602,7 @@ export async function generateChatResponse(
       }
     }
     
-    // 고급 응답 품질 검사: 유사도 분석 및 즉시 재작성 (더 엄격한 기준)
-    const similarityAnalysis = analyzeResponseSimilarity(assistantMessage, recentResponses);
-    console.log('[' + agentName + '] 응답 유사도: ' + similarityAnalysis.similarity.toFixed(2) + ', 패턴: ' + similarityAnalysis.patterns.length + '개');
-    
-    // 중복 감지 기준 완화 (0.95 이상이거나 심각한 패턴 감지되면 재작성)
-    if (similarityAnalysis.needsRewrite || similarityAnalysis.similarity > 0.95) {
-      console.log('[' + agentName + '] 획일적 패턴 감지, 즉시 재작성 실행:', similarityAnalysis.patterns);
-      
-      // 에이전트별 고유성 강화된 재작성
-      assistantMessage = generateAlternativeResponse(
-        assistantMessage,
-        similarityAnalysis.patterns,
-        agentName,
-        agentType,
-        agentSeed // 에이전트별 고유성을 위한 시드 전달
-      );
-      console.log('[' + agentName + '] 완전히 다른 응답으로 재작성 완료');
-    }
-    
-    // 설정값 필터링과 응답 후처리를 순차적으로 적용
-    assistantMessage = filterResponseContent(assistantMessage);
-    assistantMessage = cleanupResponse(assistantMessage);
+    // 모든 후처리 제거 완료 - 원본 응답만 사용
     
     // 최종 응답이 너무 짧거나 의미없는 경우 복구 (더 관대한 조건)
     if (!assistantMessage || assistantMessage.trim().length < 5 || assistantMessage.trim() === '.' || assistantMessage.trim() === '') {
@@ -1052,14 +1027,11 @@ export async function generateStreamingChatResponse(
     
     let assistantMessage = fullResponse || errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
     
-    // 기관명 자동 교정 적용 (스트리밍)
+    // 기관명 자동 교정만 적용 (유일한 후처리)
     assistantMessage = correctInstitutionNames(assistantMessage);
     
-    // @멘션 질문의 경우 더 높은 기준 적용 (스트리밍)
-    const isMentionQuestion = userMessage.includes('@');
-    const minLength = isMentionQuestion ? 120 : 80; // @멘션의 경우 120자, 일반 80자 이상
-    
-    // 이상한 단어/어미 패턴 감지 강화
+    // 스트리밍 OpenAI API 원본 응답을 그대로 사용 - 모든 후처리 제거됨
+    console.log('[' + agentName + '] 스트리밍 원본 응답 사용: ' + assistantMessage.slice(0, 50) + '...');
     const hasStrangeWords = assistantMessage.match(/(첫실|메러치|리스크실|시안실|업실|작실|험실|전실|구실|절실|개실|설실|체실|급실|정실|용실|조실|획실|뽐실|실험실을|실을|실이|실에|실의)/g);
     const hasStrangeEndings = assistantMessage.match(/(기를보아요|나기도요|거예아야|아에오|보아요|도요|예아야|들어보셔요|풀어보셔요|찾아보셔요|나다이|니다아|에요아|죠아|네요아|습니다아|나기|도기|예아|러치|보오|셔요오|다이아|습니다오|리스크을|메러치을)/g);
     
@@ -1104,25 +1076,7 @@ export async function generateStreamingChatResponse(
       }
     }
 
-    // 유사도 분석 및 재작성 (기존 로직 재사용)
-    const similarityAnalysis = analyzeResponseSimilarity(assistantMessage, recentResponses);
-    console.log('[' + agentName + '] 스트리밍 응답 유사도: ' + similarityAnalysis.similarity.toFixed(2) + ', 패턴: ' + similarityAnalysis.patterns.length + '개');
-    
-    if (similarityAnalysis.needsRewrite || similarityAnalysis.similarity > 0.95) {
-      console.log('[' + agentName + '] 스트리밍 응답 획일적 패턴 감지, 재작성 실행:', similarityAnalysis.patterns);
-      
-      assistantMessage = generateAlternativeResponse(
-        assistantMessage,
-        similarityAnalysis.patterns,
-        agentName,
-        agentType,
-        agentSeed
-      );
-      console.log('[' + agentName + '] 스트리밍 응답 재작성 완료');
-    }
-
-    // 강력한 필터링 적용 (로컬 함수 사용)
-    assistantMessage = filterResponseContent(assistantMessage);
+    // 스트리밍 모든 후처리 제거 완료 - 원본 응답만 사용
     
     // 최종 응답이 너무 짧거나 의미없는 경우 복구 (더 관대한 조건)
     if (!assistantMessage || assistantMessage.trim().length < 5 || assistantMessage.trim() === '.' || assistantMessage.trim() === '') {
@@ -1143,7 +1097,7 @@ export async function generateStreamingChatResponse(
     }
 
     return {
-      message: cleanupResponse(assistantMessage),
+      message: assistantMessage,
       usedDocuments: availableDocuments.map(doc => doc.filename),
     };
   } catch (error) {
