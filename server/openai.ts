@@ -579,17 +579,17 @@ Rules:
     
     let assistantMessage = response.choices[0].message.content || errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
     
-    // @멘션 질문의 경우 더 높은 기준 적용
+    // @멘션 질문의 경우 더 높은 기준 적용 (더 긴 응답 보장)
     const isMentionQuestion = userMessage.includes('@');
-    const minLength = isMentionQuestion ? 80 : 30; // @멘션의 경우 80자 이상
+    const minLength = isMentionQuestion ? 120 : 80; // @멘션의 경우 120자, 일반 80자 이상
     
-    // 응답 완성도 검사 (중간 끊김 방지) - 완화된 버전
+    // 응답 완성도 검사 (중간 끊김 방지) - 매우 완화된 버전
     const isIncompleteResponse = 
-      assistantMessage.trim().length < minLength || // @멘션: 80자, 일반: 30자 미만
+      assistantMessage.trim().length < minLength || // @멘션: 120자, 일반: 80자 미만
       assistantMessage.match(/[가-힣a-zA-Z]$/m) || // 문장이 중간에 끊긴 경우 (문자로 끝남)
-      // 명백히 이상한 어미만 감지 (정상적인 연결어는 제외)
-      assistantMessage.match(/(기를보아요|나기도요|거예아야|아에오|나기|도기|예아|러치|보오|셔요오|다이아|습니다오|리스크을|메러치을)$/m) ||
-      !assistantMessage.match(/[.!?。！？요다니습지요죠네겠어야해볼수지게걸거든걸지요거예요요요게요니다습니다입니다겠습니다였습니다았습니다였어요았어요례요에요까요죠어죠더라고요데요군요네요지요]$/m); // 문장 종결 기호나 어미
+      // 매우 명백히 이상한 어미만 감지
+      assistantMessage.match(/(활용해조|설계조|개발해조|연구해조|도움해조)$/m) ||
+      !assistantMessage.match(/[.!?。！？요다니습지요죠네겠어야해볼수지게걸거든걸지요거예요요요게요니다습니다입니다겠습니다였습니다았습니다였어요았어요례요에요까요죠어죠더라고요데요군요네요지요죠요]$/m); // 문장 종결 기호나 어미
     
     if (isIncompleteResponse) {
       // 이상한 단어/어미 감지 시 별도 로그
@@ -627,8 +627,8 @@ Rules:
     const similarityAnalysis = analyzeResponseSimilarity(assistantMessage, recentResponses);
     console.log(`[${agentName}] 응답 유사도: ${similarityAnalysis.similarity.toFixed(2)}, 패턴: ${similarityAnalysis.patterns.length}개`);
     
-    // 중복 감지 기준 완화 (0.25 이상이거나 패턴 감지되면 재작성)
-    if (similarityAnalysis.needsRewrite || similarityAnalysis.similarity > 0.25) {
+    // 중복 감지 기준 대폭 완화 (0.4 이상이거나 패턴 감지되면 재작성)
+    if (similarityAnalysis.needsRewrite || similarityAnalysis.similarity > 0.4) {
       console.log(`[${agentName}] 획일적 패턴 감지, 즉시 재작성 실행:`, similarityAnalysis.patterns);
       
       // 에이전트별 고유성 강화된 재작성
@@ -1091,18 +1091,19 @@ CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
     
     // @멘션 질문의 경우 더 높은 기준 적용 (스트리밍)
     const isMentionQuestion = userMessage.includes('@');
-    const minLength = isMentionQuestion ? 80 : 30; // @멘션의 경우 80자 이상
+    const minLength = isMentionQuestion ? 120 : 80; // @멘션의 경우 120자, 일반 80자 이상
     
     // 이상한 단어/어미 패턴 감지 강화
     const hasStrangeWords = assistantMessage.match(/(첫실|메러치|리스크실|시안실|업실|작실|험실|전실|구실|절실|개실|설실|체실|급실|정실|용실|조실|획실|뽐실|실험실을|실을|실이|실에|실의)/g);
     const hasStrangeEndings = assistantMessage.match(/(기를보아요|나기도요|거예아야|아에오|보아요|도요|예아야|들어보셔요|풀어보셔요|찾아보셔요|나다이|니다아|에요아|죠아|네요아|습니다아|나기|도기|예아|러치|보오|셔요오|다이아|습니다오|리스크을|메러치을)/g);
     
-    // 응답 완성도 검사 (완화된 버전)
+    // 응답 완성도 검사 (매우 완화된 버전)
     const isIncompleteResponse = 
-      assistantMessage.trim().length < minLength || // @멘션: 80자, 일반: 30자 미만
+      assistantMessage.trim().length < minLength || // @멘션: 120자, 일반: 80자 미만
       hasStrangeWords || hasStrangeEndings || // 이상한 단어/어미 패턴 감지
       assistantMessage.match(/[가-힣a-zA-Z]$/m) ||
-      !assistantMessage.match(/[.!?。！？요다니습지요죠네겠어야해볼수지게걸거든걸지요거예요요요게요니다습니다입니다겠습니다였습니다았습니다였어요았어요례요에요까요죠어죠더라고요데요군요네요지요]$/m);
+      assistantMessage.match(/(활용해조|설계조|개발해조|연구해조|도움해조)$/m) ||
+      !assistantMessage.match(/[.!?。！？요다니습지요죠네겠어야해볼수지게걸거든걸지요거예요요요게요니다습니다입니다겠습니다였습니다았습니다였어요았어요례요에요까요죠어죠더라고요데요군요네요지요죠요]$/m);
 
     if (isIncompleteResponse) {
       if (hasStrangeWords) {
@@ -1136,7 +1137,7 @@ CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
     const similarityAnalysis = analyzeResponseSimilarity(assistantMessage, recentResponses);
     console.log(`[${agentName}] 스트리밍 응답 유사도: ${similarityAnalysis.similarity.toFixed(2)}, 패턴: ${similarityAnalysis.patterns.length}개`);
     
-    if (similarityAnalysis.needsRewrite || similarityAnalysis.similarity > 0.25) {
+    if (similarityAnalysis.needsRewrite || similarityAnalysis.similarity > 0.4) {
       console.log(`[${agentName}] 스트리밍 응답 획일적 패턴 감지, 재작성 실행:`, similarityAnalysis.patterns);
       
       assistantMessage = generateAlternativeResponse(
