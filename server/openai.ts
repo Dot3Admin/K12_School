@@ -99,7 +99,7 @@ export async function analyzeDocument(content: string, filename: string): Promis
         },
         {
           role: "user",
-          content: `다음 문서를 분석해주세요. 파일명: ${filename}\n\n내용:\n${content}`,
+          content: '다음 문서를 분석해주세요. 파일명: ' + filename + '\n\n내용:\n' + content,
         },
       ],
       response_format: { type: "json_object" },
@@ -202,28 +202,8 @@ export async function generateManagementResponse(
       lowerMessage.includes("help") || lowerMessage.includes("사용법") || lowerMessage.includes("메뉴") ||
       lowerMessage.includes("옵션") || lowerMessage.includes("가이드")) {
     const helpMessage = userLanguage === "en" 
-      ? `🔧 Agent Management Commands:
-
-📝 Main Features:
-• "persona" / "personality" / "style" - Set agent personality and speaking style
-• "chatbot settings" / "model" / "AI settings" - Change LLM model and operation mode
-• "document upload" / "file" / "data" - Add documents to expand knowledge base
-• "notification" / "announcement" / "message" - Send announcements to users
-• "performance analysis" / "statistics" / "status" - View agent usage statistics and analysis
-
-💡 Usage: Send a message containing the above keywords to execute the function.
-General conversation is also always possible!`
-      : `🔧 에이전트 관리 명령어:
-
-📝 주요 기능:
-• "페르소나" / "성격" / "말투" - 에이전트 성격 및 말투 설정
-• "챗봇 설정" / "모델" / "AI설정" - LLM 모델 및 동작 방식 변경  
-• "문서 업로드" / "파일" / "자료" - 지식베이스 확장용 문서 추가
-• "알림보내기" / "공지" / "메시지" - 사용자들에게 공지사항 전송
-• "성과 분석" / "통계" / "현황" - 에이전트 사용 통계 및 분석
-
-💡 사용법: 위 키워드가 포함된 메시지를 보내면 해당 기능이 실행됩니다.
-일반 대화도 언제든 가능합니다!`;
+      ? '🔧 Agent Management Commands:\n\n📝 Main Features:\n• "persona" / "personality" / "style" - Set agent personality and speaking style\n• "chatbot settings" / "model" / "AI settings" - Change LLM model and operation mode\n• "document upload" / "file" / "data" - Add documents to expand knowledge base\n• "notification" / "announcement" / "message" - Send announcements to users\n• "performance analysis" / "statistics" / "status" - View agent usage statistics and analysis\n\n💡 Usage: Send a message containing the above keywords to execute the function.\nGeneral conversation is also always possible!'
+      : '🔧 에이전트 관리 명령어:\n\n📝 주요 기능:\n• "페르소나" / "성격" / "말투" - 에이전트 성격 및 말투 설정\n• "챗봇 설정" / "모델" / "AI설정" - LLM 모델 및 동작 방식 변경  \n• "문서 업로드" / "파일" / "자료" - 지식베이스 확장용 문서 추가\n• "알림보내기" / "공지" / "메시지" - 사용자들에게 공지사항 전송\n• "성과 분석" / "통계" / "현황" - 에이전트 사용 통계 및 분석\n\n💡 사용법: 위 키워드가 포함된 메시지를 보내면 해당 기능이 실행됩니다.\n일반 대화도 언제든 가능합니다!';
     return {
       message: helpMessage,
       usedDocuments: []
@@ -347,13 +327,13 @@ export async function generateChatResponse(
             content: translatedContent
           });
         }
-        documentContext = `\n\nReference Documents:\n${translatedDocs.map(doc => 
-          `[Document: ${doc.filename}]\n${doc.content}`
-        ).join('\n\n')}`;
+        documentContext = '\n\nReference Documents:\n' + translatedDocs.map(doc => 
+          '[Document: ' + doc.filename + ']\n' + doc.content
+        ).join('\n\n');
       } else {
-        documentContext = `\n\n참고 문서:\n${availableDocuments.map(doc => 
-          `[문서명: ${doc.filename}]\n${doc.content}`
-        ).join('\n\n')}`;
+        documentContext = '\n\n참고 문서:\n' + availableDocuments.map(doc => 
+          '[문서명: ' + doc.filename + ']\n' + doc.content
+        ).join('\n\n');
       }
     }
 
@@ -404,7 +384,7 @@ export async function generateChatResponse(
     // 최근 챗봇 응답들과의 유사도 검사를 위한 컨텍스트
     const existingResponses = recentResponses.join(' ').toLowerCase();
     
-    console.log(`Generating response for ${agentName} with seed ${agentSeed}`);
+    console.log('Generating response for ' + agentName + ' with seed ' + agentSeed);
     
     // 동적 시스템 프롬프트 생성
     const systemPrompt = buildDynamicSystemPrompt(
@@ -419,7 +399,7 @@ export async function generateChatResponse(
     );
 
     // 언어별 프롬프트 추가
-    const languageInstruction = `응답은 반드시 ${responseLanguage}`;
+    const languageInstruction = '응답은 반드시 ' + responseLanguage;
     
     // 최종 시스템 프롬프트 구성
     let finalSystemPrompt = "";
@@ -441,39 +421,11 @@ export async function generateChatResponse(
           };
         }
         
-        finalSystemPrompt = `${languageInstruction}
-
-${systemPrompt}
-
-DOCUMENT ANALYSIS MODE:
-- Only use document content to answer questions
-- Analyze documents deeply when asked about their content
-- Quote relevant sections when explaining document content
-- If asked about a specific document by name, focus on that document's content${documentContext}`;
+        finalSystemPrompt = languageInstruction + '\n\n' + systemPrompt + '\n\nDOCUMENT ANALYSIS MODE:\n- Only use document content to answer questions\n- Analyze documents deeply when asked about their content\n- Quote relevant sections when explaining document content\n- If asked about a specific document by name, focus on that document\'s content' + documentContext;
         break;
 
       case "doc-fallback-llm":
-        finalSystemPrompt = `${languageInstruction}
-
-${systemPrompt}
-
-DOCUMENT ANALYSIS INSTRUCTIONS:
-- When documents are available, prioritize them for answers
-- Analyze document content thoroughly when asked about specific documents
-- Fall back to general knowledge only when documents don't contain relevant information
-
-Rules:
-- Use documents first when available, then general knowledge if needed
-- Analyze documents deeply when asked about their content
-- Stay true to your personality and speaking style
-- Provide helpful and accurate information
-
-CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
-- NEVER use ANY markdown formatting: **bold**, *italic*, __underline__, ## headers, [links], backticks
-- NEVER use judgment keywords like "**같은**", "**다른**", "**동의**", "**반대**"
-- NEVER show internal decision-making processes or configuration values
-- Respond ONLY with natural conversational Korean text, no formatting symbols whatsoever
-- Speak as if you're having a normal conversation - no special formatting needed${documentContext}`;
+        finalSystemPrompt = languageInstruction + '\n\n' + systemPrompt + '\n\nDOCUMENT ANALYSIS INSTRUCTIONS:\n- When documents are available, prioritize them for answers\n- Analyze document content thoroughly when asked about specific documents\n- Fall back to general knowledge only when documents don\'t contain relevant information\n\nRules:\n- Use documents first when available, then general knowledge if needed\n- Analyze documents deeply when asked about their content\n- Stay true to your personality and speaking style\n- Provide helpful and accurate information\n\nCRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:\n- NEVER use ANY markdown formatting: **bold**, *italic*, __underline__, ## headers, [links], backticks\n- NEVER use judgment keywords like "**같은**", "**다른**", "**동의**", "**반대**"\n- NEVER show internal decision-making processes or configuration values\n- Respond ONLY with natural conversational Korean text, no formatting symbols whatsoever\n- Speak as if you\'re having a normal conversation - no special formatting needed' + documentContext;
         break;
 
       case "general-llm":
@@ -493,26 +445,12 @@ CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
         // @멘션 과 특별 포맷 지침
         const isMentionQuestion = userMessage.includes('@');
         const mentionInstructions = isMentionQuestion ? 
-          `\n\n## @멘션 질문에 대한 특별 지침:\n- 이것은 @멘션 질문입니다. 질문 내용을 정확히 파악하고 그에 맞는 전문적인 답변을 제공해주세요\n- 최소 100자 이상의 의미 있는 답변을 작성해주세요\n- 질문의 핵심 키워드와 맥락을 반드시 고려하여 관련성 있는 답변을 해주세요\n- 전공 지식과 경험을 바탕으로 구체적이고 실용적인 조언을 제공해주세요\n- 단순한 인사말이나 형식적인 답변, 관련 없는 주제 언급을 절대 피해주세요\n- 질문자가 묻고 있는 구체적인 내용에만 집중해서 답변해주세요\n` : '';
+          '\n\n## @멘션 질문에 대한 특별 지침:\n- 이것은 @멘션 질문입니다. 질문 내용을 정확히 파악하고 그에 맞는 전문적인 답변을 제공해주세요\n- 최소 100자 이상의 의미 있는 답변을 작성해주세요\n- 질문의 핵심 키워드와 맥락을 반드시 고려하여 관련성 있는 답변을 해주세요\n- 전공 지식과 경험을 바탕으로 구체적이고 실용적인 조언을 제공해주세요\n- 단순한 인사말이나 형식적인 답변, 관련 없는 주제 언급을 절대 피해주세요\n- 질문자가 묻고 있는 구체적인 내용에만 집중해서 답변해주세요\n' : '';
         
         const formatInstructions = requestedStructuredFormat ? 
-          `\n\n## 특별 지침 - 사용자 요청 포맷 우선:\n- 사용자가 특정 구조화된 포맷(판단:, 근거:, 리스크: 등)을 요청한 경우, 해당 포맷을 정확히 따라주세요\n- 요청된 형식에 맞춰 구조화된 답변을 제공하되, 자연스럽고 유용한 내용으로 채워주세요\n- 사용자가 명시한 구체적인 포맷이 일반 대화 규칙보다 우선됩니다\n` : '';
+          '\n\n## 특별 지침 - 사용자 요청 포맷 우선:\n- 사용자가 특정 구조화된 포맷(판단:, 근거:, 리스크: 등)을 요청한 경우, 해당 포맷을 정확히 따라주세요\n- 요청된 형식에 맞춰 구조화된 답변을 제공하되, 자연스럽고 유용한 내용으로 채워주세요\n- 사용자가 명시한 구체적인 포맷이 일반 대화 규칙보다 우선됩니다\n' : '';
         
-        finalSystemPrompt = `${languageInstruction}
-
-${systemPrompt}${mentionInstructions}${formatInstructions}
-
-${documentContext ? `
-
-참고 문서 정보:
-${documentContext}` : ''}
-
-## 자연스럽고 개성 있는 응답 지침:
-- 3-4문장 정도의 간결한 답변을 기본으로 하세요
-- "도와드릴까요", "궁금한 점이 있으면" 같은 획일적 표현 금지
-- 각자의 전공 특성을 살린 독특한 말투와 관점 사용
-- 길고 형식적인 설명보다는 짧고 핵심적인 조언
-- 불확실한 정보는 "확실하지 않지만..." 정도로 간단히 표현
+        finalSystemPrompt = languageInstruction + '\n\n' + systemPrompt + mentionInstructions + formatInstructions + '\n\n' + (documentContext ? '\n\n참고 문서 정보:\n' + documentContext : '') + '\n\n## 자연스럽고 개성 있는 응답 지침:\n- 3-4문장 정도의 간결한 답변을 기본으로 하세요\n- "도와드릴까요", "궁금한 점이 있으면" 같은 획일적 표현 금지\n- 각자의 전공 특성을 살린 독특한 말투와 관점 사용\n- 길고 형식적인 설명보다는 짧고 핵심적인 조언\n- 불확실한 정보는 "확실하지 않지만..." 정도로 간단히 표현';
         break;
     }
 
@@ -674,7 +612,7 @@ ${documentContext}` : ''}
     
     // 중복 감지 기준 완화 (0.95 이상이거나 심각한 패턴 감지되면 재작성)
     if (similarityAnalysis.needsRewrite || similarityAnalysis.similarity > 0.95) {
-      console.log(`[${agentName}] 획일적 패턴 감지, 즉시 재작성 실행:`, similarityAnalysis.patterns);
+      console.log('[' + agentName + '] 획일적 패턴 감지, 즉시 재작성 실행:', similarityAnalysis.patterns);
       
       // 에이전트별 고유성 강화된 재작성
       assistantMessage = generateAlternativeResponse(
@@ -684,7 +622,7 @@ ${documentContext}` : ''}
         agentType,
         agentSeed // 에이전트별 고유성을 위한 시드 전달
       );
-      console.log(`[${agentName}] 완전히 다른 응답으로 재작성 완료`);
+      console.log('[' + agentName + '] 완전히 다른 응답으로 재작성 완료');
     }
     
     // 설정값 필터링과 응답 후처리를 순차적으로 적용
@@ -695,15 +633,15 @@ ${documentContext}` : ''}
     if (!assistantMessage || assistantMessage.trim().length < 5 || assistantMessage.trim() === '.' || assistantMessage.trim() === '') {
       // @멘션 질문에는 fallback 바로 대신 재생성 시도
       if (userMessage.includes('@')) {
-        console.log(`[${agentName}] @멘션 질문에 대한 비상 응답 처리`);
-        assistantMessage = `죄송합니다. 해당 질문에 대한 상세한 답변을 준비하고 있습니다. 잠시 뒤에 다시 시도해주세요.`;
+        console.log('[' + agentName + '] @멘션 질문에 대한 비상 응답 처리');
+        assistantMessage = '죄송합니다. 해당 질문에 대한 상세한 답변을 준비하고 있습니다. 잠시 뒤에 다시 시도해주세요.';
       } else {
         const fallbackMessages = {
-          'ko': `안녕하세요! ${agentName}입니다. 무엇을 도와드릴까요?`,
-          'en': `Hello! I'm ${agentName}. How can I help you?`,
-          'zh': `您好！我是${agentName}。有什么可以帮您的吗？`,
-          'vi': `Xin chào! Tôi là ${agentName}. Tôi có thể giúp gì cho bạn?`,
-          'ja': `こんにちは！${agentName}です。何かお手伝いできることはありますか？`
+          'ko': '안녕하세요! ' + agentName + '입니다. 무엇을 도와드릴까요?',
+          'en': 'Hello! I\'m ' + agentName + '. How can I help you?',
+          'zh': '您好！我是' + agentName + '。有什么可以帮您的吗？',
+          'vi': 'Xin chào! Tôi là ' + agentName + '. Tôi có thể giúp gì cho bạn?',
+          'ja': 'こんにちは！' + agentName + 'です。何かお手伝いできることはありますか？'
         };
         assistantMessage = fallbackMessages[userLanguage as keyof typeof fallbackMessages] || fallbackMessages['ko'];
       }
@@ -929,16 +867,9 @@ export async function extractTextFromContent(filePath: string, mimeType: string)
         const fileSizeKB = Math.round(dataBuffer.length / 1024);
         const fileDate = new Date().toLocaleDateString('ko-KR');
         
-        console.log(`PDF file processed: ${fileName}, size: ${fileSizeKB}KB`);
+        console.log('PDF file processed: ' + fileName + ', size: ' + fileSizeKB + 'KB');
         
-        return `📄 PDF 문서 업로드 완료
-파일명: ${fileName}
-파일 크기: ${fileSizeKB}KB
-업로드 일시: ${fileDate}
-
-이 PDF 문서가 업로드되었습니다. 문서에 대한 질문이나 내용에 대해 궁금한 점이 있으시면 언제든지 말씀해 주세요.
-
-참고: 현재 PDF 텍스트 자동 추출 기능은 시스템 제한으로 인해 임시적으로 비활성화되어 있습니다. 문서의 구체적인 내용에 대해 질문해 주시면 도움을 드릴 수 있습니다.`;
+        return '📄 PDF 문서 업로드 완료\n파일명: ' + fileName + '\n파일 크기: ' + fileSizeKB + 'KB\n업로드 일시: ' + fileDate + '\n\n이 PDF 문서가 업로드되었습니다. 문서에 대한 질문이나 내용에 대해 궁금한 점이 있으시면 언제든지 말씀해 주세요.\n\n참고: 현재 PDF 텍스트 자동 추출 기능은 시스템 제한으로 인해 임시적으로 비활성화되어 있습니다. 문서의 구체적인 내용에 대해 질문해 주시면 도움을 드릴 수 있습니다.';
       } catch (pdfError) {
         console.error('PDF extraction failed:', pdfError);
         console.error('Error stack:', pdfError instanceof Error ? pdfError.stack : undefined);
@@ -948,7 +879,7 @@ export async function extractTextFromContent(filePath: string, mimeType: string)
         if (pdfError instanceof Error && pdfError.message?.includes('ENOENT')) {
           return 'PDF 파일 경로에 문제가 있습니다. 파일이 올바르게 업로드되었는지 확인해주세요.';
         }
-        return `PDF 문서 텍스트 추출 중 오류가 발생했습니다: ${pdfError instanceof Error ? pdfError.message : '알 수 없는 오류'}`;
+        return 'PDF 문서 텍스트 추출 중 오류가 발생했습니다: ' + (pdfError instanceof Error ? pdfError.message : '알 수 없는 오류');
       }
     }
     
@@ -957,12 +888,12 @@ export async function extractTextFromContent(filePath: string, mimeType: string)
       return fs.readFileSync(filePath, 'utf-8');
     } catch (error) {
       console.log('Could not read file as UTF-8, returning filename only');
-      return `파일: ${filePath.split('/').pop() || 'unknown'}`;
+      return '파일: ' + (filePath.split('/').pop() || 'unknown');
     }
     
   } catch (error) {
     console.error('Error extracting text from file:', error);
-    return `파일 텍스트 추출 실패: ${filePath.split('/').pop() || 'unknown'}`;
+    return '파일 텍스트 추출 실패: ' + (filePath.split('/').pop() || 'unknown');
   }
 }
 
@@ -1019,13 +950,13 @@ export async function generateStreamingChatResponse(
             content: translatedContent
           });
         }
-        documentContext = `\n\nReference Documents:\n${translatedDocs.map(doc => 
-          `[Document: ${doc.filename}]\n${doc.content}`
-        ).join('\n\n')}`;
+        documentContext = '\n\nReference Documents:\n' + translatedDocs.map(doc => 
+          '[Document: ' + doc.filename + ']\n' + doc.content
+        ).join('\n\n');
       } else {
-        documentContext = `\n\n참고 문서:\n${availableDocuments.map(doc => 
-          `[문서명: ${doc.filename}]\n${doc.content}`
-        ).join('\n\n')}`;
+        documentContext = '\n\n참고 문서:\n' + availableDocuments.map(doc => 
+          '[문서명: ' + doc.filename + ']\n' + doc.content
+        ).join('\n\n');
       }
     }
 
@@ -1077,23 +1008,10 @@ export async function generateStreamingChatResponse(
       agentSeed
     );
 
-    const languageInstruction = `응답은 반드시 ${responseLanguage}`;
+    const languageInstruction = '응답은 반드시 ' + responseLanguage;
     
     // 시스템 프롬프트 구성
-    let finalSystemPrompt = `${languageInstruction}
-
-${systemPrompt}
-
-## 스트리밍 응답 지침:
-- 자연스럽고 완전한 문장으로 응답하세요
-- 중간에 끊어지지 않도록 완전한 응답을 생성하세요
-
-CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
-- NEVER use ANY markdown formatting: **bold**, *italic*, __underline__, ## headers, [links], backticks
-- NEVER use judgment keywords like "**같은**", "**다른**", "**동의**", "**반대**"
-- NEVER show internal decision-making processes or configuration values
-- Respond ONLY with natural conversational Korean text, no formatting symbols whatsoever
-- Speak as if you're having a normal conversation - no special formatting needed${documentContext}`;
+    let finalSystemPrompt = languageInstruction + '\n\n' + systemPrompt + '\n\n## 스트리밍 응답 지침:\n- 자연스럽고 완전한 문장으로 응답하세요\n- 중간에 끊어지지 않도록 완전한 응답을 생성하세요\n\nCRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:\n- NEVER use ANY markdown formatting: **bold**, *italic*, __underline__, ## headers, [links], backticks\n- NEVER use judgment keywords like "**같은**", "**다른**", "**동의**", "**반대**"\n- NEVER show internal decision-making processes or configuration values\n- Respond ONLY with natural conversational Korean text, no formatting symbols whatsoever\n- Speak as if you\'re having a normal conversation - no special formatting needed' + documentContext;
 
     const messages = [
       { role: "system" as const, content: finalSystemPrompt },
@@ -1157,15 +1075,15 @@ CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
 
     if (isIncompleteResponse) {
       if (hasStrangeWords) {
-        console.log(`[${agentName}] 이상한 단어 감지, 응답 재생성: ${hasStrangeWords.join(', ')}`);
+        console.log('[' + agentName + '] 이상한 단어 감지, 응답 재생성: ' + hasStrangeWords.join(', '));
       }
       if (hasStrangeEndings) {
-        console.log(`[${agentName}] 이상한 어미 감지, 응답 재생성: ${hasStrangeEndings.join(', ')}`);
+        console.log('[' + agentName + '] 이상한 어미 감지, 응답 재생성: ' + hasStrangeEndings.join(', '));
       }
       if (!hasCompletenessGuard) {
-        console.log(`[${agentName}] 완결성 가드 미포함, 응답 재생성: 명백히 미완성된 응답`);
+        console.log('[' + agentName + '] 완결성 가드 미포함, 응답 재생성: 명백히 미완성된 응답');
       }
-      console.log(`[${agentName}] 스트리밍 응답 불완전 감지 (길이: ${assistantMessage.length}/${minLength}), 완전한 응답 재생성`);
+      console.log('[' + agentName + '] 스트리밍 응답 불완전 감지 (길이: ' + assistantMessage.length + '/' + minLength + '), 완전한 응답 재생성');
       // 스트리밍이 아닌 일반 응답으로 재생성
       const retryResponse = await openai.chat.completions.create({
         model: "gpt-4o",
@@ -1188,10 +1106,10 @@ CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
 
     // 유사도 분석 및 재작성 (기존 로직 재사용)
     const similarityAnalysis = analyzeResponseSimilarity(assistantMessage, recentResponses);
-    console.log(`[${agentName}] 스트리밍 응답 유사도: ${similarityAnalysis.similarity.toFixed(2)}, 패턴: ${similarityAnalysis.patterns.length}개`);
+    console.log('[' + agentName + '] 스트리밍 응답 유사도: ' + similarityAnalysis.similarity.toFixed(2) + ', 패턴: ' + similarityAnalysis.patterns.length + '개');
     
     if (similarityAnalysis.needsRewrite || similarityAnalysis.similarity > 0.95) {
-      console.log(`[${agentName}] 스트리밍 응답 획일적 패턴 감지, 재작성 실행:`, similarityAnalysis.patterns);
+      console.log('[' + agentName + '] 스트리밍 응답 획일적 패턴 감지, 재작성 실행:', similarityAnalysis.patterns);
       
       assistantMessage = generateAlternativeResponse(
         assistantMessage,
@@ -1200,7 +1118,7 @@ CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
         agentType,
         agentSeed
       );
-      console.log(`[${agentName}] 스트리밍 응답 재작성 완료`);
+      console.log('[' + agentName + '] 스트리밍 응답 재작성 완료');
     }
 
     // 강력한 필터링 적용 (로컬 함수 사용)
@@ -1210,15 +1128,15 @@ CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
     if (!assistantMessage || assistantMessage.trim().length < 5 || assistantMessage.trim() === '.' || assistantMessage.trim() === '') {
       // @멘션 질문에는 fallback 바로 대신 재생성 시도
       if (userMessage.includes('@')) {
-        console.log(`[${agentName}] @멘션 질문에 대한 비상 응답 처리`);
-        assistantMessage = `죄송합니다. 해당 질문에 대한 상세한 답변을 준비하고 있습니다. 잠시 뒤에 다시 시도해주세요.`;
+        console.log('[' + agentName + '] @멘션 질문에 대한 비상 응답 처리');
+        assistantMessage = '죄송합니다. 해당 질문에 대한 상세한 답변을 준비하고 있습니다. 잠시 뒤에 다시 시도해주세요.';
       } else {
         const fallbackMessages = {
-          'ko': `안녕하세요! ${agentName}입니다. 무엇을 도와드릴까요?`,
-          'en': `Hello! I'm ${agentName}. How can I help you?`,
-          'zh': `您好！我是${agentName}。有什么可以帮您的吗？`,
-          'vi': `Xin chào! Tôi là ${agentName}. Tôi có thể giúp gì cho bạn?`,
-          'ja': `こんにちは！${agentName}です。何かお手伝いできることはありますか？`
+          'ko': '안녕하세요! ' + agentName + '입니다. 무엇을 도와드릴까요?',
+          'en': 'Hello! I\'m ' + agentName + '. How can I help you?',
+          'zh': '您好！我是' + agentName + '。有什么可以帮您的吗？',
+          'vi': 'Xin chào! Tôi là ' + agentName + '. Tôi có thể giúp gì cho bạn?',
+          'ja': 'こんにちは！' + agentName + 'です。何かお手伝いできることはありますか？'
         };
         assistantMessage = fallbackMessages[userLanguage as keyof typeof fallbackMessages] || fallbackMessages['ko'];
       }
