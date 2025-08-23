@@ -433,7 +433,7 @@ CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
         // @멘션 과 특별 포맷 지침
         const isMentionQuestion = userMessage.includes('@');
         const mentionInstructions = isMentionQuestion ? 
-          `\n\n## @멘션 질문에 대한 특별 지침:\n- 이것은 @멘션 질문입니다. 보다 상세하고 전문적인 답변을 제공해주세요\n- 최소 100자 이상의 의미 있는 답변을 작성해주세요\n- 전공 지식과 경험을 바탕으로 구체적이고 실용적인 조언을 제공해주세요\n- 단순한 인사말이나 형식적인 답변이 아닌, 실질적으로 도움이 되는 내용을 전달해주세요\n` : '';
+          `\n\n## @멘션 질문에 대한 특별 지침:\n- 이것은 @멘션 질문입니다. 질문 내용을 정확히 파악하고 그에 맞는 전문적인 답변을 제공해주세요\n- 최소 100자 이상의 의미 있는 답변을 작성해주세요\n- 질문의 핵심 키워드와 맥락을 반드시 고려하여 관련성 있는 답변을 해주세요\n- 전공 지식과 경험을 바탕으로 구체적이고 실용적인 조언을 제공해주세요\n- 단순한 인사말이나 형식적인 답변, 관련 없는 주제 언급을 절대 피해주세요\n- 질문자가 묻고 있는 구체적인 내용에만 집중해서 답변해주세요\n` : '';
         
         const formatInstructions = requestedStructuredFormat ? 
           `\n\n## 특별 지침 - 사용자 요청 포맷 우선:\n- 사용자가 특정 구조화된 포맷(판단:, 근거:, 리스크: 등)을 요청한 경우, 해당 포맷을 정확히 따라주세요\n- 요청된 형식에 맞춰 구조화된 답변을 제공하되, 자연스럽고 유용한 내용으로 채워주세요\n- 사용자가 명시한 구체적인 포맷이 일반 대화 규칙보다 우선됩니다\n` : '';
@@ -591,7 +591,12 @@ Rules:
       !assistantMessage.match(/[.!?。！？요다니습지요죠네겠어야해볼수지게걸거든걸지요거예요요요게요니다습니다입니다겠습니다였습니다았습니다였어요았어요례요에요까요죠어죠더라고요]$/m); // 문장 종결 기호나 어미 대폭 확장
     
     if (isIncompleteResponse) {
-      console.log(`[${agentName}] 불완전한 응답 감지, 재생성 시도: "${assistantMessage.slice(-50)}"`);
+      // 이상한 단어 감지 시 별도 로그
+      const hasStrangeWords = assistantMessage.match(/(첫실|메러치|리스크실|시안실|업실|작실|험실|전실|구실|절실|개실|설실|체실|급실|정실|용실|조실|획실|뽐실|실험실을|실을|실이|실에|실의)/g);
+      if (hasStrangeWords) {
+        console.log(`[${agentName}] 이상한 단어 감지, 응답 재생성: ${hasStrangeWords.join(', ')}`);
+      }
+      console.log(`[${agentName}] 불완전한 응답 감지 (길이: ${assistantMessage.length}/${minLength}), 재생성 시도: "${assistantMessage.slice(-50)}"`);
       
       // 더 높은 토큰 수로 재생성
       try {
@@ -1073,15 +1078,26 @@ CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
     
     let assistantMessage = fullResponse || errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
     
+    // @멘션 질문의 경우 더 높은 기준 적용 (스트리밍)
+    const isMentionQuestion = userMessage.includes('@');
+    const minLength = isMentionQuestion ? 80 : 30; // @멘션의 경우 80자 이상
+    
+    // 이상한 단어/패턴 감지 강화
+    const hasStrangeWords = assistantMessage.match(/(첫실|메러치|리스크실|시안실|업실|작실|험실|전실|구실|절실|개실|설실|체실|급실|정실|용실|조실|획실|뽐실|실험실을|실을|실이|실에|실의)/g);
+    
     // 응답 완성도 검사
     const isIncompleteResponse = 
-      assistantMessage.trim().length < 30 ||
+      assistantMessage.trim().length < minLength || // @멘션: 80자, 일반: 30자 미만
+      hasStrangeWords || // 이상한 단어 패턴 감지
       assistantMessage.match(/[가-힣a-zA-Z]$/m) ||
       assistantMessage.match(/(에서|에게|하는|되는|있는|하고|하며|이며|그런|그리고|하지만|그러나|이런|저런|그런데|근데|그래서|아니면|또는|등등|는데|인데|지만|면서|으며|며|고|서|니까|기|죠|맞는|좋은|나쁜|큰|작은|새로운|오래된|동적|정적|기본적|구체적|실제적|이론적|실험적|수학적|과학적|기술적|전문적|특별한|일반적|중요한|필요한|가능한|불가능한|적절한|부적절한|효과적|비효과적|의|을|를|로|과|와|에|까지|부터|만|도|조차|라도|이라도|요자|나요|까요|지자|다자|자는|자의|자를|자로|자와|자에)$/m) ||
       !assistantMessage.match(/[.!?。！？요다니습지요죠네겠어야해볼수지게걸거든걸지요거예요요요게요니다습니다입니다겠습니다였습니다았습니다였어요았어요례요에요까요죠어죠더라고요]$/m);
 
     if (isIncompleteResponse) {
-      console.log(`[${agentName}] 스트리밍 응답 불완전 감지, 완전한 응답 재생성`);
+      if (hasStrangeWords) {
+        console.log(`[${agentName}] 이상한 단어 감지, 응답 재생성: ${hasStrangeWords.join(', ')}`);
+      }
+      console.log(`[${agentName}] 스트리밍 응답 불완전 감지 (길이: ${assistantMessage.length}/${minLength}), 완전한 응답 재생성`);
       // 스트리밍이 아닌 일반 응답으로 재생성
       const retryResponse = await openai.chat.completions.create({
         model: "gpt-4o",
