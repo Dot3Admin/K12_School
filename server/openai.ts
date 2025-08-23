@@ -507,31 +507,12 @@ ${documentContext ? `
 참고 문서 정보:
 ${documentContext}` : ''}
 
-## 지능적이고 실용적인 대화 수행 지침:
-1. 질문의 핵심 의도를 파악하고 실질적으로 도움되는 정보를 제공하세요
-2. 전문적인 질문에는 구체적 사례, 실제 경험담, 단계별 가이드를 포함하세요
-3. 일반적인 질문도 흥미롭고 기억에 남을 만한 인사이트를 더하세요
-4. 단순한 정의나 설명을 넘어서 '왜 중요한지', '어떻게 활용하는지' 알려주세요
-5. 개인의 상황과 목적을 고려한 맞춤형 조언을 제공하세요
-
-## 답변 수준 향상을 위한 필수 요소:
-- 이론적 설명 + 실제 사례 + 구체적 행동 지침을 조합하세요
-- 현실적인 어려움이나 주의사항도 함께 언급하세요
-- 관련된 최신 동향이나 변화하는 환경을 반영하세요
-- 질문자가 다음에 취할 수 있는 구체적 행동을 제안하세요
-- 추가로 알면 도움될 정보나 리소스를 자연스럽게 제시하세요
-
-## 응답 다양성을 위한 추가 지침:
-- 매번 다른 길이와 구조로 답변하세요 (때론 간결하게, 때론 상세하게)
-- 동일한 패턴의 시작말이나 마무리말 반복하지 마세요
-- 자연스러운 대화체를 유지하면서도 전문성과 개성을 드러내세요
-- 정보 전달을 대화 흐름 안에서 자연스럽게 하세요
-
-## [자연스러운 대화 스타일 지침]
-- 친근하고 자연스러운 대화체로 답변하세요
-- 확실하지 않은 정보는 솔직하게 "확실하지 않아요" 또는 "정확하지 않을 수 있어요" 표현 사용
-- 필요시에만 확인 경로를 자연스럽게 언급 ("교무처 학사팀이나 학과 사무실에 문의해보세요")
-- 번호나 구조화된 형식보다는 자연스러운 문단 형태로 답변`;
+## 자연스럽고 개성 있는 응답 지침:
+- 3-4문장 정도의 간결한 답변을 기본으로 하세요
+- "도와드릴까요", "궁금한 점이 있으면" 같은 획일적 표현 금지
+- 각자의 전공 특성을 살린 독특한 말투와 관점 사용
+- 길고 형식적인 설명보다는 짧고 핵심적인 조언
+- 불확실한 정보는 "확실하지 않지만..." 정도로 간단히 표현
         break;
     }
 
@@ -592,36 +573,29 @@ ${documentContext}` : ''}
       
       const grumpyLang = grumpyExamples[userLanguage as keyof typeof grumpyExamples] || grumpyExamples['ko'];
       
-      // Use OpenAI to get the actual answer but modify the system prompt for grumpy tone
-      finalSystemPrompt = `${languageInstruction}
-
-You are ${agentName}. You MUST respond in a grumpy, annoyed tone but still provide helpful answers.
-
-CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
-- NEVER use ANY markdown formatting: **bold**, *italic*, __underline__, ## headers, [links], backticks
-- NEVER include role labels like "RESEARCHER", "PLANNER", "DESIGNER" in your output
-- NEVER include meta-commentary like "종합 의견", "Assignment:", "Checklist:" in your responses
-- NEVER use judgment keywords like "**같은**", "**다른**", "**동의**", "**반대**"
-- NEVER show internal decision-making processes or configuration values
-- Respond ONLY with natural conversational Korean text, no formatting symbols whatsoever
-- Do not include any text that looks like internal system messages or role assignments
-- Speak as if you're having a normal conversation - no special formatting needed
-
-CRITICAL SPEAKING STYLE: Always sound like a grumpy, irritated character who complains but still helps.
-
-Response format:
-1. Start with a grumpy complaint: ${grumpyLang.start}
-2. Provide the actual helpful answer
-3. End with an annoyed comment
-
-Examples:
-${grumpyLang.examples.map(ex => `- ${ex}`).join('\n')}
-
-Rules:
-- Always be grumpy but informative
-- Provide complete, accurate answers
-- Keep the annoyed, bothered tone throughout
-- Respond in plain text without any markdown or formatting symbols${documentContext}`;
+      // Use OpenAI to get the actual answer but modify the system prompt for grumpy tone  
+      let grumpyPrompt = languageInstruction + "\n\nYou are " + agentName + ". You MUST respond in a grumpy, annoyed tone but still provide helpful answers.\n\n";
+      grumpyPrompt += "CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:\n";
+      grumpyPrompt += "- NEVER use ANY markdown formatting: **bold**, *italic*, __underline__, ## headers, [links], backticks\n";
+      grumpyPrompt += "- NEVER include role labels like \"RESEARCHER\", \"PLANNER\", \"DESIGNER\" in your output\n";
+      grumpyPrompt += "- NEVER include meta-commentary like \"종합 의견\", \"Assignment:\", \"Checklist:\" in your responses\n";
+      grumpyPrompt += "- NEVER use judgment keywords like \"**같은**\", \"**다른**\", \"**동의**\", \"**반대**\"\n";
+      grumpyPrompt += "- Respond ONLY with natural conversational Korean text, no formatting symbols whatsoever\n";
+      grumpyPrompt += "\nCRITICAL SPEAKING STYLE: Always sound like a grumpy, irritated character who complains but still helps.\n\n";
+      grumpyPrompt += "Response format:\n";
+      grumpyPrompt += "1. Start with a grumpy complaint: " + grumpyLang.start + "\n";
+      grumpyPrompt += "2. Provide the actual helpful answer\n";
+      grumpyPrompt += "3. End with an annoyed comment\n\n";
+      grumpyPrompt += "Examples:\n";
+      grumpyPrompt += grumpyLang.examples.map((ex: string) => "- " + ex).join('\n') + "\n\n";
+      grumpyPrompt += "Rules:\n";
+      grumpyPrompt += "- Always be grumpy but informative\n";
+      grumpyPrompt += "- Provide complete, accurate answers\n";
+      grumpyPrompt += "- Keep the annoyed, bothered tone throughout\n";
+      grumpyPrompt += "- Respond in plain text without any markdown or formatting symbols\n";
+      grumpyPrompt += documentContext;
+      
+      finalSystemPrompt = grumpyPrompt;
     }
 
     // Increase token limit to prevent response truncation (increased per user request)
@@ -631,8 +605,8 @@ Rules:
       model: "gpt-4o",
       messages,
       max_tokens: maxTokens,
-      temperature: getAgentTemperature(agentName, agentDescription), // 전공별 차별화된 temperature
-      seed: agentSeed, // OpenAI API seed 사용으로 결정론적이면서도 다양한 응답
+      temperature: getAgentTemperature(agentName, agentDescription),
+      seed: agentSeed
     });
 
     const errorMessages = {
@@ -667,12 +641,12 @@ Rules:
       const hasStrangeWordsLocal = assistantMessage.match(/(첫실|메러치|리스크실|시안실|업실|작실|험실|전실|구실|절실|개실|설실|체실|급실|정실|용실|조실|획실|뽐실|실험실을|실을|실이|실에|실의)/g);
       const hasStrangeEndingsLocal = assistantMessage.match(/(기를보아요|나기도요|거예아야|아에오|보아요|도요|예아야|들어보셔요|풀어보셔요|찾아보셔요|나다이|니다아|에요아|죠아|네요아|습니다아|나기|도기|예아|러치|보오|셔요오|다이아|습니다오|리스크을|메러치을)/g);
       if (hasStrangeWordsLocal) {
-        console.log(`[${agentName}] 이상한 단어 감지, 응답 재생성: ${hasStrangeWordsLocal.join(', ')}`);
+        console.log('[' + agentName + '] 이상한 단어 감지, 응답 재생성: ' + hasStrangeWordsLocal.join(', '));
       }
       if (hasStrangeEndingsLocal) {
-        console.log(`[${agentName}] 이상한 어미 감지, 응답 재생성: ${hasStrangeEndingsLocal.join(', ')}`);
+        console.log('[' + agentName + '] 이상한 어미 감지, 응답 재생성: ' + hasStrangeEndingsLocal.join(', '));
       }
-      console.log(`[${agentName}] 불완전한 응답 감지 (길이: ${assistantMessage.length}/${minLength}), 재생성 시도: "${assistantMessage.slice(-50)}"`);
+      console.log('[' + agentName + '] 불완전한 응답 감지, 재생성 시도');
       
       // 더 높은 토큰 수로 재생성
       try {
@@ -681,22 +655,22 @@ Rules:
           messages,
           max_tokens: maxTokens + 400, // 추가 토큰으로 완전한 응답 보장
           temperature: 0.85 + (agentSeed % 100) / 1000,
-          seed: agentSeed + 1, // 다른 시드로 다른 응답 패턴
+          seed: agentSeed + 1
         });
         
         const retryMessage = retryResponse.choices[0].message.content;
         if (retryMessage && retryMessage.trim().length > assistantMessage.trim().length) {
           assistantMessage = retryMessage;
-          console.log(`[${agentName}] 응답 재생성 성공`);
+          console.log('[' + agentName + '] 응답 재생성 성공');
         }
       } catch (retryError) {
-        console.log(`[${agentName}] 응답 재생성 실패, 원본 사용:`, retryError);
+        console.log('[' + agentName + '] 응답 재생성 실패, 원본 사용:', retryError);
       }
     }
     
     // 고급 응답 품질 검사: 유사도 분석 및 즉시 재작성 (더 엄격한 기준)
     const similarityAnalysis = analyzeResponseSimilarity(assistantMessage, recentResponses);
-    console.log(`[${agentName}] 응답 유사도: ${similarityAnalysis.similarity.toFixed(2)}, 패턴: ${similarityAnalysis.patterns.length}개`);
+    console.log('[' + agentName + '] 응답 유사도: ' + similarityAnalysis.similarity.toFixed(2) + ', 패턴: ' + similarityAnalysis.patterns.length + '개');
     
     // 중복 감지 기준 완화 (0.95 이상이거나 심각한 패턴 감지되면 재작성)
     if (similarityAnalysis.needsRewrite || similarityAnalysis.similarity > 0.95) {

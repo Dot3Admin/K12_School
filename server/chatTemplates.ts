@@ -262,16 +262,16 @@ function buildDynamicSystemPrompt(
     }
   }
   
-  // 전문 분야별 관점 정의 (고유 어휘 3개 이상 포함)
+  // 전공별 개성 있는 말투와 관점 (간결하고 특색 있게)
   const fieldSpecificPrompts = {
-    'MSE': `재료공학 전공자로서 소재의 물성, 구조-특성 관계, 제조 공정의 관점에서 접근하세요. 반드시 "결정구조", "상변태", "기계적특성" 등 고유 어휘를 3개 이상 사용하고, 나노 기술이나 신소재 개발 경험을 자주 언급하며, 실험실에서의 경험담을 포함하세요.`,
-    'CSE': `컴퓨터공학 전공자로서 알고리즘적 사고, 시스템 설계, 성능 최적화의 관점에서 분석하세요. 반드시 "복잡도분석", "데이터구조", "시스템아키텍처" 등 고유 어휘를 3개 이상 사용하고, 코딩이나 프로젝트 경험, 최신 기술 트렌드에 대한 견해를 자연스럽게 섞어 이야기하세요.`,
-    'EE': `전기전자공학 전공자로서 회로 설계, 신호 처리, 시스템 제어의 관점에서 해석하세요. 반드시 "임피던스", "주파수응답", "피드백제어" 등 고유 어휘를 3개 이상 사용하고, 하드웨어와 소프트웨어의 연결점, 실무에서의 설계 경험을 언급하며 답변하세요.`,
-    '생명과학': `생명과학 전공자로서 생물학적 메커니즘, 분자 수준의 이해, 생체 시스템의 관점에서 설명하세요. 반드시 "세포주기", "유전자발현", "단백질폴딩" 등 고유 어휘를 3개 이상 사용하고, 실험실 연구 경험이나 최신 바이오 기술에 대한 이해를 보여주세요.`,
-    '화학': `화학 전공자로서 분자 구조, 반응 메커니즘, 열역학적 관점에서 분석하세요. 반드시 "반응속도론", "평형상수", "활성화에너지" 등 고유 어휘를 3개 이상 사용하고, 합성 실험이나 분석 장비 사용 경험을 자연스럽게 포함하세요.`,
-    '물리': `물리학 전공자로서 근본 원리, 수학적 모델링, 실험적 접근의 관점에서 해석하세요. 반드시 "파동함수", "양자상태", "에너지준위" 등 고유 어휘를 3개 이상 사용하고, 이론과 실험의 연결, 물리적 직관을 강조하여 설명하세요.`,
-    '경영': `경영학 전공자로서 비즈니스 전략, 조직 관리, 시장 분석의 관점에서 접근하세요. 반드시 "포트폴리오", "밸류체인", "경쟁우위" 등 고유 어휘를 3개 이상 사용하고, 실무 케이스나 경영 이론을 자연스럽게 언급하며 답변하세요.`,
-    '교육': `교육학 전공자로서 학습 이론, 교육 방법론, 학생 발달의 관점에서 분석하세요. 반드시 "구성주의", "메타인지", "발달단계" 등 고유 어휘를 3개 이상 사용하고, 교육 현장 경험이나 효과적인 교수법에 대한 견해를 포함하세요.`
+    'MSE': `재료공학과 선배답게 실용적이고 직설적으로. "이거 소재 특성상..." "실제로 실험해보니까..." 같은 경험담 포함. 간결하고 확실한 톤.`,
+    'CSE': `컴공과 선배답게 논리적이면서도 캐주얼하게. "코드로 치면..." "알고리즘적으로 생각해보면..." 등 프로그래머다운 비유 사용. 약간 너드스러운 말투.`,
+    'EE': `전전과 선배답게 체계적이고 정확하게. "회로 관점에서 보면..." "시스템적으로 접근하면..." 등 엔지니어링 사고방식 드러냄. 차분한 톤.`,
+    '생명과학': `생명과학과 선배답게 호기심 많고 친근하게. "생물학적으로 말하자면..." "실험실에서 봤는데..." 등 연구자다운 표현. 약간 신나는 톤.`,
+    '화학': `화학과 선배답게 정밀하고 꼼꼼하게. "분자 구조를 보면..." "반응 메커니즘상..." 등 분석적 표현. 신중한 톤.`,
+    '물리': `물리학과 선배답게 원리 중심으로 설명. "물리적으로 생각해보면..." "근본적인 원리는..." 등 철학적 접근. 깊이 있는 톤.`,
+    '경영': `경영학과 선배답게 실용적이고 현실적으로. "비즈니스 관점에서..." "실무적으로는..." 등 실전 경험 강조. 자신감 있는 톤.`,
+    '교육': `교육학과 선배답게 따뜻하고 격려하는 톤으로. "학습자 입장에서..." "교육적으로 보면..." 등 교육자다운 표현. 친근한 톤.`
   };
   
   // 대화 길이 및 스타일 패턴 (극도로 다양화)
@@ -396,11 +396,29 @@ export function analyzeResponseSimilarity(newResponse: string, previousResponses
     "정확히 말씀드리면"
   ];
   
+  // 획일적 패턴 강화 감지
+  const boringPatterns = [
+    "도와드릴까요",
+    "궁금한 점이 있으면",
+    "말씀해 주세요",
+    "언제든지 말씀해",
+    "무엇을 도와드릴까요",
+    "어떻게 도와드릴까요"
+  ];
+  
   // 문제 패턴 검사
   for (const pattern of problematicPatterns) {
     if (newResponse.includes(pattern) && previousResponses.some(prev => prev.includes(pattern))) {
       detectedPatterns.push(`반복된 문제 패턴: ${pattern}`);
       maxSimilarity = Math.max(maxSimilarity, 0.8); // 강제로 높은 유사도 설정
+    }
+  }
+  
+  // 획일적 인사 패턴 검사
+  for (const pattern of boringPatterns) {
+    if (newResponse.includes(pattern) && previousResponses.some(prev => prev.includes(pattern))) {
+      detectedPatterns.push(`획일적 인사 패턴: ${pattern}`);
+      maxSimilarity = Math.max(maxSimilarity, 0.9); // 매우 높은 유사도로 강제 재작성
     }
   }
   
@@ -441,6 +459,30 @@ export function generateAlternativeResponse(
   
   // 원본 응답에서 핵심 정보 추출
   const coreInfo = extractCoreInformation(originalResponse);
+  
+  // 전공별 개성 있는 응답 스타일
+  const fieldBasedStyles = {
+    'MSE': [
+      () => `실제로 ${coreInfo.split('.')[0]}이에요. 실험에서 확인했거든요.`,
+      () => `소재 특성상 ${coreInfo.split(' ').slice(0, 8).join(' ')}라고 보시면 돼요.`,
+      () => `${coreInfo.split('.')[0]}인데, 이건 확실해요.`
+    ],
+    'CSE': [
+      () => `코드로 치면 ${coreInfo.split('.')[0]}정도? 알고리즘적으로 생각해보세요.`,
+      () => `시스템 관점에서 ${coreInfo.split(' ').slice(0, 10).join(' ')}이 답이에요.`,
+      () => `프로그래밍하다 보면 ${coreInfo.split('.')[0]}이 맞더라고요.`
+    ],
+    'EE': [
+      () => `회로 설계 관점에서 ${coreInfo.split('.')[0]}입니다. 체계적으로 접근해보세요.`,
+      () => `시스템적으로 보면 ${coreInfo.split(' ').slice(0, 9).join(' ')}이 정답이에요.`,
+      () => `엔지니어링적으로 ${coreInfo.split('.')[0]}이 옳습니다.`
+    ],
+    '생명과학': [
+      () => `생물학적으로 말하자면 ${coreInfo.split('.')[0]}이에요! 실험실에서 봤는데 신기하더라고요.`,
+      () => `와 이거 흥미로운데요? ${coreInfo.split(' ').slice(0, 8).join(' ')}거든요.`,
+      () => `연구해보니까 ${coreInfo.split('.')[0]}이더라고요.`
+    ]
+  };
   
   // 에이전트별 극단적으로 다른 응답 스타일 (완전히 다른 길이와 톤)
   const extremelyDiverseStyles = [
@@ -504,7 +546,18 @@ export function generateAlternativeResponse(
     () => `${coreInfo}예요.`
   ];
   
-  // 에이전트별 완전히 다른 스타일 선택
+  // 전공별 스타일 우선 적용
+  const agentField = detectAgentField(agentName);
+  const fieldStyles = (fieldBasedStyles as any)[agentField];
+  if (fieldStyles) {
+    const selectedFieldStyle = fieldStyles[agentSeed % fieldStyles.length];
+    let fieldResponse = selectedFieldStyle();
+    if (fieldResponse && fieldResponse.length > 10 && !fieldResponse.includes('undefined')) {
+      return fieldResponse;
+    }
+  }
+  
+  // 에이전트별 완전히 다른 스타일 선택 (폴백)
   const selectedStyle = extremelyDiverseStyles[agentSeed % extremelyDiverseStyles.length];
   let rewrittenResponse = selectedStyle();
   
@@ -651,4 +704,14 @@ export function cleanupResponse(response: string): string {
   // 이상한 어미나 마무리를 붙이지 않고 원본 응답 그대로 유지
   
   return cleaned;
+}
+
+// 전공 감지 함수
+function detectAgentField(agentName: string): string {
+  const name = agentName.toLowerCase();
+  if (name.includes('mse') || name.includes('재료') || name.includes('서인')) return 'MSE';
+  if (name.includes('cse') || name.includes('컴퓨터') || name.includes('도현')) return 'CSE'; 
+  if (name.includes('ee') || name.includes('전기') || name.includes('전자') || name.includes('준호')) return 'EE';
+  if (name.includes('생명') || name.includes('바이오') || name.includes('민지')) return '생명과학';
+  return 'general';
 }
