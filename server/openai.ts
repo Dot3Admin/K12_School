@@ -450,7 +450,7 @@ export async function generateChatResponse(
         const formatInstructions = requestedStructuredFormat ? 
           '\n\n## 특별 지침 - 사용자 요청 포맷 우선:\n- 사용자가 특정 구조화된 포맷(판단:, 근거:, 리스크: 등)을 요청한 경우, 해당 포맷을 정확히 따라주세요\n- 요청된 형식에 맞춰 구조화된 답변을 제공하되, 자연스럽고 유용한 내용으로 채워주세요\n- 사용자가 명시한 구체적인 포맷이 일반 대화 규칙보다 우선됩니다\n' : '';
         
-        finalSystemPrompt = languageInstruction + '\n\n' + systemPrompt + mentionInstructions + formatInstructions + '\n\n' + (documentContext ? '\n\n참고 문서 정보:\n' + documentContext : '') + '\n\n## 자연스럽고 개성 있는 응답 지침:\n- 3-4문장 정도의 간결한 답변을 기본으로 하세요\n- "도와드릴까요", "궁금한 점이 있으면" 같은 획일적 표현 금지\n- 각자의 전공 특성을 살린 독특한 말투와 관점 사용\n- 길고 형식적인 설명보다는 짧고 핵심적인 조언\n- 불확실한 정보는 "확실하지 않지만..." 정도로 간단히 표현';
+        finalSystemPrompt = languageInstruction + '\n\n' + systemPrompt + mentionInstructions + formatInstructions + '\n\n' + (documentContext ? '\n\n참고 문서 정보:\n' + documentContext : '') + '\n\n## 간결하고 개성있는 답변 지침 (중요!):\n- 최대 30-50자 정도로 극도로 간결하게 답변\n- 각 전공별 특색있는 짧은 말투 사용 필수\n- 핵심만 간단명료하게, 설명 금지\n- "네", "웜", "일단" 같은 짧은 말로 시작\n- 형식적인 인사말, 마무리 단어 절대 금지\n- 1-2문장만 사용, 긴 설명 금지';
         break;
     }
 
@@ -536,8 +536,8 @@ export async function generateChatResponse(
       finalSystemPrompt = grumpyPrompt;
     }
 
-    // Increase token limit to prevent response truncation (increased per user request)
-    const maxTokens = hasDocumentQuestion ? 1200 : 800; // 600-800 range to prevent cutoff
+    // 간결한 답변을 위한 토큰 제한 (짧고 핵심적인 답변 유도)
+    const maxTokens = hasDocumentQuestion ? 200 : 100; // 간결한 답변을 위해 크게 축소
     
     const response = await openai.chat.completions.create({
       model: "gpt-4o",
@@ -1019,7 +1019,7 @@ export async function generateStreamingChatResponse(
       { role: "user" as const, content: userMessage }
     ];
 
-    const maxTokens = hasDocumentQuestion ? 1200 : 800;
+    const maxTokens = hasDocumentQuestion ? 200 : 100; // 간결한 응답을 위한 제한
     
     // 스트리밍 응답 생성
     const stream = await openai.chat.completions.create({
