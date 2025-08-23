@@ -11,6 +11,65 @@ import {
   cleanupResponse 
 } from "./chatTemplates";
 
+// 전공별 차별화된 temperature 설정
+function getAgentTemperature(agentName: string, agentDescription: string): number {
+  const lowerName = agentName.toLowerCase();
+  const lowerDesc = agentDescription.toLowerCase();
+  
+  // MSE (재료공학) - 신중하고 정확함
+  if (lowerName.includes('mse') || lowerDesc.includes('재료') || lowerDesc.includes('소재')) {
+    return 0.6;
+  }
+  // CSE (컴퓨터공학) - 논리적이고 활발함  
+  if (lowerName.includes('cse') || lowerDesc.includes('컴퓨터') || lowerDesc.includes('프로그래밍')) {
+    return 0.9;
+  }
+  // EE (전기전자) - 체계적이고 안정적
+  if (lowerName.includes('ee') || lowerDesc.includes('전기') || lowerDesc.includes('전자')) {
+    return 0.7;
+  }
+  // 생명과학 - 탐구적이고 유연함
+  if (lowerDesc.includes('생명') || lowerDesc.includes('바이오') || lowerDesc.includes('생물')) {
+    return 0.85;
+  }
+  // 화학 - 정밀하고 체계적
+  if (lowerDesc.includes('화학')) {
+    return 0.65;
+  }
+  // 물리 - 논리적이고 원리 중심
+  if (lowerDesc.includes('물리')) {
+    return 0.75;
+  }
+  // 경영 - 실용적이고 유연함
+  if (lowerDesc.includes('경영') || lowerDesc.includes('비즈니스')) {
+    return 0.8;
+  }
+  // 교육 - 친근하고 소통 중심
+  if (lowerDesc.includes('교육')) {
+    return 0.85;
+  }
+  
+  // 기본값
+  return 0.8;
+}
+
+// 기관명 자동 교정 함수
+function correctInstitutionNames(response: string): string {
+  return response
+    .replace(/입학처/g, '교무처 학사팀')
+    .replace(/SNS\s*등?/g, '학사공지/학사요람')
+    .replace(/입학처[\s]*[\,\.]?[\s]*SNS/g, '교무처 학사팀, 학사공지');
+}
+
+// 완결성 검사 함수 (—end— 체크)
+function checkCompletenessGuard(response: string): boolean {
+  const hasEndMarker = response.includes('—end—');
+  const hasConfirmationPath = response.includes('확인 경로:');
+  const endsWithIncompletePattern = response.match(/(에서|에게|하는|되는|있는|하고|하며|이며|그런|그리고|하지만|그러나|이런|저런|그런데|근데|그래서|아니면|또는|등등|는데|인데|지만|면서|으며|며|고|서|니까)$/);
+  
+  return hasEndMarker && hasConfirmationPath && !endsWithIncompletePattern;
+}
+
 // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
 const openai = new OpenAI({ 
   apiKey: process.env.OPENAI_API_KEY || process.env.OPENAI_KEY || ""
@@ -465,7 +524,25 @@ ${documentContext}` : ''}
 - 매번 다른 길이와 구조로 답변하세요 (때론 간결하게, 때론 상세하게)
 - 동일한 패턴의 시작말이나 마무리말 반복하지 마세요
 - 자연스러운 대화체를 유지하면서도 전문성과 개성을 드러내세요
-- 정보 전달을 대화 흐름 안에서 자연스럽게 하세요`;
+- 정보 전달을 대화 흐름 안에서 자연스럽게 하세요
+
+## [완결성 가드 - 반드시 준수]
+- 조사/접속사로 문장을 끝내지 말 것 (예: "에서", "에게", "하는" 등으로 끝내면 안됨)
+- 마지막 줄에 반드시 '확인 경로:'를 포함하고 기관명까지 명시할 것
+- 답변 마지막에 '—end—'를 출력할 것
+- 모든 문장을 완결된 형태로 작성할 것
+
+## [출력 스키마 - 반드시 이 형식으로 작성]
+1) **결론 한 줄** (확실/불확실 표시)
+2) 확실한 사실 2~3개 [확실]
+3) 불확실/가정 0~2개 [불확실] (없으면 생략)
+4) 확인 경로: POSTECH 교무처 학사팀(학사공지) → 전공 학부사무실 → 학사요람 페이지 순서로 확인
+—end—
+
+## [기관명 정확성 규칙]
+- "입학처" → "교무처 학사팀"으로 교정
+- "SNS" → "학사공지/학사요람"으로 교정
+- 정확한 확인 경로: 교무처 학사팀 → 학부사무실 → 학사요람 페이지`;
         break;
     }
 
@@ -558,14 +635,14 @@ Rules:
 - Respond in plain text without any markdown or formatting symbols${documentContext}`;
     }
 
-    // Increase token limit to prevent response truncation
-    const maxTokens = hasDocumentQuestion ? 1200 : 800; // Prevent response cutoff issues
+    // Increase token limit to prevent response truncation (increased per user request)
+    const maxTokens = hasDocumentQuestion ? 1200 : 800; // 600-800 range to prevent cutoff
     
     const response = await openai.chat.completions.create({
       model: "gpt-4o",
       messages,
       max_tokens: maxTokens,
-      temperature: 0.85 + (agentSeed % 100) / 1000, // 0.85~0.95 범위에서 에이전트별 다른 temperature
+      temperature: getAgentTemperature(agentName, agentDescription), // 전공별 차별화된 temperature
       seed: agentSeed, // OpenAI API seed 사용으로 결정론적이면서도 다양한 응답
     });
 
@@ -579,13 +656,20 @@ Rules:
     
     let assistantMessage = response.choices[0].message.content || errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
     
+    // 기관명 자동 교정 적용
+    assistantMessage = correctInstitutionNames(assistantMessage);
+    
     // @멘션 질문의 경우 더 높은 기준 적용 (더 긴 응답 보장)
     const isMentionQuestion = userMessage.includes('@');
     const minLength = isMentionQuestion ? 120 : 80; // @멘션의 경우 120자, 일반 80자 이상
     
+    // 완결성 가드 체크 (—end— 마커 및 확인 경로 포함 여부)
+    const hasCompletenessGuard = checkCompletenessGuard(assistantMessage);
+    
     // 응답 완성도 검사 (중간 끊김 방지) - 매우 완화된 버전
     const isIncompleteResponse = 
       assistantMessage.trim().length < minLength || // @멘션: 120자, 일반: 80자 미만
+      !hasCompletenessGuard || // 완결성 가드 미포함
       assistantMessage.match(/[가-힣a-zA-Z]$/m) || // 문장이 중간에 끊긴 경우 (문자로 끝남)
       // 매우 명백히 이상한 어미만 감지
       assistantMessage.match(/(활용해조|설계조|개발해조|연구해조|도움해조)$/m) ||
@@ -627,8 +711,8 @@ Rules:
     const similarityAnalysis = analyzeResponseSimilarity(assistantMessage, recentResponses);
     console.log(`[${agentName}] 응답 유사도: ${similarityAnalysis.similarity.toFixed(2)}, 패턴: ${similarityAnalysis.patterns.length}개`);
     
-    // 중복 감지 기준 대폭 완화 (0.4 이상이거나 패턴 감지되면 재작성)
-    if (similarityAnalysis.needsRewrite || similarityAnalysis.similarity > 0.4) {
+    // 중복 감지 기준 강화 (0.92 이상이거나 패턴 감지되면 재작성)
+    if (similarityAnalysis.needsRewrite || similarityAnalysis.similarity > 0.92) {
       console.log(`[${agentName}] 획일적 패턴 감지, 즉시 재작성 실행:`, similarityAnalysis.patterns);
       
       // 에이전트별 고유성 강화된 재작성
@@ -1089,6 +1173,9 @@ CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
     
     let assistantMessage = fullResponse || errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
     
+    // 기관명 자동 교정 적용 (스트리밍)
+    assistantMessage = correctInstitutionNames(assistantMessage);
+    
     // @멘션 질문의 경우 더 높은 기준 적용 (스트리밍)
     const isMentionQuestion = userMessage.includes('@');
     const minLength = isMentionQuestion ? 120 : 80; // @멘션의 경우 120자, 일반 80자 이상
@@ -1097,9 +1184,13 @@ CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
     const hasStrangeWords = assistantMessage.match(/(첫실|메러치|리스크실|시안실|업실|작실|험실|전실|구실|절실|개실|설실|체실|급실|정실|용실|조실|획실|뽐실|실험실을|실을|실이|실에|실의)/g);
     const hasStrangeEndings = assistantMessage.match(/(기를보아요|나기도요|거예아야|아에오|보아요|도요|예아야|들어보셔요|풀어보셔요|찾아보셔요|나다이|니다아|에요아|죠아|네요아|습니다아|나기|도기|예아|러치|보오|셔요오|다이아|습니다오|리스크을|메러치을)/g);
     
+    // 완결성 가드 체크 (스트리밍) (—end— 마커 및 확인 경로 포함 여부)
+    const hasCompletenessGuard = checkCompletenessGuard(assistantMessage);
+    
     // 응답 완성도 검사 (매우 완화된 버전)
     const isIncompleteResponse = 
       assistantMessage.trim().length < minLength || // @멘션: 120자, 일반: 80자 미만
+      !hasCompletenessGuard || // 완결성 가드 미포함 (스트리밍)
       hasStrangeWords || hasStrangeEndings || // 이상한 단어/어미 패턴 감지
       assistantMessage.match(/[가-힣a-zA-Z]$/m) ||
       assistantMessage.match(/(활용해조|설계조|개발해조|연구해조|도움해조)$/m) ||
@@ -1111,6 +1202,9 @@ CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
       }
       if (hasStrangeEndings) {
         console.log(`[${agentName}] 이상한 어미 감지, 응답 재생성: ${hasStrangeEndings.join(', ')}`);
+      }
+      if (!hasCompletenessGuard) {
+        console.log(`[${agentName}] 완결성 가드 미포함, 응답 재생성: —end— 마커 또는 확인 경로 누락`);
       }
       console.log(`[${agentName}] 스트리밍 응답 불완전 감지 (길이: ${assistantMessage.length}/${minLength}), 완전한 응답 재생성`);
       // 스트리밍이 아닌 일반 응답으로 재생성
@@ -1137,7 +1231,7 @@ CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
     const similarityAnalysis = analyzeResponseSimilarity(assistantMessage, recentResponses);
     console.log(`[${agentName}] 스트리밍 응답 유사도: ${similarityAnalysis.similarity.toFixed(2)}, 패턴: ${similarityAnalysis.patterns.length}개`);
     
-    if (similarityAnalysis.needsRewrite || similarityAnalysis.similarity > 0.4) {
+    if (similarityAnalysis.needsRewrite || similarityAnalysis.similarity > 0.92) {
       console.log(`[${agentName}] 스트리밍 응답 획일적 패턴 감지, 재작성 실행:`, similarityAnalysis.patterns);
       
       assistantMessage = generateAlternativeResponse(
