@@ -643,7 +643,7 @@ export default function GroupChat() {
             // 시스템 메시지는 중앙 정렬로 특별 표시
             return (
               <div key={msg.id} className="flex justify-center">
-                <div className="max-w-[52ch] text-center">
+                <div className="max-w-[80%] md:max-w-[60ch] text-center">
                   <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 text-sm text-blue-700">
                     <p className="whitespace-pre-wrap">{msg.content}</p>
                     <div className="text-xs text-blue-500 mt-2">
@@ -661,7 +661,7 @@ export default function GroupChat() {
               key={msg.id}
               className={`flex ${isMyMessage(msg) ? 'justify-end' : 'justify-start'}`}
             >
-              <div className={`max-w-[52ch] ${isMyMessage(msg) ? 'order-2' : 'order-1'}`}>
+              <div className={`max-w-[80%] md:max-w-[60ch] ${isMyMessage(msg) ? 'order-2' : 'order-1'}`}>
                 {/* 발신자 이름 (내 메시지가 아닌 경우) */}
                 {!isMyMessage(msg) && (
                   <div className="text-xs text-gray-500 mb-1 px-2">
@@ -696,7 +696,7 @@ export default function GroupChat() {
         {/* 타이핑 인디케이터 - 메시지와 동일한 형식 */}
         {(isTyping || isAnyBotTyping) && (
           <div className="flex justify-start">
-            <div className="max-w-[52ch]">
+            <div className="max-w-[80%] md:max-w-[60ch]">
               {/* 봇 이름 표시 (그룹 채팅 전용) */}
               {isAnyBotTyping && typingBotInfo && (
                 <div className="text-xs text-gray-500 mb-1 px-2">

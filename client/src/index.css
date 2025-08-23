@@ -342,7 +342,7 @@
 /* 메시지 스타일링 - Minimal Flat UI with Bubble Shapes */
 .minimal-message {
   @apply px-4 py-3;
-  max-width: 52ch !important; /* 한글 52자, 영문 90자 기준 */
+  max-width: 80%; /* 모바일에서 더 넓게 사용 */
   width: auto;
   word-wrap: break-word;
   overflow-wrap: anywhere;
@@ -354,6 +354,13 @@
   hyphens: auto;
 }
 
+/* 데스크톱에서는 기존과 유사하게 제한 */
+@media (min-width: 768px) {
+  .minimal-message {
+    max-width: 60ch;
+  }
+}
+
 /* 사용자 메시지 - 미니멀 플랫 스타일 with 말풍선 tail */
 .minimal-message.user {
   background: #2563eb;
@@ -363,7 +370,6 @@
   float: right;
   clear: both;
   border-radius: 20px 20px 4px 20px;
-  max-width: 52ch !important;
 }
 
 /* 사용자 메시지 말풍선 tail - 오른쪽 하단 */
@@ -389,7 +395,6 @@
   float: left;
   clear: both;
   border-radius: 20px 20px 20px 4px;
-  max-width: 52ch !important;
 }
 
 /* AI 메시지 말풍선 tail - 왼쪽 하단 */
@@ -424,7 +429,7 @@
   margin: 8px auto;
   text-align: left;
   font-size: 0.875rem;
-  max-width: 52ch !important; /* 한글 52자, 영문 90자 기준 */
+  max-width: 80%; /* 모바일에서 더 넓게 사용 */
   float: none;
   border-radius: 12px;
   border-left: 4px solid #f59e0b;
