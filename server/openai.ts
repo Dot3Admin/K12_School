@@ -61,13 +61,14 @@ function correctInstitutionNames(response: string): string {
     .replace(/입학처[\s]*[\,\.]?[\s]*SNS/g, '교무처 학사팀, 학사공지');
 }
 
-// 완결성 검사 함수 (—end— 체크)
+// 완결성 검사 함수 (자연스러운 문장 종료 확인)
 function checkCompletenessGuard(response: string): boolean {
-  const hasEndMarker = response.includes('—end—');
-  const hasConfirmationPath = response.includes('확인 경로:');
-  const endsWithIncompletePattern = response.match(/(에서|에게|하는|되는|있는|하고|하며|이며|그런|그리고|하지만|그러나|이런|저런|그런데|근데|그래서|아니면|또는|등등|는데|인데|지만|면서|으며|며|고|서|니까)$/);
+  // 너무 짧거나 명백히 중간에 끊어진 응답만 체크
+  const isTooShort = response.trim().length < 20;
+  const endsAbruptly = response.match(/[가-힣a-zA-Z]$/m); // 문자로 끝나는 경우 (미완성)
+  const hasStrangeEnding = response.match(/(따른조|하는데에|이에요요|니다다|해요요|죠죠|네네|어요요)$/);
   
-  return hasEndMarker && hasConfirmationPath && !endsWithIncompletePattern;
+  return !isTooShort && !endsAbruptly && !hasStrangeEnding;
 }
 
 // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
@@ -526,23 +527,11 @@ ${documentContext}` : ''}
 - 자연스러운 대화체를 유지하면서도 전문성과 개성을 드러내세요
 - 정보 전달을 대화 흐름 안에서 자연스럽게 하세요
 
-## [완결성 가드 - 반드시 준수]
-- 조사/접속사로 문장을 끝내지 말 것 (예: "에서", "에게", "하는" 등으로 끝내면 안됨)
-- 마지막 줄에 반드시 '확인 경로:'를 포함하고 기관명까지 명시할 것
-- 답변 마지막에 '—end—'를 출력할 것
-- 모든 문장을 완결된 형태로 작성할 것
-
-## [출력 스키마 - 반드시 이 형식으로 작성]
-1) **결론 한 줄** (확실/불확실 표시)
-2) 확실한 사실 2~3개 [확실]
-3) 불확실/가정 0~2개 [불확실] (없으면 생략)
-4) 확인 경로: POSTECH 교무처 학사팀(학사공지) → 전공 학부사무실 → 학사요람 페이지 순서로 확인
-—end—
-
-## [기관명 정확성 규칙]
-- "입학처" → "교무처 학사팀"으로 교정
-- "SNS" → "학사공지/학사요람"으로 교정
-- 정확한 확인 경로: 교무처 학사팀 → 학부사무실 → 학사요람 페이지`;
+## [자연스러운 대화 스타일 지침]
+- 친근하고 자연스러운 대화체로 답변하세요
+- 확실하지 않은 정보는 솔직하게 "확실하지 않아요" 또는 "정확하지 않을 수 있어요" 표현 사용
+- 필요시에만 확인 경로를 자연스럽게 언급 ("교무처 학사팀이나 학과 사무실에 문의해보세요")
+- 번호나 구조화된 형식보다는 자연스러운 문단 형태로 답변`;
         break;
     }
 
@@ -663,17 +652,15 @@ Rules:
     const isMentionQuestion = userMessage.includes('@');
     const minLength = isMentionQuestion ? 120 : 80; // @멘션의 경우 120자, 일반 80자 이상
     
-    // 완결성 가드 체크 (—end— 마커 및 확인 경로 포함 여부)
+    // 완결성 가드 체크 (자연스러운 완성도만 확인)
     const hasCompletenessGuard = checkCompletenessGuard(assistantMessage);
     
-    // 응답 완성도 검사 (중간 끊김 방지) - 매우 완화된 버전
+    // 응답 완성도 검사 (매우 완화된 버전 - 명백한 오류만)
     const isIncompleteResponse = 
-      assistantMessage.trim().length < minLength || // @멘션: 120자, 일반: 80자 미만
-      !hasCompletenessGuard || // 완결성 가드 미포함
-      assistantMessage.match(/[가-힣a-zA-Z]$/m) || // 문장이 중간에 끊긴 경우 (문자로 끝남)
+      assistantMessage.trim().length < 30 || // 너무 짧은 응답만 (30자 미만)
+      !hasCompletenessGuard || // 명백히 미완성인 응답만
       // 매우 명백히 이상한 어미만 감지
-      assistantMessage.match(/(활용해조|설계조|개발해조|연구해조|도움해조)$/m) ||
-      !assistantMessage.match(/[.!?。！？요다니습지요죠네겠어야해볼수지게걸거든걸지요거예요요요게요니다습니다입니다겠습니다였습니다았습니다였어요았어요례요에요까요죠어죠더라고요데요군요네요지요죠요]$/m); // 문장 종결 기호나 어미
+      assistantMessage.match(/(활용해조|설계조|개발해조|연구해조|도움해조|따른조|하는데에|이에요요|니다다)$/m);
     
     if (isIncompleteResponse) {
       // 이상한 단어/어미 감지 시 별도 로그
@@ -711,8 +698,8 @@ Rules:
     const similarityAnalysis = analyzeResponseSimilarity(assistantMessage, recentResponses);
     console.log(`[${agentName}] 응답 유사도: ${similarityAnalysis.similarity.toFixed(2)}, 패턴: ${similarityAnalysis.patterns.length}개`);
     
-    // 중복 감지 기준 강화 (0.92 이상이거나 패턴 감지되면 재작성)
-    if (similarityAnalysis.needsRewrite || similarityAnalysis.similarity > 0.92) {
+    // 중복 감지 기준 완화 (0.95 이상이거나 심각한 패턴 감지되면 재작성)
+    if (similarityAnalysis.needsRewrite || similarityAnalysis.similarity > 0.95) {
       console.log(`[${agentName}] 획일적 패턴 감지, 즉시 재작성 실행:`, similarityAnalysis.patterns);
       
       // 에이전트별 고유성 강화된 재작성
@@ -1184,17 +1171,15 @@ CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
     const hasStrangeWords = assistantMessage.match(/(첫실|메러치|리스크실|시안실|업실|작실|험실|전실|구실|절실|개실|설실|체실|급실|정실|용실|조실|획실|뽐실|실험실을|실을|실이|실에|실의)/g);
     const hasStrangeEndings = assistantMessage.match(/(기를보아요|나기도요|거예아야|아에오|보아요|도요|예아야|들어보셔요|풀어보셔요|찾아보셔요|나다이|니다아|에요아|죠아|네요아|습니다아|나기|도기|예아|러치|보오|셔요오|다이아|습니다오|리스크을|메러치을)/g);
     
-    // 완결성 가드 체크 (스트리밍) (—end— 마커 및 확인 경로 포함 여부)
+    // 완결성 가드 체크 (스트리밍) (자연스러운 완성도만 확인)
     const hasCompletenessGuard = checkCompletenessGuard(assistantMessage);
     
-    // 응답 완성도 검사 (매우 완화된 버전)
+    // 응답 완성도 검사 (매우 완화된 버전 - 명백한 오류만)
     const isIncompleteResponse = 
-      assistantMessage.trim().length < minLength || // @멘션: 120자, 일반: 80자 미만
-      !hasCompletenessGuard || // 완결성 가드 미포함 (스트리밍)
+      assistantMessage.trim().length < 30 || // 너무 짧은 응답만 (30자 미만)
+      !hasCompletenessGuard || // 명백히 미완성인 응답만
       hasStrangeWords || hasStrangeEndings || // 이상한 단어/어미 패턴 감지
-      assistantMessage.match(/[가-힣a-zA-Z]$/m) ||
-      assistantMessage.match(/(활용해조|설계조|개발해조|연구해조|도움해조)$/m) ||
-      !assistantMessage.match(/[.!?。！？요다니습지요죠네겠어야해볼수지게걸거든걸지요거예요요요게요니다습니다입니다겠습니다였습니다았습니다였어요았어요례요에요까요죠어죠더라고요데요군요네요지요죠요]$/m);
+      assistantMessage.match(/(활용해조|설계조|개발해조|연구해조|도움해조|따른조|하는데에|이에요요|니다다)$/m);
 
     if (isIncompleteResponse) {
       if (hasStrangeWords) {
@@ -1204,7 +1189,7 @@ CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
         console.log(`[${agentName}] 이상한 어미 감지, 응답 재생성: ${hasStrangeEndings.join(', ')}`);
       }
       if (!hasCompletenessGuard) {
-        console.log(`[${agentName}] 완결성 가드 미포함, 응답 재생성: —end— 마커 또는 확인 경로 누락`);
+        console.log(`[${agentName}] 완결성 가드 미포함, 응답 재생성: 명백히 미완성된 응답`);
       }
       console.log(`[${agentName}] 스트리밍 응답 불완전 감지 (길이: ${assistantMessage.length}/${minLength}), 완전한 응답 재생성`);
       // 스트리밍이 아닌 일반 응답으로 재생성
@@ -1231,7 +1216,7 @@ CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
     const similarityAnalysis = analyzeResponseSimilarity(assistantMessage, recentResponses);
     console.log(`[${agentName}] 스트리밍 응답 유사도: ${similarityAnalysis.similarity.toFixed(2)}, 패턴: ${similarityAnalysis.patterns.length}개`);
     
-    if (similarityAnalysis.needsRewrite || similarityAnalysis.similarity > 0.92) {
+    if (similarityAnalysis.needsRewrite || similarityAnalysis.similarity > 0.95) {
       console.log(`[${agentName}] 스트리밍 응답 획일적 패턴 감지, 재작성 실행:`, similarityAnalysis.patterns);
       
       assistantMessage = generateAlternativeResponse(

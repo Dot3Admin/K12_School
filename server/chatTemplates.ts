@@ -416,7 +416,7 @@ export function analyzeResponseSimilarity(newResponse: string, previousResponses
     }
   }
   
-  const needsRewrite = maxSimilarity > 0.3 || detectedPatterns.length > 0; // 더 엄격한 기준
+  const needsRewrite = maxSimilarity > 0.7 || detectedPatterns.length > 2; // 더 관대한 기준
   
   return { similarity: maxSimilarity, patterns: detectedPatterns, needsRewrite };
 }
