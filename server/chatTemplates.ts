@@ -620,6 +620,12 @@ export function cleanupResponse(response: string): string {
     .replace(/^####\s*/gm, '')
     .replace(/^\>\s*/gm, '')
     
+    // 이상한 어미 조합 정리 (중복 어미, 문법 오류)
+    .replace(/(거야|다|요|네|어|지|게)\.예요/g, '예요')
+    .replace(/거예요\./g, '거예요')
+    .replace(/것요/g, '거예요')
+    .replace(/(예요|니다|습니다|어요|죠|네요)\.(예요|니다|습니다|어요|죠|네요)/g, '$1')
+    
     // 불필요한 공백 및 줄바꿈 정리
     .replace(/\n\s*\n\s*\n/g, '\n\n')
     .replace(/^\s+/gm, '')
