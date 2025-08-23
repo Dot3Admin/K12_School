@@ -591,10 +591,14 @@ Rules:
       !assistantMessage.match(/[.!?。！？요다니습지요죠네겠어야해볼수지게걸거든걸지요거예요요요게요니다습니다입니다겠습니다였습니다았습니다였어요았어요례요에요까요죠어죠더라고요]$/m); // 문장 종결 기호나 어미 대폭 확장
     
     if (isIncompleteResponse) {
-      // 이상한 단어 감지 시 별도 로그
-      const hasStrangeWords = assistantMessage.match(/(첫실|메러치|리스크실|시안실|업실|작실|험실|전실|구실|절실|개실|설실|체실|급실|정실|용실|조실|획실|뽐실|실험실을|실을|실이|실에|실의)/g);
-      if (hasStrangeWords) {
-        console.log(`[${agentName}] 이상한 단어 감지, 응답 재생성: ${hasStrangeWords.join(', ')}`);
+      // 이상한 단어/어미 감지 시 별도 로그
+      const hasStrangeWordsLocal = assistantMessage.match(/(첫실|메러치|리스크실|시안실|업실|작실|험실|전실|구실|절실|개실|설실|체실|급실|정실|용실|조실|획실|뽐실|실험실을|실을|실이|실에|실의)/g);
+      const hasStrangeEndingsLocal = assistantMessage.match(/(기를보아요|나기도요|거예아야|아에오|보아요|도요|예아야|들어보셔요|풀어보셔요|찾아보셔요|나다이|니다아|에요아|죠아|네요아|습니다아|나기|도기|예아|러치|보오|셔요오|다이아|습니다오|리스크을|메러치을)/g);
+      if (hasStrangeWordsLocal) {
+        console.log(`[${agentName}] 이상한 단어 감지, 응답 재생성: ${hasStrangeWordsLocal.join(', ')}`);
+      }
+      if (hasStrangeEndingsLocal) {
+        console.log(`[${agentName}] 이상한 어미 감지, 응답 재생성: ${hasStrangeEndingsLocal.join(', ')}`);
       }
       console.log(`[${agentName}] 불완전한 응답 감지 (길이: ${assistantMessage.length}/${minLength}), 재생성 시도: "${assistantMessage.slice(-50)}"`);
       
@@ -1088,13 +1092,14 @@ CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
     const isMentionQuestion = userMessage.includes('@');
     const minLength = isMentionQuestion ? 80 : 30; // @멘션의 경우 80자 이상
     
-    // 이상한 단어/패턴 감지 강화
+    // 이상한 단어/어미 패턴 감지 강화
     const hasStrangeWords = assistantMessage.match(/(첫실|메러치|리스크실|시안실|업실|작실|험실|전실|구실|절실|개실|설실|체실|급실|정실|용실|조실|획실|뽐실|실험실을|실을|실이|실에|실의)/g);
+    const hasStrangeEndings = assistantMessage.match(/(기를보아요|나기도요|거예아야|아에오|보아요|도요|예아야|들어보셔요|풀어보셔요|찾아보셔요|나다이|니다아|에요아|죠아|네요아|습니다아|나기|도기|예아|러치|보오|셔요오|다이아|습니다오|리스크을|메러치을)/g);
     
     // 응답 완성도 검사
     const isIncompleteResponse = 
       assistantMessage.trim().length < minLength || // @멘션: 80자, 일반: 30자 미만
-      hasStrangeWords || // 이상한 단어 패턴 감지
+      hasStrangeWords || hasStrangeEndings || // 이상한 단어/어미 패턴 감지
       assistantMessage.match(/[가-힣a-zA-Z]$/m) ||
       assistantMessage.match(/(에서|에게|하는|되는|있는|하고|하며|이며|그런|그리고|하지만|그러나|이런|저런|그런데|근데|그래서|아니면|또는|등등|는데|인데|지만|면서|으며|며|고|서|니까|기|죠|맞는|좋은|나쁜|큰|작은|새로운|오래된|동적|정적|기본적|구체적|실제적|이론적|실험적|수학적|과학적|기술적|전문적|특별한|일반적|중요한|필요한|가능한|불가능한|적절한|부적절한|효과적|비효과적|의|을|를|로|과|와|에|까지|부터|만|도|조차|라도|이라도|요자|나요|까요|지자|다자|자는|자의|자를|자로|자와|자에)$/m) ||
       !assistantMessage.match(/[.!?。！？요다니습지요죠네겠어야해볼수지게걸거든걸지요거예요요요게요니다습니다입니다겠습니다였습니다았습니다였어요았어요례요에요까요죠어죠더라고요]$/m);
@@ -1102,6 +1107,9 @@ CRITICAL FORMATTING RULES - ABSOLUTELY NO EXCEPTIONS:
     if (isIncompleteResponse) {
       if (hasStrangeWords) {
         console.log(`[${agentName}] 이상한 단어 감지, 응답 재생성: ${hasStrangeWords.join(', ')}`);
+      }
+      if (hasStrangeEndings) {
+        console.log(`[${agentName}] 이상한 어미 감지, 응답 재생성: ${hasStrangeEndings.join(', ')}`);
       }
       console.log(`[${agentName}] 스트리밍 응답 불완전 감지 (길이: ${assistantMessage.length}/${minLength}), 완전한 응답 재생성`);
       // 스트리밍이 아닌 일반 응답으로 재생성
