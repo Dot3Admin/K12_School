@@ -1,11 +1,12 @@
 
 import { useState, useEffect } from "react";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
-import { X, Upload, FileText, Download, AlertCircle, CheckCircle, Trash2 } from "lucide-react";
+import { X, Upload, FileText, Download, AlertCircle, CheckCircle, Trash2, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -14,13 +15,15 @@ import * as XLSX from 'xlsx';
 interface AgentFileUploadModalProps {
   isOpen: boolean;
   onClose: () => void;
+  selectedAgentId?: number | null;
 }
 
-export default function AgentFileUploadModal({ isOpen, onClose }: AgentFileUploadModalProps) {
+export default function AgentFileUploadModal({ isOpen, onClose, selectedAgentId }: AgentFileUploadModalProps) {
   const { t } = useLanguage();
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [clearExisting, setClearExisting] = useState(false);
   const [uploadedFiles, setUploadedFiles] = useState<any[]>([]);
+  const [targetAgentId, setTargetAgentId] = useState<number | null>(selectedAgentId || null);
 
   const [uploadProgress, setUploadProgress] = useState(0);
   const [isDragOver, setIsDragOver] = useState(false);
@@ -28,6 +31,21 @@ export default function AgentFileUploadModal({ isOpen, onClose }: AgentFileUploa
 
   const queryClient = useQueryClient();
   const { toast } = useToast();
+
+  // Fetch all agents for selection
+  const { data: allAgents = [] } = useQuery({
+    queryKey: ['/api/admin/agents'],
+    queryFn: async () => {
+      const response = await fetch('/api/admin/agents', {
+        credentials: 'include'
+      });
+      if (!response.ok) {
+        throw new Error('Failed to fetch agents');
+      }
+      return response.json();
+    },
+    enabled: isOpen
+  });
 
   // Fetch uploaded agent files
   const { data: agentFiles = [], refetch: refetchFiles } = useQuery({
@@ -311,6 +329,46 @@ export default function AgentFileUploadModal({ isOpen, onClose }: AgentFileUploa
 
         {/* Modal Content - 스크롤 가능 */}
         <div className="p-6 flex-1 overflow-y-auto">
+          {/* 에이전트 선택 섹션 */}
+          {selectedAgentId && (
+            <div className="mb-6 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+              <div className="flex items-center space-x-2">
+                <User className="w-5 h-5 text-blue-600" />
+                <span className="font-medium text-blue-900 dark:text-blue-100">
+                  선택된 에이전트: {allAgents.find(agent => agent.id === selectedAgentId)?.name || '알 수 없음'}
+                </span>
+              </div>
+              <p className="text-sm text-blue-700 dark:text-blue-300 mt-1">
+                이 에이전트에게 파일이 업로드됩니다.
+              </p>
+            </div>
+          )}
+
+          {/* 에이전트 선택 드롭다운 (선택된 에이전트가 없는 경우) */}
+          {!selectedAgentId && (
+            <div className="mb-6">
+              <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                에이전트 선택 (선택사항)
+              </Label>
+              <Select value={targetAgentId?.toString() || ""} onValueChange={(value) => setTargetAgentId(value ? parseInt(value) : null)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="에이전트를 선택하세요 (전체 업로드는 선택 안 함)" />
+                </SelectTrigger>
+                <SelectContent className="z-[10000]">
+                  <SelectItem value="">전체 에이전트 업로드</SelectItem>
+                  {allAgents.map((agent) => (
+                    <SelectItem key={agent.id} value={agent.id.toString()}>
+                      {agent.name} ({agent.category})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-gray-500 mt-1">
+                특정 에이전트 선택 시 해당 에이전트에게만 파일이 업로드됩니다.
+              </p>
+            </div>
+          )}
+
           {/* File Upload Section */}
           <div 
             className={`mb-6 p-8 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl text-center cursor-pointer hover:border-blue-400 transition-all duration-200 hover:bg-blue-50 dark:hover:bg-blue-900/20 ${
@@ -399,6 +457,32 @@ export default function AgentFileUploadModal({ isOpen, onClose }: AgentFileUploa
                     </Button>
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {/* 업로드 결과 표시 */}
+          {uploadResult && (
+            <div className="mb-6 p-4 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
+              <div className="flex items-center space-x-2 mb-3">
+                <CheckCircle className="w-5 h-5 text-green-600" />
+                <span className="font-medium text-green-900 dark:text-green-100">업로드 완료</span>
+              </div>
+              <div className="space-y-2">
+                {Array.isArray(uploadResult) ? (
+                  uploadResult.map((result, index) => (
+                    <div key={index} className="text-sm">
+                      <span className="font-medium">{result.file}:</span>
+                      <span className="text-green-700 dark:text-green-300 ml-2">
+                        {result.createdCount || result.agentCount || 0}개 생성됨
+                      </span>
+                    </div>
+                  ))
+                ) : (
+                  <div className="text-sm text-green-700 dark:text-green-300">
+                    {uploadResult.createdCount || uploadResult.agentCount || 0}개 항목이 생성되었습니다.
+                  </div>
+                )}
               </div>
             </div>
           )}

@@ -1328,6 +1328,7 @@ function MasterAdmin() {
   // 파일 입력 참조
   const fileInputRef = useRef<HTMLInputElement>(null);
   const agentFileInputRef = useRef<HTMLInputElement>(null);
+  const agentDetailFileInputRef = useRef<HTMLInputElement>(null);
   
   // 에이전트 생성 탭 상태
   type AgentCreationTab = 'basic' | 'persona' | 'model' | 'upload' | 'sharing' | 'managers';
@@ -11593,12 +11594,12 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                                 파일 직접 선택
                               </label>
                               <input
-                                ref={agentFileInputRef}
+                                ref={agentDetailFileInputRef}
                                 type="file"
                                 multiple
                                 accept=".txt,.doc,.docx,.ppt,.pptx"
                                 onChange={(e) => {
-                                  console.log("✅ 에이전트 파일 입력 작동!", e.target.files);
+                                  console.log("✅ 에이전트 상세 파일 입력 작동!", e.target.files);
                                   if (e.target.files) {
                                     setSelectedFiles(Array.from(e.target.files));
                                   }
@@ -11633,7 +11634,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                                   type="button"
                                   variant="outline"
                                   className="mt-2"
-                                  onClick={() => agentFileInputRef.current?.click()}
+                                  onClick={() => agentDetailFileInputRef.current?.click()}
                                 >
                                   파일 선택
                                 </Button>
@@ -12951,6 +12952,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
         <AgentFileUploadModal
           isOpen={isAgentFileUploadModalOpen}
           onClose={() => setIsAgentFileUploadModalOpen(false)}
+          selectedAgentId={selectedAgent?.id || null}
         />
 
         {/* 아이콘 변경 모달 */}
