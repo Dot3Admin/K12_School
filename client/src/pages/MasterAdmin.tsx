@@ -3086,7 +3086,7 @@ function MasterAdmin() {
     defaultValues: {
       // 📌 기본 정보
       name: "",
-      description: "",
+      description: "새로운 에이전트입니다.", // 기본 설명
       category: "학생", // 기본값 설정
       icon: "Bot",
       backgroundColor: "#3B82F6",
