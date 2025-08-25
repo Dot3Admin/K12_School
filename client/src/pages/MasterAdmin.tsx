@@ -5273,7 +5273,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                   </DialogHeader>
                   
                   {/* 탭 네비게이션 */}
-                  <Tabs value={agentCreationTab} onValueChange={(value) => setAgentCreationTab(value as AgentCreationTab)} className="flex flex-col flex-1 overflow-hidden">
+                  <Tabs value="basic" onValueChange={(value) => setAgentCreationTab(value as AgentCreationTab)} className="flex flex-col flex-1 overflow-hidden">
                     <TabsList className="grid w-full grid-cols-6 mb-6 flex-shrink-0">
                       <TabsTrigger value="basic" className="data-[state=active]:bg-blue-500 data-[state=active]:text-white text-xs">
                         기본 정보
@@ -6519,21 +6519,10 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                                 </Button>
                               )}
                               <Button 
-                                type="submit" 
-                                disabled={createAgentMutation.isPending || !agentForm.watch('name')}
-                                onClick={(e) => {
-                                  const nameValue = agentForm.watch('name');
-                                  const isDisabled = createAgentMutation.isPending || !nameValue;
-                                  console.log('🎯 버튼 클릭됨!');
-                                  console.log('🎯 탭:', agentCreationTab);
-                                  console.log('🎯 이름 값:', nameValue);
-                                  console.log('🎯 뮤테이션 진행중:', createAgentMutation.isPending);
-                                  console.log('🎯 버튼 disabled:', isDisabled);
-                                  console.log('🎯 폼 에러:', agentForm.formState.errors);
-                                  if (isDisabled) {
-                                    console.log('⚠️ 버튼이 disabled 상태라서 폼 제출이 막힙니다!');
-                                    e.preventDefault();
-                                  }
+                                type="button"
+                                onClick={() => {
+                                  alert('생성 버튼 클릭됨!');
+                                  console.log('🎯 간단한 버튼 클릭 테스트');
                                 }}
                                 className="bg-blue-600 hover:bg-blue-700"
                               >
@@ -6554,8 +6543,8 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
               <Card 
                 className="border-blue-200 bg-blue-50 dark:bg-blue-900/20 cursor-pointer hover:shadow-md transition-shadow"
                 onClick={() => {
-                  console.log('🎬 새 에이전트 모달 열기');
-                  setAgentCreationTab('basic');
+                  alert('카드 클릭됨!');
+                  console.log('🎬 카드 클릭 테스트');
                   setIsAgentDialogOpen(true);
                 }}
               >
