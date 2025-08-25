@@ -70,8 +70,7 @@ class ChatbotRouter {
             content: routerPrompt
           }
         ],
-        response_format: { type: "json_object" },
-        temperature: 0.3 // 일관성을 위해 낮은 temperature 사용
+        response_format: { type: "json_object" }
       });
 
       const result = JSON.parse(response.choices[0].message.content || '{}');
