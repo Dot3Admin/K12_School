@@ -5116,7 +5116,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                           <tr 
                             key={user.id} 
                             className={`hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer transition-colors duration-150 ${
-                              !user.isActive ? 'bg-gray-50 dark:bg-gray-800/50 opacity-75' : ''
+                              (user as any).status === '비활성' ? 'bg-gray-50 dark:bg-gray-800/50 opacity-75' : ''
                             }`}
                             onClick={() => {
                               openUserDetailDialog(user);
@@ -9588,15 +9588,15 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <Label className="text-sm font-medium text-gray-600 dark:text-gray-400">파일명</Label>
-                      <p className="text-sm mt-1">{documentDetailData.name}</p>
+                      <p className="text-sm mt-1">{(documentDetailData as any).name}</p>
                     </div>
                     <div>
                       <Label className="text-sm font-medium text-gray-600 dark:text-gray-400">업로드 시간</Label>
-                      <p className="text-sm mt-1">{documentDetailData.date} 14:30:15</p>
+                      <p className="text-sm mt-1">{(documentDetailData as any).date} 14:30:15</p>
                     </div>
                     <div>
                       <Label className="text-sm font-medium text-gray-600 dark:text-gray-400">업로더 ID</Label>
-                      <p className="text-sm mt-1">{documentDetailData.uploader}</p>
+                      <p className="text-sm mt-1">{(documentDetailData as any).uploader}</p>
                     </div>
                     <div>
                       <Label className="text-sm font-medium">노출 여부</Label>
@@ -9617,11 +9617,11 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                     </div>
                     <div>
                       <Label className="text-sm font-medium text-gray-600 dark:text-gray-400">파일 형식</Label>
-                      <p className="text-sm mt-1">{documentDetailData.name.split('.').pop()?.toUpperCase()}</p>
+                      <p className="text-sm mt-1">{((documentDetailData as any).name || '').split('.').pop()?.toUpperCase()}</p>
                     </div>
                     <div>
                       <Label className="text-sm font-medium text-gray-600 dark:text-gray-400">파일 크기</Label>
-                      <p className="text-sm mt-1">{documentDetailData.size}</p>
+                      <p className="text-sm mt-1">{(documentDetailData as any).size}</p>
                     </div>
                     <div>
                       <Label className="text-sm font-medium">문서 상태</Label>
@@ -12053,12 +12053,12 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                                       <tr key={user.id} className="hover:bg-gray-50 border-b">
                                         <td className="px-3 py-2">
                                           <Checkbox
-                                            checked={selectedCustomUsers.some(u => u.id === user.id)}
+                                            checked={selectedCustomUsers.some((u: any) => u.id === user.id)}
                                             onCheckedChange={(checked) => {
                                               if (checked) {
                                                 setSelectedCustomUsers([...selectedCustomUsers, user]);
                                               } else {
-                                                setSelectedCustomUsers(selectedCustomUsers.filter(u => u.id !== user.id));
+                                                setSelectedCustomUsers(selectedCustomUsers.filter((u: any) => u.id !== user.id));
                                               }
                                             }}
                                           />
@@ -12066,7 +12066,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                                         <td className="px-3 py-2 font-medium">{(user as any).name || user.id}</td>
                                         <td className="px-3 py-2 text-gray-600">{user.id}</td>
                                         <td className="px-3 py-2 text-gray-500">
-                                          {[user.upperCategory, user.lowerCategory, user.detailCategory].filter(Boolean).join(' > ')}
+                                          {[(user as any).upperCategory, (user as any).lowerCategory, (user as any).detailCategory].filter(Boolean).join(' > ')}
                                         </td>
                                       </tr>
                                     ))}
@@ -12077,7 +12077,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                               {/* 선택된 사용자 요약 */}
                               {selectedCustomUsers.length > 0 && (
                                 <div className="text-xs text-green-600 bg-green-100 p-2 rounded">
-                                  {selectedCustomUsers.length}{t('admin.selected')}: {selectedCustomUsers.map(u => (u as any).name || u.id).join(', ')}
+                                  {selectedCustomUsers.length}{t('admin.selected')}: {selectedCustomUsers.map((u: any) => (u as any).name || u.id).join(', ')}
                                 </div>
                               )}
                             </div>
@@ -12631,6 +12631,8 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                   <PaginationComponent
                     currentPage={agentCurrentPage}
                     totalPages={Math.ceil(filteredAgents.length / AGENTS_PER_PAGE)}
+                    totalItems={filteredAgents.length}
+                    itemsPerPage={AGENTS_PER_PAGE}
                     onPageChange={setAgentCurrentPage}
                   />
                 </div>
@@ -12780,7 +12782,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
         {/* 아이콘 변경 모달 */}
         {selectedAgentForIconChange && (
           <IconChangeModal
-            agent={selectedAgentForIconChange}
+            agent={selectedAgentForIconChange as any}
             isOpen={showIconChangeModal}
             onClose={() => {
               setShowIconChangeModal(false);
