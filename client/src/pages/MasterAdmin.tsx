@@ -3247,9 +3247,19 @@ function MasterAdmin() {
 
   // 문서 파일 선택 핸들러
   const handleDocumentFileSelect = () => {
-    console.log("파일 선택 버튼 클릭됨");
-    if (fileInputRef.current) {
-      fileInputRef.current.click();
+    console.log("🔧 파일 선택 버튼 클릭됨");
+    try {
+      if (fileInputRef.current) {
+        console.log("🔧 파일 입력 요소 발견, 클릭 시도");
+        fileInputRef.current.click();
+        console.log("✅ 파일 입력 클릭 성공");
+      } else {
+        console.error("❌ 파일 입력 요소를 찾을 수 없음");
+        alert("파일 입력 요소를 찾을 수 없습니다. 페이지를 새로고침해주세요.");
+      }
+    } catch (error) {
+      console.error("❌ 파일 선택 중 오류:", error);
+      alert("파일 선택 중 오류가 발생했습니다: " + error.message);
     }
   };
 
@@ -9121,10 +9131,14 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".pdf,.doc,.docx,.txt,.ppt,.pptx,.xlsx,.csv,.hwp,.jpg,.jpeg,.png,.gif"
+                accept=".pdf,.doc,.docx,.txt,.ppt,.pptx,.xlsx,.csv,.hwp,.jpg,.jpeg,.png,.gif,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                 multiple
                 onChange={handleFileInputChange}
                 style={{ display: 'none' }}
+                onClick={(e) => {
+                  console.log("🔧 파일 입력 직접 클릭됨");
+                  e.stopPropagation();
+                }}
               />
               <div 
                 className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-6 text-center cursor-pointer hover:border-blue-400 transition-colors"
