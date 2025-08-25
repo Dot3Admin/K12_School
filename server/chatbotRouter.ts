@@ -181,7 +181,8 @@ ${agentList}
         model: "gpt-5",
         messages: [{ role: "user", content: analysisPrompt }],
         response_format: { type: "json_object" },
-        temperature: 0.2
+        temperature: 0.2,
+        max_completion_tokens: 500
       });
 
       return JSON.parse(response.choices[0].message.content || '{}');

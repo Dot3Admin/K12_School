@@ -152,7 +152,7 @@ class AgentOrchestrator {
       model: "gpt-5",
       messages,
       temperature: 0.7,
-      max_tokens: 800
+      max_completion_tokens: 800
     });
 
     return {
@@ -245,7 +245,7 @@ class AgentOrchestrator {
             { role: 'user', content: `원래 질문: "${originalQuestion}"\n\n${mainResponse.agentName}의 답변: "${mainResponse.content}"` }
           ],
           temperature: 0.8, // 다양성을 위해 높은 temperature
-          max_tokens: 300 // 리액션은 짧게
+          max_completion_tokens: 300 // 리액션은 짧게
         });
 
         reactionResponses.push({
