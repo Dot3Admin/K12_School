@@ -52,6 +52,16 @@ export default function CreateGroupChat() {
     queryKey: ['/api/agents'],
   });
 
+  // 디버깅: 받은 데이터 확인
+  useEffect(() => {
+    if (agents && agents.length > 0) {
+      console.log('🔍 CreateGroupChat 받은 에이전트 데이터:', agents?.length, '개');
+      console.log('🔍 에이전트 ID 목록:', agents?.map(a => a.id));
+      const targetAgents = agents?.filter(a => [9, 11, 12].includes(a.id));
+      console.log('🔍 타겟 에이전트들:', targetAgents);
+    }
+  }, [agents]);
+
   // 이메일 검증 뮤테이션
   const checkEmailMutation = useMutation({
     mutationFn: async (email: string) => {

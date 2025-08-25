@@ -404,6 +404,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Note: Auth routes are now handled in setupAuth() function
 
+  // Test endpoint for debugging
+  app.get('/api/agents-debug', isAuthenticated, async (req: any, res) => {
+    try {
+      const allAgents = await storage.getAllAgents();
+      const targetAgents = allAgents.filter(a => [9, 11, 12].includes(a.id));
+      res.json({
+        totalAgents: allAgents.length,
+        targetAgents: targetAgents,
+        userInfo: { id: req.user.id, role: req.user.role }
+      });
+    } catch (error) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Agent routes
   app.get('/api/agents', isAuthenticated, async (req: any, res) => {
     try {
