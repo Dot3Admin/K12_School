@@ -147,11 +147,11 @@ class AgentOrchestrator {
       { role: 'user' as const, content: question }
     ];
 
-    // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
     const response = await this.openai.chat.completions.create({
-      model: "gpt-5",
+      model: "gpt-4o",
       messages,
-      max_completion_tokens: 800
+      max_tokens: 800,
+      temperature: 0.7
     });
 
     return {
@@ -236,14 +236,14 @@ class AgentOrchestrator {
           reactionType
         );
 
-        // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
         const response = await this.openai.chat.completions.create({
-          model: "gpt-5",
+          model: "gpt-4o",
           messages: [
             { role: 'system', content: reactionPrompt },
             { role: 'user', content: `원래 질문: "${originalQuestion}"\n\n${mainResponse.agentName}의 답변: "${mainResponse.content}"` }
           ],
-          max_completion_tokens: 300 // 리액션은 짧게
+          max_tokens: 300,
+          temperature: 0.8
         });
 
         reactionResponses.push({

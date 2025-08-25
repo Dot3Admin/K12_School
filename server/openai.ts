@@ -131,9 +131,10 @@ export async function generateChatResponse(
     const agentSeed = getAgentSeed(agentName);
     
     const response = await openai.chat.completions.create({
-      model: "gpt-5",
+      model: "gpt-4o",
       messages,
-      max_completion_tokens: maxTokens,
+      max_tokens: maxTokens,
+      temperature: 0.8,
       seed: agentSeed
     });
 
@@ -219,9 +220,10 @@ export async function generateStreamingChatResponse(
     const agentSeed = getAgentSeed(agentName);
 
     const stream = await openai.chat.completions.create({
-      model: "gpt-5",
+      model: "gpt-4o",
       messages,
-      max_completion_tokens: maxTokens,
+      max_tokens: maxTokens,
+      temperature: 0.8,
       seed: agentSeed,
       stream: true
     });
