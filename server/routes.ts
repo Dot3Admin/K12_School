@@ -2612,6 +2612,7 @@ export async function setupDocumentFix(app: Express) {
       }
 
       console.log('[단순 시스템] @질문 처리 시작');
+      console.log('=== DEBUG: 코드가 여기까지 도달했습니다! ===');
 
       // 그룹 채팅의 에이전트들 조회
       const groupAgents = await storage.getGroupChatAgents(groupChatId);
