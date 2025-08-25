@@ -29,7 +29,12 @@ import { NewCategoryDialog } from "@/components/NewCategoryDialog";
 import { usePagination } from "@/hooks/usePagination";
 import AgentFileUploadModal from "@/components/AgentFileUploadModal";
 import IconChangeModal from "@/components/IconChangeModal";
-import { insertAgentSchema, type Agent as AgentSchema, type User as UserSchema } from "@shared/schema";
+import { 
+  insertAgentSchema, 
+  type Agent, 
+  type User,
+  type InsertAgent
+} from "@shared/schema";
 
 // Types
 type AgentFormData = z.infer<typeof insertAgentSchema>;
@@ -704,7 +709,7 @@ import {
   Trash2,
   LogOut,
   Home,
-  User,
+  User as UserIcon,
   GraduationCap,
   BookOpen,
   Brain,
@@ -754,30 +759,8 @@ import {
 } from "lucide-react";
 import { Link } from "wouter";
 
-interface LocalUser {
-  id: string;
-  username: string;
-  role: string;
-  firstName?: string;
-  lastName?: string;
-  email?: string;
-  createdAt: string;
-  lastLoginAt?: string;
-  isActive: boolean;
-}
-
-interface LocalAgent {
-  id: number;
-  name: string;
-  description: string;
-  category: string;
-  icon: string;
-  backgroundColor: string;
-  isActive: boolean;
-  createdAt: string;
-  messageCount: number;
-  averageRating?: number;
-}
+// Use schema types instead of local interfaces
+// LocalUser and LocalAgent replaced with User and Agent from schema
 
 interface SystemStats {
   totalUsers: number;
@@ -790,44 +773,7 @@ interface SystemStats {
   weeklyGrowth: number;
 }
 
-const agentSchema = z.object({
-  // 📌 기본 정보
-  name: z.string().min(1, "에이전트 이름은 필수입니다").max(20, "에이전트 이름은 최대 20자입니다"),
-  description: z.string().max(200, "설명은 최대 200자입니다").optional(),
-  category: z.string().min(1, "카테고리를 선택해주세요"),
-  icon: z.string().optional(),
-  backgroundColor: z.string().optional(),
-  
-  // 📌 소속 및 상태
-  upperCategory: z.string().optional(),
-  lowerCategory: z.string().optional(),
-  detailCategory: z.string().optional(),
-  status: z.enum(["active", "inactive", "pending"]).optional(),
-  
-  // 📌 모델 및 응답 설정
-  llmModel: z.string().optional(),
-  chatbotType: z.string().optional(),
-  maxInputLength: z.number().optional(),
-  maxOutputLength: z.number().optional(),
-  
-  // 📌 페르소나 설정 (새로운 필드들)
-  personaNickname: z.string().optional(),
-  speechStyle: z.string().optional(),
-
-  personality: z.string().optional(),
-  additionalPrompt: z.string().optional(),
-  
-  // 📌 파일 업로드 설정
-  documentType: z.string().optional(),
-  maxFileSize: z.string().optional(),
-  
-  // 📌 권한 및 접근 설정
-  visibility: z.string().optional(),
-  managerId: z.string().optional(),
-  agentEditorIds: z.array(z.string()).optional(),
-  documentManagerIds: z.array(z.string()).optional(),
-  isActive: z.boolean().optional(),
-});
+// Using insertAgentSchema from shared/schema for form validation
 
 
 const userEditSchema = z.object({
@@ -1165,7 +1111,7 @@ function MasterAdmin() {
 
   // API 쿼리들을 먼저 선언
   // 관리자 목록 조회 (마스터 관리자, 에이전트 관리자만 필터링)
-  const { data: allManagers } = useQuery<LocalUser[]>({
+  const { data: allManagers } = useQuery<User[]>({
     queryKey: ['/api/admin/managers'],
     queryFn: async () => {
       const response = await fetch('/api/admin/managers');
@@ -1175,7 +1121,7 @@ function MasterAdmin() {
   });
 
   // 에이전트 목록 조회
-  const { data: agents } = useQuery<LocalAgent[]>({
+  const { data: agents } = useQuery<Agent[]>({
     queryKey: ['/api/admin/agents'],
     queryFn: async () => {
       const response = await fetch('/api/admin/agents');
@@ -1679,7 +1625,7 @@ function MasterAdmin() {
   });
 
   // 사용자 목록 조회
-  const { data: users = [] } = useQuery<LocalUser[]>({
+  const { data: users = [] } = useQuery<User[]>({
     queryKey: ['/api/admin/users'],
     queryFn: async () => {
       const response = await fetch('/api/admin/users');
@@ -3155,7 +3101,7 @@ function MasterAdmin() {
       llmModel: "gpt-4o",
       chatbotType: "doc-fallback-llm",
       maxInputLength: 2048,
-      maxOutputLength: 1024,
+      maxResponseLength: 1024,
       
       // 📌 역할 및 페르소나 설정
       personaNickname: "",
@@ -5658,10 +5604,10 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                               />
                               <FormField
                                 control={agentForm.control}
-                                name="maxOutputLength"
+                                name="maxResponseLength"
                                 render={({ field }) => (
                                   <FormItem>
-                                    <FormLabel className="text-sm font-medium text-gray-700">{t('agent.maxOutputLength')}</FormLabel>
+                                    <FormLabel className="text-sm font-medium text-gray-700">{t('agent.maxResponseLength')}</FormLabel>
                                     <FormControl>
                                       <Input 
                                         type="number" 
