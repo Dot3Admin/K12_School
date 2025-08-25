@@ -170,18 +170,34 @@ export default function AgentFileUploadModal({ isOpen, onClose, selectedAgentId 
   const validateFile = (file: File) => {
     console.log(`🔍 파일 검증 시작: ${file.name}, 타입: ${file.type}, 크기: ${file.size}`);
     
-    // 파일 확장자 기반 검증 (더 관대한 접근)
+    // 파일 확장자 기반 검증 (관대한 접근 - 다양한 문서 형식 허용)
     const fileName = file.name.toLowerCase();
     const isValidExtension = fileName.endsWith('.csv') || 
                            fileName.endsWith('.xls') || 
-                           fileName.endsWith('.xlsx');
+                           fileName.endsWith('.xlsx') ||
+                           fileName.endsWith('.pdf') ||
+                           fileName.endsWith('.doc') ||
+                           fileName.endsWith('.docx') ||
+                           fileName.endsWith('.txt') ||
+                           fileName.endsWith('.ppt') ||
+                           fileName.endsWith('.pptx');
     
     const allowedTypes = [
+      // Excel/CSV
       'application/vnd.ms-excel',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'text/csv',
       'application/csv',
-      'text/plain', // 일부 CSV 파일이 이 타입으로 인식됨
+      // PDF
+      'application/pdf',
+      // Word 문서
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      // PowerPoint
+      'application/vnd.ms-powerpoint',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      // 텍스트
+      'text/plain',
       '' // 빈 타입도 확장자로 검증
     ];
 
@@ -191,7 +207,7 @@ export default function AgentFileUploadModal({ isOpen, onClose, selectedAgentId 
       console.log(`❌ 지원하지 않는 파일 형식: ${file.name} (${file.type})`);
       toast({
         title: '지원하지 않는 파일 형식',
-        description: 'CSV, XLS, XLSX 파일만 업로드 가능합니다.',
+        description: 'CSV, XLS, XLSX, PDF, DOC, DOCX, TXT, PPT, PPTX 파일만 업로드 가능합니다.',
         variant: "destructive",
       });
       return false;
@@ -427,7 +443,7 @@ export default function AgentFileUploadModal({ isOpen, onClose, selectedAgentId 
                 <div>
                   <h4 className="text-lg font-medium text-foreground mb-2 korean-text">파일을 여기로 드래그하거나 클릭하여 업로드하세요</h4>
                   <p className="text-sm text-muted-foreground korean-text mb-4">
-                    지원 파일 : csv, xls, xlsx(최대 50MB)
+                    지원 파일 : CSV, XLS, XLSX, PDF, DOC, DOCX, TXT, PPT, PPTX (최대 50MB)
                   </p>
                 </div>
                 <Button
@@ -442,7 +458,7 @@ export default function AgentFileUploadModal({ isOpen, onClose, selectedAgentId 
             <input
               id="agent-file-upload"
               type="file"
-              accept=".csv,.xls,.xlsx"
+              accept=".csv,.xls,.xlsx,.pdf,.doc,.docx,.txt,.ppt,.pptx"
               onChange={handleFileSelect}
               style={{ display: 'none' }}
               multiple
