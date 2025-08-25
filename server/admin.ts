@@ -2455,6 +2455,8 @@ export function setupAdminRoutes(app: Express) {
         
         // 🔍 DEBUG: documentData 객체 확인
         console.log('🔍 DEBUG documentData:', documentData);
+        console.log('🔍 DEBUG req.file.filename 직접 확인:', req.file.filename);
+        console.log('🔍 DEBUG typeof req.file.filename:', typeof req.file.filename);
         
         try {
           const document = await storage.createDocument(documentData);
