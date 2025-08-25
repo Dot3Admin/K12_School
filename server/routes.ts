@@ -2666,7 +2666,11 @@ export async function setupDocumentFix(app: Express) {
       const hasHelp = content.includes('도움');
       const hasGeneralMajor = content.includes('전공') && !content.includes('과') && !content.includes('학과');
       
-      const isGeneralQuestion = hasEachMajor || hasAll || hasTotal || hasIntro || hasMajorChoice || hasAdvice || hasHelp || hasGeneralMajor;
+      // 간단한 @멘션들 - 인사, 일반적인 질문들도 모든 챗봇 응답
+      const isGreeting = content.includes('인사') || content.includes('안녕') || content.includes('반가') || content.includes('처음') || content.includes('만나');
+      const isSimpleQuestion = content.length <= 20; // 20자 이하의 간단한 질문들
+      
+      const isGeneralQuestion = hasEachMajor || hasAll || hasTotal || hasIntro || hasMajorChoice || hasAdvice || hasHelp || hasGeneralMajor || isGreeting || isSimpleQuestion;
       
       if (isGeneralQuestion) {
         console.log(`[다중 응답] 모든 에이전트(${availableAgents.length}개)가 순차적으로 응답`);
