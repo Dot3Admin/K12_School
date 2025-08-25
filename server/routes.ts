@@ -2624,6 +2624,7 @@ export async function setupDocumentFix(app: Express) {
       }
 
       console.log('[다중 에이전트 시스템] @질문 처리 시작');
+      console.log(`[DEBUG] targetAgentIds:`, targetAgentIds);
 
       // 그룹 채팅의 에이전트들 조회
       const groupAgents = await storage.getGroupChatAgents(groupChatId);
@@ -2640,6 +2641,81 @@ export async function setupDocumentFix(app: Express) {
       if (availableAgents.length === 0) {
         broadcastGroupChatStatus(groupChatId, 'typing_end');
         return res.json({ error: '사용 가능한 에이전트가 없습니다.' });
+      }
+
+      // 0단계: targetAgentIds가 있으면 해당 에이전트들만 응답 (최우선)
+      if (targetAgentIds && targetAgentIds.length > 0) {
+        console.log(`[사용자 지정 에이전트] ${targetAgentIds.length}개 에이전트 선택됨`);
+        
+        const selectedAgents = availableAgents.filter(agent => targetAgentIds.includes(agent.id));
+        
+        if (selectedAgents.length > 0) {
+          // 선택된 에이전트들만 응답
+          for (let i = 0; i < selectedAgents.length; i++) {
+            const agent = selectedAgents[i];
+            
+            try {
+              // 에이전트 간 응답 간격
+              if (i > 0) {
+                await new Promise(resolve => setTimeout(resolve, 2000 + Math.random() * 1000));
+              }
+              
+              broadcastGroupChatStatus(groupChatId, 'typing_start', {
+                name: agent.name,
+                icon: agent.icon || '🤖',
+                backgroundColor: agent.backgroundColor || '#6B7280'
+              });
+
+              // 기존 OpenAI 함수 직접 호출
+              const { generateChatResponse } = await import('./openai');
+              
+              // 그룹 채팅 메시지 히스토리 가져오기
+              const recentMessages = await storage.getGroupChatMessages(groupChatId);
+              
+              // 대화 히스토리 준비
+              const conversationHistory = recentMessages.slice(-10).map(msg => ({
+                role: msg.senderId ? 'user' as const : 'assistant' as const,
+                content: msg.content
+              }));
+              
+              const response = await generateChatResponse(
+                content,
+                agent.name,
+                agent.description || '',
+                conversationHistory,
+                [], // 빈 문서 배열
+                agent.type || 'general-llm',
+                agent.speechStyle || '친근하고 도움이 되는 말투',
+                agent.personality || '친절하고 전문적인 성격',
+                '',
+                'ko'
+              );
+              
+              const botMessage = await storage.createGroupChatMessage({
+                groupChatId,
+                content: response.message,
+                agentId: agent.id,
+                replyOrder: replyOrder ? replyOrder + 1 + i : undefined
+              });
+              
+              console.log(`[사용자 지정 응답 ${i+1}/${selectedAgents.length}] ${agent.name}: ${response.message.slice(0, 100)}...`);
+              
+            } catch (error) {
+              console.error(`[사용자 지정 응답 오류] ${agent.name}:`, error);
+              
+              const fallbackMessage = await storage.createGroupChatMessage({
+                groupChatId,
+                content: `안녕하세요! 저는 ${agent.name}입니다. 현재 시스템에 일시적인 문제가 있어 정상적인 응답을 드리지 못해 죄송합니다.`,
+                agentId: agent.id,
+                replyOrder: replyOrder ? replyOrder + 1 + i : undefined
+              });
+            }
+          }
+          
+          // 모든 선택된 에이전트 응답 완료 후 타이핑 종료
+          broadcastGroupChatStatus(groupChatId, 'typing_end');
+          return res.json(userMessage);
+        }
       }
 
       // 1단계: 특정 챗봇 지정 확인 (@챗봇이름 형태)
