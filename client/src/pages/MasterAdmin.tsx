@@ -9125,48 +9125,42 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
               <div className="border-b mt-3"></div>
             </DialogHeader>
             <div className="space-y-6">
-              {/* 숨겨진 파일 입력 */}
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".pdf,.doc,.docx,.txt,.ppt,.pptx,.xlsx,.csv,.hwp,.jpg,.jpeg,.png,.gif"
-                multiple
-                onChange={handleFileInputChange}
-                className="hidden"
-              />
+              {/* 🔥 보이는 파일 입력 - 확실한 작동을 위해 */}
+              <div className="border border-gray-300 rounded-lg p-4 bg-gray-50">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  직접 파일 선택 (가장 확실한 방법)
+                </label>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".pdf,.doc,.docx,.txt,.ppt,.pptx,.xlsx,.csv,.hwp,.jpg,.jpeg,.png,.gif"
+                  multiple
+                  onChange={(e) => {
+                    console.log("✅ 직접 파일 입력 작동!", e.target.files);
+                    handleFileInputChange(e);
+                  }}
+                  className="block w-full text-sm text-gray-900 border border-gray-300 rounded-lg cursor-pointer bg-gray-50 focus:outline-none file:mr-4 file:py-2 file:px-4 file:rounded-l-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700"
+                />
+                <p className="mt-1 text-xs text-gray-500">
+                  PDF, DOC, DOCX, TXT, PPT, PPTX, XLS, XLSX, CSV, HWP, JPG, PNG, GIF 지원
+                </p>
+              </div>
               
-              {/* 드래그 앤 드롭 영역 */}
+              {/* 드래그 앤 드롭 영역 (보조) */}
               <div 
                 className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-6 text-center cursor-pointer hover:border-blue-400 transition-colors"
                 onDragOver={handleDragOver}
                 onDragEnter={handleDragEnter}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
-                onClick={() => {
-                  if (fileInputRef.current) {
-                    fileInputRef.current.click();
-                  }
-                }}
               >
                 <div className="w-16 h-16 mx-auto bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center mb-4">
                   <FileText className="w-8 h-8 text-blue-600 dark:text-blue-400" />
                 </div>
-                <p className="text-lg font-medium mb-2 text-gray-900 dark:text-gray-100">파일을 여기로 드래그하거나 클릭하여 업로드하세요</p>
+                <p className="text-lg font-medium mb-2 text-gray-900 dark:text-gray-100">또는 파일을 여기로 드래그하세요</p>
                 <p className="text-sm text-gray-500 mb-4">
-                  지원 파일 : pdf, doc, docx, txt, ppt, pptx, xls, xlsx, csv, hwp, jpg, png, gif<br />
-                  (최대 8개 / 파일당 최대 50MB)
+                  최대 8개 파일, 파일당 최대 50MB
                 </p>
-                <Button 
-                  variant="outline"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (fileInputRef.current) {
-                      fileInputRef.current.click();
-                    }
-                  }}
-                >
-                  파일 선택
-                </Button>
               </div>
 
               {/* 선택된 파일 목록 */}
