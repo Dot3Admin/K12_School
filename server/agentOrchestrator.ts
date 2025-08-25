@@ -151,7 +151,6 @@ class AgentOrchestrator {
     const response = await this.openai.chat.completions.create({
       model: "gpt-5",
       messages,
-      temperature: 0.7,
       max_completion_tokens: 800
     });
 
@@ -244,7 +243,6 @@ class AgentOrchestrator {
             { role: 'system', content: reactionPrompt },
             { role: 'user', content: `원래 질문: "${originalQuestion}"\n\n${mainResponse.agentName}의 답변: "${mainResponse.content}"` }
           ],
-          temperature: 0.8, // 다양성을 위해 높은 temperature
           max_completion_tokens: 300 // 리액션은 짧게
         });
 
