@@ -1989,7 +1989,7 @@ function MasterAdmin() {
   };
 
   const iconMap = {
-    User,
+    User: UserIcon,
     GraduationCap,
     BookOpen,
     Shield,
@@ -6804,7 +6804,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                                           'fas fa-target': Target,
                                           'fas fa-zap': Zap,
                                         };
-                                        const IconComponent = iconMap[iconValue] || User;
+                                        const IconComponent = iconMap[iconValue] || UserIcon;
                                         return <IconComponent className="text-white w-6 h-6" />;
                                       })()}
                                     </div>
@@ -9945,7 +9945,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                                           'fas fa-target': Target,
                                           'fas fa-zap': Zap,
                                         };
-                                        const IconComponent = iconMap[iconValue] || User;
+                                        const IconComponent = iconMap[iconValue] || UserIcon;
                                         return <IconComponent className="text-white w-4 h-4" />;
                                       })()}
                                     </div>
