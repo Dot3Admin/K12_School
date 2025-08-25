@@ -545,7 +545,7 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
   // Get agent documents for file list
   const { data: documents = [] } = useQuery<any[]>({
     queryKey: [`/api/agents/${agent.id}/documents`],
-    enabled: showFileListModal,
+    enabled: !!agent.id, // Always enabled when agent ID is available
     refetchOnWindowFocus: true,
     refetchInterval: 3000, // 3초마다 자동 새로고침 (더 빠른 동기화)
     queryFn: async () => {
