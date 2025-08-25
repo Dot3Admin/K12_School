@@ -4102,12 +4102,36 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
         ? safeVisibility 
         : 'organization';
       
-      console.log('🔧 에이전트 데이터:', { visibility: safeVisibility, validVisibility });
+      // 🔥 한국어 → 영어 상태 변환
+      const rawStatus = (agent as any).status;
+      const statusMapping = {
+        '활성': 'active',
+        '비활성': 'inactive', 
+        '대기중': 'pending',
+        '승인대기': 'pending'
+      };
+      const validStatus = statusMapping[rawStatus] || rawStatus || 'active';
+      
+      // 🔥 한국어 → 영어 카테고리 변환 (필요시)
+      const rawCategory = agent.category;
+      const categoryMapping = {
+        '활성': '학생',
+        '교수': '교수',
+        '학교': '학교', 
+        '기능': '기능'
+      };
+      const validCategory = categoryMapping[rawCategory] || rawCategory || '학생';
+      
+      console.log('🔧 변환된 값들:', { 
+        visibility: safeVisibility + ' → ' + validVisibility,
+        status: rawStatus + ' → ' + validStatus,
+        category: rawCategory + ' → ' + validCategory
+      });
       
       // 폼에 에이전트 데이터 설정
       agentForm.reset({
         name: agent.name || '',
-        category: agent.category || '학생',
+        category: validCategory,
         description: agent.description || '',
         upperCategory: (agent as any).upperCategory || '',
         lowerCategory: (agent as any).lowerCategory || '',
@@ -4118,7 +4142,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
         llmModel: (agent as any).llmModel || 'gpt-4o',
         chatbotType: (agent as any).chatbotType || 'doc-fallback-llm',
         visibility: validVisibility,
-        status: (agent as any).status || 'active',
+        status: validStatus,
         isActive: agent.isActive !== false,
         creatorId: 'master_admin'
       });
@@ -4134,7 +4158,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
       console.log('🔧 탭을 basic으로 설정');
       
       setIsAgentDetailDialogOpen(true);
-      console.log('✅ 수정 모달 열기 성공');
+      console.log('✅ 수정 모달 열기 성공 - enum 값 변환 완료');
       
     } catch (error) {
       console.error('❌ 수정 모달 열기 실패:', error);
@@ -11173,9 +11197,9 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                                     </SelectTrigger>
                                   </FormControl>
                                   <SelectContent>
-                                    <SelectItem value="활성">활성</SelectItem>
-                                    <SelectItem value="비활성">비활성</SelectItem>
-                                    <SelectItem value="대기">대기</SelectItem>
+                                    <SelectItem value="active">활성</SelectItem>
+                                    <SelectItem value="inactive">비활성</SelectItem>
+                                    <SelectItem value="pending">대기</SelectItem>
                                   </SelectContent>
                                 </Select>
                                 <FormMessage />
