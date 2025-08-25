@@ -6502,6 +6502,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                               취소
                             </Button>
                             <div className="flex space-x-3">
+                              {console.log('🔍 버튼 렌더링 체크:', { agentCreationTab, showSubmitBtn: true }) || null}
                               {agentCreationTab !== 'sharing' && (
                                 <Button 
                                 type="button" 
@@ -6520,7 +6521,11 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                               <Button 
                                 type="submit" 
                                 disabled={createAgentMutation.isPending || !agentForm.watch('name')}
-                                onClick={() => console.log('🎯 버튼 클릭됨! 탭:', agentCreationTab, '이름:', agentForm.watch('name'))}
+                                onClick={(e) => {
+                                  console.log('🎯 버튼 클릭됨! 탭:', agentCreationTab, '이름:', agentForm.watch('name'));
+                                  console.log('🎯 이벤트 객체:', e);
+                                  console.log('🎯 버튼 disabled 상태:', createAgentMutation.isPending || !agentForm.watch('name'));
+                                }}
                                 className="bg-blue-600 hover:bg-blue-700"
                               >
                                 {createAgentMutation.isPending ? "생성 중..." : "에이전트 생성"}
@@ -6539,7 +6544,11 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
               <Card 
                 className="border-blue-200 bg-blue-50 dark:bg-blue-900/20 cursor-pointer hover:shadow-md transition-shadow"
-                onClick={() => setIsAgentDialogOpen(true)}
+                onClick={() => {
+                  console.log('🎬 새 에이전트 모달 열기');
+                  setAgentCreationTab('basic');
+                  setIsAgentDialogOpen(true);
+                }}
               >
                 <CardHeader className="pb-3">
                   <CardTitle className="text-base flex items-center">
