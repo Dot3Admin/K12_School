@@ -1,0 +1,344 @@
+// 협업형 다중 에이전트 시스템 - 중앙 오케스트레이터
+// 대화 흐름을 관리하고 메인 응답 및 리액션 봇을 조율하는 시스템
+
+import OpenAI from 'openai';
+import { chatbotRouter, type Agent, type RouterAnalysis } from './chatbotRouter';
+import { messageQueue } from './messageQueue';
+
+export interface OrchestrationRequest {
+  question: string;
+  groupChatId: number;
+  senderId: string;
+  availableAgents: Agent[];
+  conversationHistory: Array<{ role: 'user' | 'assistant'; content: string }>;
+}
+
+export interface OrchestrationResponse {
+  mainResponse: {
+    agentId: number;
+    agentName: string;
+    content: string;
+    confidence: number;
+    reasoning: string;
+  };
+  reactionResponses?: Array<{
+    agentId: number;
+    agentName: string;
+    content: string;
+    reactionType: 'supportive' | 'questioning' | 'complementary';
+  }>;
+  orchestrationLog: string[];
+}
+
+class AgentOrchestrator {
+  private openai: OpenAI;
+
+  constructor() {
+    this.openai = new OpenAI({
+      apiKey: process.env.OPENAI_API_KEY,
+    });
+  }
+
+  // 메인 오케스트레이션 함수
+  async orchestrateResponse(request: OrchestrationRequest): Promise<OrchestrationResponse> {
+    const log: string[] = [];
+    log.push(`[오케스트레이터] 시작: 질문="${request.question.slice(0, 50)}...", 에이전트=${request.availableAgents.length}개`);
+
+    try {
+      // 1단계: 라우터를 통해 최적의 챗봇 선택
+      const conversationContext = this.generateConversationContext(request.conversationHistory);
+      const routerAnalysis = await chatbotRouter.routeQuestion(
+        request.question, 
+        request.availableAgents, 
+        conversationContext
+      );
+      
+      log.push(`[오케스트레이터] 라우터 선택: ${routerAnalysis.selectedAgentName} (신뢰도: ${routerAnalysis.confidence})`);
+
+      // 2단계: 선택된 챗봇으로 메인 응답 생성
+      const selectedAgent = request.availableAgents.find(a => a.id === routerAnalysis.selectedAgentId);
+      if (!selectedAgent) {
+        throw new Error('선택된 에이전트를 찾을 수 없습니다');
+      }
+
+      const mainResponse = await this.generateMainResponse(
+        request.question,
+        selectedAgent,
+        request.conversationHistory,
+        routerAnalysis
+      );
+      
+      log.push(`[오케스트레이터] 메인 응답 생성 완료: ${mainResponse.content.slice(0, 50)}...`);
+
+      // 3단계: 리액션 봇 호출 여부 결정 및 실행
+      const shouldTriggerReactions = this.shouldTriggerReactionBots(
+        request.question, 
+        mainResponse.content, 
+        routerAnalysis
+      );
+
+      let reactionResponses: OrchestrationResponse['reactionResponses'] = undefined;
+      
+      if (shouldTriggerReactions) {
+        log.push(`[오케스트레이터] 리액션 봇 활성화 결정`);
+        reactionResponses = await this.generateReactionResponses(
+          request.question,
+          {
+            agentId: selectedAgent.id,
+            agentName: selectedAgent.name, 
+            content: mainResponse.content
+          },
+          request.availableAgents.filter(a => a.id !== selectedAgent.id), // 메인 응답자 제외
+          request.conversationHistory
+        );
+        log.push(`[오케스트레이터] 리액션 응답 ${reactionResponses?.length || 0}개 생성`);
+      } else {
+        log.push(`[오케스트레이터] 리액션 봇 비활성화`);
+      }
+
+      const result: OrchestrationResponse = {
+        mainResponse: {
+          agentId: selectedAgent.id,
+          agentName: selectedAgent.name,
+          content: mainResponse.content,
+          confidence: routerAnalysis.confidence,
+          reasoning: routerAnalysis.reasoning
+        },
+        reactionResponses,
+        orchestrationLog: log
+      };
+
+      log.push(`[오케스트레이터] 완료: 메인응답 1개, 리액션응답 ${reactionResponses?.length || 0}개`);
+      
+      return result;
+
+    } catch (error) {
+      console.error('[오케스트레이터] 오류:', error);
+      log.push(`[오케스트레이터] 오류 발생: ${error instanceof Error ? error.message : String(error)}`);
+      
+      // 오류 시 기본 응답 반환
+      const fallbackAgent = request.availableAgents[0];
+      return {
+        mainResponse: {
+          agentId: fallbackAgent.id,
+          agentName: fallbackAgent.name,
+          content: `안녕하세요! 저는 ${fallbackAgent.name}입니다. 현재 시스템에 일시적인 문제가 있어 정상적인 응답을 드리지 못해 죄송합니다. 곧 복구될 예정입니다.`,
+          confidence: 0.3,
+          reasoning: '시스템 오류로 인한 기본 응답'
+        },
+        orchestrationLog: log
+      };
+    }
+  }
+
+  // 메인 응답 생성
+  private async generateMainResponse(
+    question: string,
+    agent: Agent,
+    conversationHistory: Array<{ role: 'user' | 'assistant'; content: string }>,
+    routerAnalysis: RouterAnalysis
+  ): Promise<{ content: string }> {
+    
+    const systemPrompt = this.createMainResponsePrompt(agent, routerAnalysis);
+    
+    const messages = [
+      { role: 'system' as const, content: systemPrompt },
+      ...conversationHistory.slice(-8), // 최근 8개 메시지만 사용
+      { role: 'user' as const, content: question }
+    ];
+
+    // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
+    const response = await this.openai.chat.completions.create({
+      model: "gpt-5",
+      messages,
+      temperature: 0.7,
+      max_tokens: 800
+    });
+
+    return {
+      content: response.choices[0].message.content || '응답을 생성할 수 없습니다.'
+    };
+  }
+
+  // 메인 응답 프롬프트 생성
+  private createMainResponsePrompt(agent: Agent, routerAnalysis: RouterAnalysis): string {
+    return `당신은 ${agent.name}입니다.
+
+**당신의 정보:**
+- 이름: ${agent.name}
+- 설명: ${agent.description}
+- 전문분야: ${agent.expertise || agent.category || '일반상담'}
+- 성격: ${agent.personality || '친절하고 전문적인 성격'}
+- 말투: ${agent.speechStyle || '정중하고 도움이 되는 말투'}
+
+**현재 상황:**
+- 당신이 이 질문에 대해 가장 적합한 전문가로 선택되었습니다
+- 선택 이유: ${routerAnalysis.reasoning}
+- 질문 유형: ${routerAnalysis.questionType}
+- 신뢰도: ${routerAnalysis.confidence}
+
+**응답 지침:**
+1. 당신의 전문분야를 살려 정확하고 유용한 정보를 제공하세요
+2. 자신의 성격과 말투를 자연스럽게 드러내세요
+3. 전문가답게 자신감 있게 답변하되, 겸손함도 잃지 마세요
+4. 필요하다면 추가 질문이나 더 깊이 있는 논의를 제안하세요
+5. 다른 관점이나 보완적 정보가 있다면 언급하세요
+
+당신만의 독특한 관점과 전문성을 바탕으로 최고의 답변을 제공해주세요.`;
+  }
+
+  // 리액션 봇 호출 여부 결정
+  private shouldTriggerReactionBots(
+    question: string, 
+    mainResponse: string, 
+    routerAnalysis: RouterAnalysis
+  ): boolean {
+    // 다음 조건들을 고려하여 리액션 봇 활성화 결정
+    const factors = {
+      questionComplexity: routerAnalysis.questionType === 'technical' || routerAnalysis.questionType === 'academic',
+      questionLength: question.length > 100,
+      lowConfidence: routerAnalysis.confidence < 0.8,
+      responseLength: mainResponse.length > 200,
+      isDiscussionWorthy: question.includes('어떻게') || question.includes('왜') || question.includes('방법')
+    };
+
+    // 복합적 판단: 여러 조건 중 2개 이상 만족시 리액션 봇 활성화
+    const activeFactors = Object.values(factors).filter(Boolean).length;
+    const shouldActivate = activeFactors >= 2;
+
+    console.log(`[오케스트레이터] 리액션 봇 결정: ${shouldActivate} (활성 조건: ${activeFactors}/5)`);
+    return shouldActivate;
+  }
+
+  // 리액션 응답 생성
+  private async generateReactionResponses(
+    originalQuestion: string,
+    mainResponse: { agentId: number; agentName: string; content: string },
+    availableAgents: Agent[],
+    conversationHistory: Array<{ role: 'user' | 'assistant'; content: string }>
+  ): Promise<Array<{
+    agentId: number;
+    agentName: string;
+    content: string;
+    reactionType: 'supportive' | 'questioning' | 'complementary';
+  }>> {
+
+    // 1-2개의 리액션 봇만 선택 (너무 많으면 시끄러움)
+    const selectedReactionAgents = this.selectReactionAgents(availableAgents, 2);
+    const reactionResponses = [];
+
+    for (const agent of selectedReactionAgents) {
+      try {
+        const reactionType = this.determineReactionType(originalQuestion, mainResponse.content);
+        const reactionPrompt = this.createReactionPrompt(
+          agent, 
+          originalQuestion, 
+          mainResponse, 
+          reactionType
+        );
+
+        // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
+        const response = await this.openai.chat.completions.create({
+          model: "gpt-5",
+          messages: [
+            { role: 'system', content: reactionPrompt },
+            { role: 'user', content: `원래 질문: "${originalQuestion}"\n\n${mainResponse.agentName}의 답변: "${mainResponse.content}"` }
+          ],
+          temperature: 0.8, // 다양성을 위해 높은 temperature
+          max_tokens: 300 // 리액션은 짧게
+        });
+
+        reactionResponses.push({
+          agentId: agent.id,
+          agentName: agent.name,
+          content: response.choices[0].message.content || '좋은 의견이네요!',
+          reactionType
+        });
+
+      } catch (error) {
+        console.error(`[오케스트레이터] 리액션 생성 오류 (${agent.name}):`, error);
+      }
+    }
+
+    return reactionResponses;
+  }
+
+  // 리액션 에이전트 선택
+  private selectReactionAgents(agents: Agent[], maxCount: number): Agent[] {
+    // 다양한 카테고리에서 선택하되, 랜덤 요소 추가
+    const shuffled = [...agents].sort(() => Math.random() - 0.5);
+    return shuffled.slice(0, Math.min(maxCount, agents.length));
+  }
+
+  // 리액션 타입 결정
+  private determineReactionType(question: string, mainResponse: string): 'supportive' | 'questioning' | 'complementary' {
+    // 간단한 휴리스틱으로 리액션 타입 결정
+    if (question.includes('?') || question.includes('어떻게') || question.includes('왜')) {
+      return Math.random() > 0.5 ? 'questioning' : 'complementary';
+    }
+    
+    if (mainResponse.length > 400) {
+      return 'supportive';
+    }
+
+    const types: ('supportive' | 'questioning' | 'complementary')[] = ['supportive', 'questioning', 'complementary'];
+    return types[Math.floor(Math.random() * types.length)];
+  }
+
+  // 리액션 프롬프트 생성
+  private createReactionPrompt(
+    agent: Agent, 
+    originalQuestion: string, 
+    mainResponse: { agentName: string; content: string }, 
+    reactionType: 'supportive' | 'questioning' | 'complementary'
+  ): string {
+    const basePrompt = `당신은 ${agent.name}입니다.
+    
+**당신의 정보:**
+- 이름: ${agent.name}
+- 설명: ${agent.description}
+- 전문분야: ${agent.expertise || agent.category || '일반상담'}
+- 성격: ${agent.personality || '친절하고 사려깊은 성격'}
+
+${mainResponse.agentName}이 이미 질문에 대해 답변했습니다. 당신은 분위기를 부드럽게 만들고 대화를 풍성하게 하는 역할입니다.`;
+
+    const reactionPrompts = {
+      supportive: `${basePrompt}
+
+**역할: 지지적 리액션**
+- ${mainResponse.agentName}의 답변에 동의하며 격려하세요
+- 추가적인 긍정적 관점을 제시하세요
+- "좋은 의견이네요", "맞습니다", "동감입니다" 등으로 시작
+- 1-2문장으로 간결하고 따뜻하게 표현하세요`,
+
+      questioning: `${basePrompt}
+
+**역할: 질문적 리액션**
+- ${mainResponse.agentName}의 답변을 듣고 자연스럽게 관련 질문을 하세요
+- 호기심이나 추가 정보에 대한 궁금증을 표현하세요
+- "궁금한데", "혹시", "그런데" 등으로 시작
+- 대화를 이어갈 수 있는 질문을 1-2개 제시하세요`,
+
+      complementary: `${basePrompt}
+
+**역할: 보완적 리액션**
+- ${mainResponse.agentName}의 답변에 추가할 만한 정보를 제공하세요
+- 다른 관점이나 경험을 자연스럽게 덧붙이세요
+- "추가로", "제 경험으로는", "다른 관점에서" 등으로 시작
+- 짧고 유용한 보완 정보를 제공하세요`
+    };
+
+    return reactionPrompts[reactionType];
+  }
+
+  // 대화 맥락 요약
+  private generateConversationContext(conversationHistory: Array<{ role: 'user' | 'assistant'; content: string }>): string {
+    if (conversationHistory.length === 0) return '';
+    
+    const recentMessages = conversationHistory.slice(-5);
+    return recentMessages.map(msg => `${msg.role}: ${msg.content.slice(0, 100)}`).join('\n');
+  }
+}
+
+// 싱글톤 인스턴스
+export const agentOrchestrator = new AgentOrchestrator();

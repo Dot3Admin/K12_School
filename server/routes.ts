@@ -10,6 +10,7 @@ import { setupAuth, isAuthenticated } from "./auth";
 import { setupAdminRoutes } from "./admin";
 import { generateChatResponse, analyzeDocument, extractTextFromFile } from "./openai";
 import { messageQueue } from "./messageQueue";
+import { agentOrchestrator, type Agent } from "./agentOrchestrator";
 
 // 전문성 기반 에이전트 우선순위 결정 함수
 async function prioritizeAgentsByExpertise(
@@ -2603,321 +2604,151 @@ export async function setupDocumentFix(app: Express) {
         replyOrder
       });
 
-      // "@"으로 시작하는 메시지만 챗봇 응답 처리
+      // "@"으로 시작하는 메시지만 챗봇 응답 처리 (협업형 다중 에이전트 시스템)
       if (!content.trim().startsWith('@')) {
         // 챗봇 응답 종료 알림 (전송 버튼 활성화)
         broadcastGroupChatStatus(groupChatId, 'typing_end');
         return res.json(userMessage);
       }
 
+      console.log('[협업형 다중 에이전트 시스템] 질문 분석 및 오케스트레이션 시작');
+
       // 그룹 채팅의 에이전트들 조회
       const groupAgents = await storage.getGroupChatAgents(groupChatId);
       
-      // 타겟 에이전트가 지정된 경우 해당 에이전트들만, 아니면 모든 에이전트가 응답
-      let targetAgents = targetAgentIds && targetAgentIds.length > 0
-        ? groupAgents.filter(ga => targetAgentIds.includes(ga.agentId))
-        : groupAgents;
-
-      // 전문성 기반 우선순위 정렬 (@질문의 경우)
-      if (content.trim().startsWith('@') && targetAgents.length > 1) {
-        targetAgents = await prioritizeAgentsByExpertise(targetAgents, content, storage);
-      }
-
-      // 첫 번째 에이전트 응답 시작 시에만 타이핑 상태 시작
-      if (targetAgents.length > 0) {
-        const firstAgent = await storage.getAgent(targetAgents[0].agentId);
-        if (firstAgent) {
-          broadcastGroupChatStatus(groupChatId, 'typing_start', {
-            name: firstAgent.name,
-            icon: firstAgent.icon || '🤖',
-            backgroundColor: firstAgent.backgroundColor || '#6B7280'
+      // 사용 가능한 에이전트 목록을 Agent 타입으로 변환
+      const availableAgents: Agent[] = [];
+      for (const groupAgent of groupAgents) {
+        const agent = await storage.getAgent(groupAgent.agentId);
+        if (agent) {
+          availableAgents.push({
+            id: agent.id,
+            name: agent.name,
+            description: agent.description,
+            category: agent.category || undefined,
+            upperCategory: agent.upperCategory || undefined,
+            lowerCategory: agent.lowerCategory || undefined,
+            detailCategory: agent.detailCategory || undefined,
+            personality: agent.personality || undefined,
+            speechStyle: agent.speechStyle || undefined,
+            expertise: agent.detailCategory || agent.category || undefined
           });
         }
       }
-
-      // 순차적 응답을 위한 에이전트 순서 재배치
-      const shuffledAgents = [...targetAgents];
-      const hasExpertiseAdvantage = await checkExpertiseAdvantage(targetAgents, content, storage);
       
-      if (hasExpertiseAdvantage) {
-        // 전문가가 있는 경우: 전문가를 앞쪽으로 배치
-        const expertAgent = shuffledAgents[0]; // 이미 전문성 순으로 정렬된 상태
-        const otherAgents = shuffledAgents.slice(1);
-        
-        // 다른 챗봇들을 랜덤 섞기
-        for (let i = otherAgents.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [otherAgents[i], otherAgents[j]] = [otherAgents[j], otherAgents[i]];
-        }
-        
-        // 전문가 배치 확률 결정
-        const expertFirstChance = Math.random() < 0.5; // 50% 확률로 첫 번째
-        const expertSecondChance = Math.random() < 0.8; // 80% 확률로 두 번째 안에
-        
-        if (expertFirstChance) {
-          shuffledAgents.splice(0, shuffledAgents.length, expertAgent, ...otherAgents);
-        } else if (expertSecondChance && otherAgents.length > 0) {
-          shuffledAgents.splice(0, shuffledAgents.length, otherAgents[0], expertAgent, ...otherAgents.slice(1));
-        } else {
-          // 전문가를 랜덤 위치에 배치
-          const randomPos = Math.floor(Math.random() * shuffledAgents.length);
-          shuffledAgents.splice(randomPos, 1, expertAgent);
-        }
-        
-        console.log(`Expert agent ${expertAgent.agent?.name || 'Unknown'} positioning applied`);
-      } else {
-        // 전문가가 없는 경우: 완전 랜덤 순서
-        for (let i = shuffledAgents.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [shuffledAgents[i], shuffledAgents[j]] = [shuffledAgents[j], shuffledAgents[i]];
-        }
-        console.log('No expertise advantage, using random order');
+      if (availableAgents.length === 0) {
+        broadcastGroupChatStatus(groupChatId, 'typing_end');
+        return res.json({ error: '사용 가능한 에이전트가 없습니다.' });
       }
 
-      // 에이전트 순차적 응답 생성
-      for (let i = 0; i < shuffledAgents.length; i++) {
-        const groupAgent = shuffledAgents[i];
-        const agent = await storage.getAgent(groupAgent.agentId);
+      // 오케스트레이션 시작 - 타이핑 상태 활성화
+      broadcastGroupChatStatus(groupChatId, 'typing_start', {
+        name: '시스템',
+        icon: '🧠',
+        backgroundColor: '#8B5CF6'
+      });
+
+      // 향상된 대화 맥락 가져오기
+      const enhancedHistory = messageQueue.generateEnhancedConversationHistory(groupChatId);
+      
+      // 오케스트레이션 요청 생성
+      const orchestrationRequest = {
+        question: content,
+        groupChatId,
+        senderId: userId,
+        availableAgents,
+        conversationHistory: enhancedHistory
+      };
+      
+      console.log(`[오케스트레이터] 요청 처리: ${availableAgents.length}개 에이전트, ${enhancedHistory.length}개 대화 기록`);
+
+      // 협업형 다중 에이전트 시스템 오케스트레이션 실행
+      try {
+        const orchestrationResult = await agentOrchestrator.orchestrateResponse(orchestrationRequest);
         
-        if (!agent) continue;
+        console.log('[오케스트레이터] 결과:', {
+          mainAgent: orchestrationResult.mainResponse.agentName,
+          confidence: orchestrationResult.mainResponse.confidence,
+          reactionCount: orchestrationResult.reactionResponses?.length || 0
+        });
+        
+        // 로그 출력
+        orchestrationResult.orchestrationLog.forEach(log => console.log(log));
 
-        try {
-          // 첫 번째가 아닌 봇들은 이전 봇 완료 후 새로운 타이핑 시작
-          if (i > 0) {
-            broadcastGroupChatStatus(groupChatId, 'typing_start', {
-              name: agent.name,
-              icon: agent.icon || '🤖',
-              backgroundColor: agent.backgroundColor || '#6B7280'
-            });
-          }
-
-          // 현재까지의 모든 메시지를 가져와서 컨텍스트로 사용
-          const allMessages = await storage.getGroupChatMessages(groupChatId);
+        // 메인 응답 생성 및 저장
+        const mainAgent = await storage.getAgent(orchestrationResult.mainResponse.agentId);
+        if (mainAgent) {
+          broadcastGroupChatStatus(groupChatId, 'typing_start', {
+            name: mainAgent.name,
+            icon: mainAgent.icon || '🧠',
+            backgroundColor: mainAgent.backgroundColor || '#8B5CF6'
+          });
           
-          // 현재 사용자 질문 이후의 챗봇 응답들 (이미 답변한 챗봇들의 의견)
-          const currentSessionMessages = allMessages.filter(msg => 
-            msg.id >= userMessage.id
-          );
+          const mainMessage = await storage.createGroupChatMessage({
+            groupChatId,
+            content: orchestrationResult.mainResponse.content,
+            agentId: orchestrationResult.mainResponse.agentId,
+            replyOrder: replyOrder ? replyOrder + 1 : undefined
+          });
           
-          // 이전 챗봇들의 응답 수집 (현재 챗봇 제외)
-          const previousBotResponses = [];
-          for (const msg of currentSessionMessages) {
-            if (msg.agentId && msg.agentId !== agent.id) {
-              const msgAgent = await storage.getAgent(msg.agentId);
-              previousBotResponses.push({
-                ...msg,
-                agent: msgAgent
+          // 메인 응답을 메시지 큐에 추가
+          messageQueue.enqueue({
+            groupChatId,
+            content: orchestrationResult.mainResponse.content,
+            agentId: orchestrationResult.mainResponse.agentId
+          });
+          
+          console.log(`[메인 응답] ${orchestrationResult.mainResponse.agentName}: ${orchestrationResult.mainResponse.content.slice(0, 100)}...`);
+        }
+        
+        // 리액션 응답들 순차 생성 (있는 경우)
+        if (orchestrationResult.reactionResponses && orchestrationResult.reactionResponses.length > 0) {
+          for (let i = 0; i < orchestrationResult.reactionResponses.length; i++) {
+            const reaction = orchestrationResult.reactionResponses[i];
+            
+            // 리액션 응답 간 대기 시간
+            await new Promise(resolve => setTimeout(resolve, 2000 + Math.random() * 1000));
+            
+            const reactionAgent = await storage.getAgent(reaction.agentId);
+            if (reactionAgent) {
+              broadcastGroupChatStatus(groupChatId, 'typing_start', {
+                name: reactionAgent.name,
+                icon: reactionAgent.icon || '💭',
+                backgroundColor: reactionAgent.backgroundColor || '#6B7280'
               });
-            }
-          }
-
-          let responseContent = `안녕하세요! 저는 ${agent.name}입니다. ${agent.description || ''} OpenAI API가 설정되지 않아서 실제 응답을 생성할 수는 없지만, 곧 정상적으로 작동할 예정입니다.`;
-          
-          // OpenAI API가 있는 경우에만 실제 응답 생성
-          if (openai) {
-            try {
-              // 메시지 큐에서 향상된 대화 맥락 가져오기
-              const enhancedHistory = messageQueue.generateEnhancedConversationHistory(groupChatId);
               
-              // 향상된 대화 히스토리 구성 (이전 대화 요약 + 최근 메시지)
-              const conversationHistory = enhancedHistory.length > 0 ? enhancedHistory : 
-                recentMessages.slice(-10).map(msg => ({
-                  role: msg.senderId ? 'user' as const : 'assistant' as const,
-                  content: msg.content
-                }));
-              
-              console.log(`[${agent.name}] 향상된 대화 맥락 사용: ${conversationHistory.length}개 메시지, 큐 상태:`, messageQueue.getQueueStatus());
-
-              // 봇 상호작용 시스템 import
-              const { 
-                shouldBotReact, 
-                determineReactionType, 
-                generateReactionPrompt, 
-                limitReactionLength 
-              } = await import('./botInteraction');
-
-              // @로 시작하는 질문인지 확인
-              const isAtMention = content.trim().startsWith('@');
-              
-              // 이전 챗봇 응답들을 분석하여 컨텍스트 구성
-              let contextPrompt = content;
-              let shouldThisBotReact = true; // @질문에서는 모든 봇이 기본적으로 반응
-              
-              if (previousBotResponses.length > 0) {
-                // 봇 반응 컨텍스트 구성
-                const reactionContext = {
-                  originalMessage: content,
-                  previousBotResponses: previousBotResponses.map(response => ({
-                    agentId: response.agentId || '',
-                    agentName: response.agent?.name || '다른 챗봇',
-                    content: response.content,
-                    timestamp: new Date(response.createdAt || Date.now())
-                  })),
-                  currentAgent: {
-                    id: String(agent.id),
-                    name: agent.name,
-                    personality: agent.personality || '친절하고 전문적인 성격',
-                    speechStyle: agent.speechStyle || '친근하고 도움이 되는 말투'
-                  }
-                };
-
-                if (isAtMention) {
-                  // @질문: 모든 봇이 반드시 원본 질문에 대해 한 번은 응답
-                  contextPrompt = content; // 모든 봇이 원본 질문에 직접 응답
-                  console.log(`Bot ${agent.name} responding to @mention question directly`);
-                } else {
-                  // 일반 질문: 30% 확률로만 반응
-                  shouldThisBotReact = shouldBotReact(reactionContext);
-                  
-                  if (shouldThisBotReact) {
-                    const reactionType = determineReactionType(reactionContext);
-                    contextPrompt = generateReactionPrompt(reactionContext, reactionType);
-                    
-                    console.log(`Bot ${agent.name} will react with type: ${reactionType}`);
-                  } else {
-                    console.log(`Bot ${agent.name} decided not to react (probability check failed)`);
-                    // 반응하지 않기로 결정된 경우 응답 생성하지 않음
-                    continue;
-                  }
-                }
-              }
-
-              const formattedHistory: { role: "user" | "assistant"; content: string }[] = 
-                conversationHistory;
-
-              // 맥락적 응답 스타일 선택 - 질문의 복잡도에 따라 다른 스타일 적용
-              const questionComplexity = analyzeQuestionComplexity(content);
-              const responseStyles = questionComplexity === 'complex' ? [
-                '전문적이고 체계적인 분석을 제공하는 말투',
-                '실무적이고 구체적인 해결책을 제시하는 말투', 
-                '학술적이면서도 이해하기 쉽게 설명하는 말투',
-                '경험을 바탕으로 실용적 조언을 하는 말투'
-              ] : questionComplexity === 'simple' ? [
-                '친근하고 간결한 답변을 하는 말투',
-                '유머러스하면서도 도움이 되는 말투',
-                '따뜻하고 공감적인 말투',
-                '활기차고 긍정적인 말투'
-              ] : [
-                '균형잡힌 전문성과 친근함을 보이는 말투',
-                '상황에 맞게 유연하게 대응하는 말투',
-                '통찰력 있고 건설적인 조언을 하는 말투'
-              ];
-              
-              const randomStyleIndex = Math.floor(Math.random() * responseStyles.length);
-              const dynamicSpeechStyle = agent.speechStyle || responseStyles[randomStyleIndex];
-              
-              // 에이전트별 맞춤 추가 프롬프트 생성
-              const contextualPrompt = generateContextualPrompt(agent, content, questionComplexity);
-              
-              // 일반 응답 생성 (스트리밍 없이 한 번에)
-              const { generateChatResponse } = await import('./openai');
-              const aiResponse = await generateChatResponse(
-                contextPrompt,
-                agent.name,
-                agent.description || '',
-                formattedHistory,
-                [], // 빈 문서 배열
-                agent.type || 'general-llm',
-                dynamicSpeechStyle,
-                agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공하며, 다른 의견들을 존중하면서도 자신만의 관점을 제시',
-                contextualPrompt,
-                'ko'
-              );
-              
-              // aiResponse가 객체인 경우 message 속성만 추출
-              responseContent = typeof aiResponse === 'object' && aiResponse !== null 
-                ? (aiResponse as any).message || aiResponse.toString()
-                : aiResponse;
-              
-              // 응답에서 설정값이나 메타데이터 먼저 필터링
-              responseContent = filterBotResponse(responseContent);
-              
-              // 매우 긴 응답만 자연스럽게 제한 (500자 이상인 경우만)
-              if (responseContent.length > 500) {
-                responseContent = limitReactionLength(responseContent, 400);
-              }
-              
-              // 완전한 메시지로 한 번에 생성
-              const botMessage = await storage.createGroupChatMessage({
+              const reactionMessage = await storage.createGroupChatMessage({
                 groupChatId,
-                content: responseContent,
-                agentId: agent.id,
-                replyOrder: replyOrder ? replyOrder + i : undefined
+                content: reaction.content,
+                agentId: reaction.agentId,
+                replyOrder: replyOrder ? replyOrder + 2 + i : undefined
               });
               
-              // 챗봇 응답도 메시지 큐에 추가하여 대화 맥락 업데이트
+              // 리액션 응답을 메시지 큐에 추가
               messageQueue.enqueue({
                 groupChatId,
-                content: responseContent,
-                agentId: agent.id
+                content: reaction.content,
+                agentId: reaction.agentId
               });
-              // 첫 번째 응답이나 @질문의 첫 응답은 길이 제한 없음 (더 자연스러운 답변)
-            } catch (error) {
-              console.error(`OpenAI API error for agent ${agent.name}:`, error);
-              responseContent = `안녕하세요! 저는 ${agent.name}입니다. 현재 API 연결에 문제가 있어서 임시 메시지를 보내드립니다.`;
+              
+              console.log(`[리액션 응답] ${reaction.agentName} (${reaction.reactionType}): ${reaction.content.slice(0, 80)}...`);
             }
           }
-          
-          // 이미 메시지가 생성되었으므로 별도 생성 불필요
-
-          // 순차 응답을 위한 대기 시간
-          if (i < shuffledAgents.length - 1) {
-            const waitTime = 2000 + Math.random() * 1500; // 2~3.5초 대기
-            await new Promise(resolve => setTimeout(resolve, waitTime));
-          }
-          
-          // 전문가 챗봇의 추가 응답 기회 (40% 확률)
-          const isExpertAgent = hasExpertiseAdvantage && shuffledAgents[0] === groupAgent; // 첫 번째가 전문가인지 확인
-          if (isExpertAgent && Math.random() < 0.4) {
-            console.log(`Expert agent ${agent.name} gets additional response opportunity`);
-            // 추가 응답을 위해 4~6초 후 추가 응답
-            const additionalResponseDelay = 4000 + Math.random() * 2000;
-            setTimeout(async () => {
-              try {
-                // 간단한 추가 응답 생성
-                const followUpPrompt = `이전 답변에 추가로, 더 도움이 될 만한 실용적인 팁이나 주의사항이 있다면 간단히 말해주세요.`;
-                
-                const followUpResponse = await generateChatResponse(
-                  followUpPrompt,
-                  agent.name,
-                  agent.description || '',
-                  [],
-                  [],
-                  agent.type || 'general-llm',
-                  '간결하고 핵심적인 추가 조언을 하는 말투',
-                  agent.personality || '친절하고 전문적인 성격',
-                  '추가적인 실용적 조언이나 팁을 제공하는 역할입니다.',
-                  'ko'
-                );
-                
-                const followUpContent = typeof followUpResponse === 'object' 
-                  ? (followUpResponse as any).message || followUpResponse.toString()
-                  : followUpResponse;
-                
-                const filteredFollowUp = filterBotResponse(followUpContent);
-                
-                await storage.createGroupChatMessage({
-                  groupChatId,
-                  content: `💡 ${filteredFollowUp}`,
-                  agentId: agent.id,
-                  replyOrder: undefined
-                });
-                
-                console.log(`Expert follow-up response sent by ${agent.name}`);
-              } catch (error) {
-                console.error(`Follow-up response error for ${agent.name}:`, error);
-              }
-            }, additionalResponseDelay);
-          }
-        } catch (error) {
-          console.error(`Error generating response for agent ${agent.name}:`, error);
-          
-          // 오류 메시지 생성
-          await storage.createGroupChatMessage({
+        }
+        
+      } catch (orchestrationError) {
+        console.error('[오케스트레이션 오류]:', orchestrationError);
+        
+        // 오류 시 첫 번째 에이전트로 기본 응답
+        const fallbackAgent = availableAgents[0];
+        const fallbackAgentData = await storage.getAgent(fallbackAgent.id);
+        
+        if (fallbackAgentData) {
+          const fallbackMessage = await storage.createGroupChatMessage({
             groupChatId,
-            content: `안녕하세요! 저는 ${agent.name}입니다. 현재 시스템 오류로 인해 응답을 생성할 수 없습니다. 잠시 후 다시 시도해주세요.`,
-            agentId: agent.id,
-            replyOrder: replyOrder ? replyOrder + i : undefined
+            content: `안녕하세요! 저는 ${fallbackAgent.name}입니다. 현재 시스템에 일시적인 문제가 있어 정상적인 응답을 드리지 못해 죄송합니다.`,
+            agentId: fallbackAgent.id,
+            replyOrder: replyOrder ? replyOrder + 1 : undefined
           });
         }
       }
