@@ -9146,7 +9146,15 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                 onDragEnter={handleDragEnter}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
-                onClick={handleDocumentFileSelect}
+                onClick={(e) => {
+                  console.log("🔧 드래그 영역 클릭됨");
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (fileInputRef.current) {
+                    console.log("🔧 드래그 영역에서 파일 입력 클릭");
+                    fileInputRef.current.click();
+                  }
+                }}
               >
                 <div className="w-16 h-16 mx-auto bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center mb-4">
                   <FileText className="w-8 h-8 text-blue-600 dark:text-blue-400" />
@@ -9159,8 +9167,18 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                 <Button 
                   variant="outline" 
                   onClick={(e) => {
+                    console.log("🔧 파일 선택 버튼 클릭 이벤트 발생");
+                    e.preventDefault();
                     e.stopPropagation();
-                    handleDocumentFileSelect();
+                    console.log("🔧 fileInputRef 상태:", !!fileInputRef.current);
+                    if (fileInputRef.current) {
+                      console.log("🔧 파일 입력 요소 클릭 시작");
+                      fileInputRef.current.click();
+                      console.log("✅ 파일 입력 클릭 완료");
+                    } else {
+                      console.error("❌ fileInputRef.current가 null입니다");
+                      alert("파일 입력 요소를 찾을 수 없습니다.");
+                    }
                   }}
                 >
                   파일 선택

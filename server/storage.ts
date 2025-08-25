@@ -228,12 +228,17 @@ export class DatabaseStorage implements IStorage {
     try {
       console.log(`[STORAGE] Deleting agent with ID: ${id}`);
       
-      // 1단계: 먼저 관련된 conversations 조회
+      // 1단계: group_chat_agents에서 해당 에이전트 참조 삭제 (외래 키 제약 조건 해결)
+      console.log(`[STORAGE] Deleting group chat agent references for agent ${id}`);
+      const deletedGroupChatAgents = await db.delete(groupChatAgents).where(eq(groupChatAgents.agentId, id));
+      console.log(`[STORAGE] Deleted group chat agent references, affected rows: ${deletedGroupChatAgents.rowCount}`);
+      
+      // 2단계: 관련된 conversations 조회
       console.log(`[STORAGE] Finding related conversations for agent ${id}`);
       const relatedConversations = await db.select({ id: conversations.id }).from(conversations).where(eq(conversations.agentId, id));
       console.log(`[STORAGE] Found ${relatedConversations.length} related conversations`);
       
-      // 2단계: conversations에 연결된 messages 먼저 삭제
+      // 3단계: conversations에 연결된 messages 먼저 삭제
       if (relatedConversations.length > 0) {
         const conversationIds = relatedConversations.map(c => c.id);
         console.log(`[STORAGE] Deleting messages for conversation IDs: ${conversationIds.join(', ')}`);
@@ -241,12 +246,12 @@ export class DatabaseStorage implements IStorage {
         console.log(`[STORAGE] Deleted messages, affected rows: ${deletedMessages.rowCount}`);
       }
       
-      // 3단계: conversations 삭제
+      // 4단계: conversations 삭제
       console.log(`[STORAGE] Deleting conversations for agent ${id}`);
       const deletedConversations = await db.delete(conversations).where(eq(conversations.agentId, id));
       console.log(`[STORAGE] Deleted conversations, affected rows: ${deletedConversations.rowCount}`);
       
-      // 4단계: 마지막으로 agent 삭제
+      // 5단계: 마지막으로 agent 삭제
       console.log(`[STORAGE] Deleting agent ${id}`);
       const result = await db.delete(agents).where(eq(agents.id, id));
       const success = result.rowCount !== undefined && result.rowCount > 0;
