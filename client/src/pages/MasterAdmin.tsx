@@ -8055,9 +8055,15 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
           <TabsContent value="documents" className="space-y-6">
             <div className="flex justify-between items-center">
               <h2 className="text-2xl font-bold">{t('admin.documentManagement')}</h2>
+              <div className="bg-red-100 border border-red-300 rounded px-3 py-1">
+                <span className="text-red-800 text-sm font-medium">🔍 문서 관리 탭 로드됨</span>
+              </div>
             </div>
 
             {/* 문서 업로드 방법 안내 */}
+            <div className="bg-yellow-100 border border-yellow-300 rounded p-2 mb-4">
+              <span className="text-yellow-800 text-sm">📍 아래 초록색 "파일 업로드" 카드를 클릭하세요</span>
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
               <Card 
                 className="border-blue-200 bg-blue-50 dark:bg-blue-900/20 cursor-pointer hover:shadow-md transition-shadow"
