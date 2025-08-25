@@ -2611,8 +2611,7 @@ export async function setupDocumentFix(app: Express) {
         return res.json(userMessage);
       }
 
-      console.log('[단순 시스템] @질문 처리 시작');
-      console.log('=== DEBUG: 코드가 여기까지 도달했습니다! ===');
+      console.log('[다중 에이전트 시스템] @질문 처리 시작');
 
       // 그룹 채팅의 에이전트들 조회
       const groupAgents = await storage.getGroupChatAgents(groupChatId);
@@ -2642,10 +2641,6 @@ export async function setupDocumentFix(app: Express) {
       const hasGeneralMajor = content.includes('전공') && !content.includes('과') && !content.includes('학과');
       
       const isGeneralQuestion = hasEachMajor || hasAll || hasTotal || hasIntro || hasMajorChoice || hasAdvice || hasHelp || hasGeneralMajor;
-      
-      console.log(`[질문 분석] "${content.slice(0, 50)}..."`);
-      console.log(`[조건 체크] 각전공:${hasEachMajor}, 모두:${hasAll}, 전체:${hasTotal}, 소개:${hasIntro}, 전공선택:${hasMajorChoice}, 조언:${hasAdvice}, 도움:${hasHelp}, 일반전공:${hasGeneralMajor}`);
-      console.log(`[결과] isGeneralQuestion: ${isGeneralQuestion}`);
       
       if (isGeneralQuestion) {
         console.log(`[다중 응답] 모든 에이전트(${availableAgents.length}개)가 순차적으로 응답`);

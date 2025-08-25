@@ -179,7 +179,7 @@ function TabletLayout() {
 
   const logout = useMutation({
     mutationFn: async () => {
-      const response = await apiRequest("POST", "/api/auth/logout", {});
+      const response = await apiRequest("POST", "/api/logout", {});
       return response.json();
     },
     onSuccess: () => {
