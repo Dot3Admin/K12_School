@@ -8055,14 +8055,6 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
           <TabsContent value="documents" className="space-y-6">
             <div className="flex justify-between items-center">
               <h2 className="text-2xl font-bold">{t('admin.documentManagement')}</h2>
-              <div className="bg-red-100 border border-red-300 rounded px-3 py-1">
-                <span className="text-red-800 text-sm font-medium">🔍 문서 관리 탭 로드됨</span>
-              </div>
-            </div>
-
-            {/* 문서 업로드 방법 안내 */}
-            <div className="bg-yellow-100 border border-yellow-300 rounded p-2 mb-4">
-              <span className="text-yellow-800 text-sm">📍 아래 초록색 "파일 업로드" 카드를 클릭하세요</span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
               <Card 
@@ -8084,11 +8076,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
 
               <Card 
                 className="border-green-200 bg-green-50 dark:bg-green-900/20 cursor-pointer hover:shadow-md transition-shadow"
-                onClick={() => {
-                  console.log("🟢 파일 업로드 카드 클릭됨 - 모달 열기 시도");
-                  setIsDocumentUploadDialogOpen(true);
-                  console.log("🟢 모달 상태 변경 완료");
-                }}
+                onClick={() => setIsDocumentUploadDialogOpen(true)}
               >
                 <CardHeader className="pb-3">
                   <CardTitle className="text-base flex items-center">
@@ -9137,21 +9125,15 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
               <div className="border-b mt-3"></div>
             </DialogHeader>
             <div className="space-y-6">
-              {/* 🔧 테스트: 기본 파일 입력 (보이게 설정) */}
-              <div className="bg-yellow-50 border border-yellow-200 rounded p-4">
-                <p className="text-sm text-yellow-800 mb-2">🧪 디버깅용 파일 입력 (작동 테스트)</p>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".pdf,.doc,.docx,.txt,.ppt,.pptx,.xlsx,.csv,.hwp,.jpg,.jpeg,.png,.gif"
-                  multiple
-                  onChange={(e) => {
-                    console.log("✅ 기본 파일 입력 작동 확인!", e.target.files);
-                    handleFileInputChange(e);
-                  }}
-                  className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-                />
-              </div>
+              {/* 숨겨진 파일 입력 */}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".pdf,.doc,.docx,.txt,.ppt,.pptx,.xlsx,.csv,.hwp,.jpg,.jpeg,.png,.gif"
+                multiple
+                onChange={handleFileInputChange}
+                className="hidden"
+              />
               
               {/* 드래그 앤 드롭 영역 */}
               <div 
@@ -9161,7 +9143,6 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
                 onClick={() => {
-                  console.log("🔧 드래그 영역 클릭 - 기본 파일 입력 트리거");
                   if (fileInputRef.current) {
                     fileInputRef.current.click();
                   }
@@ -9179,12 +9160,8 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                   variant="outline"
                   onClick={(e) => {
                     e.stopPropagation();
-                    console.log("🔧 별도 파일 선택 버튼 클릭");
                     if (fileInputRef.current) {
-                      console.log("🔧 fileInputRef 상태:", fileInputRef.current);
                       fileInputRef.current.click();
-                    } else {
-                      console.error("❌ fileInputRef가 null");
                     }
                   }}
                 >
