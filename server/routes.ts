@@ -2631,14 +2631,20 @@ export async function setupDocumentFix(app: Express) {
       }
 
       // @질문 유형 판단 - 모든 챗봇이 응답해야 하는 질문들
-      const isGeneralQuestion = content.includes('각 전공') || 
-                                content.includes('모두') || 
-                                content.includes('전체') || 
-                                content.includes('소개') ||
-                                content.includes('전공 선택') ||
-                                content.includes('조언') ||
-                                content.includes('도움') ||
-                                (content.includes('전공') && !content.includes('과') && !content.includes('학과'));
+      const hasEachMajor = content.includes('각 전공');
+      const hasAll = content.includes('모두');
+      const hasTotal = content.includes('전체');
+      const hasIntro = content.includes('소개');
+      const hasMajorChoice = content.includes('전공 선택');
+      const hasAdvice = content.includes('조언');
+      const hasHelp = content.includes('도움');
+      const hasGeneralMajor = content.includes('전공') && !content.includes('과') && !content.includes('학과');
+      
+      const isGeneralQuestion = hasEachMajor || hasAll || hasTotal || hasIntro || hasMajorChoice || hasAdvice || hasHelp || hasGeneralMajor;
+      
+      console.log(`[질문 분석] "${content.slice(0, 50)}..."`);
+      console.log(`[조건 체크] 각전공:${hasEachMajor}, 모두:${hasAll}, 전체:${hasTotal}, 소개:${hasIntro}, 전공선택:${hasMajorChoice}, 조언:${hasAdvice}, 도움:${hasHelp}, 일반전공:${hasGeneralMajor}`);
+      console.log(`[결과] isGeneralQuestion: ${isGeneralQuestion}`);
       
       if (isGeneralQuestion) {
         console.log(`[다중 응답] 모든 에이전트(${availableAgents.length}개)가 순차적으로 응답`);
