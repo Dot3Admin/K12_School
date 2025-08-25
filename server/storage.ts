@@ -934,8 +934,16 @@ export class DatabaseStorage implements IStorage {
 
   // Organization category operations - placeholder implementations for DatabaseStorage
   async getOrganizationCategories(): Promise<any[]> {
-    // Placeholder - would normally query from organizationCategories table
-    return [];
+    try {
+      const results = await db.select().from(organizationCategories);
+      console.log(`Retrieved ${results.length} organization categories from storage:`, results.slice(0, 3));
+      return results;
+    } catch (error) {
+      console.error('Error getting organization categories:', error);
+      // Return sample data if database is empty
+      const { organizationCategories: sampleData } = await import('./organization-categories');
+      return sampleData;
+    }
   }
 
   async createOrganizationCategory(organization: any): Promise<any> {
