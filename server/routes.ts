@@ -409,7 +409,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       // Set cache headers for client-side caching
       res.set({
-        'Cache-Control': 'public, max-age=300', // 5 minutes
+        'Cache-Control': 'no-cache, no-store, must-revalidate', // Disable caching for debugging
+        'Pragma': 'no-cache',
+        'Expires': '0',
         'ETag': `"agents-${Date.now()}"`
       });
       
@@ -417,8 +419,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.user.id;
       const userType = req.user.userType;
       
-      console.log(`[DEBUG] API /agents called by user: ${userId}, userType: ${userType}`);
-      console.log(`[DEBUG] Total agents in database: ${allAgents.length}`);
+      console.log(`[DEBUG] *** /api/agents *** called by user: ${userId}, userType: ${userType}`);
+      console.log(`[DEBUG] *** Total agents in database: ${allAgents.length} ***`);
       const userUpperCategory = req.user.upperCategory;
       const userLowerCategory = req.user.lowerCategory;
       const userDetailCategory = req.user.detailCategory;
