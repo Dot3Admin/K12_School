@@ -70,6 +70,13 @@ export default function AgentFileUploadModal({ isOpen, onClose, selectedAgentId 
         const formData = new FormData();
         formData.append("file", file);
         formData.append("clearExisting", clearExisting.toString());
+        
+        // Add target agent ID if selected
+        if (targetAgentId) {
+          formData.append("targetAgentId", targetAgentId.toString());
+        } else if (selectedAgentId) {
+          formData.append("selectedAgentId", selectedAgentId.toString());
+        }
 
         const response = await fetch("/api/agents/upload", {
           method: "POST",

@@ -2262,6 +2262,10 @@ export function setupAdminRoutes(app: Express) {
 
       const clearExisting = req.body.clearExisting === 'true';
       const validateOnly = req.body.validateOnly === 'true';
+      
+      // Extract target agent ID from request body
+      const targetAgentId = req.body.targetAgentId ? parseInt(req.body.targetAgentId) : null;
+      const selectedAgentId = req.body.selectedAgentId ? parseInt(req.body.selectedAgentId) : null;
 
       // Read and parse CSV/Excel file
       const filePath = req.file.path;
@@ -2419,17 +2423,50 @@ export function setupAdminRoutes(app: Express) {
         // Handle document file upload (not agent creation)
         console.log('Processing document file upload:', req.file.originalname);
         
-        // For document files, we don't create agents but store the document
-        // Clean up temporary file since we're not processing it for agent creation
-        fs.unlinkSync(filePath);
+        // Determine target agent ID
+        const agentId = targetAgentId || selectedAgentId || 1; // Default to agent ID 1 if none specified
+        console.log('Document will be assigned to agent ID:', agentId);
         
-        return res.json({
-          success: true,
-          message: `문서 파일이 성공적으로 업로드되었습니다: ${req.file.originalname}`,
-          fileType: 'document',
-          filename: req.file.originalname,
-          documentCount: 1
-        });
+        // Create document record in database
+        const documentData = {
+          name: req.file.originalname,
+          originalName: req.file.originalname,
+          fileName: req.file.filename, // multer generated filename
+          filePath: req.file.path,
+          mimetype: req.file.mimetype,
+          size: req.file.size,
+          agentId: agentId,
+          uploadedBy: req.user?.id || 'admin',
+          category: 'general',
+          visibility: 'public' as const,
+          type: 'document',
+          status: 'active',
+          isVisibleToUsers: true,
+          isUsedForTraining: true,
+          content: '', // Will be processed later if needed
+          summary: '',
+          tags: [],
+          connectedAgents: [agentId]
+        };
+        
+        try {
+          const document = await storage.createDocument(documentData);
+          console.log('✅ Document saved to database:', document.id, document.name);
+          
+          return res.json({
+            success: true,
+            message: `문서 파일이 성공적으로 업로드되었습니다: ${req.file.originalname}`,
+            fileType: 'document',
+            filename: req.file.originalname,
+            documentCount: 1,
+            documentId: document.id
+          });
+        } catch (error) {
+          console.error('❌ Failed to save document to database:', error);
+          // Clean up temporary file on error
+          fs.unlinkSync(filePath);
+          throw new Error(`문서 저장 실패: ${error.message}`);
+        }
       } else {
         throw new Error('지원하지 않는 파일 형식입니다. CSV, XLS, XLSX, PDF, DOC, DOCX, TXT, PPT, PPTX 파일만 업로드 가능합니다.');
       }
@@ -2558,6 +2595,10 @@ export function setupAdminRoutes(app: Express) {
 
       const clearExisting = req.body.clearExisting === 'true';
       const validateOnly = req.body.validateOnly === 'true';
+      
+      // Extract target agent ID from request body
+      const targetAgentId = req.body.targetAgentId ? parseInt(req.body.targetAgentId) : null;
+      const selectedAgentId = req.body.selectedAgentId ? parseInt(req.body.selectedAgentId) : null;
 
       // Read and parse CSV/Excel file
       const filePath = req.file.path;
