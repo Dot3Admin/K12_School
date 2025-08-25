@@ -11586,21 +11586,44 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                           {/* 파일 업로드 영역 */}
                           <div>
                             <Label className="text-sm font-medium text-gray-700">문서 파일 업로드</Label>
-                            <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 mt-1">
+                            
+                            {/* 🔥 보이는 파일 입력 - 확실한 작동을 위해 */}
+                            <div className="border border-gray-300 rounded-lg p-4 bg-gray-50 mt-2">
+                              <label className="block text-sm font-medium text-gray-700 mb-2">
+                                파일 직접 선택
+                              </label>
+                              <input
+                                ref={agentFileInputRef}
+                                type="file"
+                                multiple
+                                accept=".txt,.doc,.docx,.ppt,.pptx"
+                                onChange={(e) => {
+                                  console.log("✅ 에이전트 파일 입력 작동!", e.target.files);
+                                  if (e.target.files) {
+                                    setSelectedFiles(Array.from(e.target.files));
+                                  }
+                                }}
+                                className="block w-full text-sm text-gray-900 border border-gray-300 rounded-lg cursor-pointer bg-gray-50 focus:outline-none file:mr-4 file:py-2 file:px-4 file:rounded-l-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700"
+                              />
+                              <p className="mt-1 text-xs text-gray-500">
+                                TXT, DOC, DOCX, PPT, PPTX 지원 (최대 50MB)
+                              </p>
+                            </div>
+                            
+                            <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 mt-3">
                               <div className="text-center">
                                 <Upload className="mx-auto h-8 w-8 text-gray-400" />
                                 <div className="mt-2 text-sm text-gray-600">
-                                  파일을 드래그하거나 클릭하여 업로드
+                                  또는 파일을 여기로 드래그하세요
                                 </div>
                                 <div className="mt-1 text-xs text-gray-500">
                                   지원 형식: TXT, DOC, DOCX, PPT, PPTX (최대 50MB)
                                 </div>
-                                <Input
+                                <input
                                   type="file"
                                   multiple
                                   accept=".txt,.doc,.docx,.ppt,.pptx"
                                   className="hidden"
-                                  ref={agentFileInputRef}
                                   onChange={(e) => {
                                     const files = Array.from(e.target.files || []);
                                     setSelectedFiles(prev => [...prev, ...files]);
