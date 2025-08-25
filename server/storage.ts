@@ -119,6 +119,9 @@ export interface IStorage {
   getUserFiles(): Promise<any[]>;
   deleteUserFile(fileId: string): Promise<void>;
 
+  // Organization file operations
+  getOrganizationFiles(): Promise<any[]>;
+
   // QA Improvement Comment operations
   createQAImprovementComment(comment: InsertQAImprovementComment): Promise<QAImprovementComment>;
   getQAImprovementComment(conversationId: number): Promise<QAImprovementComment | undefined>;
@@ -1028,6 +1031,11 @@ export class DatabaseStorage implements IStorage {
 
   async deleteUserFile(fileId: string): Promise<void> {
     // For now do nothing as user files are not implemented in database yet
+  }
+
+  async getOrganizationFiles(): Promise<any[]> {
+    // For now return empty array as organization files are not implemented in database yet
+    return [];
   }
 
   // Missing interface methods

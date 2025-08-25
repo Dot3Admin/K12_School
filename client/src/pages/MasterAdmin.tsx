@@ -29,6 +29,10 @@ import { NewCategoryDialog } from "@/components/NewCategoryDialog";
 import { usePagination } from "@/hooks/usePagination";
 import AgentFileUploadModal from "@/components/AgentFileUploadModal";
 import IconChangeModal from "@/components/IconChangeModal";
+import { insertAgentSchema, type Agent, type User } from "@shared/schema";
+
+// Types
+type AgentFormData = z.infer<typeof insertAgentSchema>;
 
 // AgentDocumentList component
 interface AgentDocumentListProps {
@@ -825,7 +829,6 @@ const agentSchema = z.object({
   isActive: z.boolean().optional(),
 });
 
-type AgentFormData = z.infer<typeof agentSchema>;
 
 const userEditSchema = z.object({
   name: z.string().min(1, "이름은 필수입니다"),
@@ -3131,9 +3134,9 @@ function MasterAdmin() {
 
 
 
-  // 에이전트 생성 폼
+  // 에이전트 생성 폼  
   const agentForm = useForm<AgentFormData>({
-    resolver: zodResolver(agentSchema),
+    resolver: zodResolver(insertAgentSchema),
     defaultValues: {
       // 📌 기본 정보
       name: "",

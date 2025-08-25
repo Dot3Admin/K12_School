@@ -16,9 +16,14 @@ export interface Agent {
   
   // 3. 모델 및 응답 설정
   llmModel?: string;         // 사용 모델
-  chatbotType?: "strict-doc" | "doc-fallback-llm" | "general-llm";
+  chatbotType?: "strict-doc" | "doc-fallback-llm" | "general-llm" | "llm-with-web-search";
   maxInputLength?: number;   // 최대 입력 길이
   maxResponseLength?: number; // 최대 응답 길이
+  
+  // 웹 검색 관련 설정
+  webSearchEnabled?: boolean; // 웹 검색 사용 여부
+  searchEngine?: string;     // 검색 엔진 종류
+  bingApiKey?: string;       // Bing 검색 API 키
   
   // 4. 역할 및 페르소나 설정
   personaNickname?: string;  // 페르소나 닉네임
@@ -48,7 +53,12 @@ export interface Agent {
   // 기존 레거시 필드들 (호환성 유지)
   category: "학교" | "교수" | "학생" | "그룹" | "기능형";
   managerId?: string;
+  organizationId?: number;   // 조직 ID
   isActive: boolean;
+  
+  // 추가 필드들 (통계 등)
+  documentCount?: number;    // 문서 수
+  userCount?: number;        // 사용자 수
 }
 
 export interface AgentStats {
