@@ -56,6 +56,7 @@ export interface IStorage {
   getAgent(id: number): Promise<Agent | undefined>;
   createAgent(agent: InsertAgent): Promise<Agent>;
   updateAgent(id: number, updates: any): Promise<Agent>;
+  deleteAgent(id: number): Promise<boolean>;
   getAgentsByManager(managerId: string): Promise<Agent[]>;
 
   // Conversation operations
@@ -221,6 +222,19 @@ export class DatabaseStorage implements IStorage {
       .where(eq(agents.id, id))
       .returning();
     return updatedAgent;
+  }
+
+  async deleteAgent(id: number): Promise<boolean> {
+    try {
+      console.log(`[STORAGE] Deleting agent with ID: ${id}`);
+      const result = await db.delete(agents).where(eq(agents.id, id));
+      const success = result.rowCount !== undefined && result.rowCount > 0;
+      console.log(`[STORAGE] Agent deletion ${success ? 'successful' : 'failed'}, affected rows: ${result.rowCount}`);
+      return success;
+    } catch (error) {
+      console.error(`[STORAGE] Error deleting agent ${id}:`, error);
+      return false;
+    }
   }
 
   async getAgentsByManager(managerId: string): Promise<Agent[]> {

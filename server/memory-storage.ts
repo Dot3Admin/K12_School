@@ -666,6 +666,32 @@ export class MemoryStorage implements IStorage {
     return updatedAgent;
   }
 
+  async deleteAgent(id: number): Promise<boolean> {
+    try {
+      console.log(`[MEMORY STORAGE] Deleting agent with ID: ${id}`);
+      const existingAgent = this.agents.get(id);
+      if (!existingAgent) {
+        console.log(`[MEMORY STORAGE] Agent ${id} not found`);
+        return false;
+      }
+      
+      this.agents.delete(id);
+      
+      // Invalidate all caches that might contain agent data
+      cache.delete('all_agents');
+      cache.clear(); // Clear all caches to ensure removed agent is no longer cached
+      
+      // Save to persistent storage immediately
+      this.savePersistedAgents();
+      
+      console.log(`[MEMORY STORAGE] Agent ${id} deleted successfully`);
+      return true;
+    } catch (error) {
+      console.error(`[MEMORY STORAGE] Error deleting agent ${id}:`, error);
+      return false;
+    }
+  }
+
   async getAgentsByManager(managerId: string): Promise<Agent[]> {
     return Array.from(this.agents.values()).filter(agent => agent.managerId === managerId);
   }
