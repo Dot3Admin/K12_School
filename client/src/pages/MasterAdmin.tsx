@@ -8078,7 +8078,11 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
 
               <Card 
                 className="border-green-200 bg-green-50 dark:bg-green-900/20 cursor-pointer hover:shadow-md transition-shadow"
-                onClick={() => setIsDocumentUploadDialogOpen(true)}
+                onClick={() => {
+                  console.log("🟢 파일 업로드 카드 클릭됨 - 모달 열기 시도");
+                  setIsDocumentUploadDialogOpen(true);
+                  console.log("🟢 모달 상태 변경 완료");
+                }}
               >
                 <CardHeader className="pb-3">
                   <CardTitle className="text-base flex items-center">
