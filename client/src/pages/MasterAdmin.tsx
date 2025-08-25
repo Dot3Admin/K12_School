@@ -9127,34 +9127,33 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
               <div className="border-b mt-3"></div>
             </DialogHeader>
             <div className="space-y-6">
-              {/* 숨겨진 파일 입력 */}
+              {/* 파일 입력 - 숨기지 않고 투명하게 처리 */}
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".pdf,.doc,.docx,.txt,.ppt,.pptx,.xlsx,.csv,.hwp,.jpg,.jpeg,.png,.gif,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                accept=".pdf,.doc,.docx,.txt,.ppt,.pptx,.xlsx,.csv,.hwp,.jpg,.jpeg,.png,.gif"
                 multiple
                 onChange={handleFileInputChange}
-                style={{ display: 'none' }}
+                style={{ 
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '100%',
+                  height: '100%',
+                  opacity: 0,
+                  cursor: 'pointer',
+                  zIndex: 10
+                }}
                 onClick={(e) => {
                   console.log("🔧 파일 입력 직접 클릭됨");
-                  e.stopPropagation();
                 }}
               />
               <div 
-                className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-6 text-center cursor-pointer hover:border-blue-400 transition-colors"
+                className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-6 text-center cursor-pointer hover:border-blue-400 transition-colors relative"
                 onDragOver={handleDragOver}
                 onDragEnter={handleDragEnter}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
-                onClick={(e) => {
-                  console.log("🔧 드래그 영역 클릭됨");
-                  e.preventDefault();
-                  e.stopPropagation();
-                  if (fileInputRef.current) {
-                    console.log("🔧 드래그 영역에서 파일 입력 클릭");
-                    fileInputRef.current.click();
-                  }
-                }}
               >
                 <div className="w-16 h-16 mx-auto bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center mb-4">
                   <FileText className="w-8 h-8 text-blue-600 dark:text-blue-400" />
@@ -9165,20 +9164,11 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                   (최대 8개 / 파일당 최대 50MB)
                 </p>
                 <Button 
-                  variant="outline" 
+                  variant="outline"
+                  style={{ position: 'relative', zIndex: 5 }}
                   onClick={(e) => {
-                    console.log("🔧 파일 선택 버튼 클릭 이벤트 발생");
-                    e.preventDefault();
-                    e.stopPropagation();
-                    console.log("🔧 fileInputRef 상태:", !!fileInputRef.current);
-                    if (fileInputRef.current) {
-                      console.log("🔧 파일 입력 요소 클릭 시작");
-                      fileInputRef.current.click();
-                      console.log("✅ 파일 입력 클릭 완료");
-                    } else {
-                      console.error("❌ fileInputRef.current가 null입니다");
-                      alert("파일 입력 요소를 찾을 수 없습니다.");
-                    }
+                    console.log("🔧 파일 선택 버튼 클릭 - 투명 파일 입력 방식");
+                    // 투명한 파일 입력이 버튼을 덮고 있어서 자동으로 처리됨
                   }}
                 >
                   파일 선택
