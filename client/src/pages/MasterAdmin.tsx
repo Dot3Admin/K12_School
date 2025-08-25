@@ -3087,7 +3087,7 @@ function MasterAdmin() {
       // 📌 기본 정보
       name: "",
       description: "",
-      category: "",
+      category: "학생", // 기본값 설정
       icon: "Bot",
       backgroundColor: "#3B82F6",
       
@@ -3126,7 +3126,7 @@ function MasterAdmin() {
         ...data,
         icon: "User", // 기본 아이콘
         backgroundColor: "blue", // 기본 배경색
-        creatorId: "admin", // 기본 생성자
+        creatorId: "master_admin", // 개발 환경에서 사용하는 생성자 ID
         isActive: data.status === "active",
         // 관리자 정보 추가
         managerId: selectedAgentManagers.length > 0 ? selectedAgentManagers[0].id : undefined,
@@ -6504,12 +6504,12 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                                     setAgentCreationTab(tabs[currentIndex + 1] as any);
                                   }
                                 }}
-                                disabled={agentCreationTab === 'basic' && (!agentForm.watch('name') || !agentForm.watch('category') || !agentForm.watch('upperCategory'))}
+                                disabled={agentCreationTab === 'basic' && !agentForm.watch('name')}
                               >
                                 다음 →
                               </Button>
                             ) : (
-                              <Button type="submit" disabled={createAgentMutation.isPending}>
+                              <Button type="submit" disabled={createAgentMutation.isPending || !agentForm.watch('name')}>
                                 {createAgentMutation.isPending ? "생성 중..." : "에이전트 생성"}
                               </Button>
                             )}
