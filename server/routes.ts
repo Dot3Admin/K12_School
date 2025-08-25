@@ -9,6 +9,7 @@ import { cache } from "./cache";
 import { setupAuth, isAuthenticated } from "./auth";
 import { setupAdminRoutes } from "./admin";
 import { generateChatResponse, analyzeDocument, extractTextFromFile } from "./openai";
+import { messageQueue } from "./messageQueue";
 
 // 전문성 기반 에이전트 우선순위 결정 함수
 async function prioritizeAgentsByExpertise(
@@ -914,11 +915,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         content: doc.content || "",
       }));
 
+      // 1:1 채팅을 위한 대화 맥락 생성 (conversationId를 groupChatId로 사용)
+      messageQueue.enqueue({
+        groupChatId: conversationId, // 1:1 채팅에서도 같은 시스템 사용
+        content,
+        senderId: userId
+      });
+      
+      // 향상된 대화 맥락 가져오기
+      const enhancedHistory = messageQueue.generateEnhancedConversationHistory(conversationId);
+      
       // Prepare conversation history
-      const conversationHistory = messages.slice(-10).map(msg => ({
-        role: msg.isFromUser ? "user" as const : "assistant" as const,
-        content: msg.content,
-      }));
+      const conversationHistory = enhancedHistory.length > 0 ? enhancedHistory : 
+        messages.slice(-10).map(msg => ({
+          role: msg.isFromUser ? "user" as const : "assistant" as const,
+          content: msg.content,
+        }));
+      
+      console.log(`[1:1 Chat] ${agent.name} 향상된 대화 맥락 사용: ${conversationHistory.length}개 메시지`);
 
       // Force refresh agent data to ensure persona fields are loaded
       const refreshedAgent = await storage.getAgent(agent.id);
@@ -978,6 +992,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         conversationId,
         content: filteredResponse,
         isFromUser: false,
+      });
+      
+      // AI 응답도 메시지 큐에 추가하여 대화 맥락 업데이트
+      messageQueue.enqueue({
+        groupChatId: conversationId, // 1:1 채팅에서도 같은 시스템 사용
+        content: filteredResponse,
+        agentId: agent.id
       });
 
       res.json({
@@ -2566,6 +2587,13 @@ export async function setupDocumentFix(app: Express) {
 
       const { broadcastGroupChatStatus } = await import('./index');
 
+      // 메시지를 큐에 추가하여 대화 맥락 업데이트
+      messageQueue.enqueue({
+        groupChatId,
+        content,
+        senderId: userId
+      });
+
       // 사용자 메시지 생성
       const userMessage = await storage.createGroupChatMessage({
         groupChatId,
@@ -2688,13 +2716,17 @@ export async function setupDocumentFix(app: Express) {
           // OpenAI API가 있는 경우에만 실제 응답 생성
           if (openai) {
             try {
-              // 대화 히스토리 구성 (최근 10개 메시지)
-              const recentMessages = allMessages.slice(-10);
-              const conversationHistory = recentMessages.map(msg => ({
-                role: msg.senderId ? 'user' : 'assistant',
-                content: msg.content,
-                sender: msg.senderId ? '사용자' : (msg.agent?.name || '챗봇')
-              }));
+              // 메시지 큐에서 향상된 대화 맥락 가져오기
+              const enhancedHistory = messageQueue.generateEnhancedConversationHistory(groupChatId);
+              
+              // 향상된 대화 히스토리 구성 (이전 대화 요약 + 최근 메시지)
+              const conversationHistory = enhancedHistory.length > 0 ? enhancedHistory : 
+                recentMessages.slice(-10).map(msg => ({
+                  role: msg.senderId ? 'user' as const : 'assistant' as const,
+                  content: msg.content
+                }));
+              
+              console.log(`[${agent.name}] 향상된 대화 맥락 사용: ${conversationHistory.length}개 메시지, 큐 상태:`, messageQueue.getQueueStatus());
 
               // 봇 상호작용 시스템 import
               const { 
@@ -2751,10 +2783,7 @@ export async function setupDocumentFix(app: Express) {
               }
 
               const formattedHistory: { role: "user" | "assistant"; content: string }[] = 
-                conversationHistory.map((msg: any) => ({
-                  role: msg.role === 'assistant' ? 'assistant' as const : 'user' as const,
-                  content: String(msg.content)
-                }));
+                conversationHistory;
 
               // 맥락적 응답 스타일 선택 - 질문의 복잡도에 따라 다른 스타일 적용
               const questionComplexity = analyzeQuestionComplexity(content);
@@ -2809,11 +2838,18 @@ export async function setupDocumentFix(app: Express) {
               }
               
               // 완전한 메시지로 한 번에 생성
-              await storage.createGroupChatMessage({
+              const botMessage = await storage.createGroupChatMessage({
                 groupChatId,
                 content: responseContent,
                 agentId: agent.id,
                 replyOrder: replyOrder ? replyOrder + i : undefined
+              });
+              
+              // 챗봇 응답도 메시지 큐에 추가하여 대화 맥락 업데이트
+              messageQueue.enqueue({
+                groupChatId,
+                content: responseContent,
+                agentId: agent.id
               });
               // 첫 번째 응답이나 @질문의 첫 응답은 길이 제한 없음 (더 자연스러운 답변)
             } catch (error) {
