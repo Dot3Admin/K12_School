@@ -5378,9 +5378,9 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                                       </SelectTrigger>
                                     </FormControl>
                                     <SelectContent>
-                                      <SelectItem value="활성">활성</SelectItem>
-                                      <SelectItem value="비활성">비활성</SelectItem>
-                                      <SelectItem value="대기">대기</SelectItem>
+                                      <SelectItem value="active">활성</SelectItem>
+                                      <SelectItem value="inactive">비활성</SelectItem>
+                                      <SelectItem value="pending">대기</SelectItem>
                                     </SelectContent>
                                   </Select>
                                   <FormMessage />
