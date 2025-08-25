@@ -9127,33 +9127,35 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
               <div className="border-b mt-3"></div>
             </DialogHeader>
             <div className="space-y-6">
-              {/* 파일 입력 - 숨기지 않고 투명하게 처리 */}
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".pdf,.doc,.docx,.txt,.ppt,.pptx,.xlsx,.csv,.hwp,.jpg,.jpeg,.png,.gif"
-                multiple
-                onChange={handleFileInputChange}
-                style={{ 
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  width: '100%',
-                  height: '100%',
-                  opacity: 0,
-                  cursor: 'pointer',
-                  zIndex: 10
-                }}
-                onClick={(e) => {
-                  console.log("🔧 파일 입력 직접 클릭됨");
-                }}
-              />
+              {/* 🔧 테스트: 기본 파일 입력 (보이게 설정) */}
+              <div className="bg-yellow-50 border border-yellow-200 rounded p-4">
+                <p className="text-sm text-yellow-800 mb-2">🧪 디버깅용 파일 입력 (작동 테스트)</p>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".pdf,.doc,.docx,.txt,.ppt,.pptx,.xlsx,.csv,.hwp,.jpg,.jpeg,.png,.gif"
+                  multiple
+                  onChange={(e) => {
+                    console.log("✅ 기본 파일 입력 작동 확인!", e.target.files);
+                    handleFileInputChange(e);
+                  }}
+                  className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                />
+              </div>
+              
+              {/* 드래그 앤 드롭 영역 */}
               <div 
-                className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-6 text-center cursor-pointer hover:border-blue-400 transition-colors relative"
+                className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-6 text-center cursor-pointer hover:border-blue-400 transition-colors"
                 onDragOver={handleDragOver}
                 onDragEnter={handleDragEnter}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
+                onClick={() => {
+                  console.log("🔧 드래그 영역 클릭 - 기본 파일 입력 트리거");
+                  if (fileInputRef.current) {
+                    fileInputRef.current.click();
+                  }
+                }}
               >
                 <div className="w-16 h-16 mx-auto bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center mb-4">
                   <FileText className="w-8 h-8 text-blue-600 dark:text-blue-400" />
@@ -9165,10 +9167,15 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                 </p>
                 <Button 
                   variant="outline"
-                  style={{ position: 'relative', zIndex: 5 }}
                   onClick={(e) => {
-                    console.log("🔧 파일 선택 버튼 클릭 - 투명 파일 입력 방식");
-                    // 투명한 파일 입력이 버튼을 덮고 있어서 자동으로 처리됨
+                    e.stopPropagation();
+                    console.log("🔧 별도 파일 선택 버튼 클릭");
+                    if (fileInputRef.current) {
+                      console.log("🔧 fileInputRef 상태:", fileInputRef.current);
+                      fileInputRef.current.click();
+                    } else {
+                      console.error("❌ fileInputRef가 null");
+                    }
                   }}
                 >
                   파일 선택
