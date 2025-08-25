@@ -2427,6 +2427,16 @@ export function setupAdminRoutes(app: Express) {
         const agentId = targetAgentId || selectedAgentId || 1; // Default to agent ID 1 if none specified
         console.log('Document will be assigned to agent ID:', agentId);
         
+        // 🔍 DEBUG: req.file 전체 내용 확인
+        console.log('🔍 DEBUG req.file:', {
+          filename: req.file.filename,
+          originalname: req.file.originalname,
+          mimetype: req.file.mimetype,
+          size: req.file.size,
+          path: req.file.path,
+          destination: req.file.destination
+        });
+        
         // Create document record in database
         const documentData = {
           agentId: agentId,
@@ -2442,6 +2452,9 @@ export function setupAdminRoutes(app: Express) {
           content: '', // Will be processed later if needed
           connectedAgents: [agentId]
         };
+        
+        // 🔍 DEBUG: documentData 객체 확인
+        console.log('🔍 DEBUG documentData:', documentData);
         
         try {
           const document = await storage.createDocument(documentData);
