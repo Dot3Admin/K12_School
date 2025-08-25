@@ -622,6 +622,34 @@ export function setupAdminRoutes(app: Express) {
     }
   });
 
+  // Agent deletion endpoint - 개별 에이전트 삭제
+  app.delete("/api/admin/agents/:id", requireMasterAdmin, async (req, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      console.log(`[AGENT DELETE] Deleting agent ${agentId}`);
+      
+      const deleted = await storage.deleteAgent(agentId);
+      
+      if (!deleted) {
+        return res.status(404).json({ message: "Agent not found" });
+      }
+
+      res.json({ 
+        success: true, 
+        message: "에이전트가 성공적으로 삭제되었습니다.",
+        agentId: agentId
+      });
+    } catch (error) {
+      console.error("Error deleting agent:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
   // Admin document upload endpoint
   app.post("/api/admin/documents/upload", requireMasterAdmin, adminUpload.single('file'), async (req: any, res) => {
     try {
