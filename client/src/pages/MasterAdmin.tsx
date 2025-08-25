@@ -6521,8 +6521,35 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                               <Button 
                                 type="button"
                                 onClick={() => {
-                                  alert('생성 버튼 클릭됨!');
-                                  console.log('🎯 간단한 버튼 클릭 테스트');
+                                  const formData = agentForm.getValues();
+                                  console.log('🚀 직접 생성 시도:', formData);
+                                  
+                                  // 직접 API 호출
+                                  fetch('/api/admin/agents', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                      name: formData.name || "테스트 에이전트",
+                                      description: formData.description || "테스트 설명",
+                                      category: "학생",
+                                      visibility: "organization",
+                                      status: "active",
+                                      llmModel: "gpt-4o",
+                                      creatorId: "master_admin",
+                                      icon: "User",
+                                      backgroundColor: "blue"
+                                    })
+                                  })
+                                  .then(res => res.json())
+                                  .then(data => {
+                                    console.log('✅ 생성 성공:', data);
+                                    alert('에이전트 생성 성공!');
+                                    setIsAgentDialogOpen(false);
+                                  })
+                                  .catch(err => {
+                                    console.error('❌ 생성 실패:', err);
+                                    alert('생성 실패: ' + err.message);
+                                  });
                                 }}
                                 className="bg-blue-600 hover:bg-blue-700"
                               >
@@ -6543,10 +6570,21 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
               <Card 
                 className="border-blue-200 bg-blue-50 dark:bg-blue-900/20 cursor-pointer hover:shadow-md transition-shadow"
                 onClick={() => {
-                  alert('카드 클릭됨!');
-                  console.log('🎬 카드 클릭 테스트');
+                  // 완전 초기화
+                  agentForm.reset({
+                    name: "",
+                    description: "",
+                    category: "학생",
+                    visibility: "organization",
+                    status: "active",
+                    llmModel: "gpt-4o",
+                    maxInputLength: 1000,
+                    maxResponseLength: 800,
+                    creatorId: "master_admin"
+                  });
                   setAgentCreationTab('basic');
                   setIsAgentDialogOpen(true);
+                  console.log('🎬 폼 완전 초기화 완료');
                 }}
               >
                 <CardHeader className="pb-3">
