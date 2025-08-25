@@ -139,6 +139,8 @@ class AgentOrchestrator {
     routerAnalysis: RouterAnalysis
   ): Promise<{ content: string }> {
     
+    console.log(`### 함수 시작 - generateMainResponse for ${agent.name} ###`);
+    
     try {
       const systemPrompt = this.createMainResponsePrompt(agent, routerAnalysis);
       
