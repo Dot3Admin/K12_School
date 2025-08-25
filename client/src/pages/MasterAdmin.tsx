@@ -4091,34 +4091,55 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
   };
 
   const openAgentDetailDialog = (agent: Agent) => {
-    setSelectedAgent(agent);
+    console.log('🔧 수정 모달 열기 시도:', agent);
     
-    // 폼에 에이전트 데이터 설정
-    agentForm.reset({
-      name: agent.name || '',
-      category: agent.category || '',
-      description: agent.description || '',
-      upperCategory: (agent as any).upperCategory || '',
-      lowerCategory: (agent as any).lowerCategory || '',
-      detailCategory: (agent as any).detailCategory || '',
-      personaNickname: (agent as any).personaNickname || '',
-      speechStyle: (agent as any).speechStyle || '',
-      personality: (agent as any).personality || '',
-      llmModel: (agent as any).llmModel || 'gpt-4o',
-      chatbotType: (agent as any).chatbotType || 'doc-fallback-llm',
-      visibility: (agent as any).visibility || 'organization',
-      isActive: agent.isActive || false,
-    });
-    
-    // 관리자 선택 상태 초기화
-    setSelectedAgentManagers([]);
-    setSelectedDocumentManagers([]);
-    setSelectedQaManagers([]);
-    setSelectedFiles([]);
-    
-    // 기본 정보 탭으로 시작
-    setAgentCreationTab('basic');
-    setIsAgentDetailDialogOpen(true);
+    try {
+      setSelectedAgent(agent);
+      
+      // 🔥 안전한 visibility 값 보장
+      const safeVisibility = (agent as any).visibility;
+      const validVisibility = ['private', 'custom', 'group', 'organization'].includes(safeVisibility) 
+        ? safeVisibility 
+        : 'organization';
+      
+      console.log('🔧 에이전트 데이터:', { visibility: safeVisibility, validVisibility });
+      
+      // 폼에 에이전트 데이터 설정
+      agentForm.reset({
+        name: agent.name || '',
+        category: agent.category || '학생',
+        description: agent.description || '',
+        upperCategory: (agent as any).upperCategory || '',
+        lowerCategory: (agent as any).lowerCategory || '',
+        detailCategory: (agent as any).detailCategory || '',
+        personaNickname: (agent as any).personaNickname || '',
+        speechStyle: (agent as any).speechStyle || '',
+        personality: (agent as any).personality || '',
+        llmModel: (agent as any).llmModel || 'gpt-4o',
+        chatbotType: (agent as any).chatbotType || 'doc-fallback-llm',
+        visibility: validVisibility,
+        status: (agent as any).status || 'active',
+        isActive: agent.isActive !== false,
+        creatorId: 'master_admin'
+      });
+      
+      // 관리자 선택 상태 초기화
+      setSelectedAgentManagers([]);
+      setSelectedDocumentManagers([]);
+      setSelectedQaManagers([]);
+      setSelectedFiles([]);
+      
+      // 🚀 기본 정보 탭으로 강제 설정
+      setAgentCreationTab('basic');
+      console.log('🔧 탭을 basic으로 설정');
+      
+      setIsAgentDetailDialogOpen(true);
+      console.log('✅ 수정 모달 열기 성공');
+      
+    } catch (error) {
+      console.error('❌ 수정 모달 열기 실패:', error);
+      alert('에이전트 수정 모달을 여는 중 오류가 발생했습니다: ' + error.message);
+    }
   };
 
   const openNewAgentDialog = () => {
@@ -6842,7 +6863,10 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                               className={`hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer ${
                                 !agent.isActive ? 'bg-gray-50 dark:bg-gray-800/50 opacity-75' : ''
                               }`}
-                              onClick={() => openAgentDetailDialog(agent)}
+                              onClick={() => {
+                                console.log('🔧 에이전트 행 클릭:', agent.name);
+                                openAgentDetailDialog(agent);
+                              }}
                             >
                               <td className="px-6 py-4 whitespace-nowrap">
                                 <div className="flex items-center">
@@ -6945,6 +6969,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                                     title="에이전트 편집"
                                     onClick={(e) => {
                                       e.stopPropagation();
+                                      console.log('🔧 수정 버튼 클릭:', agent.name);
                                       openAgentDetailDialog(agent);
                                     }}
                                     className="hover:bg-blue-50 hover:text-blue-600"
