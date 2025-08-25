@@ -52,15 +52,15 @@ export default function CreateGroupChat() {
     queryKey: ['/api/agents'],
   });
 
-  // 디버깅: 받은 데이터 확인
+  // 디버깅: 받은 데이터 확인 (완료 후 제거예정)
   useEffect(() => {
     if (agents && agents.length > 0) {
-      console.log('🔍 CreateGroupChat 받은 에이전트 데이터:', agents?.length, '개');
-      console.log('🔍 에이전트 ID 목록:', agents?.map(a => a.id));
-      const targetAgents = agents?.filter(a => [9, 11, 12].includes(a.id));
-      console.log('🔍 타겟 에이전트들:', targetAgents);
+      console.log('🔍 총 에이전트:', agents?.length, '개');
+      console.log('🔍 필터링된 에이전트:', availableAgents?.length, '개');
+      const targetAgents = availableAgents?.filter(a => [9, 11, 12].includes(a.id));
+      console.log('🔍 새 에이전트 표시 여부:', targetAgents?.map(a => ({id: a.id, name: a.name})));
     }
-  }, [agents]);
+  }, [agents, availableAgents]);
 
   // 이메일 검증 뮤테이션
   const checkEmailMutation = useMutation({
@@ -264,18 +264,12 @@ export default function CreateGroupChat() {
                 </div>
               </div>
 
-              {/* 사용 가능한 챗봇 목록 (3.5개만 보이도록) */}
+              {/* 사용 가능한 챗봇 목록 */}
               <div className="space-y-2 max-h-80 overflow-y-auto">
-                {availableAgents.slice(0, 7).map((agent, index) => (
+                {availableAgents.map((agent, index) => (
                   <div
                     key={agent.id}
-                    className={`flex items-center justify-between p-3 rounded-lg border border-gray-200 hover:bg-gray-50 cursor-pointer transition-colors ${
-                      index === 3 ? 'opacity-50' : ''
-                    }`}
-                    style={{ 
-                      transform: index >= 3 ? 'translateY(-10px)' : 'none',
-                      zIndex: index >= 3 ? -1 : 1
-                    }}
+                    className="flex items-center justify-between p-3 rounded-lg border border-gray-200 hover:bg-gray-50 cursor-pointer transition-colors"
                     onClick={() => handleAgentSelect(agent)}
                   >
                     <div className="flex items-center gap-3">
