@@ -2630,61 +2630,130 @@ export async function setupDocumentFix(app: Express) {
         return res.json({ error: '사용 가능한 에이전트가 없습니다.' });
       }
 
-      console.log(`[단순 시스템] ${availableAgents.length}개 에이전트 중 첫 번째 에이전트로 응답`);
-
-      // 단순 방식 - 첫 번째 에이전트만 응답
-      const selectedAgent = availableAgents[0];
+      // @질문 유형 판단
+      const isGeneralQuestion = content.includes('각 전공') || content.includes('모두') || content.includes('전체') || content.includes('소개');
       
-      try {
-        broadcastGroupChatStatus(groupChatId, 'typing_start', {
-          name: selectedAgent.name,
-          icon: selectedAgent.icon || '🤖',
-          backgroundColor: selectedAgent.backgroundColor || '#6B7280'
-        });
+      if (isGeneralQuestion) {
+        console.log(`[다중 응답] 모든 에이전트(${availableAgents.length}개)가 순차적으로 응답`);
+        
+        // 모든 에이전트가 순차적으로 응답
+        for (let i = 0; i < availableAgents.length; i++) {
+          const agent = availableAgents[i];
+          
+          try {
+            // 에이전트 간 응답 간격
+            if (i > 0) {
+              await new Promise(resolve => setTimeout(resolve, 2000 + Math.random() * 1000));
+            }
+            
+            broadcastGroupChatStatus(groupChatId, 'typing_start', {
+              name: agent.name,
+              icon: agent.icon || '🤖',
+              backgroundColor: agent.backgroundColor || '#6B7280'
+            });
 
-        // 기존 OpenAI 함수 직접 호출
-        const { generateChatResponse } = await import('./openai');
+            // 기존 OpenAI 함수 직접 호출
+            const { generateChatResponse } = await import('./openai');
+            
+            // 그룹 채팅 메시지 히스토리 가져오기
+            const recentMessages = await storage.getGroupChatMessages(groupChatId);
+            
+            // 대화 히스토리 준비
+            const conversationHistory = recentMessages.slice(-10).map(msg => ({
+              role: msg.senderId ? 'user' as const : 'assistant' as const,
+              content: msg.content
+            }));
+            
+            const response = await generateChatResponse(
+              content,
+              agent.name,
+              agent.description || '',
+              conversationHistory,
+              [], // 빈 문서 배열
+              agent.type || 'general-llm',
+              agent.speechStyle || '친근하고 도움이 되는 말투',
+              agent.personality || '친절하고 전문적인 성격',
+              '',
+              'ko'
+            );
+            
+            const botMessage = await storage.createGroupChatMessage({
+              groupChatId,
+              content: response.message,
+              agentId: agent.id,
+              replyOrder: replyOrder ? replyOrder + 1 + i : undefined
+            });
+            
+            console.log(`[다중 응답 ${i+1}/${availableAgents.length}] ${agent.name}: ${response.message.slice(0, 100)}...`);
+            
+          } catch (error) {
+            console.error(`[다중 응답 오류] ${agent.name}:`, error);
+            
+            const fallbackMessage = await storage.createGroupChatMessage({
+              groupChatId,
+              content: `안녕하세요! 저는 ${agent.name}입니다. 현재 시스템에 일시적인 문제가 있어 정상적인 응답을 드리지 못해 죄송합니다.`,
+              agentId: agent.id,
+              replyOrder: replyOrder ? replyOrder + 1 + i : undefined
+            });
+          }
+        }
+      } else {
+        console.log(`[단일 응답] 첫 번째 에이전트가 응답`);
         
-        // 그룹 채팅 메시지 히스토리 가져오기
-        const recentMessages = await storage.getGroupChatMessages(groupChatId);
+        // 특정 질문은 첫 번째 에이전트만 응답
+        const selectedAgent = availableAgents[0];
         
-        // 대화 히스토리 준비
-        const conversationHistory = recentMessages.slice(-10).map(msg => ({
-          role: msg.senderId ? 'user' as const : 'assistant' as const,
-          content: msg.content
-        }));
-        
-        const response = await generateChatResponse(
-          content,
-          selectedAgent.name,
-          selectedAgent.description || '',
-          conversationHistory,
-          [], // 빈 문서 배열
-          selectedAgent.type || 'general-llm',
-          selectedAgent.speechStyle || '친근하고 도움이 되는 말투',
-          selectedAgent.personality || '친절하고 전문적인 성격',
-          '',
-          'ko'
-        );
-        
-        const botMessage = await storage.createGroupChatMessage({
-          groupChatId,
-          content: response.message,
-          agentId: selectedAgent.id,
-          replyOrder: replyOrder ? replyOrder + 1 : undefined
-        });
-        
-        console.log(`[단순 응답] ${selectedAgent.name}: ${response.message.slice(0, 100)}...`);
-        
-      } catch (error) {
-        console.error('[단순 응답 오류]:', error);
-        
-        const fallbackMessage = await storage.createGroupChatMessage({
-          groupChatId,
-          content: `안녕하세요! 저는 ${selectedAgent.name}입니다. 현재 시스템에 일시적인 문제가 있어 정상적인 응답을 드리지 못해 죄송합니다.`,
-          agentId: selectedAgent.id,
-          replyOrder: replyOrder ? replyOrder + 1 : undefined
-        });
+        try {
+          broadcastGroupChatStatus(groupChatId, 'typing_start', {
+            name: selectedAgent.name,
+            icon: selectedAgent.icon || '🤖',
+            backgroundColor: selectedAgent.backgroundColor || '#6B7280'
+          });
+
+          // 기존 OpenAI 함수 직접 호출
+          const { generateChatResponse } = await import('./openai');
+          
+          // 그룹 채팅 메시지 히스토리 가져오기
+          const recentMessages = await storage.getGroupChatMessages(groupChatId);
+          
+          // 대화 히스토리 준비
+          const conversationHistory = recentMessages.slice(-10).map(msg => ({
+            role: msg.senderId ? 'user' as const : 'assistant' as const,
+            content: msg.content
+          }));
+          
+          const response = await generateChatResponse(
+            content,
+            selectedAgent.name,
+            selectedAgent.description || '',
+            conversationHistory,
+            [], // 빈 문서 배열
+            selectedAgent.type || 'general-llm',
+            selectedAgent.speechStyle || '친근하고 도움이 되는 말투',
+            selectedAgent.personality || '친절하고 전문적인 성격',
+            '',
+            'ko'
+          );
+          
+          const botMessage = await storage.createGroupChatMessage({
+            groupChatId,
+            content: response.message,
+            agentId: selectedAgent.id,
+            replyOrder: replyOrder ? replyOrder + 1 : undefined
+          });
+          
+          console.log(`[단일 응답] ${selectedAgent.name}: ${response.message.slice(0, 100)}...`);
+          
+        } catch (error) {
+          console.error('[단일 응답 오류]:', error);
+          
+          const fallbackMessage = await storage.createGroupChatMessage({
+            groupChatId,
+            content: `안녕하세요! 저는 ${selectedAgent.name}입니다. 현재 시스템에 일시적인 문제가 있어 정상적인 응답을 드리지 못해 죄송합니다.`,
+            agentId: selectedAgent.id,
+            replyOrder: replyOrder ? replyOrder + 1 : undefined
+          });
+        }
       }
 
       // 모든 에이전트 응답 완료 후 타이핑 종료
