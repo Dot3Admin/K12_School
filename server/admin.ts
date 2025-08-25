@@ -5,7 +5,7 @@ import multer from "multer";
 import fs from "fs";
 import path from "path";
 import { insertDocumentSchema } from "../shared/schema";
-import { extractTextFromContent, analyzeDocument } from "./openai";
+import { extractTextFromFile, analyzeDocument } from "./openai";
 // XLSX will be imported dynamically when needed
 
 // Configure multer for admin document uploads
@@ -693,7 +693,7 @@ export function setupAdminRoutes(app: Express) {
       let extractedText = '';
 
       try {
-        extractedText = await extractTextFromContent(permanentPath, file.mimetype);
+        extractedText = await extractTextFromFile(permanentPath, file.mimetype);
         console.log("Extracted text preview:", extractedText.substring(0, 200));
       } catch (contentError) {
         console.log("Could not extract text content, storing file info only");
@@ -1755,7 +1755,7 @@ export function setupAdminRoutes(app: Express) {
 
         if (fs.existsSync(filePath)) {
           try {
-            const reExtractedText = await extractTextFromContent(filePath, document.mimeType);
+            const reExtractedText = await extractTextFromFile(filePath, document.mimeType);
             documentContent = reExtractedText || '텍스트를 추출할 수 없습니다. 원본 파일을 다운로드하여 확인해주세요.';
           } catch (extractError) {
             console.error('Re-extraction failed:', extractError);
@@ -1991,7 +1991,7 @@ export function setupAdminRoutes(app: Express) {
       // Re-extract text content using improved extraction
       let reprocessedText = '';
       try {
-        reprocessedText = await extractTextFromContent(filePath, document.mimeType);
+        reprocessedText = await extractTextFromFile(filePath, document.mimeType);
         console.log("Reprocessed text preview:", reprocessedText.substring(0, 200));
       } catch (extractError) {
         console.error("Failed to reprocess document:", extractError);

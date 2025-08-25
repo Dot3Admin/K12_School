@@ -8,7 +8,7 @@ import { storage } from "./storage";
 import { cache } from "./cache";
 import { setupAuth, isAuthenticated } from "./auth";
 import { setupAdminRoutes } from "./admin";
-import { generateChatResponse, generateManagementResponse, analyzeDocument, extractTextFromContent } from "./openai";
+import { generateChatResponse, analyzeDocument, extractTextFromFile } from "./openai";
 
 // 전문성 기반 에이전트 우선순위 결정 함수
 async function prioritizeAgentsByExpertise(
@@ -942,7 +942,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Check if this is a management conversation and handle management commands
       let aiResponse;
       if (conversationResult.type === "management") {
-        aiResponse = await generateManagementResponse(
+        aiResponse = await generateChatResponse(
           content,
           agent.name,
           agent.description,
@@ -982,10 +982,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json({
         userMessage,
-        aiMessage: {
-          ...aiMessage,
-          triggerAction: aiResponse.triggerAction
-        },
+        aiMessage,
         usedDocuments: aiResponse.usedDocuments,
       });
     } catch (error) {
@@ -1112,7 +1109,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log('File size after copy:', fs.statSync(permanentPath).size);
 
       // Extract text content based on file type using permanent path
-      const extractedText = await extractTextFromContent(permanentPath, file.mimetype);
+      const extractedText = await extractTextFromFile(permanentPath, file.mimetype);
 
       // Analyze document
       const analysis = await analyzeDocument(extractedText, file.originalname);
@@ -1238,7 +1235,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log('Reprocessing document:', document.originalName);
       
       // Extract text content using the improved extraction function
-      const extractedText = await extractTextFromContent(filePath, document.mimeType);
+      const extractedText = await extractTextFromFile(filePath, document.mimeType);
       
       // Update document content
       const updatedDocument = await storage.updateDocumentContent(documentId, extractedText);
