@@ -657,33 +657,67 @@ export default function AgentFileUploadModal({ isOpen, onClose, selectedAgentId 
           {/* Upload Result */}
           {uploadResult && (
             <div className={`mb-6 p-4 rounded-lg border ${
-              uploadResult.success 
+              (Array.isArray(uploadResult) ? uploadResult.every(r => r.success) : uploadResult.success)
                 ? 'bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-800'
                 : 'bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800'
             }`}>
               <div className="flex items-center space-x-2 mb-2">
-                {uploadResult.success ? (
+                {(Array.isArray(uploadResult) ? uploadResult.every(r => r.success) : uploadResult.success) ? (
                   <CheckCircle className="w-5 h-5 text-green-600" />
                 ) : (
                   <AlertCircle className="w-5 h-5 text-red-600" />
                 )}
                 <span className={`font-medium korean-text ${
-                  uploadResult.success ? 'text-green-800 dark:text-green-200' : 'text-red-800 dark:text-red-200'
+                  (Array.isArray(uploadResult) ? uploadResult.every(r => r.success) : uploadResult.success) 
+                    ? 'text-green-800 dark:text-green-200' : 'text-red-800 dark:text-red-200'
                 }`}>
-                  {uploadResult.success ? t('agent.uploadSuccess') : t('agent.uploadFailed')}
+                  {(Array.isArray(uploadResult) ? uploadResult.every(r => r.success) : uploadResult.success) 
+                    ? t('agent.uploadSuccess') : t('agent.uploadFailed')}
                 </span>
               </div>
-              <p className={`text-sm korean-text ${
-                uploadResult.success ? 'text-green-700 dark:text-green-300' : 'text-red-700 dark:text-red-300'
-              }`}>
-                {uploadResult.message}
-              </p>
-              {uploadResult.agentCount && (
-                <p className={`text-sm korean-text mt-1 ${
-                  uploadResult.success ? 'text-green-700 dark:text-green-300' : 'text-red-700 dark:text-red-300'
-                }`}>
-                  {t('agent.processedAgents')}: {uploadResult.agentCount}개
-                </p>
+              
+              {/* 배열 결과 처리 */}
+              {Array.isArray(uploadResult) ? (
+                <div className="space-y-2">
+                  {uploadResult.map((result, index) => (
+                    <div key={index} className="text-sm">
+                      <p className={`korean-text ${
+                        result.success ? 'text-green-700 dark:text-green-300' : 'text-red-700 dark:text-red-300'
+                      }`}>
+                        <span className="font-medium">{result.file}:</span> {result.message}
+                      </p>
+                      {result.agentCount && (
+                        <p className={`text-sm korean-text mt-1 ${
+                          result.success ? 'text-green-700 dark:text-green-300' : 'text-red-700 dark:text-red-300'
+                        }`}>
+                          {t('agent.processedAgents')}: {result.agentCount}개
+                        </p>
+                      )}
+                      {result.documentCount && (
+                        <p className={`text-sm korean-text mt-1 ${
+                          result.success ? 'text-green-700 dark:text-green-300' : 'text-red-700 dark:text-red-300'
+                        }`}>
+                          문서 업로드: {result.documentCount}개
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <>
+                  <p className={`text-sm korean-text ${
+                    uploadResult.success ? 'text-green-700 dark:text-green-300' : 'text-red-700 dark:text-red-300'
+                  }`}>
+                    {uploadResult.message}
+                  </p>
+                  {uploadResult.agentCount && (
+                    <p className={`text-sm korean-text mt-1 ${
+                      uploadResult.success ? 'text-green-700 dark:text-green-300' : 'text-red-700 dark:text-red-300'
+                    }`}>
+                      {t('agent.processedAgents')}: {uploadResult.agentCount}개
+                    </p>
+                  )}
+                </>
               )}
             </div>
           )}
