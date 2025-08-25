@@ -2642,7 +2642,22 @@ export async function setupDocumentFix(app: Express) {
         return res.json({ error: '사용 가능한 에이전트가 없습니다.' });
       }
 
-      // @질문 유형 판단 - 모든 챗봇이 응답해야 하는 질문들
+      // 1단계: 특정 챗봇 지정 확인 (@챗봇이름 형태)
+      const specificAgentMatch = content.match(/@([^\s@]+)/);
+      let targetAgent = null;
+      
+      if (specificAgentMatch) {
+        const mentionedName = specificAgentMatch[1];
+        // 정확한 이름 매칭 또는 부분 매칭
+        targetAgent = availableAgents.find(agent => 
+          agent.name === mentionedName || 
+          agent.name.includes(mentionedName) ||
+          mentionedName.includes(agent.name)
+        );
+        console.log(`[특정 챗봇 지정] @${mentionedName} -> ${targetAgent ? targetAgent.name : '매칭 안됨'}`);
+      }
+      
+      // 2단계: @질문 유형 판단 - 모든 챗봇이 응답해야 하는 질문들
       const hasEachMajor = content.includes('각 전공');
       const hasAll = content.includes('모두');
       const hasTotal = content.includes('전체');
@@ -2658,7 +2673,62 @@ export async function setupDocumentFix(app: Express) {
       
       const isGeneralQuestion = hasEachMajor || hasAll || hasTotal || hasIntro || hasMajorChoice || hasAdvice || hasHelp || hasGeneralMajor || isGreeting || isSimpleQuestion;
       
-      if (isGeneralQuestion) {
+      if (targetAgent) {
+        console.log(`[특정 챗봇 응답] ${targetAgent.name}만 응답`);
+        
+        // 특정 지정된 챗봇만 응답
+        try {
+          broadcastGroupChatStatus(groupChatId, 'typing_start', {
+            name: targetAgent.name,
+            icon: targetAgent.icon || '🤖',
+            backgroundColor: targetAgent.backgroundColor || '#6B7280'
+          });
+
+          // 기존 OpenAI 함수 직접 호출
+          const { generateChatResponse } = await import('./openai');
+          
+          // 그룹 채팅 메시지 히스토리 가져오기
+          const recentMessages = await storage.getGroupChatMessages(groupChatId);
+          
+          // 대화 히스토리 준비
+          const conversationHistory = recentMessages.slice(-10).map(msg => ({
+            role: msg.senderId ? 'user' as const : 'assistant' as const,
+            content: msg.content
+          }));
+          
+          const response = await generateChatResponse(
+            content,
+            targetAgent.name,
+            targetAgent.description || '',
+            conversationHistory,
+            [], // 빈 문서 배열
+            targetAgent.type || 'general-llm',
+            targetAgent.speechStyle || '친근하고 도움이 되는 말투',
+            targetAgent.personality || '친절하고 전문적인 성격',
+            '',
+            'ko'
+          );
+          
+          const botMessage = await storage.createGroupChatMessage({
+            groupChatId,
+            content: response.message,
+            agentId: targetAgent.id,
+            replyOrder: replyOrder ? replyOrder + 1 : undefined
+          });
+          
+          console.log(`[특정 챗봇 응답] ${targetAgent.name}: ${response.message.slice(0, 100)}...`);
+          
+        } catch (error) {
+          console.error(`[특정 챗봇 응답 오류] ${targetAgent.name}:`, error);
+          
+          const fallbackMessage = await storage.createGroupChatMessage({
+            groupChatId,
+            content: `안녕하세요! 저는 ${targetAgent.name}입니다. 현재 시스템에 일시적인 문제가 있어 정상적인 응답을 드리지 못해 죄송합니다.`,
+            agentId: targetAgent.id,
+            replyOrder: replyOrder ? replyOrder + 1 : undefined
+          });
+        }
+      } else if (isGeneralQuestion) {
         console.log(`[다중 응답] 모든 에이전트(${availableAgents.length}개)가 순차적으로 응답`);
         
         // 모든 에이전트가 순차적으로 응답

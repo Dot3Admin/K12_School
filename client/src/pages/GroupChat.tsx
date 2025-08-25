@@ -551,6 +551,38 @@ export default function GroupChat() {
     agent.agent?.name.toLowerCase().includes(mentionQuery.toLowerCase())
   );
 
+  // 메시지 내용 포맷팅 (@ 멘션을 볼드체로 표시)
+  const formatMessageContent = (content: string) => {
+    // @챗봇이름 패턴을 찾아서 볼드체로 변환
+    const mentionPattern = /@([^\s@]+)/g;
+    const parts = [];
+    let lastIndex = 0;
+    let match;
+
+    while ((match = mentionPattern.exec(content)) !== null) {
+      // 매치 이전 텍스트 추가
+      if (match.index > lastIndex) {
+        parts.push(content.slice(lastIndex, match.index));
+      }
+      
+      // @챗봇이름을 볼드체로 추가
+      parts.push(
+        <strong key={match.index} className="font-bold text-blue-600">
+          @{match[1]}
+        </strong>
+      );
+      
+      lastIndex = match.index + match[0].length;
+    }
+    
+    // 남은 텍스트 추가
+    if (lastIndex < content.length) {
+      parts.push(content.slice(lastIndex));
+    }
+    
+    return parts.length > 1 ? parts : content;
+  };
+
   const formatMessageTime = (dateString: string) => {
     const date = new Date(dateString);
     return date.toLocaleTimeString('ko-KR', { 
@@ -678,7 +710,7 @@ export default function GroupChat() {
                   }`}
                 >
                   <p className="whitespace-pre-wrap">
-                    {typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content)}
+                    {typeof msg.content === 'string' ? formatMessageContent(msg.content) : JSON.stringify(msg.content)}
                   </p>
                   <div
                     className={`text-xs mt-1 ${
