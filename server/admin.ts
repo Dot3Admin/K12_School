@@ -147,18 +147,21 @@ export function setupAdminRoutes(app: Express) {
         fieldname: file.fieldname
       });
 
-      // Primary validation: Check file extension (most reliable)
+      // Primary validation: Check file extension (most reliable) - 다양한 문서 형식 허용
       const fileName = file.originalname.toLowerCase();
-      const validExcelExtensions = ['.xlsx', '.xls'];
-      const validCsvExtensions = ['.csv'];
-      const allValidExtensions = [...validExcelExtensions, ...validCsvExtensions];
+      const validDocumentExtensions = ['.xlsx', '.xls', '.csv', '.pdf', '.doc', '.docx', '.txt', '.ppt', '.pptx'];
 
-      const hasValidExtension = allValidExtensions.some(ext => fileName.endsWith(ext));
-      const isExcelFile = validExcelExtensions.some(ext => fileName.endsWith(ext));
-      const isCsvFile = validCsvExtensions.some(ext => fileName.endsWith(ext));
+      const hasValidExtension = validDocumentExtensions.some(ext => fileName.endsWith(ext));
+      const isExcelFile = ['.xlsx', '.xls'].some(ext => fileName.endsWith(ext));
+      const isCsvFile = fileName.endsWith('.csv');
+      const isPdfFile = fileName.endsWith('.pdf');
+      const isWordFile = ['.doc', '.docx'].some(ext => fileName.endsWith(ext));
+      const isTextFile = fileName.endsWith('.txt');
+      const isPowerPointFile = ['.ppt', '.pptx'].some(ext => fileName.endsWith(ext));
 
       // Secondary validation: MIME type check (less reliable due to browser differences)
-      const excelMimeTypes = [
+      const documentMimeTypes = [
+        // Excel
         'application/vnd.ms-excel',
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'application/excel',
@@ -170,18 +173,24 @@ export function setupAdminRoutes(app: Express) {
         'application/x-xls',
         'application/zip', // .xlsx sometimes detected as zip
         'application/x-zip-compressed',
-        'application/octet-stream' // Generic binary
-      ];
-
-      const csvMimeTypes = [
+        // CSV
         'text/csv',
         'application/csv',
         'text/comma-separated-values',
-        'application/excel', // Sometimes CSV detected as Excel
-        'text/plain' // Plain text CSV
+        // PDF
+        'application/pdf',
+        // Word
+        'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        // PowerPoint
+        'application/vnd.ms-powerpoint',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        // Text
+        'text/plain',
+        'application/octet-stream' // Generic binary
       ];
 
-      const allValidMimeTypes = [...excelMimeTypes, ...csvMimeTypes];
+      const allValidMimeTypes = documentMimeTypes;
       const hasValidMimeType = allValidMimeTypes.includes(file.mimetype);
 
       console.log('📊 파일 검증 결과:', {
@@ -189,15 +198,19 @@ export function setupAdminRoutes(app: Express) {
         extension_valid: hasValidExtension,
         is_excel: isExcelFile,
         is_csv: isCsvFile,
+        is_pdf: isPdfFile,
+        is_word: isWordFile,
+        is_text: isTextFile,
+        is_powerpoint: isPowerPointFile,
         mimetype: file.mimetype,
         mimetype_valid: hasValidMimeType
       });
 
-      // Accept file if extension is valid (priority) OR if MIME type suggests Excel/CSV
+      // Accept file if extension is valid (priority) OR if MIME type is valid
       if (hasValidExtension) {
         console.log('✅ 파일 확장자 기준으로 승인:', file.originalname);
         cb(null, true);
-      } else if (hasValidMimeType && (file.mimetype.includes('excel') || file.mimetype.includes('csv') || file.mimetype.includes('sheet'))) {
+      } else if (hasValidMimeType) {
         console.log('✅ MIME 타입 기준으로 승인:', file.originalname, file.mimetype);
         cb(null, true);
       } else {
@@ -206,7 +219,7 @@ export function setupAdminRoutes(app: Express) {
           mimetype: file.mimetype,
           reason: '지원되지 않는 파일 형식'
         });
-        cb(new Error('지원되지 않는 파일 형식입니다. Excel(.xlsx, .xls) 또는 CSV(.csv) 파일만 업로드 가능합니다.') as any, false);
+        cb(new Error('지원되지 않는 파일 형식입니다. CSV, XLS, XLSX, PDF, DOC, DOCX, TXT, PPT, PPTX 파일만 업로드 가능합니다.') as any, false);
       }
     }
   });
