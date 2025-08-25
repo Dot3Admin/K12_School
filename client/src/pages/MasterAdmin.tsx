@@ -6501,7 +6501,8 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                             >
                               취소
                             </Button>
-                            {agentCreationTab !== 'sharing' ? (
+                            <div className="flex space-x-3">
+                              {agentCreationTab !== 'sharing' && (
                               <Button 
                                 type="button" 
                                 onClick={() => {
@@ -6515,11 +6516,16 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                               >
                                 다음 →
                               </Button>
-                            ) : (
-                              <Button type="submit" disabled={createAgentMutation.isPending || !agentForm.watch('name')}>
-                                {createAgentMutation.isPending ? "생성 중..." : "에이전트 생성"}
-                              </Button>
-                            )}
+                              )}
+                              <Button 
+                              type="submit" 
+                              disabled={createAgentMutation.isPending || !agentForm.watch('name')}
+                              onClick={() => console.log('🎯 버튼 클릭됨! 탭:', agentCreationTab, '이름:', agentForm.watch('name'))}
+                              className="bg-blue-600 hover:bg-blue-700"
+                            >
+                              {createAgentMutation.isPending ? "생성 중..." : "에이전트 생성"}
+                            </Button>
+                            </div>
                           </div>
                         </div>
                       </form>
