@@ -52,6 +52,12 @@ export default function CreateGroupChat() {
     queryKey: ['/api/agents'],
   });
 
+  // 사용자가 볼 수 있는 모든 에이전트 필터링 (기존 agents API에서 이미 필터링됨)
+  const availableAgents = agents.filter(agent => 
+    !selectedAgents.some(selected => selected.id === agent.id) &&
+    agent.name.toLowerCase().includes(agentSearch.toLowerCase())
+  );
+
   // 디버깅: 받은 데이터 확인 (완료 후 제거예정)
   useEffect(() => {
     if (agents && agents.length > 0) {
@@ -156,12 +162,6 @@ export default function CreateGroupChat() {
       });
     },
   });
-
-  // 사용자가 볼 수 있는 모든 에이전트 필터링 (기존 agents API에서 이미 필터링됨)
-  const availableAgents = agents.filter(agent => 
-    !selectedAgents.some(selected => selected.id === agent.id) &&
-    agent.name.toLowerCase().includes(agentSearch.toLowerCase())
-  );
 
   const handleAgentSelect = (agent: Agent) => {
     const selectedAgent: SelectedAgent = {
