@@ -3138,9 +3138,11 @@ function MasterAdmin() {
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/admin/agents'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/agents'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/agents/managed'] });
+      // 강제로 새로고침하여 즉시 반영
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/agents'], refetchType: 'all' });
+      queryClient.invalidateQueries({ queryKey: ['/api/agents'], refetchType: 'all' });
+      queryClient.invalidateQueries({ queryKey: ['/api/agents/managed'], refetchType: 'all' });
+      queryClient.refetchQueries({ queryKey: ['/api/admin/agents'] });
       toast({
         title: "성공",
         description: "새 에이전트가 생성되었습니다.",
@@ -4047,9 +4049,11 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/admin/agents'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/agents'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/agents/managed'] });
+      // 강제로 새로고침하여 즉시 반영
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/agents'], refetchType: 'all' });
+      queryClient.invalidateQueries({ queryKey: ['/api/agents'], refetchType: 'all' });
+      queryClient.invalidateQueries({ queryKey: ['/api/agents/managed'], refetchType: 'all' });
+      queryClient.refetchQueries({ queryKey: ['/api/admin/agents'] });
       toast({
         title: "성공",
         description: "에이전트 정보가 수정되었습니다.",
@@ -4164,7 +4168,11 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/admin/agents'] });
+      // 강제로 새로고침하여 즉시 반영
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/agents'], refetchType: 'all' });
+      queryClient.invalidateQueries({ queryKey: ['/api/agents'], refetchType: 'all' });
+      queryClient.invalidateQueries({ queryKey: ['/api/agents/managed'], refetchType: 'all' });
+      queryClient.refetchQueries({ queryKey: ['/api/admin/agents'] });
       toast({
         title: "성공",
         description: "에이전트가 성공적으로 삭제되었습니다.",

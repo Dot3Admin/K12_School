@@ -228,19 +228,26 @@ export class DatabaseStorage implements IStorage {
     try {
       console.log(`[STORAGE] Deleting agent with ID: ${id}`);
       
-      // 먼저 관련된 conversations 삭제
-      console.log(`[STORAGE] Deleting related conversations for agent ${id}`);
-      await db.delete(conversations).where(eq(conversations.agentId, id));
-      
-      // 관련된 messages도 삭제
-      console.log(`[STORAGE] Deleting related messages for agent ${id}`);
+      // 1단계: 먼저 관련된 conversations 조회
+      console.log(`[STORAGE] Finding related conversations for agent ${id}`);
       const relatedConversations = await db.select({ id: conversations.id }).from(conversations).where(eq(conversations.agentId, id));
+      console.log(`[STORAGE] Found ${relatedConversations.length} related conversations`);
+      
+      // 2단계: conversations에 연결된 messages 먼저 삭제
       if (relatedConversations.length > 0) {
         const conversationIds = relatedConversations.map(c => c.id);
-        await db.delete(messages).where(inArray(messages.conversationId, conversationIds));
+        console.log(`[STORAGE] Deleting messages for conversation IDs: ${conversationIds.join(', ')}`);
+        const deletedMessages = await db.delete(messages).where(inArray(messages.conversationId, conversationIds));
+        console.log(`[STORAGE] Deleted messages, affected rows: ${deletedMessages.rowCount}`);
       }
       
-      // 이제 에이전트 삭제
+      // 3단계: conversations 삭제
+      console.log(`[STORAGE] Deleting conversations for agent ${id}`);
+      const deletedConversations = await db.delete(conversations).where(eq(conversations.agentId, id));
+      console.log(`[STORAGE] Deleted conversations, affected rows: ${deletedConversations.rowCount}`);
+      
+      // 4단계: 마지막으로 agent 삭제
+      console.log(`[STORAGE] Deleting agent ${id}`);
       const result = await db.delete(agents).where(eq(agents.id, id));
       const success = result.rowCount !== undefined && result.rowCount > 0;
       console.log(`[STORAGE] Agent deletion ${success ? 'successful' : 'failed'}, affected rows: ${result.rowCount}`);

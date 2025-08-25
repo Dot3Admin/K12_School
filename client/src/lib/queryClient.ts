@@ -46,11 +46,11 @@ export const queryClient = new QueryClient({
     queries: {
       queryFn: getQueryFn({ on401: "throw" }),
       refetchInterval: false,
-      refetchOnWindowFocus: false,
-      refetchOnMount: false,
-      refetchOnReconnect: false,
-      staleTime: 10 * 60 * 1000, // Extended to 10 minutes for better caching
-      gcTime: 15 * 60 * 1000, // Cache for 15 minutes
+      refetchOnWindowFocus: true,  // 윈도우 포커스 시 새로고침 활성화
+      refetchOnMount: true,        // 마운트 시 새로고침 활성화  
+      refetchOnReconnect: true,    // 재연결 시 새로고침 활성화
+      staleTime: 30 * 1000,        // 30초로 단축하여 더 자주 새로고침
+      gcTime: 5 * 60 * 1000,       // 5분으로 단축
       retry: (failureCount, error: any) => {
         // Don't retry on 401/403 errors
         if (error?.message?.includes('401') || error?.message?.includes('403')) {
