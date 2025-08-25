@@ -2429,23 +2429,17 @@ export function setupAdminRoutes(app: Express) {
         
         // Create document record in database
         const documentData = {
-          name: req.file.originalname,
-          originalName: req.file.originalname,
-          fileName: req.file.filename, // multer generated filename
-          filePath: req.file.path,
-          mimetype: req.file.mimetype,
-          size: req.file.size,
           agentId: agentId,
+          filename: req.file.filename, // multer generated filename - 스키마와 일치
+          originalName: req.file.originalname,
+          mimeType: req.file.mimetype,
+          size: req.file.size,
           uploadedBy: req.user?.id || 'admin',
-          category: 'general',
-          visibility: 'public' as const,
           type: 'document',
           status: 'active',
           isVisibleToUsers: true,
           isUsedForTraining: true,
           content: '', // Will be processed later if needed
-          summary: '',
-          tags: [],
           connectedAgents: [agentId]
         };
         
