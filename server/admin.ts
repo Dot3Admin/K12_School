@@ -2421,7 +2421,7 @@ export function setupAdminRoutes(app: Express) {
       } else if (fileExtension === '.pdf' || fileExtension === '.doc' || fileExtension === '.docx' || 
                  fileExtension === '.txt' || fileExtension === '.ppt' || fileExtension === '.pptx') {
         // Handle document file upload (not agent creation)
-        console.log('Processing document file upload:', req.file.originalname);
+        console.log('🗂️ Processing document file upload:', req.file.originalname);
         
         // Determine target agent ID
         const agentId = targetAgentId || selectedAgentId || 1; // Default to agent ID 1 if none specified
