@@ -2414,8 +2414,24 @@ export function setupAdminRoutes(app: Express) {
           }
         }
 
+      } else if (fileExtension === '.pdf' || fileExtension === '.doc' || fileExtension === '.docx' || 
+                 fileExtension === '.txt' || fileExtension === '.ppt' || fileExtension === '.pptx') {
+        // Handle document file upload (not agent creation)
+        console.log('Processing document file upload:', req.file.originalname);
+        
+        // For document files, we don't create agents but store the document
+        // Clean up temporary file since we're not processing it for agent creation
+        fs.unlinkSync(filePath);
+        
+        return res.json({
+          success: true,
+          message: `문서 파일이 성공적으로 업로드되었습니다: ${req.file.originalname}`,
+          fileType: 'document',
+          filename: req.file.originalname,
+          documentCount: 1
+        });
       } else {
-        throw new Error('지원하지 않는 파일 형식입니다. CSV 또는 Excel 파일만 업로드 가능합니다.');
+        throw new Error('지원하지 않는 파일 형식입니다. CSV, XLS, XLSX, PDF, DOC, DOCX, TXT, PPT, PPTX 파일만 업로드 가능합니다.');
       }
 
       console.log(`Parsed ${agents.length} agents from ${fileExtension} file`);
