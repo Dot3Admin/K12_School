@@ -5273,7 +5273,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                   </DialogHeader>
                   
                   {/* 탭 네비게이션 */}
-                  <Tabs value="basic" onValueChange={(value) => setAgentCreationTab(value as AgentCreationTab)} className="flex flex-col flex-1 overflow-hidden">
+                  <Tabs value={agentCreationTab} onValueChange={(value) => setAgentCreationTab(value as AgentCreationTab)} className="flex flex-col flex-1 overflow-hidden">
                     <TabsList className="grid w-full grid-cols-6 mb-6 flex-shrink-0">
                       <TabsTrigger value="basic" className="data-[state=active]:bg-blue-500 data-[state=active]:text-white text-xs">
                         기본 정보
@@ -6502,7 +6502,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                               취소
                             </Button>
                             <div className="flex space-x-3">
-                              {console.log('🔍 버튼 렌더링 체크:', { agentCreationTab, showSubmitBtn: true }) || null}
+                              {console.log('🔍 버튼 렌더링 체크:', { agentCreationTab, showSubmitBtn: true }), null}
                               {agentCreationTab !== 'sharing' && (
                                 <Button 
                                 type="button" 
@@ -6545,6 +6545,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                 onClick={() => {
                   alert('카드 클릭됨!');
                   console.log('🎬 카드 클릭 테스트');
+                  setAgentCreationTab('basic');
                   setIsAgentDialogOpen(true);
                 }}
               >
