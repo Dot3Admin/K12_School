@@ -416,6 +416,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const allAgents = await storage.getAllAgents();
       const userId = req.user.id;
       const userType = req.user.userType;
+      
+      console.log(`[DEBUG] API /agents called by user: ${userId}, userType: ${userType}`);
+      console.log(`[DEBUG] Total agents in database: ${allAgents.length}`);
       const userUpperCategory = req.user.upperCategory;
       const userLowerCategory = req.user.lowerCategory;
       const userDetailCategory = req.user.detailCategory;
@@ -435,9 +438,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log("Error loading user-specific hidden agents:", error);
       }
 
-      // Master admin can see all agents (except their own hidden list if any)
-      if (userType === 'admin' || userId === 'master_admin') {
+      // Master admin and agent admin can see all agents (except their own hidden list if any)
+      const userRole = req.user.role || '';
+      if (userType === 'admin' || userId === 'master_admin' || userRole === 'master_admin' || userRole === 'agent_admin') {
+        console.log(`[DEBUG] Admin user - showing all agents. Role: ${userRole}, UserType: ${userType}`);
         const visibleAgents = allAgents.filter(agent => !userHiddenAgents.includes(agent.id));
+        console.log(`[DEBUG] Visible agents for admin: ${visibleAgents.length}`);
         res.json(visibleAgents);
         return;
       }
