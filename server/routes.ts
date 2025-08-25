@@ -475,6 +475,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return false;
       });
 
+      console.log(`[DEBUG] Total agents for user ${userId}:`, filteredAgents.length);
+      console.log(`[DEBUG] Agent IDs:`, filteredAgents.map(a => a.id));
+      
       res.json(filteredAgents);
     } catch (error) {
       console.error("Error fetching agents:", error);
