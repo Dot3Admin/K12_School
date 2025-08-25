@@ -6569,33 +6569,54 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
               <Card 
                 className="border-blue-200 bg-blue-50 dark:bg-blue-900/20 cursor-pointer hover:shadow-md transition-shadow"
-                onClick={() => {
-                  // 완전 초기화
-                  agentForm.reset({
-                    name: "",
-                    description: "",
-                    category: "학생",
-                    visibility: "organization",
-                    status: "active",
-                    llmModel: "gpt-4o",
-                    maxInputLength: 1000,
-                    maxResponseLength: 800,
-                    creatorId: "master_admin"
-                  });
-                  setAgentCreationTab('basic');
-                  setIsAgentDialogOpen(true);
-                  console.log('🎬 폼 완전 초기화 완료');
+                onClick={async () => {
+                  // 🔥 완전히 새로운 방식: 바로 생성
+                  const agentName = prompt('에이전트 이름을 입력하세요:');
+                  if (!agentName) return;
+                  
+                  const agentDesc = prompt('에이전트 설명을 입력하세요:') || '새로운 에이전트입니다.';
+                  
+                  console.log('🚀 즉시 생성 시도:', { agentName, agentDesc });
+                  
+                  try {
+                    const response = await fetch('/api/admin/agents', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        name: agentName,
+                        description: agentDesc,
+                        category: "학생",
+                        visibility: "organization", 
+                        status: "active",
+                        llmModel: "gpt-4o",
+                        creatorId: "master_admin",
+                        icon: "User",
+                        backgroundColor: "blue"
+                      })
+                    });
+                    
+                    if (response.ok) {
+                      const result = await response.json();
+                      alert('✅ 에이전트 생성 성공! ID: ' + result.id);
+                      window.location.reload(); // 즉시 새로고침
+                    } else {
+                      const error = await response.json();
+                      alert('❌ 생성 실패: ' + error.message);
+                    }
+                  } catch (err) {
+                    alert('❌ 오류: ' + err.message);
+                  }
                 }}
               >
                 <CardHeader className="pb-3">
                   <CardTitle className="text-base flex items-center">
                     <Plus className="w-5 h-5 mr-2 text-blue-600" />
-                    새 에이전트 수동 추가
+                    ⚡ 즉시 에이전트 생성
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-sm text-gray-600 dark:text-gray-400">
-                    새로운 에이전트를 직접 생성하고 설정합니다.
+                    간단한 입력으로 에이전트를 즉시 생성합니다.
                   </p>
                 </CardContent>
               </Card>
