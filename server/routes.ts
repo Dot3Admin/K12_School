@@ -2611,28 +2611,17 @@ export async function setupDocumentFix(app: Express) {
         return res.json(userMessage);
       }
 
-      console.log('[협업형 다중 에이전트 시스템] 질문 분석 및 오케스트레이션 시작');
+      console.log('[단순 시스템] @질문 처리 시작');
 
       // 그룹 채팅의 에이전트들 조회
       const groupAgents = await storage.getGroupChatAgents(groupChatId);
       
-      // 사용 가능한 에이전트 목록을 Agent 타입으로 변환
-      const availableAgents: Agent[] = [];
+      // 사용 가능한 에이전트 목록 생성
+      const availableAgents = [];
       for (const groupAgent of groupAgents) {
         const agent = await storage.getAgent(groupAgent.agentId);
         if (agent) {
-          availableAgents.push({
-            id: agent.id,
-            name: agent.name,
-            description: agent.description,
-            category: agent.category || undefined,
-            upperCategory: agent.upperCategory || undefined,
-            lowerCategory: agent.lowerCategory || undefined,
-            detailCategory: agent.detailCategory || undefined,
-            personality: agent.personality || undefined,
-            speechStyle: agent.speechStyle || undefined,
-            expertise: agent.detailCategory || agent.category || undefined
-          });
+          availableAgents.push(agent);
         }
       }
       
@@ -2641,29 +2630,10 @@ export async function setupDocumentFix(app: Express) {
         return res.json({ error: '사용 가능한 에이전트가 없습니다.' });
       }
 
-      // 오케스트레이션 시작 - 타이핑 상태 활성화
-      broadcastGroupChatStatus(groupChatId, 'typing_start', {
-        name: '시스템',
-        icon: '🧠',
-        backgroundColor: '#8B5CF6'
-      });
+      console.log(`[단순 시스템] ${availableAgents.length}개 에이전트 중 첫 번째 에이전트로 응답`);
 
-      // 향상된 대화 맥락 가져오기
-      const enhancedHistory = messageQueue.generateEnhancedConversationHistory(groupChatId);
-      
-      // 오케스트레이션 요청 생성
-      const orchestrationRequest = {
-        question: content,
-        groupChatId,
-        senderId: userId,
-        availableAgents,
-        conversationHistory: enhancedHistory
-      };
-      
-      console.log(`[오케스트레이터] 요청 처리: ${availableAgents.length}개 에이전트, ${enhancedHistory.length}개 대화 기록`);
-
-      // 임시로 기존 단순 방식 사용
-      const selectedAgent = availableAgents[0]; // 첫 번째 에이전트 사용
+      // 단순 방식 - 첫 번째 에이전트만 응답
+      const selectedAgent = availableAgents[0];
       
       try {
         broadcastGroupChatStatus(groupChatId, 'typing_start', {
@@ -2674,6 +2644,9 @@ export async function setupDocumentFix(app: Express) {
 
         // 기존 OpenAI 함수 직접 호출
         const { generateChatResponse } = await import('./openai');
+        
+        // 그룹 채팅 메시지 히스토리 가져오기
+        const recentMessages = await storage.getGroupChatMessages(groupChatId, 50);
         
         // 대화 히스토리 준비
         const conversationHistory = recentMessages.slice(-10).map(msg => ({
