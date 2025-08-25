@@ -6522,9 +6522,18 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                                 type="submit" 
                                 disabled={createAgentMutation.isPending || !agentForm.watch('name')}
                                 onClick={(e) => {
-                                  console.log('🎯 버튼 클릭됨! 탭:', agentCreationTab, '이름:', agentForm.watch('name'));
-                                  console.log('🎯 이벤트 객체:', e);
-                                  console.log('🎯 버튼 disabled 상태:', createAgentMutation.isPending || !agentForm.watch('name'));
+                                  const nameValue = agentForm.watch('name');
+                                  const isDisabled = createAgentMutation.isPending || !nameValue;
+                                  console.log('🎯 버튼 클릭됨!');
+                                  console.log('🎯 탭:', agentCreationTab);
+                                  console.log('🎯 이름 값:', nameValue);
+                                  console.log('🎯 뮤테이션 진행중:', createAgentMutation.isPending);
+                                  console.log('🎯 버튼 disabled:', isDisabled);
+                                  console.log('🎯 폼 에러:', agentForm.formState.errors);
+                                  if (isDisabled) {
+                                    console.log('⚠️ 버튼이 disabled 상태라서 폼 제출이 막힙니다!');
+                                    e.preventDefault();
+                                  }
                                 }}
                                 className="bg-blue-600 hover:bg-blue-700"
                               >
