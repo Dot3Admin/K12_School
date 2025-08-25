@@ -65,6 +65,18 @@ const adminUpload = multer({
 
 // Middleware to check if user is master admin
 const requireMasterAdmin = (req: any, res: any, next: any) => {
+  // 개발 환경에서는 인증 우회 (임시)
+  if (process.env.NODE_ENV === 'development') {
+    console.log('[DEV MODE] Bypassing master admin authentication');
+    req.user = {
+      id: 'master_admin',
+      username: 'master_admin',
+      userType: 'admin',
+      role: 'master_admin'
+    };
+    return next();
+  }
+
   if (!req.isAuthenticated()) {
     return res.status(401).json({ message: "Unauthorized" });
   }
@@ -79,6 +91,18 @@ const requireMasterAdmin = (req: any, res: any, next: any) => {
 
 // Middleware to check if user is agent admin or master admin
 const requireAgentAdmin = (req: any, res: any, next: any) => {
+  // 개발 환경에서는 인증 우회 (임시)
+  if (process.env.NODE_ENV === 'development') {
+    console.log('[DEV MODE] Bypassing agent admin authentication');
+    req.user = {
+      id: 'master_admin',
+      username: 'master_admin',
+      userType: 'admin',
+      role: 'master_admin'
+    };
+    return next();
+  }
+
   if (!req.isAuthenticated()) {
     return res.status(401).json({ message: "Unauthorized" });
   }

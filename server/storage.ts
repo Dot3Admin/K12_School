@@ -227,6 +227,20 @@ export class DatabaseStorage implements IStorage {
   async deleteAgent(id: number): Promise<boolean> {
     try {
       console.log(`[STORAGE] Deleting agent with ID: ${id}`);
+      
+      // 먼저 관련된 conversations 삭제
+      console.log(`[STORAGE] Deleting related conversations for agent ${id}`);
+      await db.delete(conversations).where(eq(conversations.agentId, id));
+      
+      // 관련된 messages도 삭제
+      console.log(`[STORAGE] Deleting related messages for agent ${id}`);
+      const relatedConversations = await db.select({ id: conversations.id }).from(conversations).where(eq(conversations.agentId, id));
+      if (relatedConversations.length > 0) {
+        const conversationIds = relatedConversations.map(c => c.id);
+        await db.delete(messages).where(inArray(messages.conversationId, conversationIds));
+      }
+      
+      // 이제 에이전트 삭제
       const result = await db.delete(agents).where(eq(agents.id, id));
       const success = result.rowCount !== undefined && result.rowCount > 0;
       console.log(`[STORAGE] Agent deletion ${success ? 'successful' : 'failed'}, affected rows: ${result.rowCount}`);
