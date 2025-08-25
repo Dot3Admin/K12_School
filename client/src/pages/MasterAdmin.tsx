@@ -3122,6 +3122,7 @@ function MasterAdmin() {
   // 에이전트 생성 뮤테이션
   const createAgentMutation = useMutation({
     mutationFn: async (data: AgentFormData) => {
+      console.log('💡 뮤테이션 실행됨:', data);
       const payload = {
         ...data,
         icon: "User", // 기본 아이콘
@@ -4041,10 +4042,12 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
   // 에이전트 수정 뮤테이션
   const updateAgentMutation = useMutation({
     mutationFn: async (data: { id: number; [key: string]: any }) => {
+      console.log('🔧 수정 뮤테이션 실행됨:', data);
       const payload = {
         ...data,
         isActive: data.status === "active",
       };
+      console.log('📝 수정 페이로드:', payload);
       const response = await apiRequest("PUT", `/api/admin/agents/${data.id}`, payload);
       return response.json();
     },
@@ -5293,7 +5296,11 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                     </TabsList>
 
                     <Form {...agentForm}>
-                      <form onSubmit={agentForm.handleSubmit((data) => createAgentMutation.mutate(data))} className="flex flex-col flex-1 overflow-hidden">
+                      <form onSubmit={agentForm.handleSubmit((data) => {
+                        console.log('🚀 폼 제출 시도:', data);
+                        console.log('🔍 유효성 검사 에러:', agentForm.formState.errors);
+                        createAgentMutation.mutate(data);
+                      })} className="flex flex-col flex-1 overflow-hidden">
                         {/* 탭 콘텐츠 영역 - 고정 높이 설정 */}
                         <div className="flex-1 overflow-y-auto min-h-0 pb-20">
                         
@@ -10987,7 +10994,11 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                   </TabsList>
 
                   <Form {...agentForm}>
-                    <form onSubmit={agentForm.handleSubmit((data) => updateAgentMutation.mutate({ ...data, id: selectedAgent.id }))} className="space-y-6">
+                    <form onSubmit={agentForm.handleSubmit((data) => {
+                      console.log('🔧 수정 폼 제출 시도:', data);
+                      console.log('🔍 수정 유효성 검사 에러:', agentForm.formState.errors);
+                      updateAgentMutation.mutate({ ...data, id: selectedAgent.id });
+                    })} className="space-y-6">
                       
                       {/* 기본 정보 탭 */}
                       <TabsContent value="basic" className="space-y-6">
