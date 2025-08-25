@@ -6503,7 +6503,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                             </Button>
                             <div className="flex space-x-3">
                               {agentCreationTab !== 'sharing' && (
-                              <Button 
+                                <Button 
                                 type="button" 
                                 onClick={() => {
                                   const tabs = ['basic', 'persona', 'model', 'upload', 'sharing'];
@@ -6515,16 +6515,16 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                                 disabled={agentCreationTab === 'basic' && !agentForm.watch('name')}
                               >
                                 다음 →
-                              </Button>
+                                </Button>
                               )}
                               <Button 
-                              type="submit" 
-                              disabled={createAgentMutation.isPending || !agentForm.watch('name')}
-                              onClick={() => console.log('🎯 버튼 클릭됨! 탭:', agentCreationTab, '이름:', agentForm.watch('name'))}
-                              className="bg-blue-600 hover:bg-blue-700"
-                            >
-                              {createAgentMutation.isPending ? "생성 중..." : "에이전트 생성"}
-                            </Button>
+                                type="submit" 
+                                disabled={createAgentMutation.isPending || !agentForm.watch('name')}
+                                onClick={() => console.log('🎯 버튼 클릭됨! 탭:', agentCreationTab, '이름:', agentForm.watch('name'))}
+                                className="bg-blue-600 hover:bg-blue-700"
+                              >
+                                {createAgentMutation.isPending ? "생성 중..." : "에이전트 생성"}
+                              </Button>
                             </div>
                           </div>
                         </div>
