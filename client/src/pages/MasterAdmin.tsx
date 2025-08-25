@@ -29,7 +29,7 @@ import { NewCategoryDialog } from "@/components/NewCategoryDialog";
 import { usePagination } from "@/hooks/usePagination";
 import AgentFileUploadModal from "@/components/AgentFileUploadModal";
 import IconChangeModal from "@/components/IconChangeModal";
-import { insertAgentSchema, type Agent, type User } from "@shared/schema";
+import { insertAgentSchema, type Agent as AgentSchema, type User as UserSchema } from "@shared/schema";
 
 // Types
 type AgentFormData = z.infer<typeof insertAgentSchema>;
@@ -754,7 +754,7 @@ import {
 } from "lucide-react";
 import { Link } from "wouter";
 
-interface User {
+interface LocalUser {
   id: string;
   username: string;
   role: string;
@@ -766,7 +766,7 @@ interface User {
   isActive: boolean;
 }
 
-interface Agent {
+interface LocalAgent {
   id: number;
   name: string;
   description: string;
@@ -1165,7 +1165,7 @@ function MasterAdmin() {
 
   // API 쿼리들을 먼저 선언
   // 관리자 목록 조회 (마스터 관리자, 에이전트 관리자만 필터링)
-  const { data: allManagers } = useQuery<User[]>({
+  const { data: allManagers } = useQuery<LocalUser[]>({
     queryKey: ['/api/admin/managers'],
     queryFn: async () => {
       const response = await fetch('/api/admin/managers');
@@ -1175,7 +1175,7 @@ function MasterAdmin() {
   });
 
   // 에이전트 목록 조회
-  const { data: agents } = useQuery<Agent[]>({
+  const { data: agents } = useQuery<LocalAgent[]>({
     queryKey: ['/api/admin/agents'],
     queryFn: async () => {
       const response = await fetch('/api/admin/agents');
@@ -1679,7 +1679,7 @@ function MasterAdmin() {
   });
 
   // 사용자 목록 조회
-  const { data: users = [] } = useQuery<User[]>({
+  const { data: users = [] } = useQuery<LocalUser[]>({
     queryKey: ['/api/admin/users'],
     queryFn: async () => {
       const response = await fetch('/api/admin/users');
@@ -4153,7 +4153,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
       personality: (agent as any).personality || '',
       llmModel: (agent as any).llmModel || 'gpt-4o',
       chatbotType: (agent as any).chatbotType || 'doc-fallback-llm',
-      visibility: (agent as any).visibility || 'public',
+      visibility: (agent as any).visibility || 'organization',
       isActive: agent.isActive || false,
     });
     
