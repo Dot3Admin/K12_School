@@ -404,12 +404,12 @@ export default function AgentFileUploadModal({ isOpen, onClose, selectedAgentId 
               <Label className="text-sm font-medium text-gray-700 mb-2 block">
                 에이전트 선택 (선택사항)
               </Label>
-              <Select value={targetAgentId?.toString() || ""} onValueChange={(value) => setTargetAgentId(value ? parseInt(value) : null)}>
+              <Select value={targetAgentId?.toString() || "all"} onValueChange={(value) => setTargetAgentId(value === "all" ? null : parseInt(value))}>
                 <SelectTrigger>
                   <SelectValue placeholder="에이전트를 선택하세요 (전체 업로드는 선택 안 함)" />
                 </SelectTrigger>
                 <SelectContent className="z-[10000]">
-                  <SelectItem value="">전체 에이전트 업로드</SelectItem>
+                  <SelectItem value="all">전체 에이전트 업로드</SelectItem>
                   {allAgents.map((agent) => (
                     <SelectItem key={agent.id} value={agent.id.toString()}>
                       {agent.name} ({agent.category})
