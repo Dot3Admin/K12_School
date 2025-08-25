@@ -2630,8 +2630,15 @@ export async function setupDocumentFix(app: Express) {
         return res.json({ error: '사용 가능한 에이전트가 없습니다.' });
       }
 
-      // @질문 유형 판단
-      const isGeneralQuestion = content.includes('각 전공') || content.includes('모두') || content.includes('전체') || content.includes('소개');
+      // @질문 유형 판단 - 모든 챗봇이 응답해야 하는 질문들
+      const isGeneralQuestion = content.includes('각 전공') || 
+                                content.includes('모두') || 
+                                content.includes('전체') || 
+                                content.includes('소개') ||
+                                content.includes('전공 선택') ||
+                                content.includes('조언') ||
+                                content.includes('도움') ||
+                                (content.includes('전공') && !content.includes('과') && !content.includes('학과'));
       
       if (isGeneralQuestion) {
         console.log(`[다중 응답] 모든 에이전트(${availableAgents.length}개)가 순차적으로 응답`);
