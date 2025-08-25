@@ -58,15 +58,6 @@ export default function CreateGroupChat() {
     agent.name.toLowerCase().includes(agentSearch.toLowerCase())
   );
 
-  // 디버깅: 받은 데이터 확인 (완료 후 제거예정)
-  useEffect(() => {
-    if (agents && agents.length > 0) {
-      console.log('🔍 총 에이전트:', agents?.length, '개');
-      console.log('🔍 필터링된 에이전트:', availableAgents?.length, '개');
-      const targetAgents = availableAgents?.filter(a => [9, 11, 12].includes(a.id));
-      console.log('🔍 새 에이전트 표시 여부:', targetAgents?.map(a => ({id: a.id, name: a.name})));
-    }
-  }, [agents, availableAgents]);
 
   // 이메일 검증 뮤테이션
   const checkEmailMutation = useMutation({
