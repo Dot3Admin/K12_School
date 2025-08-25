@@ -2662,95 +2662,56 @@ export async function setupDocumentFix(app: Express) {
       
       console.log(`[오케스트레이터] 요청 처리: ${availableAgents.length}개 에이전트, ${enhancedHistory.length}개 대화 기록`);
 
-      // 협업형 다중 에이전트 시스템 오케스트레이션 실행
+      // 임시로 기존 단순 방식 사용
+      const selectedAgent = availableAgents[0]; // 첫 번째 에이전트 사용
+      
       try {
-        const orchestrationResult = await agentOrchestrator.orchestrateResponse(orchestrationRequest);
+        broadcastGroupChatStatus(groupChatId, 'typing_start', {
+          name: selectedAgent.name,
+          icon: selectedAgent.icon || '🤖',
+          backgroundColor: selectedAgent.backgroundColor || '#6B7280'
+        });
+
+        // 기존 OpenAI 함수 직접 호출
+        const { generateChatResponse } = await import('./openai');
         
-        console.log('[오케스트레이터] 결과:', {
-          mainAgent: orchestrationResult.mainResponse.agentName,
-          confidence: orchestrationResult.mainResponse.confidence,
-          reactionCount: orchestrationResult.reactionResponses?.length || 0
+        // 대화 히스토리 준비
+        const conversationHistory = recentMessages.slice(-10).map(msg => ({
+          role: msg.senderId ? 'user' as const : 'assistant' as const,
+          content: msg.content
+        }));
+        
+        const response = await generateChatResponse(
+          content,
+          selectedAgent.name,
+          selectedAgent.description || '',
+          conversationHistory,
+          [], // 빈 문서 배열
+          selectedAgent.type || 'general-llm',
+          selectedAgent.speechStyle || '친근하고 도움이 되는 말투',
+          selectedAgent.personality || '친절하고 전문적인 성격',
+          '',
+          'ko'
+        );
+        
+        const botMessage = await storage.createGroupChatMessage({
+          groupChatId,
+          content: response.message,
+          agentId: selectedAgent.id,
+          replyOrder: replyOrder ? replyOrder + 1 : undefined
         });
         
-        // 로그 출력
-        orchestrationResult.orchestrationLog.forEach(log => console.log(log));
-
-        // 메인 응답 생성 및 저장
-        const mainAgent = await storage.getAgent(orchestrationResult.mainResponse.agentId);
-        if (mainAgent) {
-          broadcastGroupChatStatus(groupChatId, 'typing_start', {
-            name: mainAgent.name,
-            icon: mainAgent.icon || '🧠',
-            backgroundColor: mainAgent.backgroundColor || '#8B5CF6'
-          });
-          
-          const mainMessage = await storage.createGroupChatMessage({
-            groupChatId,
-            content: orchestrationResult.mainResponse.content,
-            agentId: orchestrationResult.mainResponse.agentId,
-            replyOrder: replyOrder ? replyOrder + 1 : undefined
-          });
-          
-          // 메인 응답을 메시지 큐에 추가
-          messageQueue.enqueue({
-            groupChatId,
-            content: orchestrationResult.mainResponse.content,
-            agentId: orchestrationResult.mainResponse.agentId
-          });
-          
-          console.log(`[메인 응답] ${orchestrationResult.mainResponse.agentName}: ${orchestrationResult.mainResponse.content.slice(0, 100)}...`);
-        }
+        console.log(`[단순 응답] ${selectedAgent.name}: ${response.message.slice(0, 100)}...`);
         
-        // 리액션 응답들 순차 생성 (있는 경우)
-        if (orchestrationResult.reactionResponses && orchestrationResult.reactionResponses.length > 0) {
-          for (let i = 0; i < orchestrationResult.reactionResponses.length; i++) {
-            const reaction = orchestrationResult.reactionResponses[i];
-            
-            // 리액션 응답 간 대기 시간
-            await new Promise(resolve => setTimeout(resolve, 2000 + Math.random() * 1000));
-            
-            const reactionAgent = await storage.getAgent(reaction.agentId);
-            if (reactionAgent) {
-              broadcastGroupChatStatus(groupChatId, 'typing_start', {
-                name: reactionAgent.name,
-                icon: reactionAgent.icon || '💭',
-                backgroundColor: reactionAgent.backgroundColor || '#6B7280'
-              });
-              
-              const reactionMessage = await storage.createGroupChatMessage({
-                groupChatId,
-                content: reaction.content,
-                agentId: reaction.agentId,
-                replyOrder: replyOrder ? replyOrder + 2 + i : undefined
-              });
-              
-              // 리액션 응답을 메시지 큐에 추가
-              messageQueue.enqueue({
-                groupChatId,
-                content: reaction.content,
-                agentId: reaction.agentId
-              });
-              
-              console.log(`[리액션 응답] ${reaction.agentName} (${reaction.reactionType}): ${reaction.content.slice(0, 80)}...`);
-            }
-          }
-        }
+      } catch (error) {
+        console.error('[단순 응답 오류]:', error);
         
-      } catch (orchestrationError) {
-        console.error('[오케스트레이션 오류]:', orchestrationError);
-        
-        // 오류 시 첫 번째 에이전트로 기본 응답
-        const fallbackAgent = availableAgents[0];
-        const fallbackAgentData = await storage.getAgent(fallbackAgent.id);
-        
-        if (fallbackAgentData) {
-          const fallbackMessage = await storage.createGroupChatMessage({
-            groupChatId,
-            content: `안녕하세요! 저는 ${fallbackAgent.name}입니다. 현재 시스템에 일시적인 문제가 있어 정상적인 응답을 드리지 못해 죄송합니다.`,
-            agentId: fallbackAgent.id,
-            replyOrder: replyOrder ? replyOrder + 1 : undefined
-          });
-        }
+        const fallbackMessage = await storage.createGroupChatMessage({
+          groupChatId,
+          content: `안녕하세요! 저는 ${selectedAgent.name}입니다. 현재 시스템에 일시적인 문제가 있어 정상적인 응답을 드리지 못해 죄송합니다.`,
+          agentId: selectedAgent.id,
+          replyOrder: replyOrder ? replyOrder + 1 : undefined
+        });
       }
 
       // 모든 에이전트 응답 완료 후 타이핑 종료
