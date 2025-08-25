@@ -139,24 +139,45 @@ class AgentOrchestrator {
     routerAnalysis: RouterAnalysis
   ): Promise<{ content: string }> {
     
-    const systemPrompt = this.createMainResponsePrompt(agent, routerAnalysis);
-    
-    const messages = [
-      { role: 'system' as const, content: systemPrompt },
-      ...conversationHistory.slice(-8), // 최근 8개 메시지만 사용
-      { role: 'user' as const, content: question }
-    ];
+    try {
+      const systemPrompt = this.createMainResponsePrompt(agent, routerAnalysis);
+      
+      const messages = [
+        { role: 'system' as const, content: systemPrompt },
+        ...conversationHistory.slice(-8), // 최근 8개 메시지만 사용
+        { role: 'user' as const, content: question }
+      ];
 
-    const response = await this.openai.chat.completions.create({
-      model: "gpt-4o",
-      messages,
-      max_tokens: 800,
-      temperature: 0.7
-    });
+      console.log(`[오케스트레이터] ${agent.name} API 호출 시작`);
+      
+      const response = await this.openai.chat.completions.create({
+        model: "gpt-4o",
+        messages,
+        max_tokens: 800,
+        temperature: 0.7
+      });
 
-    return {
-      content: response.choices[0].message.content || '응답을 생성할 수 없습니다.'
-    };
+      console.log(`[오케스트레이터] ${agent.name} API 응답:`, {
+        choices: response.choices?.length,
+        content: response.choices?.[0]?.message?.content?.slice(0, 100) + '...',
+        finishReason: response.choices?.[0]?.finish_reason
+      });
+
+      const content = response.choices?.[0]?.message?.content;
+      
+      if (!content) {
+        console.error(`[오케스트레이터] ${agent.name} 빈 응답 받음:`, response);
+        return { content: `안녕하세요! 저는 ${agent.name}입니다. 현재 API에서 빈 응답을 받아 다시 시도하겠습니다.` };
+      }
+
+      return { content };
+      
+    } catch (error) {
+      console.error(`[오케스트레이터] ${agent.name} API 오류:`, error);
+      return {
+        content: `안녕하세요! 저는 ${agent.name}입니다. 현재 API 호출 중 오류가 발생했습니다: ${error instanceof Error ? error.message : String(error)}`
+      };
+    }
   }
 
   // 메인 응답 프롬프트 생성
