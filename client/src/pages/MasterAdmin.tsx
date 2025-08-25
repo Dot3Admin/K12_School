@@ -5125,7 +5125,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                             <td className="px-6 py-4 whitespace-nowrap">
                               <div className="flex items-center">
                                 <div className="w-10 h-10 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center mr-3">
-                                  <User className="w-5 h-5 text-gray-500" />
+                                  <UserIcon className="w-5 h-5 text-gray-500" />
                                 </div>
                                 <div>
                                   <div className="text-sm font-medium text-gray-900 dark:text-white">
@@ -6786,7 +6786,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                                           'fas fa-graduation-cap': GraduationCap,
                                           'fas fa-code': Code,
                                           'fas fa-robot': BotIcon,
-                                          'fas fa-user': User,
+                                          'fas fa-user': UserIcon,
                                           'fas fa-flask': FlaskRound,
                                           'fas fa-map': Map,
                                           'fas fa-language': Languages,
@@ -9684,7 +9684,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                               <div className="flex-1">
                                 <div className="flex items-center space-x-3">
                                   <div className="w-10 h-10 bg-blue-500 rounded-lg flex items-center justify-center">
-                                    <User className="w-5 h-5 text-white" />
+                                    <UserIcon className="w-5 h-5 text-white" />
                                   </div>
                                   <div>
                                     <h4 className="font-medium text-gray-900 dark:text-gray-100">{agentName}</h4>
@@ -9927,7 +9927,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                                           'fas fa-graduation-cap': GraduationCap,
                                           'fas fa-code': Code,
                                           'fas fa-robot': BotIcon,
-                                          'fas fa-user': User,
+                                          'fas fa-user': UserIcon,
                                           'fas fa-flask': FlaskRound,
                                           'fas fa-map': Map,
                                           'fas fa-language': Languages,
