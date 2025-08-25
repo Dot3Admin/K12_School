@@ -34,6 +34,7 @@ import {
   insertGroupChatMessageSchema,
 } from "@shared/schema";
 import { db } from "./db";
+import { organizationCategories } from "@shared/schema";
 import { eq, desc, and, sql, inArray } from "drizzle-orm";
 import fs from "fs";
 import path from "path";

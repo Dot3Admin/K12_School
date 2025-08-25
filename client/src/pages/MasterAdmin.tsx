@@ -4170,7 +4170,33 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
 
   const openNewAgentDialog = () => {
     // 새 에이전트 생성 폼 초기화
-    agentForm.reset();
+    agentForm.reset({
+      name: '',
+      description: '',
+      creatorId: 'master_admin',
+      category: '',
+      status: 'active',
+      visibility: 'organization',
+      llmModel: 'gpt-4o',
+      chatbotType: 'doc-fallback-llm',
+      maxInputLength: 1000,
+      maxResponseLength: 800,
+      personaNickname: '',
+      speechStyle: '',
+      personality: '',
+      upperCategory: '',
+      lowerCategory: '',
+      detailCategory: '',
+      webSearchEnabled: false,
+      searchEngine: 'google',
+      bingApiKey: '',
+      maxFileCount: 10,
+      maxFileSizeMB: 50,
+      uploadFormats: ['pdf', 'txt', 'docx'],
+      uploadMethod: 'dragdrop',
+      documentType: 'reference',
+      maxFileSize: '50MB'
+    });
     setSelectedAgentManagers([]);
     setSelectedDocumentManagers([]);
     setSelectedQaManagers([]);
