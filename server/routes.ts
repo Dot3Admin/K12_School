@@ -10,7 +10,7 @@ import { setupAuth, isAuthenticated } from "./auth";
 import { setupAdminRoutes } from "./admin";
 import { generateChatResponse, analyzeDocument, extractTextFromFile } from "./openai";
 import { messageQueue } from "./messageQueue";
-import { agentOrchestrator, type Agent } from "./agentOrchestrator";
+// import { agentOrchestrator, type Agent } from "./agentOrchestrator"; // 사용하지 않음
 
 // 전문성 기반 에이전트 우선순위 결정 함수
 async function prioritizeAgentsByExpertise(
@@ -2646,7 +2646,7 @@ export async function setupDocumentFix(app: Express) {
         const { generateChatResponse } = await import('./openai');
         
         // 그룹 채팅 메시지 히스토리 가져오기
-        const recentMessages = await storage.getGroupChatMessages(groupChatId, 50);
+        const recentMessages = await storage.getGroupChatMessages(groupChatId);
         
         // 대화 히스토리 준비
         const conversationHistory = recentMessages.slice(-10).map(msg => ({
