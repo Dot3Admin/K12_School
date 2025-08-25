@@ -168,46 +168,77 @@ export default function AgentFileUploadModal({ isOpen, onClose, selectedAgentId 
   });
 
   const validateFile = (file: File) => {
+    console.log(`🔍 파일 검증 시작: ${file.name}, 타입: ${file.type}, 크기: ${file.size}`);
+    
+    // 파일 확장자 기반 검증 (더 관대한 접근)
+    const fileName = file.name.toLowerCase();
+    const isValidExtension = fileName.endsWith('.csv') || 
+                           fileName.endsWith('.xls') || 
+                           fileName.endsWith('.xlsx');
+    
     const allowedTypes = [
       'application/vnd.ms-excel',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'text/csv'
+      'text/csv',
+      'application/csv',
+      'text/plain', // 일부 CSV 파일이 이 타입으로 인식됨
+      '' // 빈 타입도 확장자로 검증
     ];
 
-    if (!allowedTypes.includes(file.type)) {
+    console.log(`📋 확장자 유효성: ${isValidExtension}, MIME 타입 유효성: ${allowedTypes.includes(file.type)}`);
+
+    if (!isValidExtension && !allowedTypes.includes(file.type)) {
+      console.log(`❌ 지원하지 않는 파일 형식: ${file.name} (${file.type})`);
       toast({
-        title: t('agent.unsupportedFormat'),
-        description: t('agent.csvXlsOnly'),
+        title: '지원하지 않는 파일 형식',
+        description: 'CSV, XLS, XLSX 파일만 업로드 가능합니다.',
         variant: "destructive",
       });
       return false;
     }
 
     if (file.size > 50 * 1024 * 1024) {
+      console.log(`❌ 파일 크기 초과: ${file.name} (${file.size} bytes)`);
       toast({
-        title: t('agent.fileSizeExceed'),
-        description: t('agent.fileSizeLimit'),
+        title: '파일 크기 초과',
+        description: '50MB 이하의 파일만 업로드 가능합니다.',
         variant: "destructive",
       });
       return false;
     }
 
+    console.log(`✅ 파일 검증 성공: ${file.name}`);
     return true;
   };
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    console.log('🔍 파일 선택 이벤트 발생');
     const files = event.target.files;
-    if (!files || files.length === 0) return;
+    if (!files || files.length === 0) {
+      console.log('❌ 선택된 파일이 없음');
+      return;
+    }
+
+    console.log('📁 선택된 파일들:', Array.from(files).map(f => ({ name: f.name, type: f.type, size: f.size })));
 
     const validFiles: File[] = [];
     Array.from(files).forEach(file => {
+      console.log(`🔬 파일 검증 중: ${file.name} (타입: ${file.type})`);
       if (validateFile(file)) {
+        console.log(`✅ 파일 검증 성공: ${file.name}`);
         validFiles.push(file);
+      } else {
+        console.log(`❌ 파일 검증 실패: ${file.name}`);
       }
     });
 
+    console.log('✅ 유효한 파일 수:', validFiles.length);
     if (validFiles.length > 0) {
-      setSelectedFiles(prev => [...prev, ...validFiles]);
+      setSelectedFiles(prev => {
+        const newFiles = [...prev, ...validFiles];
+        console.log('📂 업데이트된 선택 파일들:', newFiles.map(f => f.name));
+        return newFiles;
+      });
       setUploadResult(null);
     }
     event.target.value = '';
@@ -411,7 +442,7 @@ export default function AgentFileUploadModal({ isOpen, onClose, selectedAgentId 
             <input
               id="agent-file-upload"
               type="file"
-              accept=".csv,.xls,.xlsx,.hwp,.jpg,.jpeg,.png,.gif,.bmp,.pdf,.doc,.docx,.txt,.ppt,.pptx"
+              accept=".csv,.xls,.xlsx"
               onChange={handleFileSelect}
               style={{ display: 'none' }}
               multiple

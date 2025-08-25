@@ -11621,20 +11621,75 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                                   지원 형식: TXT, DOC, DOCX, PPT, PPTX (최대 50MB)
                                 </div>
                                 <input
+                                  ref={agentDetailFileInputRef}
                                   type="file"
                                   multiple
                                   accept=".txt,.doc,.docx,.ppt,.pptx"
                                   className="hidden"
                                   onChange={(e) => {
+                                    console.log('🔍 에이전트 상세정보 모달 파일 선택됨');
                                     const files = Array.from(e.target.files || []);
-                                    setSelectedFiles(prev => [...prev, ...files]);
+                                    console.log('📁 선택된 파일들:', files.map(f => ({ name: f.name, type: f.type, size: f.size })));
+                                    
+                                    const validFiles = files.filter(file => {
+                                      const isValidSize = file.size <= 50 * 1024 * 1024; // 50MB
+                                      const isValidType = ['.txt', '.doc', '.docx', '.ppt', '.pptx'].some(ext => 
+                                        file.name.toLowerCase().endsWith(ext)
+                                      );
+                                      
+                                      if (!isValidSize) {
+                                        console.log(`❌ 파일 크기 초과: ${file.name}`);
+                                        return false;
+                                      }
+                                      if (!isValidType) {
+                                        console.log(`❌ 지원하지 않는 파일 형식: ${file.name}`);
+                                        return false;
+                                      }
+                                      
+                                      console.log(`✅ 유효한 파일: ${file.name}`);
+                                      return true;
+                                    });
+                                    
+                                    if (validFiles.length > 0) {
+                                      setSelectedFiles(prev => {
+                                        const newFiles = [...prev, ...validFiles];
+                                        console.log('📂 업데이트된 파일 목록:', newFiles.map(f => f.name));
+                                        return newFiles;
+                                      });
+                                      
+                                      toast({
+                                        title: "파일 선택 성공",
+                                        description: `${validFiles.length}개 파일이 선택되었습니다.`,
+                                      });
+                                    }
+                                    
+                                    if (validFiles.length < files.length) {
+                                      toast({
+                                        title: "일부 파일 제외됨",
+                                        description: "크기가 너무 크거나 지원하지 않는 형식의 파일이 제외되었습니다.",
+                                        variant: "destructive",
+                                      });
+                                    }
                                   }}
                                 />
                                 <Button
                                   type="button"
                                   variant="outline"
                                   className="mt-2"
-                                  onClick={() => agentDetailFileInputRef.current?.click()}
+                                  onClick={() => {
+                                    console.log('🔍 에이전트 상세정보 파일 선택 버튼 클릭됨');
+                                    if (agentDetailFileInputRef.current) {
+                                      console.log('✅ agentDetailFileInputRef 발견, 클릭 실행');
+                                      agentDetailFileInputRef.current.click();
+                                    } else {
+                                      console.log('❌ agentDetailFileInputRef를 찾을 수 없음');
+                                      toast({
+                                        title: "파일 선택 오류",
+                                        description: "파일 입력 요소를 찾을 수 없습니다. 페이지를 새로고침해주세요.",
+                                        variant: "destructive",
+                                      });
+                                    }
+                                  }}
                                 >
                                   파일 선택
                                 </Button>
