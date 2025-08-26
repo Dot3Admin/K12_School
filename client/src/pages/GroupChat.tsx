@@ -615,15 +615,11 @@ export default function GroupChat() {
       }
       
       if (replacement.type === 'mention') {
-        // @에이전트이름 추가 (배경색과 테두리로 구분)
+        // @에이전트이름 추가 (기본 볼드 처리)
         parts.push(
-          <span 
-            key={`mention-${index}`} 
-            className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-blue-700 font-medium text-sm mr-1"
-            style={{ fontSize: '0.875rem' }}
-          >
+          <strong key={`mention-${index}`}>
             @{replacement.agentName}
-          </span>
+          </strong>
         );
       } else if (replacement.type === 'bold') {
         // 볼드 텍스트 추가
@@ -864,9 +860,31 @@ export default function GroupChat() {
 
         {/* 입력 영역 */}
         <div className="p-4">
+          {/* 선택된 에이전트 표시 */}
+          {selectedAgents.length > 0 && (
+            <div className="mb-2 flex flex-wrap gap-2">
+              {selectedAgents.map((agent) => (
+                <span 
+                  key={agent.id}
+                  className="inline-flex items-center px-2 py-1 rounded-md bg-blue-50 border border-blue-200 text-blue-700 font-medium text-sm"
+                >
+                  @{agent.name}
+                  <button
+                    onClick={() => {
+                      setSelectedAgents(prev => prev.filter(a => a.id !== agent.id));
+                      setMessage(prev => prev.replace(`@${agent.name} `, ''));
+                    }}
+                    className="ml-1 text-blue-500 hover:text-blue-700"
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          
           <div className="flex items-end gap-2">
             <div className="flex-1 relative">
-              {/* 일반 textarea 사용 - @멘션은 메시지에서만 볼드 처리 */}
               <Textarea
                 ref={inputRef}
                 placeholder="메시지를 입력하세요... (@로 챗봇 멘션)"

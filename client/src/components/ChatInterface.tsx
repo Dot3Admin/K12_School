@@ -386,15 +386,11 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
       }
       
       if (replacement.type === 'mention') {
-        // @에이전트이름 추가 (배경색과 테두리로 구분)
+        // @에이전트이름 추가 (기본 볼드 처리)
         parts.push(
-          <span 
-            key={`mention-${index}`} 
-            className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-blue-700 font-medium text-sm mr-1"
-            style={{ fontSize: '0.875rem' }}
-          >
+          <strong key={`mention-${index}`}>
             @{replacement.agentName}
-          </span>
+          </strong>
         );
       } else if (replacement.type === 'bold') {
         // 볼드 텍스트 추가

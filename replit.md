@@ -105,3 +105,8 @@ Performance optimization priority: Fast startup and responsive UI.
   - **Differentiated Response Types**: Primary agents get detailed prompts, secondary agents get minimal reaction-only prompts (1 sentence max)
   - **Confidence-Based Selection**: Router provides confidence scores and reasoning for transparency in agent selection process
   - **API Stability**: Reverted from GPT-5 to GPT-4o due to temperature and token parameter compatibility issues
+- **Enhanced @Mention Visual Design (August 26, 2025)**: Improved @mention styling for better visual distinction:
+  - **Input Field Enhancement**: Selected @mention agents now display as styled tags with blue background (`bg-blue-50`), border (`border-blue-200`), and blue text (`text-blue-700`) above the input field
+  - **Message Display Restoration**: @mentions in chat messages reverted to simple bold text formatting for clean conversation appearance
+  - **Tag Management**: Added individual remove buttons (×) for each @mention tag in input area for precise control
+  - **Unified Visual Language**: Consistent blue color scheme for @mention elements across the interface
