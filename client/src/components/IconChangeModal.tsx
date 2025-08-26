@@ -460,34 +460,48 @@ export default function IconChangeModal({ agent, isOpen, onClose, onSuccess }: I
               >
                 기본 아이콘
               </div>
-              <label
-                htmlFor="image-upload-drop"
+              <Button
+                type="button"
                 className={`flex-1 px-4 py-2 text-center text-sm font-medium rounded-md cursor-pointer transition-colors ${
                   isUsingCustomImage 
-                    ? "bg-primary text-primary-foreground" 
+                    ? "bg-primary text-primary-foreground hover:bg-primary/90" 
                     : "bg-background border border-input hover:bg-accent hover:text-accent-foreground"
                 }`}
                 onClick={(e) => {
-                  console.log("🎯 Image upload label clicked");
-                  // 기본 동작을 막지 않고, 상태만 변경
+                  e.preventDefault();
+                  e.stopPropagation();
+                  console.log("🎯 Image upload button clicked - force triggering file input");
                   setIsUsingCustomImage(true);
+                  
+                  // 상태 변경 후 즉시 파일 입력 트리거
+                  if (fileInputRef.current) {
+                    console.log("🎯 Triggering file input directly");
+                    fileInputRef.current.click();
+                  } else {
+                    // ref가 없다면 DOM에서 직접 찾아서 클릭
+                    setTimeout(() => {
+                      const fileInput = document.getElementById('file-input-hidden') as HTMLInputElement;
+                      if (fileInput) {
+                        console.log("🎯 Found file input by ID, clicking");
+                        fileInput.click();
+                      }
+                    }, 50);
+                  }
                 }}
               >
                 이미지 업로드
-                {/* 파일 입력을 label 내부에 직접 포함 */}
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/gif,image/webp"
-                  onChange={handleFileChange}
-                  className="hidden"
-                  id="image-upload-drop"
-                  onClick={(e) => {
-                    console.log("🎯 File input clicked");
-                    e.stopPropagation(); // 이벤트 버블링 방지
-                  }}
-                />
-              </label>
+              </Button>
+              
+              {/* 별도로 숨겨진 파일 입력 */}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/gif,image/webp"
+                onChange={handleFileChange}
+                className="hidden"
+                id="file-input-hidden"
+                style={{ display: 'none' }}
+              />
             </div>
           </div>
 
