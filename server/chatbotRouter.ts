@@ -61,8 +61,9 @@ ${agentProfiles.map((agent, index) =>
 4. 질문 내용과 가장 관련성이 높은 전문분야를 가진 에이전트를 선택
 5. 공학계열 질문: MSE(재료공학), CSE(컴퓨터공학), EE(전자공학) 등 해당 분야 우선
 6. 생명과학/의학 질문: 생명과학, 의학 관련 에이전트 우선
-7. 학사행정 질문 (학사일정, 수강신청, 학점, 성적, 졸업, 등록, 휴학, 복학, 커리큘럼, 시간표, 학기 등): 학사행정 관련 에이전트를 최우선 선택
-8. 진로/학과 상담: 학생 상담 경험이 있는 에이전트 우선
+7. 심리학 질문 (심리학, 학습지, 심리적, 정신, 인지, 행동, 상담심리, 임상심리 등): 심리학 관련 에이전트를 최우선 선택
+8. 학사행정 질문 (학사일정, 수강신청, 학점, 성적, 졸업, 등록, 휴학, 복학, 커리큘럼, 시간표, 학기 등): 학사행정 관련 에이전트를 최우선 선택
+9. 진로/학과 상담: 학생 상담 경험이 있는 에이전트 우선
 
 신뢰도는 다음 기준으로 산정:
 - 90-100%: 명확한 전문분야 매칭
@@ -187,6 +188,7 @@ function fallbackRouting(question: string, availableAgents: Agent[]): RouteAnaly
     materials: ['재료', '신소재', '금속', '세라믹', '폴리머', '나노', '소재'],
     electronics: ['전자', '회로', '반도체', '전기', '신호', '통신'],
     bio: ['생명', '생물', '의학', '바이오', '화학', '약학', '생체'],
+    psychology: ['심리', '심리학', '학습지', '심리적', '정신', '인지', '행동', '상담심리', '임상심리'],
     academic: ['학사', '학사일정', '수강신청', '학점', '성적', '졸업', '등록', '휴학', '복학', '전과', '편입', '장학금', '학비', '커리큘럼', '교과과정', '시간표', '강의', '수업', '학기', '방학', '개강', '종강', '중간고사', '기말고사', '행정', '학사행정'],
     general: ['진로', '취업', '대학원', '학과', '전공선택', '상담']
   };
@@ -207,6 +209,7 @@ function fallbackRouting(question: string, availableAgents: Agent[]): RouteAnaly
             (field === 'materials' && agentField.includes('재료')) ||
             (field === 'electronics' && agentField.includes('전자')) ||
             (field === 'bio' && agentField.includes('생명')) ||
+            (field === 'psychology' && agentField.includes('심리')) ||
             (field === 'academic' && (agentField.includes('학사') || agentField.includes('행정') || agentField.includes('교무')))) {
           // 학사행정 관련 에이전트는 추가 보너스
           if (field === 'academic' && (agentField.includes('학사') || agentField.includes('행정'))) {

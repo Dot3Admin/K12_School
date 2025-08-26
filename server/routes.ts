@@ -3104,48 +3104,23 @@ export async function setupDocumentFix(app: Express) {
             primaryAgent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
           );
 
-          // 주도권 에이전트 프롬프트 - 질문 유형에 따라 차별화
-          let professionalPrompt;
+          // 전문성 강화 프롬프트 생성
+          const professionalPrompt = generateProfessionalPrompt(enhancedPersona);
           
-          if (shouldAllMajorsRespond) {
-            // 전공 선택 질문의 경우 매우 적극적인 개인 경험 중심 프롬프트
-            professionalPrompt = `**전공 선택 상담 모드 - 주도권 에이전트 (적극적 개인 경험 공유):**
-            - 당신은 ${primaryAgent.name}이고, ${primaryAgent.lowerCategory || primaryAgent.upperCategory || '이 전공'}을 전공한 선배입니다.
-            - 전공 선택을 고민하는 후배에게 당신만의 생생한 전공 경험을 적극적으로 공유하세요.
-            - 반드시 다음을 모두 포함하여 상세히 말하세요:
-              1) 자신이 왜 이 전공을 선택했는지 (개인적 동기, 계기)
-              2) 실제로 공부하면서 가장 인상적이었던 경험이나 깨달음
-              3) 이 전공만의 독특하고 특별한 매력 포인트
-              4) 다른 전공과 구별되는 차별화 요소
-              5) 후배들에게 이 전공을 추천하는 개인적 이유
-            - 일반적인 정보 제공이 아니라, 개인 체험담 위주로 생생하게 말하세요.
-            - 4-5문장으로 풍부하고 구체적인 개인 경험을 공유하세요.
-            
-            예시 형식:
-            "안녕! 저는 ${primaryAgent.name}이고 ${primaryAgent.lowerCategory || primaryAgent.upperCategory || '이 분야'}를 전공했어요. 제가 이 전공을 선택한 이유는 [구체적 개인 동기]였는데, 실제로 공부해보니 [생생한 체험담]이었어요. 특히 [전공만의 매력적 특징]이 정말 인상깊었고, 다른 전공과 달리 [차별화 요소]가 있더라고요. 그래서 [개인적 추천 이유]로 정말 추천하고 싶어요!"`;
-          } else {
-            // 일반 전문 질문의 경우 기존 프롬프트
-            professionalPrompt = generateProfessionalPrompt(enhancedPersona) + 
-              `\n\n**특별 지침 (주도권 에이전트):**
-              - 당신이 이 질문에 대해 가장 적합한 전문가로 선택되었습니다.
-              - 상세하고 전문적인 답변을 제공하여 질문자에게 완전한 정보를 전달하세요.
-              - 자신의 전문 분야 지식을 충분히 활용하여 구체적이고 실용적인 조언을 해주세요.
-              - 보유한 문서에서 관련 정보가 있다면 반드시 활용하여 정확하고 구체적인 답변을 제공하세요.
-              - **응답 형식**: 먼저 문서 내용의 핵심 정보를 요약해서 제공하고, 그 다음에 참고 문서명을 알려주세요.
-              - 학사일정, 커리큘럼, 학사행정 관련 질문에는 문서의 구체적인 내용을 인용하여 답변하세요.
-              - 예시: "2025학년도 1학기는 3월 4일에 시작되며, 중간고사는 4월 22일-26일, 기말고사는 6월 17일-21일에 실시됩니다. (참고: 로보대학교_2025학년도 학사일정.docx)"
-              - 다른 챗봇들이 간단한 의견을 추가할 수 있도록 핵심 내용을 포괄적으로 다뤄주세요.`;
-          }
-          
-          // 주도권 에이전트의 문서들 가져오기
+          // 🔥 에이전트의 문서들을 가져오기
           let agentDocuments: any[] = [];
           try {
             agentDocuments = await storage.getAgentDocuments(primaryAgent.id);
+            console.log(`[문서 연동] ${primaryAgent.name}에 연결된 문서 ${agentDocuments.length}개 발견`);
+            if (agentDocuments.length > 0) {
+              console.log(`[문서 목록] ${agentDocuments.map(d => d.filename).join(', ')}`);
+            }
           } catch (docError) {
             console.error(`[문서 연동 오류] ${primaryAgent.name}:`, docError);
             agentDocuments = [];
           }
           
+          // 문서를 generateChatResponse 형식으로 변환
           const availableDocuments = agentDocuments
             .filter(doc => doc.content !== null)
             .map(doc => ({
@@ -3153,36 +3128,47 @@ export async function setupDocumentFix(app: Express) {
               content: doc.content as string
             }));
           
+          // 그룹 채팅 메시지 히스토리 가져오기
+          const recentMessages = await storage.getGroupChatMessages(groupChatId);
+          
+          // 대화 히스토리 준비
           const conversationHistory = recentMessages.slice(-10).map(msg => ({
             role: msg.senderId ? 'user' as const : 'assistant' as const,
             content: msg.content
           }));
           
-          const primaryResponse = await generateChatResponse(
+          const response = await generateChatResponse(
             content,
             primaryAgent.name,
             primaryAgent.description || '',
             conversationHistory,
-            availableDocuments,
+            availableDocuments, // 🔥 에이전트 문서 전달
             primaryAgent.type || 'general-llm',
-            enhancedPersona.speechStyle,
-            enhancedPersona.personality,
-            professionalPrompt, // 주도권 에이전트용 강화 프롬프트
+            enhancedPersona.speechStyle, // 🔥 강화된 페르소나 적용
+            enhancedPersona.personality, // 🔥 강화된 페르소나 적용
+            professionalPrompt, // 🔥 전문성 강화 프롬프트
             'ko'
           );
           
-          const primaryMessage = await storage.createGroupChatMessage({
+          const botMessage = await storage.createGroupChatMessage({
             groupChatId,
-            content: primaryResponse.message,
+            content: response.message,
             agentId: primaryAgent.id,
             replyOrder: replyOrder ? replyOrder + 1 : undefined
           });
           
-          console.log(`[주도권 응답] ${primaryAgent.name}: ${primaryResponse.message.slice(0, 100)}...`);
+          console.log(`[주도권 응답] ${primaryAgent.name}: ${response.message.slice(0, 100)}...`);
           
         } catch (error) {
           console.error(`[주도권 응답 오류] ${primaryAgent.name}:`, error);
-          }
+          
+          const fallbackMessage = await storage.createGroupChatMessage({
+            groupChatId,
+            content: `안녕하세요! 저는 ${primaryAgent.name}입니다. 현재 시스템에 일시적인 문제가 있어 정상적인 응답을 드리지 못해 죄송합니다.`,
+            agentId: primaryAgent.id,
+            replyOrder: replyOrder ? replyOrder + 1 : undefined
+          });
+        }
           
           // 3. 나머지 챗봇들은 30% 확률로 추임새나 간단한 의견 제시
           const otherAgents = availableAgents.filter(a => a.id !== primaryAgent.id);

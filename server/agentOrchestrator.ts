@@ -2,7 +2,7 @@
 // 대화 흐름을 관리하고 메인 응답 및 리액션 봇을 조율하는 시스템
 
 import OpenAI from 'openai';
-import { chatbotRouter, type Agent, type RouterAnalysis } from './chatbotRouter';
+import { routeQuestion, type Agent, type RouteAnalysis } from './chatbotRouter';
 import { messageQueue } from './messageQueue';
 import { storage } from './storage';
 import { generateChatResponse } from './openai';
@@ -33,7 +33,7 @@ export interface OrchestrationResponse {
   orchestrationLog: string[];
 }
 
-class AgentOrchestrator {
+export class AgentOrchestrator {
   private openai: OpenAI;
 
   constructor() {
@@ -50,7 +50,7 @@ class AgentOrchestrator {
     try {
       // 1단계: 라우터를 통해 최적의 챗봇 선택
       const conversationContext = this.generateConversationContext(request.conversationHistory);
-      const routerAnalysis = await chatbotRouter.routeQuestion(
+      const routerAnalysis = await routeQuestion(
         request.question, 
         request.availableAgents, 
         conversationContext
