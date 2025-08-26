@@ -2586,6 +2586,8 @@ export async function setupDocumentFix(app: Express) {
       const groupChatId = parseInt(req.params.groupChatId);
       const userId = req.user.id;
       const { content, targetAgentIds, replyOrder } = req.body;
+      
+      console.log('[서버] 수신된 데이터:', { content: content?.slice(0, 50), targetAgentIds, replyOrder });
 
       // Master Admin은 모든 그룹 채팅에 접근 가능
       if (userId !== 'master_admin') {
