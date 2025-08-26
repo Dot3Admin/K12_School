@@ -2673,6 +2673,18 @@ export async function setupDocumentFix(app: Express) {
               // 기존 OpenAI 함수 직접 호출
               const { generateChatResponse } = await import('./openai');
               
+              // 🔥 에이전트의 문서들을 가져오기
+              const agentDocuments = await storage.getAgentDocuments(agent.id);
+              console.log(`[문서 연동] ${agent.name}에 연결된 문서 ${agentDocuments.length}개 발견`);
+              
+              // 문서를 generateChatResponse 형식으로 변환
+              const availableDocuments = agentDocuments
+                .filter(doc => doc.content !== null)
+                .map(doc => ({
+                  filename: doc.filename,
+                  content: doc.content as string
+                }));
+              
               // 그룹 채팅 메시지 히스토리 가져오기
               const recentMessages = await storage.getGroupChatMessages(groupChatId);
               
@@ -2687,7 +2699,7 @@ export async function setupDocumentFix(app: Express) {
                 agent.name,
                 agent.description || '',
                 conversationHistory,
-                [], // 빈 문서 배열
+                availableDocuments, // 🔥 에이전트 문서 전달
                 agent.type || 'general-llm',
                 agent.speechStyle || '친근하고 도움이 되는 말투',
                 agent.personality || '친절하고 전문적인 성격',
@@ -2767,6 +2779,18 @@ export async function setupDocumentFix(app: Express) {
           // 기존 OpenAI 함수 직접 호출
           const { generateChatResponse } = await import('./openai');
           
+          // 🔥 에이전트의 문서들을 가져오기
+          const agentDocuments = await storage.getAgentDocuments(targetAgent.id);
+          console.log(`[문서 연동] ${targetAgent.name}에 연결된 문서 ${agentDocuments.length}개 발견`);
+          
+          // 문서를 generateChatResponse 형식으로 변환
+          const availableDocuments = agentDocuments
+            .filter(doc => doc.content !== null)
+            .map(doc => ({
+              filename: doc.filename,
+              content: doc.content as string
+            }));
+          
           // 그룹 채팅 메시지 히스토리 가져오기
           const recentMessages = await storage.getGroupChatMessages(groupChatId);
           
@@ -2781,7 +2805,7 @@ export async function setupDocumentFix(app: Express) {
             targetAgent.name,
             targetAgent.description || '',
             conversationHistory,
-            [], // 빈 문서 배열
+            availableDocuments, // 🔥 에이전트 문서 전달
             targetAgent.type || 'general-llm',
             targetAgent.speechStyle || '친근하고 도움이 되는 말투',
             targetAgent.personality || '친절하고 전문적인 성격',
