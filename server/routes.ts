@@ -2792,7 +2792,7 @@ export async function setupDocumentFix(app: Express) {
         console.log('[특정 챗봇 지정] 매칭된 에이전트 없음 - 모든 에이전트 응답');
       }
       
-      // 2단계: @질문 유형 판단 - 모든 챗봇이 응답해야 하는 질문들
+      // 2단계: @질문 유형 판단 - 전문성 기반 차별화가 필요한 질문들
       const hasEachMajor = content.includes('각 전공');
       const hasAll = content.includes('모두');
       const hasTotal = content.includes('전체');
@@ -2802,11 +2802,21 @@ export async function setupDocumentFix(app: Express) {
       const hasHelp = content.includes('도움');
       const hasGeneralMajor = content.includes('전공') && !content.includes('과') && !content.includes('학과');
       
-      // 간단한 @멘션들 - 인사, 일반적인 질문들도 모든 챗봇 응답
+      // 간단한 @멘션들 - 인사, 일반적인 질문들
       const isGreeting = content.includes('인사') || content.includes('안녕') || content.includes('반가') || content.includes('처음') || content.includes('만나');
       const isSimpleQuestion = content.length <= 20; // 20자 이하의 간단한 질문들
       
-      const isGeneralQuestion = hasEachMajor || hasAll || hasTotal || hasIntro || hasMajorChoice || hasAdvice || hasHelp || hasGeneralMajor || isGreeting || isSimpleQuestion;
+      // 학사행정 관련 질문들 - 전문성 기반 라우팅이 필요
+      const isAcademicQuestion = content.includes('학사') || content.includes('일정') || content.includes('수강신청') || 
+                                content.includes('학점') || content.includes('성적') || content.includes('졸업') || 
+                                content.includes('등록') || content.includes('휴학') || content.includes('복학') ||
+                                content.includes('커리큘럼') || content.includes('시간표') || content.includes('학기') ||
+                                content.includes('강의') || content.includes('수업');
+      
+      // @로 시작하는 일반적인 질문들도 전문성 기반 라우팅 필요
+      const isAtMentionQuestion = content.startsWith('@') && !targetAgent;
+      
+      const isGeneralQuestion = hasEachMajor || hasAll || hasTotal || hasIntro || hasMajorChoice || hasAdvice || hasHelp || hasGeneralMajor || isGreeting || isSimpleQuestion || isAcademicQuestion || isAtMentionQuestion;
       
       if (targetAgent) {
         console.log(`[특정 챗봇 응답] ${targetAgent.name}만 응답`);
