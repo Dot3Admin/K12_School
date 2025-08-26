@@ -556,7 +556,7 @@ export default function GroupChat() {
       
       // @챗봇이름 추가
       parts.push(
-        <span key={match.index} className="font-bold text-blue-800 bg-blue-50 px-1 py-0.5 rounded">
+        <span key={match.index} className="text-blue-600 font-medium">
           @{match[1]}
         </span>
       );
@@ -686,7 +686,7 @@ export default function GroupChat() {
                 {/* 발신자 이름 (내 메시지가 아닌 경우) */}
                 {!isMyMessage(msg) && (
                   <div className="text-xs mb-1 px-2">
-                    <span className={`${msg.agent?.name ? 'font-bold text-black' : 'text-gray-500'}`}>
+                    <span className={`${msg.agent?.name ? 'text-black/90' : 'text-gray-500'}`}>
                       {msg.agent?.name || msg.sender?.name || msg.sender?.username}
                     </span>
                   </div>
@@ -723,7 +723,7 @@ export default function GroupChat() {
               {/* 봇 이름 표시 (그룹 채팅 전용) */}
               {isAnyBotTyping && typingBotInfo && (
                 <div className="text-xs mb-1 px-2">
-                  <span className="font-bold text-black">
+                  <span className="text-black/90">
                     {typingBotInfo.name}
                   </span>
                 </div>
