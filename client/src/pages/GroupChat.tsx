@@ -489,11 +489,13 @@ export default function GroupChat() {
 
   const handleMentionSelect = (agent: GroupChatAgent) => {
     const suggestion: MentionSuggestion = {
-      id: agent.agentId,
+      id: agent.agentId,  // GroupChatAgent의 agentId 사용
       name: agent.agent?.name || '',
       icon: agent.agent?.icon || '',
       backgroundColor: agent.agent?.backgroundColor || '#666',
     };
+    
+    console.log('[클라이언트] 에이전트 선택:', { agentId: agent.agentId, name: agent.agent?.name });
 
     if (groupChat.agents.length === 1) {
       // 챗봇이 1개일 때: 자동으로 이름 붙이고 멘션 목록 숨김
@@ -525,13 +527,15 @@ export default function GroupChat() {
 
     // @ 멘션 처리
     if (selectedAgents.length > 0) {
-      targetAgentIds = selectedAgents.map(agent => agent.id);
+      targetAgentIds = selectedAgents.map(agent => agent.id);  // MentionSuggestion의 id는 agentId임
+      console.log('[클라이언트] 선택된 에이전트 ID들:', targetAgentIds);
       if (selectedAgents.some(agent => agent.order)) {
         replyOrder = Math.min(...selectedAgents.map(agent => agent.order || 999));
       }
     } else if (message.trim().startsWith('@')) {
       // @로 시작하지만 특정 챗봇이 선택되지 않은 경우 모든 챗봇이 응답하도록 함
       targetAgentIds = [];
+      console.log('[클라이언트] @멘션이지만 에이전트 미선택 - 모든 에이전트 응답');
     }
 
     // 메시지 전송 전에 즉시 입력창 클리어
