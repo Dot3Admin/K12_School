@@ -82,7 +82,7 @@ JSON 형식으로 응답하세요:
         { role: 'user', content: question }
       ],
       response_format: { type: "json_object" },
-      max_tokens: 500,
+      max_completion_tokens: 500,
       temperature: 0.3
     });
 
