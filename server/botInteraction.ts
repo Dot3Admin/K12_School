@@ -20,6 +20,23 @@ export interface BotReactionContext {
 export function shouldBotReact(context: BotReactionContext, isAtMention: boolean = false): boolean {
   let baseProbability = 0.3; // 30% 기본 확률
   
+  // 인사말 키워드 감지
+  const greetingKeywords = [
+    '안녕하세요', '안녕', '반가워요', '안녕하신가요', '어떻게 지내세요', 
+    '하이', '헬로', '좋은 아침', '좋은 저녁', '반갑습니다', '반가워', 
+    '안녕하세용', '하이요', '안뇽', '헬로우', '좋은 밤', '좋은 하루', 
+    '안녕히 계세요', '안녕히 가세요'
+  ];
+  
+  const isGreeting = greetingKeywords.some(keyword => 
+    context.originalMessage.toLowerCase().includes(keyword.toLowerCase())
+  );
+  
+  // @질문이면서 인사말인 경우, 모든 봇이 응답하도록 함
+  if (isAtMention && isGreeting) {
+    return true; // 인사말은 모든 봇이 응답
+  }
+  
   // @질문의 경우 모든 봇이 반드시 응답하므로 확률 조정 불필요
   if (isAtMention) {
     return Math.random() < baseProbability; // 단순히 30% 확률로 추가 반응 결정
