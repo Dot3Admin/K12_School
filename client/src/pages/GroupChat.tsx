@@ -540,28 +540,33 @@ export default function GroupChat() {
     agent.agent?.name.toLowerCase().includes(mentionQuery.toLowerCase())
   );
 
-  // 메시지 내용 포맷팅 (@ 멘션을 볼드체로 표시)
+  // 메시지 내용 포맷팅 (@ 멘션과 **볼드** 처리)
   const formatMessageContent = (content: string) => {
     // 실제 에이전트 이름들 가져오기
     const agentNames = groupChat.agents.map(a => a.agent?.name).filter(Boolean);
     
-    if (agentNames.length === 0) return content;
+    // **볼드** 패턴과 @멘션을 모두 찾아서 교체
+    const replacements: Array<{ 
+      start: number; 
+      end: number; 
+      type: 'mention' | 'bold'; 
+      agentName?: string;
+      text?: string;
+    }> = [];
     
-    // 모든 @에이전트이름을 찾아서 교체
-    let formattedContent = content;
-    const replacements: Array<{ start: number; end: number; agentName: string }> = [];
-    
+    // @멘션 찾기
     agentNames.forEach(agentName => {
       const mentionText = `@${agentName}`;
       let index = 0;
       
       while (true) {
-        const foundIndex = formattedContent.indexOf(mentionText, index);
+        const foundIndex = content.indexOf(mentionText, index);
         if (foundIndex === -1) break;
         
         replacements.push({
           start: foundIndex,
           end: foundIndex + mentionText.length,
+          type: 'mention',
           agentName
         });
         
@@ -569,7 +574,19 @@ export default function GroupChat() {
       }
     });
     
-    // 중복 제거 및 정렬
+    // **볼드** 패턴 찾기
+    const boldRegex = /\*\*([^*]+)\*\*/g;
+    let boldMatch;
+    while ((boldMatch = boldRegex.exec(content)) !== null) {
+      replacements.push({
+        start: boldMatch.index,
+        end: boldMatch.index + boldMatch[0].length,
+        type: 'bold',
+        text: boldMatch[1] // ** 사이의 텍스트만
+      });
+    }
+    
+    // 중복 제거 및 정렬 (겹치는 항목 제거)
     const uniqueReplacements = replacements
       .sort((a, b) => a.start - b.start)
       .filter((item, index, arr) => 
@@ -588,12 +605,21 @@ export default function GroupChat() {
         parts.push(content.slice(lastIndex, replacement.start));
       }
       
-      // @에이전트이름 추가 (전체 색깔 적용)
-      parts.push(
-        <span key={`mention-${index}`} className="text-gray-700 font-medium">
-          @{replacement.agentName}
-        </span>
-      );
+      if (replacement.type === 'mention') {
+        // @에이전트이름 추가 (전체 색깔 적용)
+        parts.push(
+          <span key={`mention-${index}`} className="text-gray-700 font-medium">
+            @{replacement.agentName}
+          </span>
+        );
+      } else if (replacement.type === 'bold') {
+        // 볼드 텍스트 추가
+        parts.push(
+          <strong key={`bold-${index}`}>
+            {replacement.text}
+          </strong>
+        );
+      }
       
       lastIndex = replacement.end;
     });

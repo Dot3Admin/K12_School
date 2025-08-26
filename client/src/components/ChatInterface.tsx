@@ -325,6 +325,55 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
     return false;
   };
 
+  // 메시지 내용 포맷팅 (**볼드** 처리)
+  const formatMessageContent = (content: string) => {
+    // **볼드** 패턴 찾기
+    const boldRegex = /\*\*([^*]+)\*\*/g;
+    const replacements: Array<{ 
+      start: number; 
+      end: number; 
+      text: string;
+    }> = [];
+    
+    let boldMatch;
+    while ((boldMatch = boldRegex.exec(content)) !== null) {
+      replacements.push({
+        start: boldMatch.index,
+        end: boldMatch.index + boldMatch[0].length,
+        text: boldMatch[1] // ** 사이의 텍스트만
+      });
+    }
+    
+    if (replacements.length === 0) return content;
+    
+    // JSX 요소 배열 생성
+    const parts = [];
+    let lastIndex = 0;
+    
+    replacements.forEach((replacement, index) => {
+      // 이전 텍스트 추가
+      if (replacement.start > lastIndex) {
+        parts.push(content.slice(lastIndex, replacement.start));
+      }
+      
+      // 볼드 텍스트 추가
+      parts.push(
+        <strong key={`bold-${index}`}>
+          {replacement.text}
+        </strong>
+      );
+      
+      lastIndex = replacement.end;
+    });
+    
+    // 남은 텍스트 추가
+    if (lastIndex < content.length) {
+      parts.push(content.slice(lastIndex));
+    }
+    
+    return parts;
+  };
+
   // Reaction handlers
   const handleReactionToggle = (messageId: number) => {
     setActiveReactionMessageId(prev => prev === messageId ? null : messageId);
@@ -1300,7 +1349,9 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
                           onMouseUp={handleLongPressEnd}
                           onMouseLeave={handleLongPressCancel}
                         >
-                          {msg.content}
+                          <div className="whitespace-pre-wrap">
+                            {typeof msg.content === 'string' ? formatMessageContent(msg.content) : JSON.stringify(msg.content)}
+                          </div>
                         </div>
 
                         {/* Time info and reactions below message bubble */}
