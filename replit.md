@@ -110,3 +110,9 @@ Performance optimization priority: Fast startup and responsive UI.
   - **Message Display Restoration**: @mentions in chat messages reverted to simple bold text formatting for clean conversation appearance
   - **Tag Management**: Added individual remove buttons (×) for each @mention tag in input area for precise control
   - **Unified Visual Language**: Consistent blue color scheme for @mention elements across the interface
+- **Fixed Major Selection Question Response System (August 26, 2025)**: Resolved issues with all major-specific chatbots responding to major selection questions:
+  - **Enhanced Detection Logic**: Improved major selection question detection with additional keywords ("전공을 선택", "어떤 전공", "전공 추천")
+  - **Personal Experience Emphasis**: All chatbots now share personal major experiences instead of generic advice when answering major selection questions
+  - **Differentiated Response Prompts**: Created separate prompts for major selection vs general questions, emphasizing individual experiences over theoretical knowledge
+  - **Increased Response Rate**: Raised response probability from 30% to 80% specifically for major selection questions to ensure comprehensive coverage
+  - **Individual Experience Focus**: Each chatbot now required to mention their specific major selection reasons, personal experiences, and field-specific insights

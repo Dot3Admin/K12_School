@@ -2797,12 +2797,15 @@ export async function setupDocumentFix(app: Express) {
       const hasAll = content.includes('모두');
       const hasTotal = content.includes('전체');
       const hasIntro = content.includes('소개');
-      const hasMajorChoice = content.includes('전공 선택');
+      const hasMajorChoice = content.includes('전공 선택') || content.includes('전공을 선택');
       const hasAdvice = content.includes('조언');
       const hasHelp = content.includes('도움');
       const hasGeneralMajor = content.includes('전공') && !content.includes('과') && !content.includes('학과');
       
-      // 간단한 @멘션들 - 인사, 일반적인 질문들
+      // 🔥 모든 전공 챗봇이 응답해야 하는 질문들
+      const shouldAllMajorsRespond = hasMajorChoice || hasEachMajor || content.includes('어떤 전공') || content.includes('전공을') || content.includes('전공 추천');
+      
+      // 간단한 @멘션들 - 인사, 일반적인 질문들  
       const isGreeting = content.includes('인사') || content.includes('안녕') || content.includes('반가') || content.includes('처음') || content.includes('만나');
       const isSimpleQuestion = content.length <= 20; // 20자 이하의 간단한 질문들
       
@@ -2816,7 +2819,7 @@ export async function setupDocumentFix(app: Express) {
       // @로 시작하는 일반적인 질문들도 전문성 기반 라우팅 필요
       const isAtMentionQuestion = content.startsWith('@') && !targetAgent;
       
-      const isGeneralQuestion = hasEachMajor || hasAll || hasTotal || hasIntro || hasMajorChoice || hasAdvice || hasHelp || hasGeneralMajor || isGreeting || isSimpleQuestion || isAcademicQuestion || isAtMentionQuestion;
+      const isGeneralQuestion = hasEachMajor || hasAll || hasTotal || hasIntro || hasMajorChoice || hasAdvice || hasHelp || hasGeneralMajor || isGreeting || isSimpleQuestion || isAcademicQuestion || isAtMentionQuestion || shouldAllMajorsRespond;
       
       if (targetAgent) {
         console.log(`[특정 챗봇 응답] ${targetAgent.name}만 응답`);
@@ -2915,9 +2918,9 @@ export async function setupDocumentFix(app: Express) {
         // 1. 질문 유형 분석
         const routerAnalysis = await routeQuestion(content, availableAgents, conversationContext);
         
-        // 인사/일반 소통 질문인 경우 모든 챗봇이 응답
-        if (routerAnalysis.specialization === 'none') {
-          console.log('[일반 소통] 모든 챗봇이 응답');
+        // 인사/일반 소통 질문 또는 전공 선택 질문인 경우 모든 챗봇이 응답
+        if (routerAnalysis.specialization === 'none' || shouldAllMajorsRespond) {
+          console.log(shouldAllMajorsRespond ? '[전공 상담] 모든 전공 챗봇이 개인 경험으로 응답' : '[일반 소통] 모든 챗봇이 응답');
           
           // 모든 챗봇이 순차적으로 응답
           for (let i = 0; i < availableAgents.length; i++) {
@@ -2955,33 +2958,54 @@ export async function setupDocumentFix(app: Express) {
                 content: msg.content
               }));
               
-              // 각 에이전트별 고유한 인사 스타일 배정
-              const greetingStyles = [
-                "따뜻하고 격려하는 스타일로 인사하되, 나만의 전문분야 특색을 살린 인사를 하세요.",
-                "활기차고 에너지 넘치는 스타일로 인사하되, 나만의 개성을 드러내는 특별한 말을 덧붙이세요.",
-                "차분하고 신뢰감 있는 스타일로 인사하되, 내 전문성을 자연스럽게 언급하며 인사하세요.",
-                "친근하고 유머러스한 스타일로 인사하되, 재미있는 표현이나 이모티콘을 활용하세요.",
-                "성실하고 든든한 스타일로 인사하되, 도움을 줄 수 있는 분야를 간단히 소개하세요.",
-                "밝고 긍정적인 스타일로 인사하되, 자신만의 특별한 키워드를 활용하세요.",
-                "전문적이면서도 친근한 스타일로 인사하되, 경험을 바탕으로 한 조언을 자연스럽게 포함하세요."
-              ];
+              let responsePrompt;
               
-              const randomStyle = greetingStyles[i % greetingStyles.length];
-              
-              // 개성 있는 인사 프롬프트
-              const greetingPrompt = `**개성 있는 인사 응답:**
-              - 당신의 고유한 캐릭터와 전문성을 살린 자연스러운 인사를 하세요.
-              - ${randomStyle}
-              - 다른 챗봇들과 구별되는 당신만의 개성을 보여주세요.
-              - 1-2문장으로 간결하지만 인상깊게 인사하세요.
-              - 절대 다른 챗봇과 동일한 표현을 사용하지 마세요.
-              - 이전 메시지들을 확인하여 중복되지 않는 독창적인 인사를 하세요.
-              
-              당신의 정보:
-              - 이름: ${agent.name}
-              - 전문분야: ${enhancedPersona.expertise || agent.lowerCategory || '종합상담'}
-              - 말투: ${enhancedPersona.speechStyle}
-              - 성격: ${enhancedPersona.personality}`;
+              if (shouldAllMajorsRespond) {
+                // 🔥 전공 선택 상담 프롬프트 - 개인 경험 강조
+                responsePrompt = `**전공 선택 상담 모드 - 개인 경험 중심:**
+                - 당신은 ${agent.name}입니다. 자신의 전공 경험을 바탕으로 조언하세요.
+                - 반드시 자신의 전공 분야(${enhancedPersona.expertise || agent.lowerCategory || '전공'})에 대한 구체적인 개인 경험을 포함하세요.
+                - 일반론이 아닌, 당신이 실제로 겪은 경험과 느낀 점을 말하세요.
+                - 다른 전공들과 차별화되는 당신 전공만의 특별한 점을 강조하세요.
+                - 자신의 전공을 선택한 이유, 배운 점, 추천하는 이유를 개인적 경험으로 설명하세요.
+                - 2-3문장으로 구체적이고 개인적인 조언을 제공하세요.
+                
+                예시 형식:
+                "저는 ${agent.name}이고 ${enhancedPersona.expertise || '이 분야'}를 전공했어요. 제가 실제로 [구체적 경험]을 해보니 [개인적 느낌/깨달음]이었어요. 특히 [전공 특징]이 정말 매력적이라고 생각해요!"
+                
+                당신의 정보:
+                - 이름: ${agent.name}
+                - 전공분야: ${enhancedPersona.expertise || agent.lowerCategory || '종합상담'}
+                - 말투: ${enhancedPersona.speechStyle}
+                - 성격: ${enhancedPersona.personality}`;
+              } else {
+                // 일반 인사 프롬프트
+                const greetingStyles = [
+                  "따뜻하고 격려하는 스타일로 인사하되, 나만의 전문분야 특색을 살린 인사를 하세요.",
+                  "활기차고 에너지 넘치는 스타일로 인사하되, 나만의 개성을 드러내는 특별한 말을 덧붙이세요.",
+                  "차분하고 신뢰감 있는 스타일로 인사하되, 내 전문성을 자연스럽게 언급하며 인사하세요.",
+                  "친근하고 유머러스한 스타일로 인사하되, 재미있는 표현이나 이모티콘을 활용하세요.",
+                  "성실하고 든든한 스타일로 인사하되, 도움을 줄 수 있는 분야를 간단히 소개하세요.",
+                  "밝고 긍정적인 스타일로 인사하되, 자신만의 특별한 키워드를 활용하세요.",
+                  "전문적이면서도 친근한 스타일로 인사하되, 경험을 바탕으로 한 조언을 자연스럽게 포함하세요."
+                ];
+                
+                const randomStyle = greetingStyles[i % greetingStyles.length];
+                
+                responsePrompt = `**개성 있는 인사 응답:**
+                - 당신의 고유한 캐릭터와 전문성을 살린 자연스러운 인사를 하세요.
+                - ${randomStyle}
+                - 다른 챗봇들과 구별되는 당신만의 개성을 보여주세요.
+                - 1-2문장으로 간결하지만 인상깊게 인사하세요.
+                - 절대 다른 챗봇과 동일한 표현을 사용하지 마세요.
+                - 이전 메시지들을 확인하여 중복되지 않는 독창적인 인사를 하세요.
+                
+                당신의 정보:
+                - 이름: ${agent.name}
+                - 전문분야: ${enhancedPersona.expertise || agent.lowerCategory || '종합상담'}
+                - 말투: ${enhancedPersona.speechStyle}
+                - 성격: ${enhancedPersona.personality}`;
+              }
               
               const response = await generateChatResponse(
                 content,
@@ -2992,7 +3016,7 @@ export async function setupDocumentFix(app: Express) {
                 agent.type || 'general-llm',
                 enhancedPersona.speechStyle,
                 enhancedPersona.personality,
-                greetingPrompt,
+                responsePrompt,
                 'ko'
               );
               
@@ -3044,17 +3068,34 @@ export async function setupDocumentFix(app: Express) {
             primaryAgent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
           );
 
-          // 주도권 에이전트 전문성 강화 프롬프트
-          const professionalPrompt = generateProfessionalPrompt(enhancedPersona) + 
-            `\n\n**특별 지침 (주도권 에이전트):**
-            - 당신이 이 질문에 대해 가장 적합한 전문가로 선택되었습니다.
-            - 상세하고 전문적인 답변을 제공하여 질문자에게 완전한 정보를 전달하세요.
-            - 자신의 전문 분야 지식을 충분히 활용하여 구체적이고 실용적인 조언을 해주세요.
-            - 보유한 문서에서 관련 정보가 있다면 반드시 활용하여 정확하고 구체적인 답변을 제공하세요.
-            - **응답 형식**: 먼저 문서 내용의 핵심 정보를 요약해서 제공하고, 그 다음에 참고 문서명을 알려주세요.
-            - 학사일정, 커리큘럼, 학사행정 관련 질문에는 문서의 구체적인 내용을 인용하여 답변하세요.
-            - 예시: "2025학년도 1학기는 3월 4일에 시작되며, 중간고사는 4월 22일-26일, 기말고사는 6월 17일-21일에 실시됩니다. (참고: 로보대학교_2025학년도 학사일정.docx)"
-            - 다른 챗봇들이 간단한 의견을 추가할 수 있도록 핵심 내용을 포괄적으로 다뤄주세요.`;
+          // 주도권 에이전트 프롬프트 - 질문 유형에 따라 차별화
+          let professionalPrompt;
+          
+          if (shouldAllMajorsRespond) {
+            // 전공 선택 질문의 경우 개인 경험 중심 프롬프트
+            professionalPrompt = `**전공 선택 상담 모드 - 주도권 에이전트 (개인 경험 중심):**
+            - 당신은 ${primaryAgent.name}이고, ${enhancedPersona.expertise || primaryAgent.lowerCategory || '이 전공'}을 전공한 선배입니다.
+            - 반드시 자신의 개인적인 전공 경험을 바탕으로 조언하세요.
+            - 일반론이 아닌, 당신이 실제로 이 전공을 선택한 이유와 겪은 경험을 구체적으로 말하세요.
+            - 당신 전공만의 특별한 매력, 어려운 점, 진로 전망을 개인적 경험으로 설명하세요.
+            - 다른 전공들과 차별화되는 당신 전공의 고유한 특징을 강조하세요.
+            - 3-4문장으로 구체적이고 개인적인 조언을 제공하세요.
+            
+            예시 형식:
+            "안녕! 저는 ${primaryAgent.name}이고 ${enhancedPersona.expertise || '이 분야'}를 전공했어요. 제가 이 전공을 선택한 이유는 [개인적 동기]였고, 실제로 공부해보니 [구체적 경험과 느낌]이었어요. 특히 [전공 특징]이 정말 매력적이에요!"`;
+          } else {
+            // 일반 전문 질문의 경우 기존 프롬프트
+            professionalPrompt = generateProfessionalPrompt(enhancedPersona) + 
+              `\n\n**특별 지침 (주도권 에이전트):**
+              - 당신이 이 질문에 대해 가장 적합한 전문가로 선택되었습니다.
+              - 상세하고 전문적인 답변을 제공하여 질문자에게 완전한 정보를 전달하세요.
+              - 자신의 전문 분야 지식을 충분히 활용하여 구체적이고 실용적인 조언을 해주세요.
+              - 보유한 문서에서 관련 정보가 있다면 반드시 활용하여 정확하고 구체적인 답변을 제공하세요.
+              - **응답 형식**: 먼저 문서 내용의 핵심 정보를 요약해서 제공하고, 그 다음에 참고 문서명을 알려주세요.
+              - 학사일정, 커리큘럼, 학사행정 관련 질문에는 문서의 구체적인 내용을 인용하여 답변하세요.
+              - 예시: "2025학년도 1학기는 3월 4일에 시작되며, 중간고사는 4월 22일-26일, 기말고사는 6월 17일-21일에 실시됩니다. (참고: 로보대학교_2025학년도 학사일정.docx)"
+              - 다른 챗봇들이 간단한 의견을 추가할 수 있도록 핵심 내용을 포괄적으로 다뤄주세요.`;
+          }
           
           // 주도권 에이전트의 문서들 가져오기
           let agentDocuments: any[] = [];
@@ -3109,9 +3150,10 @@ export async function setupDocumentFix(app: Express) {
         for (let i = 0; i < otherAgents.length; i++) {
           const agent = otherAgents[i];
           
-          // 30% 확률로 응답 결정 (더 적은 추임새)
-          if (Math.random() > 0.3) {
-            console.log(`[추임새 스킵] ${agent.name} - 확률적 제외`);
+          // 확률 결정 - 전공 선택 질문은 더 높은 응답률
+          const responseChance = shouldAllMajorsRespond ? 0.8 : 0.3; // 전공 선택: 80%, 일반: 30%
+          if (Math.random() > responseChance) {
+            console.log(`[추임새 스킵] ${agent.name} - 확률적 제외 (${Math.round(responseChance * 100)}% 기회)`);
             continue;
           }
           
@@ -3139,16 +3181,29 @@ export async function setupDocumentFix(app: Express) {
               agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
             );
 
-            // 추임새 전용 프롬프트
-            const reactionPrompt = `**추임새 모드 - 짧은 반응만:**
-            - ${primaryAgent.name}이 이미 학사일정에 대해 상세히 답변했습니다.
-            - 당신은 1문장으로만 간단한 반응을 하세요.
-            - 긴 설명이나 중복 정보는 절대 제공하지 마세요.
-            - 다음 중 하나의 형태로만 응답하세요:
-              * 동의/공감: "맞아요!", "정확한 정보네요!", "도움이 될 것 같아요!"
-              * 간단한 격려: "화이팅!", "준비 잘하세요!", "좋은 정보에요!"
-              * 자신의 전공 관점에서 한 마디: "공대생에게 중요한 정보네요!", "시험 기간 준비 필수죠!"
-            - 반드시 1문장으로만 간결하게 표현하고, 학사일정 내용을 반복하지 마세요.`;
+            // 추임새 프롬프트 - 질문 유형에 따라 차별화
+            let reactionPrompt;
+            
+            if (shouldAllMajorsRespond) {
+              // 전공 선택 질문의 경우 개인 경험 포함
+              reactionPrompt = `**전공 선택 상담 모드 - 추임새 (개인 경험 포함):**
+              - 당신은 ${agent.name}이고, ${enhancedPersona.expertise || agent.lowerCategory || '이 전공'}을 전공한 선배입니다.
+              - 주도권 에이전트가 답변했지만, 당신도 자신의 전공에 대한 간단한 개인 경험을 말하세요.
+              - 1-2문장으로 자신의 전공 선택 이유나 경험을 포함해서 응답하세요.
+              - 다른 전공과 차별화되는 당신 전공만의 특별한 점을 간단히 언급하세요.
+              - 예시: "저는 ${agent.name}인데, ${enhancedPersona.expertise || '이 분야'}도 정말 추천해요! 제가 공부해보니 [개인 경험]이었거든요."`;
+            } else {
+              // 일반 질문의 경우 기존 프롬프트
+              reactionPrompt = `**추임새 모드 - 짧은 반응만:**
+              - ${primaryAgent.name}이 이미 상세히 답변했습니다.
+              - 당신은 1문장으로만 간단한 반응을 하세요.
+              - 긴 설명이나 중복 정보는 절대 제공하지 마세요.
+              - 다음 중 하나의 형태로만 응답하세요:
+                * 동의/공감: "맞아요!", "정확한 정보네요!", "도움이 될 것 같아요!"
+                * 간단한 격려: "화이팅!", "준비 잘하세요!", "좋은 정보에요!"
+                * 자신의 전공 관점에서 한 마디: "공대생에게 중요한 정보네요!", "시험 기간 준비 필수죠!"
+              - 반드시 1문장으로만 간결하게 표현하고, 내용을 반복하지 마세요.`;
+            }
             
             const conversationHistory = recentMessages.slice(-5).map(msg => ({
               role: msg.senderId ? 'user' as const : 'assistant' as const,
