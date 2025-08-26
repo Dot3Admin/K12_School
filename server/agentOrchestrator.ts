@@ -4,6 +4,8 @@
 import OpenAI from 'openai';
 import { chatbotRouter, type Agent, type RouterAnalysis } from './chatbotRouter';
 import { messageQueue } from './messageQueue';
+import { storage } from './storage';
+import { generateChatResponse } from './openai';
 
 export interface OrchestrationRequest {
   question: string;
@@ -142,37 +144,38 @@ class AgentOrchestrator {
     console.log(`### 함수 시작 - generateMainResponse for ${agent.name} ###`);
     
     try {
-      const systemPrompt = this.createMainResponsePrompt(agent, routerAnalysis);
+      // 🔥 에이전트의 문서들을 가져오기
+      const agentDocuments = await storage.getAgentDocuments(agent.id);
+      console.log(`[오케스트레이터] ${agent.name}에 연결된 문서 ${agentDocuments.length}개 발견`);
       
-      const messages = [
-        { role: 'system' as const, content: systemPrompt },
-        ...conversationHistory.slice(-8), // 최근 8개 메시지만 사용
-        { role: 'user' as const, content: question }
-      ];
+      // 문서를 OpenAI 형식으로 변환 (null 체크)
+      const availableDocuments = agentDocuments
+        .filter(doc => doc.content !== null)
+        .map(doc => ({
+          filename: doc.filename,
+          content: doc.content as string
+        }));
 
-      console.log(`[오케스트레이터] ${agent.name} API 호출 시작`);
-      
-      const response = await this.openai.chat.completions.create({
-        model: "gpt-4o",
-        messages,
-        max_tokens: 800,
-        temperature: 0.7
+      // 🔥 문서 지원이 포함된 generateChatResponse 사용
+      const chatResponse = await generateChatResponse(
+        question,
+        agent.name,
+        agent.description,
+        conversationHistory.slice(-8), // 최근 8개 메시지만 사용
+        availableDocuments, // 🔥 문서 전달
+        'general-llm', // 기본값
+        agent.speechStyle || '친근하고 도움이 되는 말투',
+        agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공',
+        '', // additionalPrompt
+        'ko' // userLanguage
+      );
+
+      console.log(`[오케스트레이터] ${agent.name} 문서 기반 응답 생성 완료:`, {
+        content: chatResponse.message.slice(0, 100) + '...',
+        documentsUsed: chatResponse.usedDocuments.length
       });
 
-      console.log(`[오케스트레이터] ${agent.name} API 응답:`, {
-        choices: response.choices?.length,
-        content: response.choices?.[0]?.message?.content?.slice(0, 100) + '...',
-        finishReason: response.choices?.[0]?.finish_reason
-      });
-
-      const content = response.choices?.[0]?.message?.content;
-      
-      if (!content) {
-        console.error(`[오케스트레이터] ${agent.name} 빈 응답 받음:`, response);
-        return { content: `안녕하세요! 저는 ${agent.name}입니다. 현재 API에서 빈 응답을 받아 다시 시도하겠습니다.` };
-      }
-
-      return { content };
+      return { content: chatResponse.message };
       
     } catch (error) {
       console.error(`[오케스트레이터] ${agent.name} API 오류:`, error);
