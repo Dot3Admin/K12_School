@@ -3176,8 +3176,9 @@ export async function setupDocumentFix(app: Express) {
         for (let i = 0; i < otherAgents.length; i++) {
           const agent = otherAgents[i];
           
-          // 확률 결정 - 전공 선택 질문은 100% 응답
-          const responseChance = shouldAllMajorsRespond ? 1.0 : 0.3; // 전공 선택: 100%, 일반: 30%
+          // 확률 결정 - 전공 선택 질문과 인사말은 100% 응답
+          const isGreeting = content.includes('인사') || content.includes('안녕') || content.includes('반가') || content.includes('처음') || content.includes('만나') || content.includes('하이') || content.includes('헬로');
+          const responseChance = (shouldAllMajorsRespond || isGreeting) ? 1.0 : 0.3; // 전공 선택 및 인사말: 100%, 일반: 30%
           if (Math.random() > responseChance) {
             console.log(`[추임새 스킵] ${agent.name} - 확률적 제외 (${Math.round(responseChance * 100)}% 기회)`);
             continue;
