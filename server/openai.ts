@@ -26,7 +26,7 @@ function getAgentSeed(agentName: string): number {
 export async function analyzeDocument(content: string, filename: string): Promise<DocumentAnalysis> {
   try {
     const response = await openai.chat.completions.create({
-      model: "gpt-5", // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
+      model: "gpt-4o",
       messages: [
         {
           role: "system",
@@ -38,7 +38,6 @@ export async function analyzeDocument(content: string, filename: string): Promis
         },
       ],
       response_format: { type: "json_object" },
-      max_completion_tokens: 1000,
     });
 
     const result = JSON.parse(response.choices[0].message.content || "{}");
@@ -158,10 +157,10 @@ export async function generateChatResponse(
     const agentSeed = getAgentSeed(agentName);
     
     const response = await openai.chat.completions.create({
-      model: "gpt-5", // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
+      model: "gpt-4o",
       messages,
-      max_completion_tokens: maxTokens,
-      temperature: 1.0,
+      max_tokens: maxTokens,
+      temperature: 0.8,
       seed: agentSeed
     });
 
@@ -261,10 +260,10 @@ export async function generateStreamingChatResponse(
     const agentSeed = getAgentSeed(agentName);
 
     const stream = await openai.chat.completions.create({
-      model: "gpt-5", // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
+      model: "gpt-4o",
       messages,
-      max_completion_tokens: maxTokens,
-      temperature: 1.0,
+      max_tokens: maxTokens,
+      temperature: 0.8,
       seed: agentSeed,
       stream: true
     });

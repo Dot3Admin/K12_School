@@ -76,14 +76,14 @@ JSON 형식으로 응답하세요:
 }`;
 
     const response = await openai.chat.completions.create({
-      model: "gpt-5", // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
+      model: "gpt-4o",
       messages: [
         { role: 'system', content: routingPrompt },
         { role: 'user', content: question }
       ],
       response_format: { type: "json_object" },
-      max_completion_tokens: 500,
-      temperature: 1.0
+      max_tokens: 500,
+      temperature: 0.3
     });
 
     const result = JSON.parse(response.choices[0].message.content || '{}');
