@@ -556,7 +556,7 @@ export default function GroupChat() {
       
       // @챗봇이름을 볼드체로 추가
       parts.push(
-        <strong key={match.index} className="font-bold text-blue-600">
+        <strong key={match.index} className="font-bold text-black">
           @{match[1]}
         </strong>
       );
@@ -788,21 +788,6 @@ export default function GroupChat() {
           </div>
         )}
 
-        {/* 선택된 에이전트 표시 */}
-        {selectedAgents.length > 0 && (
-          <div className="border-b border-gray-200 bg-gray-50 p-2">
-            <div className="flex flex-wrap gap-2">
-              {selectedAgents
-                .sort((a, b) => (a.order || 0) - (b.order || 0))
-                .map((agent) => (
-                  <Badge key={agent.id} variant="secondary" className="flex items-center gap-1">
-                    {agent.order && <span className="text-xs">{agent.order}.</span>}
-                    <span>{agent.name}</span>
-                  </Badge>
-                ))}
-            </div>
-          </div>
-        )}
 
         {/* 입력 영역 */}
         <div className="p-4">
