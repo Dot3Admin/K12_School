@@ -685,8 +685,10 @@ export default function GroupChat() {
               <div className={`max-w-[95%] md:max-w-[60ch] ${isMyMessage(msg) ? 'order-2' : 'order-1'}`}>
                 {/* 발신자 이름 (내 메시지가 아닌 경우) */}
                 {!isMyMessage(msg) && (
-                  <div className="text-xs text-gray-500 mb-1 px-2">
-                    {msg.agent?.name || msg.sender?.name || msg.sender?.username}
+                  <div className="text-xs mb-1 px-2">
+                    <span className={`${msg.agent?.name ? 'font-bold text-black' : 'text-gray-500'}`}>
+                      {msg.agent?.name || msg.sender?.name || msg.sender?.username}
+                    </span>
                   </div>
                 )}
                 
@@ -720,8 +722,10 @@ export default function GroupChat() {
             <div className="max-w-[95%] md:max-w-[60ch]">
               {/* 봇 이름 표시 (그룹 채팅 전용) */}
               {isAnyBotTyping && typingBotInfo && (
-                <div className="text-xs text-gray-500 mb-1 px-2">
-                  {typingBotInfo.name}
+                <div className="text-xs mb-1 px-2">
+                  <span className="font-bold text-black">
+                    {typingBotInfo.name}
+                  </span>
                 </div>
               )}
               
