@@ -3011,8 +3011,8 @@ export async function setupDocumentFix(app: Express) {
         for (let i = 0; i < otherAgents.length; i++) {
           const agent = otherAgents[i];
           
-          // 50% 확률로 응답 결정
-          if (Math.random() > 0.5) {
+          // 30% 확률로 응답 결정 (더 적은 추임새)
+          if (Math.random() > 0.3) {
             console.log(`[추임새 스킵] ${agent.name} - 확률적 제외`);
             continue;
           }
@@ -3042,16 +3042,15 @@ export async function setupDocumentFix(app: Express) {
             );
 
             // 추임새 전용 프롬프트
-            const reactionPrompt = `**추임새 모드 - 간단한 의견 제시:**
-            - ${primaryAgent.name}이 이미 상세한 답변을 제공했습니다.
-            - 당신은 자신의 관점에서 짧고 간단한 추가 의견을 제시하세요.
-            - 1-2문장으로 간결하게 표현하세요.
-            - 다음 중 하나의 형태로 응답하세요:
-              * 동의 표현: "맞습니다!", "좋은 조언이네요!", "동감해요!"
-              * 간단한 추가 정보: "제 경험으로는...", "추가로..."
-              * 격려나 응원: "화이팅!", "좋은 선택이 될 거예요!"
-              * 자신의 전공 관점에서 한 마디: "MSE 관점에서는...", "CS 입장에서..."
-            - 긴 설명은 피하고 자연스럽고 친근한 추임새로만 참여하세요.`;
+            const reactionPrompt = `**추임새 모드 - 짧은 반응만:**
+            - ${primaryAgent.name}이 이미 학사일정에 대해 상세히 답변했습니다.
+            - 당신은 1문장으로만 간단한 반응을 하세요.
+            - 긴 설명이나 중복 정보는 절대 제공하지 마세요.
+            - 다음 중 하나의 형태로만 응답하세요:
+              * 동의/공감: "맞아요!", "정확한 정보네요!", "도움이 될 것 같아요!"
+              * 간단한 격려: "화이팅!", "준비 잘하세요!", "좋은 정보에요!"
+              * 자신의 전공 관점에서 한 마디: "공대생에게 중요한 정보네요!", "시험 기간 준비 필수죠!"
+            - 반드시 1문장으로만 간결하게 표현하고, 학사일정 내용을 반복하지 마세요.`;
             
             const conversationHistory = recentMessages.slice(-5).map(msg => ({
               role: msg.senderId ? 'user' as const : 'assistant' as const,
