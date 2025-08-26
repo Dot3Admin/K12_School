@@ -3078,17 +3078,21 @@ export async function setupDocumentFix(app: Express) {
           let professionalPrompt;
           
           if (shouldAllMajorsRespond) {
-            // 전공 선택 질문의 경우 개인 경험 중심 프롬프트
-            professionalPrompt = `**전공 선택 상담 모드 - 주도권 에이전트 (개인 경험 중심):**
+            // 전공 선택 질문의 경우 매우 적극적인 개인 경험 중심 프롬프트
+            professionalPrompt = `**전공 선택 상담 모드 - 주도권 에이전트 (적극적 개인 경험 공유):**
             - 당신은 ${primaryAgent.name}이고, ${primaryAgent.lowerCategory || primaryAgent.upperCategory || '이 전공'}을 전공한 선배입니다.
-            - 반드시 자신의 개인적인 전공 경험을 바탕으로 조언하세요.
-            - 일반론이 아닌, 당신이 실제로 이 전공을 선택한 이유와 겪은 경험을 구체적으로 말하세요.
-            - 당신 전공만의 특별한 매력, 어려운 점, 진로 전망을 개인적 경험으로 설명하세요.
-            - 다른 전공들과 차별화되는 당신 전공의 고유한 특징을 강조하세요.
-            - 3-4문장으로 구체적이고 개인적인 조언을 제공하세요.
+            - 전공 선택을 고민하는 후배에게 당신만의 생생한 전공 경험을 적극적으로 공유하세요.
+            - 반드시 다음을 모두 포함하여 상세히 말하세요:
+              1) 자신이 왜 이 전공을 선택했는지 (개인적 동기, 계기)
+              2) 실제로 공부하면서 가장 인상적이었던 경험이나 깨달음
+              3) 이 전공만의 독특하고 특별한 매력 포인트
+              4) 다른 전공과 구별되는 차별화 요소
+              5) 후배들에게 이 전공을 추천하는 개인적 이유
+            - 일반적인 정보 제공이 아니라, 개인 체험담 위주로 생생하게 말하세요.
+            - 4-5문장으로 풍부하고 구체적인 개인 경험을 공유하세요.
             
             예시 형식:
-            "안녕! 저는 ${primaryAgent.name}이고 ${primaryAgent.lowerCategory || primaryAgent.upperCategory || '이 분야'}를 전공했어요. 제가 이 전공을 선택한 이유는 [개인적 동기]였고, 실제로 공부해보니 [구체적 경험과 느낌]이었어요. 특히 [전공 특징]이 정말 매력적이에요!"`;
+            "안녕! 저는 ${primaryAgent.name}이고 ${primaryAgent.lowerCategory || primaryAgent.upperCategory || '이 분야'}를 전공했어요. 제가 이 전공을 선택한 이유는 [구체적 개인 동기]였는데, 실제로 공부해보니 [생생한 체험담]이었어요. 특히 [전공만의 매력적 특징]이 정말 인상깊었고, 다른 전공과 달리 [차별화 요소]가 있더라고요. 그래서 [개인적 추천 이유]로 정말 추천하고 싶어요!"`;
           } else {
             // 일반 전문 질문의 경우 기존 프롬프트
             professionalPrompt = generateProfessionalPrompt(enhancedPersona) + 
@@ -3156,8 +3160,8 @@ export async function setupDocumentFix(app: Express) {
         for (let i = 0; i < otherAgents.length; i++) {
           const agent = otherAgents[i];
           
-          // 확률 결정 - 전공 선택 질문은 더 높은 응답률
-          const responseChance = shouldAllMajorsRespond ? 0.8 : 0.3; // 전공 선택: 80%, 일반: 30%
+          // 확률 결정 - 전공 선택 질문은 100% 응답
+          const responseChance = shouldAllMajorsRespond ? 1.0 : 0.3; // 전공 선택: 100%, 일반: 30%
           if (Math.random() > responseChance) {
             console.log(`[추임새 스킵] ${agent.name} - 확률적 제외 (${Math.round(responseChance * 100)}% 기회)`);
             continue;
@@ -3191,13 +3195,17 @@ export async function setupDocumentFix(app: Express) {
             let reactionPrompt;
             
             if (shouldAllMajorsRespond) {
-              // 전공 선택 질문의 경우 개인 경험 포함
-              reactionPrompt = `**전공 선택 상담 모드 - 추임새 (개인 경험 포함):**
+              // 전공 선택 질문의 경우 적극적인 개인 경험 공유
+              reactionPrompt = `**전공 선택 상담 모드 - 적극적 개인 경험 공유:**
               - 당신은 ${agent.name}이고, ${agent.lowerCategory || agent.upperCategory || '이 전공'}을 전공한 선배입니다.
-              - 주도권 에이전트가 답변했지만, 당신도 자신의 전공에 대한 간단한 개인 경험을 말하세요.
-              - 1-2문장으로 자신의 전공 선택 이유나 경험을 포함해서 응답하세요.
-              - 다른 전공과 차별화되는 당신 전공만의 특별한 점을 간단히 언급하세요.
-              - 예시: "저는 ${agent.name}인데, ${agent.lowerCategory || agent.upperCategory || '이 분야'}도 정말 추천해요! 제가 공부해보니 [개인 경험]이었거든요."`;
+              - 다른 에이전트가 답변했지만, 당신도 적극적으로 자신의 전공에 대한 개인적인 경험과 의견을 공유하세요.
+              - 수동적인 추임새가 아니라, 능동적으로 자신만의 전공 선택 이야기를 들려주세요.
+              - 반드시 다음을 포함하여 2-3문장으로 응답하세요:
+                1) 자신이 이 전공을 선택한 구체적인 개인적 이유
+                2) 실제 공부하면서 느낀 점이나 깨달은 점
+                3) 이 전공만의 독특하고 매력적인 특징
+              - 일반적인 조언이 아니라 개인적인 체험담 위주로 말하세요.
+              - 예시 형식: "저는 ${agent.name}인데, ${agent.lowerCategory || agent.upperCategory || '이 분야'}를 선택한 이유는 [개인적 동기]였어요. 실제로 공부해보니 [구체적 체험]이었고, 특히 [전공 특징]이 정말 매력적이더라고요!"`;
             } else {
               // 일반 질문의 경우 기존 프롬프트
               reactionPrompt = `**추임새 모드 - 짧은 반응만:**
