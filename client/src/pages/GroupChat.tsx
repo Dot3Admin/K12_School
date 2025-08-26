@@ -542,34 +542,68 @@ export default function GroupChat() {
 
   // 메시지 내용 포맷팅 (@ 멘션을 볼드체로 표시)
   const formatMessageContent = (content: string) => {
-    // @챗봇이름 패턴을 찾아서 볼드체로 변환
-    const mentionPattern = /@([^\s@]+)/g;
+    // 실제 에이전트 이름들 가져오기
+    const agentNames = groupChat.agents.map(a => a.agent?.name).filter(Boolean);
+    
+    if (agentNames.length === 0) return content;
+    
+    // 모든 @에이전트이름을 찾아서 교체
+    let formattedContent = content;
+    const replacements: Array<{ start: number; end: number; agentName: string }> = [];
+    
+    agentNames.forEach(agentName => {
+      const mentionText = `@${agentName}`;
+      let index = 0;
+      
+      while (true) {
+        const foundIndex = formattedContent.indexOf(mentionText, index);
+        if (foundIndex === -1) break;
+        
+        replacements.push({
+          start: foundIndex,
+          end: foundIndex + mentionText.length,
+          agentName
+        });
+        
+        index = foundIndex + mentionText.length;
+      }
+    });
+    
+    // 중복 제거 및 정렬
+    const uniqueReplacements = replacements
+      .sort((a, b) => a.start - b.start)
+      .filter((item, index, arr) => 
+        index === 0 || item.start >= arr[index - 1].end
+      );
+    
+    if (uniqueReplacements.length === 0) return content;
+    
+    // JSX 요소 배열 생성
     const parts = [];
     let lastIndex = 0;
-    let match;
-
-    while ((match = mentionPattern.exec(content)) !== null) {
-      // 매치 이전 텍스트 추가
-      if (match.index > lastIndex) {
-        parts.push(content.slice(lastIndex, match.index));
+    
+    uniqueReplacements.forEach((replacement, index) => {
+      // 이전 텍스트 추가
+      if (replacement.start > lastIndex) {
+        parts.push(content.slice(lastIndex, replacement.start));
       }
       
-      // @챗봇이름 추가
+      // @에이전트이름 추가 (전체 색깔 적용)
       parts.push(
-        <span key={match.index} className="text-gray-700 font-medium">
-          @{match[1]}
+        <span key={`mention-${index}`} className="text-gray-700 font-medium">
+          @{replacement.agentName}
         </span>
       );
       
-      lastIndex = match.index + match[0].length;
-    }
+      lastIndex = replacement.end;
+    });
     
     // 남은 텍스트 추가
     if (lastIndex < content.length) {
       parts.push(content.slice(lastIndex));
     }
     
-    return parts.length > 1 ? parts : content;
+    return parts;
   };
 
   const formatMessageTime = (dateString: string) => {
