@@ -558,21 +558,10 @@ export default function GroupChat() {
     const replacements: Array<{ 
       start: number; 
       end: number; 
-      type: 'mention' | 'bold' | 'general-mention'; 
+      type: 'mention' | 'bold'; 
       agentName?: string;
       text?: string;
     }> = [];
-    
-    // @ 바로 뒤에 공백이나 한글이 오는 경우 "@모두"로 처리
-    const generalMentionRegex = /@(?=\s|[\u3131-\u314e\u314f-\u3163\uac00-\ud7a3])/g;
-    let generalMatch;
-    while ((generalMatch = generalMentionRegex.exec(content)) !== null) {
-      replacements.push({
-        start: generalMatch.index,
-        end: generalMatch.index + 1, // @ 문자만
-        type: 'general-mention'
-      });
-    }
     
     // @멘션 찾기
     agentNames.forEach(agentName => {
@@ -630,13 +619,6 @@ export default function GroupChat() {
         parts.push(
           <span key={`mention-${index}`} className="text-gray-700 font-medium">
             @{replacement.agentName}
-          </span>
-        );
-      } else if (replacement.type === 'general-mention') {
-        // @모두 추가 (@챗봇명과 같은 스타일)
-        parts.push(
-          <span key={`general-mention-${index}`} className="text-gray-700 font-medium">
-            @모두
           </span>
         );
       } else if (replacement.type === 'bold') {
