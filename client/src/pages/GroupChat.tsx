@@ -719,7 +719,7 @@ export default function GroupChat() {
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel>취소</AlertDialogCancel>
+                    <AlertDialogCancel className="focus:ring-0 focus:ring-offset-0">취소</AlertDialogCancel>
                     <AlertDialogAction 
                       onClick={() => leaveGroupChatMutation.mutate()}
                     >
