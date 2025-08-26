@@ -77,8 +77,8 @@ export async function generateChatResponse(
                             userLanguage === 'vi' ? '베트남어로' :
                             userLanguage === 'ja' ? '일본어로' : '한국어로';
 
-    // 간단한 시스템 프롬프트 - 복잡한 템플릿 제거
-    const systemPrompt = `당신은 ${agentName}입니다. ${agentDescription} 자연스럽게 대답하세요.`;
+    // 강화된 시스템 프롬프트 - 문서 기반 답변 강화
+    let systemPrompt = `당신은 ${agentName}입니다. ${agentDescription}`;
 
     // 언어별 프롬프트 추가
     const languageInstruction = `응답은 반드시 ${responseLanguage}`;
@@ -86,9 +86,19 @@ export async function generateChatResponse(
     // 문서 컨텍스트 준비
     let documentContext = "";
     if (availableDocuments.length > 0) {
-      documentContext = '\n\n참고 문서:\n' + availableDocuments.map(doc => 
-        `파일명: ${doc.filename}\n내용: ${doc.content.slice(0, 2000)}${doc.content.length > 2000 ? '...' : ''}`
+      systemPrompt += `\n\n중요: 다음 문서들에서 정확한 정보를 찾아 구체적으로 답변하세요. 일반론이 아닌 문서의 구체적인 내용을 제공하고 출처를 명시하세요.`;
+      
+      documentContext = '\n\n참고 문서:\n' + availableDocuments.map((doc, index) => 
+        `[문서 ${index + 1}] 파일명: ${doc.filename}\n내용: ${doc.content.slice(0, 3000)}${doc.content.length > 3000 ? '...' : ''}`
       ).join('\n\n');
+      
+      systemPrompt += `\n\n답변 형식:
+- 문서에서 찾은 구체적인 정보를 정확히 인용
+- 답변 끝에 "출처: [파일명]" 형태로 출처 명시
+- 일반론이나 모호한 표현 금지
+- 문서에 없는 내용은 "해당 문서에서 확인되지 않습니다"라고 명시`;
+    } else {
+      systemPrompt += `\n\n문서가 제공되지 않았으므로 일반적인 지식으로 답변하되, 구체적인 정보가 필요한 경우 관련 문서나 공식 자료를 확인하라고 안내하세요.`;
     }
 
     let finalSystemPrompt = languageInstruction + '\n\n' + systemPrompt;

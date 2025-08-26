@@ -2674,8 +2674,17 @@ export async function setupDocumentFix(app: Express) {
               const { generateChatResponse } = await import('./openai');
               
               // 🔥 에이전트의 문서들을 가져오기
-              const agentDocuments = await storage.getAgentDocuments(agent.id);
-              console.log(`[문서 연동] ${agent.name}에 연결된 문서 ${agentDocuments.length}개 발견`);
+              let agentDocuments: any[] = [];
+              try {
+                agentDocuments = await storage.getAgentDocuments(agent.id);
+                console.log(`[문서 연동] ${agent.name}에 연결된 문서 ${agentDocuments.length}개 발견`);
+                if (agentDocuments.length > 0) {
+                  console.log(`[문서 목록] ${agentDocuments.map(d => d.filename).join(', ')}`);
+                }
+              } catch (docError) {
+                console.error(`[문서 연동 오류] ${agent.name}:`, docError);
+                agentDocuments = [];
+              }
               
               // 문서를 generateChatResponse 형식으로 변환
               const availableDocuments = agentDocuments
