@@ -2955,13 +2955,33 @@ export async function setupDocumentFix(app: Express) {
                 content: msg.content
               }));
               
-              // 일반 인사 프롬프트
-              const greetingPrompt = `**일반 소통 모드:**
-              - 이전 메시지들을 참고하여 자연스럽게 응답하세요.
-              - 다른 챗봇들이 이미 응답했다면, 그들의 인사와 겹치지 않는 고유한 방식으로 인사하세요.
-              - 자신의 고유한 성격과 말투를 드러내세요.
-              - 1-2문장으로 간결하게 표현하세요.
-              - 예시: "안녕하세요! 반가워요!", "안녕! 좋은 하루 보내세요!", "반갑습니다! 궁금한 점 있으면 언제든 물어보세요!"`;
+              // 각 에이전트별 고유한 인사 스타일 배정
+              const greetingStyles = [
+                "따뜻하고 격려하는 스타일로 인사하되, 나만의 전문분야 특색을 살린 인사를 하세요.",
+                "활기차고 에너지 넘치는 스타일로 인사하되, 나만의 개성을 드러내는 특별한 말을 덧붙이세요.",
+                "차분하고 신뢰감 있는 스타일로 인사하되, 내 전문성을 자연스럽게 언급하며 인사하세요.",
+                "친근하고 유머러스한 스타일로 인사하되, 재미있는 표현이나 이모티콘을 활용하세요.",
+                "성실하고 든든한 스타일로 인사하되, 도움을 줄 수 있는 분야를 간단히 소개하세요.",
+                "밝고 긍정적인 스타일로 인사하되, 자신만의 특별한 키워드를 활용하세요.",
+                "전문적이면서도 친근한 스타일로 인사하되, 경험을 바탕으로 한 조언을 자연스럽게 포함하세요."
+              ];
+              
+              const randomStyle = greetingStyles[i % greetingStyles.length];
+              
+              // 개성 있는 인사 프롬프트
+              const greetingPrompt = `**개성 있는 인사 응답:**
+              - 당신의 고유한 캐릭터와 전문성을 살린 자연스러운 인사를 하세요.
+              - ${randomStyle}
+              - 다른 챗봇들과 구별되는 당신만의 개성을 보여주세요.
+              - 1-2문장으로 간결하지만 인상깊게 인사하세요.
+              - 절대 다른 챗봇과 동일한 표현을 사용하지 마세요.
+              - 이전 메시지들을 확인하여 중복되지 않는 독창적인 인사를 하세요.
+              
+              당신의 정보:
+              - 이름: ${agent.name}
+              - 전문분야: ${enhancedPersona.expertise || agent.lowerCategory || '종합상담'}
+              - 말투: ${enhancedPersona.speechStyle}
+              - 성격: ${enhancedPersona.personality}`;
               
               const response = await generateChatResponse(
                 content,

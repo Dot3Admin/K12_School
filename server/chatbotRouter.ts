@@ -55,12 +55,13 @@ ${agentProfiles.map((agent, index) =>
 ).join('\n\n')}
 
 **라우팅 규칙:**
-1. **인사/일반 소통 질문** (안녕하세요, 안녕, 반가워요, 안녕하신가요, 어떻게 지내세요 등): 전문성이 필요하지 않은 일반적 소통이므로 모든 에이전트가 응답하도록 specialization: "none" 반환
-2. 질문 내용과 가장 관련성이 높은 전문분야를 가진 에이전트를 선택
-3. 공학계열 질문: MSE(재료공학), CSE(컴퓨터공학), EE(전자공학) 등 해당 분야 우선
-4. 생명과학/의학 질문: 생명과학, 의학 관련 에이전트 우선
-5. 학사행정 질문 (학사일정, 수강신청, 학점, 성적, 졸업, 등록, 휴학, 복학, 커리큘럼, 시간표, 학기 등): 학사행정 관련 에이전트를 최우선 선택
-6. 진로/학과 상담: 학생 상담 경험이 있는 에이전트 우선
+1. **인사/일반 소통 질문** (안녕하세요, 안녕, 반가워요, 안녕하신가요, 어떻게 지내세요, 하이, 헬로, 좋은 아침, 좋은 저녁, 반갑습니다 등): 전문성이 필요하지 않은 일반적 소통이므로 모든 에이전트가 개성있게 응답하도록 반드시 specialization: "none" 반환
+2. **단순 @멘션** (@만 있고 구체적 질문 없는 경우): specialization: "none" 반환
+3. 질문 내용과 가장 관련성이 높은 전문분야를 가진 에이전트를 선택
+4. 공학계열 질문: MSE(재료공학), CSE(컴퓨터공학), EE(전자공학) 등 해당 분야 우선
+5. 생명과학/의학 질문: 생명과학, 의학 관련 에이전트 우선
+6. 학사행정 질문 (학사일정, 수강신청, 학점, 성적, 졸업, 등록, 휴학, 복학, 커리큘럼, 시간표, 학기 등): 학사행정 관련 에이전트를 최우선 선택
+7. 진로/학과 상담: 학생 상담 경험이 있는 에이전트 우선
 
 신뢰도는 다음 기준으로 산정:
 - 90-100%: 명확한 전문분야 매칭
@@ -126,6 +127,22 @@ JSON 형식으로 응답하세요:
  */
 function fallbackRouting(question: string, availableAgents: Agent[]): RouteAnalysis {
   const q = question.toLowerCase();
+  
+  // 🔥 인사말 감지 - 최우선 처리
+  const greetingKeywords = ['안녕', '하이', '헬로', '반가', '좋은', '처음', '만나'];
+  const hasGreeting = greetingKeywords.some(keyword => q.includes(keyword));
+  const isShortMessage = question.trim().length < 15;
+  const isSimpleAtMention = question.trim() === '@' || (question.startsWith('@') && question.length < 10);
+  
+  if (hasGreeting || isShortMessage || isSimpleAtMention) {
+    return {
+      selectedAgentId: availableAgents[0].id,
+      reasoning: '인사말 또는 간단한 소통 - 모든 에이전트 개성 응답',
+      confidence: 95,
+      secondaryAgents: availableAgents.slice(1, 3).map(a => a.id),
+      specialization: 'none'
+    };
+  }
   
   // 전공별 키워드 매칭
   const fieldKeywords = {
