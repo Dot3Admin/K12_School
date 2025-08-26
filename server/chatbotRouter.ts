@@ -5,13 +5,13 @@ const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 export interface Agent {
   id: number;
   name: string;
-  description?: string;
-  category?: string;
-  upperCategory?: string;
-  lowerCategory?: string;
-  speechStyle?: string;
-  personality?: string;
-  type?: string;
+  description?: string | null;
+  category?: string | null;
+  upperCategory?: string | null;
+  lowerCategory?: string | null;
+  speechStyle?: string | null;
+  personality?: string | null;
+  type?: string | null;
 }
 
 export interface RouteAnalysis {
@@ -57,8 +57,9 @@ ${agentProfiles.map((agent, index) =>
 1. 질문 내용과 가장 관련성이 높은 전문분야를 가진 에이전트를 선택
 2. 공학계열 질문: MSE(재료공학), CSE(컴퓨터공학), EE(전자공학) 등 해당 분야 우선
 3. 생명과학/의학 질문: 생명과학, 의학 관련 에이전트 우선
-4. 일반적인 질문: 가장 포괄적인 지식을 가진 에이전트 선택
-5. 진로/학과 상담: 학생 상담 경험이 있는 에이전트 우선
+4. 학사행정 질문 (학사일정, 수강신청, 학점, 성적, 졸업, 등록, 휴학, 복학, 커리큘럼, 시간표, 학기 등): 학사행정 관련 에이전트를 최우선 선택
+5. 일반적인 질문: 가장 포괄적인 지식을 가진 에이전트 선택
+6. 진로/학과 상담: 학생 상담 경험이 있는 에이전트 우선
 
 신뢰도는 다음 기준으로 산정:
 - 90-100%: 명확한 전문분야 매칭
@@ -127,6 +128,7 @@ function fallbackRouting(question: string, availableAgents: Agent[]): RouteAnaly
     materials: ['재료', '신소재', '금속', '세라믹', '폴리머', '나노', '소재'],
     electronics: ['전자', '회로', '반도체', '전기', '신호', '통신'],
     bio: ['생명', '생물', '의학', '바이오', '화학', '약학', '생체'],
+    academic: ['학사', '학사일정', '수강신청', '학점', '성적', '졸업', '등록', '휴학', '복학', '전과', '편입', '장학금', '학비', '커리큘럼', '교과과정', '시간표', '강의', '수업', '학기', '방학', '개강', '종강', '중간고사', '기말고사', '행정', '학사행정'],
     general: ['진로', '취업', '대학원', '학과', '전공선택', '상담']
   };
   
@@ -145,12 +147,23 @@ function fallbackRouting(question: string, availableAgents: Agent[]): RouteAnaly
             (field === 'computer' && agentField.includes('컴퓨터')) ||
             (field === 'materials' && agentField.includes('재료')) ||
             (field === 'electronics' && agentField.includes('전자')) ||
-            (field === 'bio' && agentField.includes('생명'))) {
-          score += keywordMatches * 10; // 전문분야 매칭 보너스
+            (field === 'bio' && agentField.includes('생명')) ||
+            (field === 'academic' && (agentField.includes('학사') || agentField.includes('행정') || agentField.includes('교무')))) {
+          // 학사행정 관련 에이전트는 추가 보너스
+          if (field === 'academic' && (agentField.includes('학사') || agentField.includes('행정'))) {
+            score += keywordMatches * 15; // 학사행정 특별 보너스
+          } else {
+            score += keywordMatches * 10; // 일반 전문분야 매칭 보너스
+          }
         } else {
           score += keywordMatches * 2; // 일반적 관련성
         }
       }
+    }
+    
+    // 학사행정 에이전트는 문서 보유 여부에 따른 추가 점수
+    if (agentField.includes('학사') || agentField.includes('행정')) {
+      score += 5; // 학사행정 에이전트 기본 보너스
     }
     
     if (score > bestMatch.score) {
@@ -184,6 +197,7 @@ function extractField(agent: Agent): string {
   if (combined.includes('기계') || combined.includes('me')) return 'ME(기계공학)';
   if (combined.includes('화학') || combined.includes('화공')) return '화학/화공';
   if (combined.includes('경영') || combined.includes('비즈니스')) return '경영/비즈니스';
+  if (combined.includes('학사') || combined.includes('행정') || combined.includes('교무') || combined.includes('학사행정')) return '학사행정/교무';
   
   return '종합교육/상담';
 }
