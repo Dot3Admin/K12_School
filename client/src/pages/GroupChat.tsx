@@ -860,57 +860,60 @@ export default function GroupChat() {
 
         {/* 입력 영역 */}
         <div className="p-4">
-          {/* 선택된 에이전트 표시 */}
-          {selectedAgents.length > 0 && (
-            <div className="mb-2 flex flex-wrap gap-2">
-              {selectedAgents.map((agent) => (
-                <span 
-                  key={agent.id}
-                  className="inline-flex items-center px-2 py-1 rounded-md bg-blue-50 border border-blue-200 text-blue-700 font-medium text-sm"
-                >
-                  @{agent.name}
-                  <button
-                    onClick={() => {
-                      setSelectedAgents(prev => prev.filter(a => a.id !== agent.id));
-                      setMessage(prev => prev.replace(`@${agent.name} `, ''));
-                    }}
-                    className="ml-1 text-blue-500 hover:text-blue-700"
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-          
           <div className="flex items-end gap-2">
             <div className="flex-1 relative">
-              <Textarea
-                ref={inputRef}
-                placeholder="메시지를 입력하세요... (@로 챗봇 멘션)"
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                onKeyPress={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSendMessage();
-                  }
-                }}
-                className="pr-10 min-h-[40px] max-h-[120px] resize-none"
-                rows={1}
-                style={{
-                  height: 'auto',
-                  minHeight: '40px',
-                  maxHeight: '120px'
-                }}
-                onInput={(e) => {
-                  const target = e.target as HTMLTextAreaElement;
-                  target.style.height = 'auto';
-                  target.style.height = Math.min(target.scrollHeight, 120) + 'px';
-                }}
-              />
+              {/* Custom input area with @mention tags */}
+              <div className="border border-gray-300 rounded-lg min-h-[40px] max-h-[120px] overflow-y-auto focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-500 p-2 bg-white">
+                <div className="flex flex-wrap items-center gap-1">
+                  {/* Selected agent tags */}
+                  {selectedAgents.map((agent) => (
+                    <span 
+                      key={agent.id}
+                      className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-blue-700 font-medium text-sm flex-shrink-0"
+                    >
+                      @{agent.name}
+                      <button
+                        onClick={() => {
+                          setSelectedAgents(prev => prev.filter(a => a.id !== agent.id));
+                          setMessage(prev => prev.replace(`@${agent.name} `, ''));
+                        }}
+                        className="ml-1 text-blue-500 hover:text-blue-700 w-3 h-3 flex items-center justify-center rounded-full hover:bg-blue-100"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                  
+                  {/* Actual input field */}
+                  <div className="flex-1 min-w-0">
+                    <textarea
+                      ref={inputRef}
+                      placeholder={selectedAgents.length > 0 ? "" : "메시지를 입력하세요... (@로 챗봇 멘션)"}
+                      value={message}
+                      onChange={(e) => setMessage(e.target.value)}
+                      onKeyPress={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault();
+                          handleSendMessage();
+                        }
+                      }}
+                      className="w-full border-none outline-none resize-none bg-transparent"
+                      rows={1}
+                      style={{
+                        minHeight: '20px'
+                      }}
+                      onInput={(e) => {
+                        const target = e.target as HTMLTextAreaElement;
+                        target.style.height = 'auto';
+                        target.style.height = Math.min(target.scrollHeight, 100) + 'px';
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+              
               {message.includes('@') && (
-                <AtSign className="absolute right-3 top-3 text-gray-400 w-4 h-4" />
+                <AtSign className="absolute right-3 top-3 text-gray-400 w-4 h-4 pointer-events-none" />
               )}
             </div>
             <Button
