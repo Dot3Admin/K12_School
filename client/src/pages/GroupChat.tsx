@@ -615,9 +615,13 @@ export default function GroupChat() {
       }
       
       if (replacement.type === 'mention') {
-        // @에이전트이름 추가 (전체 색깔 적용)
+        // @에이전트이름 추가 (배경색과 테두리로 구분)
         parts.push(
-          <span key={`mention-${index}`} className="text-gray-700 font-medium">
+          <span 
+            key={`mention-${index}`} 
+            className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-blue-700 font-medium text-sm mr-1"
+            style={{ fontSize: '0.875rem' }}
+          >
             @{replacement.agentName}
           </span>
         );

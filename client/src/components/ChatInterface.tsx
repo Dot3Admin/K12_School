@@ -325,43 +325,85 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
     return false;
   };
 
-  // 메시지 내용 포맷팅 (**볼드** 처리)
+  // 메시지 내용 포맷팅 (@멘션과 **볼드** 처리)
   const formatMessageContent = (content: string) => {
-    // **볼드** 패턴 찾기
-    const boldRegex = /\*\*([^*]+)\*\*/g;
+    // @멘션과 **볼드** 패턴을 모두 찾아서 교체
     const replacements: Array<{ 
       start: number; 
       end: number; 
-      text: string;
+      type: 'mention' | 'bold'; 
+      agentName?: string;
+      text?: string;
     }> = [];
     
+    // @멘션 찾기 (에이전트 이름 사용)
+    const mentionText = `@${agent.name}`;
+    let index = 0;
+    
+    while (true) {
+      const foundIndex = content.indexOf(mentionText, index);
+      if (foundIndex === -1) break;
+      
+      replacements.push({
+        start: foundIndex,
+        end: foundIndex + mentionText.length,
+        type: 'mention',
+        agentName: agent.name
+      });
+      
+      index = foundIndex + mentionText.length;
+    }
+    
+    // **볼드** 패턴 찾기
+    const boldRegex = /\*\*([^*]+)\*\*/g;
     let boldMatch;
     while ((boldMatch = boldRegex.exec(content)) !== null) {
       replacements.push({
         start: boldMatch.index,
         end: boldMatch.index + boldMatch[0].length,
+        type: 'bold',
         text: boldMatch[1] // ** 사이의 텍스트만
       });
     }
     
-    if (replacements.length === 0) return content;
+    // 중복 제거 및 정렬 (겹치는 항목 제거)
+    const uniqueReplacements = replacements
+      .sort((a, b) => a.start - b.start)
+      .filter((item, index, arr) => 
+        index === 0 || item.start >= arr[index - 1].end
+      );
+    
+    if (uniqueReplacements.length === 0) return content;
     
     // JSX 요소 배열 생성
     const parts = [];
     let lastIndex = 0;
     
-    replacements.forEach((replacement, index) => {
+    uniqueReplacements.forEach((replacement, index) => {
       // 이전 텍스트 추가
       if (replacement.start > lastIndex) {
         parts.push(content.slice(lastIndex, replacement.start));
       }
       
-      // 볼드 텍스트 추가
-      parts.push(
-        <strong key={`bold-${index}`}>
-          {replacement.text}
-        </strong>
-      );
+      if (replacement.type === 'mention') {
+        // @에이전트이름 추가 (배경색과 테두리로 구분)
+        parts.push(
+          <span 
+            key={`mention-${index}`} 
+            className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-blue-700 font-medium text-sm mr-1"
+            style={{ fontSize: '0.875rem' }}
+          >
+            @{replacement.agentName}
+          </span>
+        );
+      } else if (replacement.type === 'bold') {
+        // 볼드 텍스트 추가
+        parts.push(
+          <strong key={`bold-${index}`}>
+            {replacement.text}
+          </strong>
+        );
+      }
       
       lastIndex = replacement.end;
     });
