@@ -59,6 +59,9 @@ export default function IconChangeModal({ agent, isOpen, onClose, onSuccess }: I
     return null;
   }
 
+  // useRef for file input
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   // 원본 데이터 (초기값)
   const [originalData, setOriginalData] = useState({
     icon: agent.icon || "User",
@@ -461,14 +464,17 @@ export default function IconChangeModal({ agent, isOpen, onClose, onSuccess }: I
                     : "bg-background border border-input hover:bg-accent hover:text-accent-foreground"
                 }`}
                 onClick={() => {
+                  console.log("Image upload button clicked");
                   setIsUsingCustomImage(true);
                   // 이미지 업로드 탭 클릭 시 자동으로 파일 선택 창 열기
                   setTimeout(() => {
-                    const fileInput = document.getElementById('image-upload-drop') as HTMLInputElement;
-                    if (fileInput) {
-                      fileInput.click();
+                    if (fileInputRef.current) {
+                      console.log("Triggering file input click");
+                      fileInputRef.current.click();
+                    } else {
+                      console.log("File input ref not found");
                     }
-                  }, 100);
+                  }, 10);
                 }}
               >
                 이미지 업로드
@@ -478,18 +484,15 @@ export default function IconChangeModal({ agent, isOpen, onClose, onSuccess }: I
 
 
 
-          {/* Custom Image Upload Section */}
-          {isUsingCustomImage && (
-            <div className="space-y-3">
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/gif,image/webp"
-                onChange={handleFileChange}
-                className="hidden"
-                id="image-upload-drop"
-              />
-            </div>
-          )}
+          {/* Hidden File Input - Always rendered */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/gif,image/webp"
+            onChange={handleFileChange}
+            className="hidden"
+            id="image-upload-drop"
+          />
 
           {/* Icon Selection - Always show */}
           <div className="space-y-3">
