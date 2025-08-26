@@ -19,6 +19,7 @@ export interface RouteAnalysis {
   reasoning: string;
   confidence: number;
   secondaryAgents: number[];
+  specialization: 'specific' | 'none';
 }
 
 /**
@@ -54,11 +55,11 @@ ${agentProfiles.map((agent, index) =>
 ).join('\n\n')}
 
 **라우팅 규칙:**
-1. 질문 내용과 가장 관련성이 높은 전문분야를 가진 에이전트를 선택
-2. 공학계열 질문: MSE(재료공학), CSE(컴퓨터공학), EE(전자공학) 등 해당 분야 우선
-3. 생명과학/의학 질문: 생명과학, 의학 관련 에이전트 우선
-4. 학사행정 질문 (학사일정, 수강신청, 학점, 성적, 졸업, 등록, 휴학, 복학, 커리큘럼, 시간표, 학기 등): 학사행정 관련 에이전트를 최우선 선택
-5. 일반적인 질문: 가장 포괄적인 지식을 가진 에이전트 선택
+1. **인사/일반 소통 질문** (안녕하세요, 안녕, 반가워요, 안녕하신가요, 어떻게 지내세요 등): 전문성이 필요하지 않은 일반적 소통이므로 모든 에이전트가 응답하도록 specialization: "none" 반환
+2. 질문 내용과 가장 관련성이 높은 전문분야를 가진 에이전트를 선택
+3. 공학계열 질문: MSE(재료공학), CSE(컴퓨터공학), EE(전자공학) 등 해당 분야 우선
+4. 생명과학/의학 질문: 생명과학, 의학 관련 에이전트 우선
+5. 학사행정 질문 (학사일정, 수강신청, 학점, 성적, 졸업, 등록, 휴학, 복학, 커리큘럼, 시간표, 학기 등): 학사행정 관련 에이전트를 최우선 선택
 6. 진로/학과 상담: 학생 상담 경험이 있는 에이전트 우선
 
 신뢰도는 다음 기준으로 산정:
@@ -72,7 +73,9 @@ JSON 형식으로 응답하세요:
   "selectedAgentId": 숫자,
   "reasoning": "선택 이유 (한국어)",
   "confidence": 0-100 사이 숫자,
-  "secondaryAgents": [부가적으로 의견을 제시할 수 있는 에이전트 ID들]
+  "secondaryAgents": [부가적으로 의견을 제시할 수 있는 에이전트 ID들],
+  "specialization": "specific" | "none"
+}
 }`;
 
     const response = await openai.chat.completions.create({
@@ -95,7 +98,8 @@ JSON 형식으로 응답하세요:
         selectedAgentId: availableAgents[0].id,
         reasoning: '시스템 오류로 인한 기본 선택',
         confidence: 50,
-        secondaryAgents: availableAgents.slice(1, 3).map(a => a.id)
+        secondaryAgents: availableAgents.slice(1, 3).map(a => a.id),
+        specialization: 'specific'
       };
     }
 
@@ -105,7 +109,8 @@ JSON 형식으로 응답하세요:
       confidence: Math.min(100, Math.max(30, result.confidence || 70)),
       secondaryAgents: (result.secondaryAgents || []).filter((id: number) => 
         availableAgents.find(a => a.id === id) && id !== result.selectedAgentId
-      )
+      ),
+      specialization: result.specialization || 'specific'
     };
 
   } catch (error) {
@@ -180,7 +185,8 @@ function fallbackRouting(question: string, availableAgents: Agent[]): RouteAnaly
     secondaryAgents: availableAgents
       .filter(a => a.id !== bestMatch.agentId)
       .slice(0, 2)
-      .map(a => a.id)
+      .map(a => a.id),
+    specialization: 'specific'
   };
 }
 

@@ -2912,21 +2912,99 @@ export async function setupDocumentFix(app: Express) {
           `${msg.senderId ? 'user' : 'bot'}: ${msg.content.slice(0, 100)}`
         ).join('\n');
         
-        // 1. 가장 전문성이 높은 챗봇 선택
+        // 1. 질문 유형 분석
         const routerAnalysis = await routeQuestion(content, availableAgents, conversationContext);
-        const primaryAgent = availableAgents.find(a => a.id === routerAnalysis.selectedAgentId);
         
-        if (!primaryAgent) {
-          console.error('[라우터 오류] 선택된 에이전트를 찾을 수 없음');
-          broadcastGroupChatStatus(groupChatId, 'typing_end');
-          return res.json({ error: '적합한 에이전트를 찾을 수 없습니다.' });
-        }
-        
-        console.log(`[주도권 에이전트] ${primaryAgent.name} 선택됨 (신뢰도: ${routerAnalysis.confidence}%, 이유: ${routerAnalysis.reasoning})`);
-        
-        // 2. 주도권 에이전트가 상세한 답변 제공
-        try {
-          broadcastGroupChatStatus(groupChatId, 'typing_start', {
+        // 인사/일반 소통 질문인 경우 모든 챗봇이 응답
+        if (routerAnalysis.specialization === 'none') {
+          console.log('[일반 소통] 모든 챗봇이 응답');
+          
+          // 모든 챗봇이 순차적으로 응답
+          for (let i = 0; i < availableAgents.length; i++) {
+            const agent = availableAgents[i];
+            
+            try {
+              // 응답 간격 (첫 번째는 즉시, 나머지는 1-2초 간격)
+              if (i > 0) {
+                await new Promise(resolve => setTimeout(resolve, 1000 + Math.random() * 1000));
+              }
+              
+              broadcastGroupChatStatus(groupChatId, 'typing_start', {
+                name: agent.name,
+                icon: agent.icon || '🤖',
+                backgroundColor: agent.backgroundColor || '#6B7280'
+              });
+
+              const { generateChatResponse } = await import('./openai');
+              const { enhanceAgentPersona } = await import('./personaEnhancer');
+              
+              const enhancedPersona = enhanceAgentPersona(
+                agent.name,
+                agent.description || '',
+                agent.category || '',
+                agent.upperCategory || '',
+                agent.lowerCategory || '',
+                agent.speechStyle || '친근하고 도움이 되는 말투',
+                agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
+              );
+
+              // 최신 메시지 히스토리 (다른 챗봇들의 응답 고려)
+              const currentMessages = await storage.getGroupChatMessages(groupChatId);
+              const conversationHistory = currentMessages.slice(-10).map(msg => ({
+                role: msg.senderId ? 'user' as const : 'assistant' as const,
+                content: msg.content
+              }));
+              
+              // 일반 인사 프롬프트
+              const greetingPrompt = `**일반 소통 모드:**
+              - 이전 메시지들을 참고하여 자연스럽게 응답하세요.
+              - 다른 챗봇들이 이미 응답했다면, 그들의 인사와 겹치지 않는 고유한 방식으로 인사하세요.
+              - 자신의 고유한 성격과 말투를 드러내세요.
+              - 1-2문장으로 간결하게 표현하세요.
+              - 예시: "안녕하세요! 반가워요!", "안녕! 좋은 하루 보내세요!", "반갑습니다! 궁금한 점 있으면 언제든 물어보세요!"`;
+              
+              const response = await generateChatResponse(
+                content,
+                agent.name,
+                agent.description || '',
+                conversationHistory,
+                [],
+                agent.type || 'general-llm',
+                enhancedPersona.speechStyle,
+                enhancedPersona.personality,
+                greetingPrompt,
+                'ko'
+              );
+              
+              const greetingMessage = await storage.createGroupChatMessage({
+                groupChatId,
+                content: response.message,
+                agentId: agent.id,
+                replyOrder: replyOrder ? replyOrder + 1 + i : undefined
+              });
+              
+              console.log(`[일반 인사] ${agent.name}: ${response.message.slice(0, 50)}...`);
+              
+            } catch (error) {
+              console.error(`[일반 인사 오류] ${agent.name}:`, error);
+            }
+          }
+          
+        } else {
+          // 전문성이 필요한 질문인 경우 기존 로직 사용
+          const primaryAgent = availableAgents.find(a => a.id === routerAnalysis.selectedAgentId);
+          
+          if (!primaryAgent) {
+            console.error('[라우터 오류] 선택된 에이전트를 찾을 수 없음');
+            broadcastGroupChatStatus(groupChatId, 'typing_end');
+            return res.json({ error: '적합한 에이전트를 찾을 수 없습니다.' });
+          }
+          
+          console.log(`[주도권 에이전트] ${primaryAgent.name} 선택됨 (신뢰도: ${routerAnalysis.confidence}%, 이유: ${routerAnalysis.reasoning})`);
+          
+          // 2. 주도권 에이전트가 상세한 답변 제공
+          try {
+            broadcastGroupChatStatus(groupChatId, 'typing_start', {
             name: primaryAgent.name,
             icon: primaryAgent.icon || '🤖',
             backgroundColor: primaryAgent.backgroundColor || '#6B7280'
@@ -3003,10 +3081,10 @@ export async function setupDocumentFix(app: Express) {
           
         } catch (error) {
           console.error(`[주도권 응답 오류] ${primaryAgent.name}:`, error);
-        }
-        
-        // 3. 나머지 챗봇들은 50% 확률로 추임새나 간단한 의견 제시
-        const otherAgents = availableAgents.filter(a => a.id !== primaryAgent.id);
+          }
+          
+          // 3. 나머지 챗봇들은 30% 확률로 추임새나 간단한 의견 제시
+          const otherAgents = availableAgents.filter(a => a.id !== primaryAgent.id);
         
         for (let i = 0; i < otherAgents.length; i++) {
           const agent = otherAgents[i];
@@ -3082,6 +3160,7 @@ export async function setupDocumentFix(app: Express) {
           } catch (error) {
             console.error(`[추임새 응답 오류] ${agent.name}:`, error);
           }
+        }
         }
       } else {
         console.log(`[단일 응답] 첫 번째 에이전트가 응답`);
