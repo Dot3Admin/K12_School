@@ -59,8 +59,23 @@ export default function IconChangeModal({ agent, isOpen, onClose, onSuccess }: I
     return null;
   }
 
-  // useRef for file input
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  // 파일 입력은 동적으로 생성하므로 ref 불필요
+  
+  // 모달이 완전히 렌더링되었는지 추적
+  const [isModalReady, setIsModalReady] = useState(false);
+  
+  // 모달이 열릴 때 렌더링 완료를 기다림
+  useEffect(() => {
+    if (isOpen) {
+      // 짧은 딜레이 후 모달이 준비되었다고 설정
+      const timer = setTimeout(() => {
+        setIsModalReady(true);
+      }, 100);
+      return () => clearTimeout(timer);
+    } else {
+      setIsModalReady(false);
+    }
+  }, [isOpen]);
 
   // 원본 데이터 (초기값)
   const [originalData, setOriginalData] = useState({
@@ -460,48 +475,50 @@ export default function IconChangeModal({ agent, isOpen, onClose, onSuccess }: I
               >
                 기본 아이콘
               </div>
-              <Button
-                type="button"
+              <div
                 className={`flex-1 px-4 py-2 text-center text-sm font-medium rounded-md cursor-pointer transition-colors ${
                   isUsingCustomImage 
-                    ? "bg-primary text-primary-foreground hover:bg-primary/90" 
+                    ? "bg-primary text-primary-foreground" 
                     : "bg-background border border-input hover:bg-accent hover:text-accent-foreground"
-                }`}
-                onClick={(e) => {
+                } ${!isModalReady ? 'pointer-events-none opacity-50' : 'pointer-events-auto'}`}
+                onMouseDown={(e) => {
+                  if (!isModalReady) return;
+                  
                   e.preventDefault();
                   e.stopPropagation();
-                  console.log("🎯 Image upload button clicked - force triggering file input");
+                  console.log("🎯 Native mousedown event - Image upload clicked");
+                  
+                  // 네이티브 DOM 접근으로 파일 입력 생성
+                  const input = document.createElement('input');
+                  input.type = 'file';
+                  input.accept = 'image/jpeg,image/png,image/gif,image/webp';
+                  input.style.display = 'none';
+                  
+                  input.onchange = (event) => {
+                    const target = event.target as HTMLInputElement;
+                    const file = target.files?.[0];
+                    console.log("🎯 Native file selected:", file);
+                    
+                    if (file) {
+                      handleFileChange({ target: { files: [file] } } as any);
+                    }
+                    
+                    // 정리
+                    document.body.removeChild(input);
+                  };
+                  
+                  // DOM에 추가하고 즉시 클릭
+                  document.body.appendChild(input);
                   setIsUsingCustomImage(true);
                   
-                  // 상태 변경 후 즉시 파일 입력 트리거
-                  if (fileInputRef.current) {
-                    console.log("🎯 Triggering file input directly");
-                    fileInputRef.current.click();
-                  } else {
-                    // ref가 없다면 DOM에서 직접 찾아서 클릭
-                    setTimeout(() => {
-                      const fileInput = document.getElementById('file-input-hidden') as HTMLInputElement;
-                      if (fileInput) {
-                        console.log("🎯 Found file input by ID, clicking");
-                        fileInput.click();
-                      }
-                    }, 50);
-                  }
+                  // 다음 틱에서 클릭하여 React 상태 업데이트가 완료된 후 실행
+                  setTimeout(() => {
+                    input.click();
+                  }, 0);
                 }}
               >
                 이미지 업로드
-              </Button>
-              
-              {/* 별도로 숨겨진 파일 입력 */}
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/gif,image/webp"
-                onChange={handleFileChange}
-                className="hidden"
-                id="file-input-hidden"
-                style={{ display: 'none' }}
-              />
+              </div>
             </div>
           </div>
 
