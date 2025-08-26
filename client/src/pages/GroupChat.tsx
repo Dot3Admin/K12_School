@@ -680,7 +680,7 @@ export default function GroupChat() {
               <h1 className="text-lg font-semibold">{groupChat.title}</h1>
               <div className="flex items-center gap-1 text-sm text-gray-500">
                 <Users className="w-4 h-4" />
-                <span>{groupChat.members.length + 1}명</span>
+                <span>{groupChat.members.length}명</span>
                 <span>•</span>
                 <span>챗봇 {groupChat.agents.length}개</span>
               </div>
