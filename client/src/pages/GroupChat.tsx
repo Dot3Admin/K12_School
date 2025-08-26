@@ -721,7 +721,6 @@ export default function GroupChat() {
                     <AlertDialogCancel>취소</AlertDialogCancel>
                     <AlertDialogAction 
                       onClick={() => leaveGroupChatMutation.mutate()}
-                      className="bg-red-600 hover:bg-red-700"
                     >
                       나가기
                     </AlertDialogAction>
