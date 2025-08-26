@@ -554,11 +554,11 @@ export default function GroupChat() {
         parts.push(content.slice(lastIndex, match.index));
       }
       
-      // @챗봇이름을 볼드체로 추가
+      // @챗봇이름 추가
       parts.push(
-        <strong key={match.index} className="font-bold text-black">
+        <span key={match.index} className="text-black/90">
           @{match[1]}
-        </strong>
+        </span>
       );
       
       lastIndex = match.index + match[0].length;
