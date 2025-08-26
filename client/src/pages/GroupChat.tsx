@@ -556,7 +556,7 @@ export default function GroupChat() {
       
       // @챗봇이름 추가
       parts.push(
-        <span key={match.index} className="font-semibold text-blue-700">
+        <span key={match.index} className="font-bold text-blue-800 bg-blue-50 px-1 py-0.5 rounded">
           @{match[1]}
         </span>
       );
