@@ -467,14 +467,23 @@ export default function GroupChat() {
     }
   }, [isTyping]);
 
-  // 입력창 높이 자동 조절
-  useEffect(() => {
-    if (inputRef.current) {
-      const textarea = inputRef.current as HTMLTextAreaElement;
-      textarea.style.height = 'auto';
-      textarea.style.height = Math.min(textarea.scrollHeight, 120) + 'px';
-    }
-  }, [message]);
+  // 입력창에서 @멘션을 볼드체로 표시하는 함수
+  const formatInputContent = (content: string) => {
+    if (!content) return '';
+    
+    // 실제 에이전트 이름들 가져오기
+    const agentNames = groupChat?.agents.map(a => a.agent?.name).filter(Boolean) || [];
+    
+    // @멘션 찾아서 볼드체로 변환
+    let formattedContent = content;
+    agentNames.forEach(agentName => {
+      const mentionText = `@${agentName}`;
+      const mentionRegex = new RegExp(`(${mentionText})`, 'g');
+      formattedContent = formattedContent.replace(mentionRegex, `<strong>$1</strong>`);
+    });
+    
+    return formattedContent;
+  };
 
   if (isLoading || !groupChat) {
     return (
@@ -851,39 +860,9 @@ export default function GroupChat() {
 
         {/* 입력 영역 */}
         <div className="p-4">
-          {/* 선택된 에이전트 프리뷰 (볼드체 표시) */}
-          {selectedAgents.length > 0 && (
-            <div className="mb-2 flex flex-wrap gap-1">
-              {selectedAgents.map((agent, index) => (
-                <div 
-                  key={agent.id} 
-                  className="inline-flex items-center gap-1 bg-blue-50 border border-blue-200 rounded-md px-2 py-1 text-sm"
-                >
-                  <div
-                    className="w-4 h-4 rounded-full flex items-center justify-center text-white text-xs"
-                    style={{ backgroundColor: agent.backgroundColor }}
-                  >
-                    🤖
-                  </div>
-                  <span className="font-bold text-blue-700">@{agent.name}</span>
-                  <button
-                    onClick={() => {
-                      setSelectedAgents(prev => prev.filter(a => a.id !== agent.id));
-                      // 입력창에서 해당 멘션 제거
-                      const mentionText = `@${agent.name}`;
-                      setMessage(prev => prev.replace(new RegExp(`${mentionText}\\s*`, 'g'), ''));
-                    }}
-                    className="ml-1 text-blue-500 hover:text-blue-700 text-xs"
-                  >
-                    ×
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-          
           <div className="flex items-end gap-2">
             <div className="flex-1 relative">
+              {/* 일반 textarea 사용 - @멘션은 메시지에서만 볼드 처리 */}
               <Textarea
                 ref={inputRef}
                 placeholder="메시지를 입력하세요... (@로 챗봇 멘션)"
