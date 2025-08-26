@@ -506,23 +506,29 @@ export default function GroupChat() {
     
     console.log('[클라이언트] 에이전트 선택:', { agentId: agent.agentId, name: agent.agent?.name });
 
-    // 에이전트 선택 시 항상 입력창에 @에이전트이름 을 넣고 멘션 목록 숨김
-    const newMessage = message.replace(/@[^@\s]*$/, `@${suggestion.name} `);
+    // 에이전트 선택 시 태그 형태로 추가하고 입력창에서는 @멘션 제거
+    const newMessage = message.replace(/@[^@\s]*$/, '');
     setMessage(newMessage);
     setSelectedAgents([suggestion]);
     setShowMentionList(false);
   };
 
   const handleSendMessage = () => {
-    if (!message.trim() || isSendingDisabled) return;
+    if ((!message.trim() && selectedAgents.length === 0) || isSendingDisabled) return;
 
     let targetAgentIds: number[] = [];
     let replyOrder: number | undefined;
+    let messageToSend = message;
 
     // @ 멘션 처리
     if (selectedAgents.length > 0) {
       targetAgentIds = selectedAgents.map(agent => agent.id);  // MentionSuggestion의 id는 agentId임
       console.log('[클라이언트] 선택된 에이전트 ID들:', targetAgentIds);
+      
+      // 메시지 앞에 @멘션 추가
+      const mentionPrefix = selectedAgents.map(agent => `@${agent.name}`).join(' ');
+      messageToSend = mentionPrefix + (message.trim() ? ` ${message}` : '');
+      
       if (selectedAgents.some(agent => agent.order)) {
         replyOrder = Math.min(...selectedAgents.map(agent => agent.order || 999));
       }
@@ -533,7 +539,6 @@ export default function GroupChat() {
     }
 
     // 메시지 전송 전에 즉시 입력창 클리어
-    const messageToSend = message;
     setMessage("");
     setSelectedAgents([]);
     setShowMentionList(false);
@@ -875,7 +880,6 @@ export default function GroupChat() {
                       <button
                         onClick={() => {
                           setSelectedAgents(prev => prev.filter(a => a.id !== agent.id));
-                          setMessage(prev => prev.replace(`@${agent.name} `, ''));
                         }}
                         className="ml-1 text-blue-500 hover:text-blue-700 w-3 h-3 flex items-center justify-center rounded-full hover:bg-blue-100"
                       >
