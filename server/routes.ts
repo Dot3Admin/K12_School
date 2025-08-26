@@ -2891,17 +2891,121 @@ export async function setupDocumentFix(app: Express) {
           });
         }
       } else if (isGeneralQuestion) {
-        console.log(`[다중 응답] 모든 에이전트(${availableAgents.length}개)가 순차적으로 응답`);
+        console.log('[전문성 기반 차별화 응답] @질문 처리 시작');
         
-        // 모든 에이전트가 순차적으로 응답
-        for (let i = 0; i < availableAgents.length; i++) {
-          const agent = availableAgents[i];
+        // 🔥 전문성 기반 응답 차별화 시스템
+        const { routeQuestion } = await import('./chatbotRouter');
+        
+        // 그룹 채팅 메시지 히스토리 가져오기 (라우터용)
+        const recentMessages = await storage.getGroupChatMessages(groupChatId);
+        const conversationContext = recentMessages.slice(-5).map(msg => 
+          `${msg.senderId ? 'user' : 'bot'}: ${msg.content.slice(0, 100)}`
+        ).join('\n');
+        
+        // 1. 가장 전문성이 높은 챗봇 선택
+        const routerAnalysis = await routeQuestion(content, availableAgents, conversationContext);
+        const primaryAgent = availableAgents.find(a => a.id === routerAnalysis.selectedAgentId);
+        
+        if (!primaryAgent) {
+          console.error('[라우터 오류] 선택된 에이전트를 찾을 수 없음');
+          broadcastGroupChatStatus(groupChatId, 'typing_end');
+          return res.json({ error: '적합한 에이전트를 찾을 수 없습니다.' });
+        }
+        
+        console.log(`[주도권 에이전트] ${primaryAgent.name} 선택됨 (신뢰도: ${routerAnalysis.confidence}%, 이유: ${routerAnalysis.reasoning})`);
+        
+        // 2. 주도권 에이전트가 상세한 답변 제공
+        try {
+          broadcastGroupChatStatus(groupChatId, 'typing_start', {
+            name: primaryAgent.name,
+            icon: primaryAgent.icon || '🤖',
+            backgroundColor: primaryAgent.backgroundColor || '#6B7280'
+          });
+
+          const { generateChatResponse } = await import('./openai');
+          const { enhanceAgentPersona, generateProfessionalPrompt } = await import('./personaEnhancer');
+          
+          // 주도권 에이전트의 페르소나 강화
+          const enhancedPersona = enhanceAgentPersona(
+            primaryAgent.name,
+            primaryAgent.description || '',
+            primaryAgent.category || '',
+            primaryAgent.upperCategory || '',
+            primaryAgent.lowerCategory || '',
+            primaryAgent.speechStyle || '친근하고 도움이 되는 말투',
+            primaryAgent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
+          );
+
+          // 주도권 에이전트 전문성 강화 프롬프트
+          const professionalPrompt = generateProfessionalPrompt(enhancedPersona) + 
+            `\n\n**특별 지침 (주도권 에이전트):**
+            - 당신이 이 질문에 대해 가장 적합한 전문가로 선택되었습니다.
+            - 상세하고 전문적인 답변을 제공하여 질문자에게 완전한 정보를 전달하세요.
+            - 자신의 전문 분야 지식을 충분히 활용하여 구체적이고 실용적인 조언을 해주세요.
+            - 다른 챗봇들이 간단한 의견을 추가할 수 있도록 핵심 내용을 포괄적으로 다뤄주세요.`;
+          
+          // 주도권 에이전트의 문서들 가져오기
+          let agentDocuments: any[] = [];
+          try {
+            agentDocuments = await storage.getAgentDocuments(primaryAgent.id);
+          } catch (docError) {
+            console.error(`[문서 연동 오류] ${primaryAgent.name}:`, docError);
+            agentDocuments = [];
+          }
+          
+          const availableDocuments = agentDocuments
+            .filter(doc => doc.content !== null)
+            .map(doc => ({
+              filename: doc.filename,
+              content: doc.content as string
+            }));
+          
+          const conversationHistory = recentMessages.slice(-10).map(msg => ({
+            role: msg.senderId ? 'user' as const : 'assistant' as const,
+            content: msg.content
+          }));
+          
+          const primaryResponse = await generateChatResponse(
+            content,
+            primaryAgent.name,
+            primaryAgent.description || '',
+            conversationHistory,
+            availableDocuments,
+            primaryAgent.type || 'general-llm',
+            enhancedPersona.speechStyle,
+            enhancedPersona.personality,
+            professionalPrompt, // 주도권 에이전트용 강화 프롬프트
+            'ko'
+          );
+          
+          const primaryMessage = await storage.createGroupChatMessage({
+            groupChatId,
+            content: primaryResponse.message,
+            agentId: primaryAgent.id,
+            replyOrder: replyOrder ? replyOrder + 1 : undefined
+          });
+          
+          console.log(`[주도권 응답] ${primaryAgent.name}: ${primaryResponse.message.slice(0, 100)}...`);
+          
+        } catch (error) {
+          console.error(`[주도권 응답 오류] ${primaryAgent.name}:`, error);
+        }
+        
+        // 3. 나머지 챗봇들은 50% 확률로 추임새나 간단한 의견 제시
+        const otherAgents = availableAgents.filter(a => a.id !== primaryAgent.id);
+        
+        for (let i = 0; i < otherAgents.length; i++) {
+          const agent = otherAgents[i];
+          
+          // 50% 확률로 응답 결정
+          if (Math.random() > 0.5) {
+            console.log(`[추임새 스킵] ${agent.name} - 확률적 제외`);
+            continue;
+          }
           
           try {
-            // 에이전트 간 응답 간격
-            if (i > 0) {
-              await new Promise(resolve => setTimeout(resolve, 2000 + Math.random() * 1000));
-            }
+            // 추임새 응답 간격
+            await new Promise(resolve => setTimeout(resolve, 2000 + Math.random() * 2000)); // 2~4초 지연
             
             broadcastGroupChatStatus(groupChatId, 'typing_start', {
               name: agent.name,
@@ -2909,11 +3013,10 @@ export async function setupDocumentFix(app: Express) {
               backgroundColor: agent.backgroundColor || '#6B7280'
             });
 
-            // 기존 OpenAI 함수 직접 호출
             const { generateChatResponse } = await import('./openai');
-            const { enhanceAgentPersona, generateProfessionalPrompt } = await import('./personaEnhancer');
+            const { enhanceAgentPersona } = await import('./personaEnhancer');
             
-            // 🔥 에이전트 페르소나 강화
+            // 추임새 에이전트의 페르소나 강화
             const enhancedPersona = enhanceAgentPersona(
               agent.name,
               agent.description || '',
@@ -2924,49 +3027,47 @@ export async function setupDocumentFix(app: Express) {
               agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
             );
 
-            // 전문성 강화 프롬프트 생성
-            const professionalPrompt = generateProfessionalPrompt(enhancedPersona);
+            // 추임새 전용 프롬프트
+            const reactionPrompt = `**추임새 모드 - 간단한 의견 제시:**
+            - ${primaryAgent.name}이 이미 상세한 답변을 제공했습니다.
+            - 당신은 자신의 관점에서 짧고 간단한 추가 의견을 제시하세요.
+            - 1-2문장으로 간결하게 표현하세요.
+            - 다음 중 하나의 형태로 응답하세요:
+              * 동의 표현: "맞습니다!", "좋은 조언이네요!", "동감해요!"
+              * 간단한 추가 정보: "제 경험으로는...", "추가로..."
+              * 격려나 응원: "화이팅!", "좋은 선택이 될 거예요!"
+              * 자신의 전공 관점에서 한 마디: "MSE 관점에서는...", "CS 입장에서..."
+            - 긴 설명은 피하고 자연스럽고 친근한 추임새로만 참여하세요.`;
             
-            // 그룹 채팅 메시지 히스토리 가져오기
-            const recentMessages = await storage.getGroupChatMessages(groupChatId);
-            
-            // 대화 히스토리 준비
-            const conversationHistory = recentMessages.slice(-10).map(msg => ({
+            const conversationHistory = recentMessages.slice(-5).map(msg => ({
               role: msg.senderId ? 'user' as const : 'assistant' as const,
               content: msg.content
             }));
             
-            const response = await generateChatResponse(
+            const reactionResponse = await generateChatResponse(
               content,
               agent.name,
               agent.description || '',
               conversationHistory,
-              [], // 빈 문서 배열
+              [], // 추임새는 문서 없이
               agent.type || 'general-llm',
-              enhancedPersona.speechStyle, // 🔥 강화된 페르소나 적용
-              enhancedPersona.personality, // 🔥 강화된 페르소나 적용
-              professionalPrompt, // 🔥 전문성 강화 프롬프트
+              enhancedPersona.speechStyle,
+              enhancedPersona.personality,
+              reactionPrompt, // 추임새 전용 프롬프트
               'ko'
             );
             
-            const botMessage = await storage.createGroupChatMessage({
+            const reactionMessage = await storage.createGroupChatMessage({
               groupChatId,
-              content: response.message,
+              content: reactionResponse.message,
               agentId: agent.id,
-              replyOrder: replyOrder ? replyOrder + 1 + i : undefined
+              replyOrder: replyOrder ? replyOrder + 2 + i : undefined
             });
             
-            console.log(`[다중 응답 ${i+1}/${availableAgents.length}] ${agent.name}: ${response.message.slice(0, 100)}...`);
+            console.log(`[추임새 응답] ${agent.name}: ${reactionResponse.message.slice(0, 50)}...`);
             
           } catch (error) {
-            console.error(`[다중 응답 오류] ${agent.name}:`, error);
-            
-            const fallbackMessage = await storage.createGroupChatMessage({
-              groupChatId,
-              content: `안녕하세요! 저는 ${agent.name}입니다. 현재 시스템에 일시적인 문제가 있어 정상적인 응답을 드리지 못해 죄송합니다.`,
-              agentId: agent.id,
-              replyOrder: replyOrder ? replyOrder + 1 + i : undefined
-            });
+            console.error(`[추임새 응답 오류] ${agent.name}:`, error);
           }
         }
       } else {

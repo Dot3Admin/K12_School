@@ -97,3 +97,9 @@ Performance optimization priority: Fast startup and responsive UI.
   - **SSE Real-time Sync**: Server-Sent Events broadcast streaming updates to all clients instantly
   - **Enhanced User Experience**: Replaced instant message display with natural typing animation for more engaging conversations
   - **Streaming Quality Assurance**: Maintains response completion detection and similarity analysis during streaming
+- **Expertise-Based @Mention Response System (August 26, 2025)**: Implemented intelligent chatbot routing for @mention questions:
+  - **AI-Powered Agent Router**: Created chatbotRouter.ts with GPT-5 analysis to select most qualified expert for each question
+  - **Primary-Secondary Response Structure**: Main expert provides comprehensive answer, others give 50% probability brief supportive comments
+  - **Expertise Detection**: Automatic field identification (CSE, MSE, EE, 생명과학, etc.) with keyword-based fallback routing
+  - **Differentiated Response Types**: Primary agents get detailed prompts, secondary agents get reaction-only prompts for natural conversation flow
+  - **Confidence-Based Selection**: Router provides confidence scores and reasoning for transparency in agent selection process
