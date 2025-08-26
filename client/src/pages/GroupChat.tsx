@@ -497,26 +497,11 @@ export default function GroupChat() {
     
     console.log('[클라이언트] 에이전트 선택:', { agentId: agent.agentId, name: agent.agent?.name });
 
-    if (groupChat.agents.length === 1) {
-      // 챗봇이 1개일 때: 자동으로 이름 붙이고 멘션 목록 숨김
-      const newMessage = message.replace(/@[^@]*$/, `@${suggestion.name} `);
-      setMessage(newMessage);
-      setSelectedAgents([suggestion]);
-      setShowMentionList(false);
-    } else {
-      // 챗봇이 여러 개일 때: 선택 UI 표시
-      const existingIndex = selectedAgents.findIndex(s => s.id === suggestion.id);
-      if (existingIndex === -1) {
-        const newSuggestion = { 
-          ...suggestion, 
-          selected: true, 
-          order: selectedAgents.length + 1 
-        };
-        setSelectedAgents(prev => [...prev, newSuggestion]);
-      } else {
-        setSelectedAgents(prev => prev.filter((_, index) => index !== existingIndex));
-      }
-    }
+    // 에이전트 선택 시 항상 입력창에 @에이전트이름 을 넣고 멘션 목록 숨김
+    const newMessage = message.replace(/@[^@\s]*$/, `@${suggestion.name} `);
+    setMessage(newMessage);
+    setSelectedAgents([suggestion]);
+    setShowMentionList(false);
   };
 
   const handleSendMessage = () => {
