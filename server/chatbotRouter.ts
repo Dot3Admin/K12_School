@@ -83,7 +83,7 @@ JSON 형식으로 응답하세요:
       ],
       response_format: { type: "json_object" },
       max_completion_tokens: 500,
-      temperature: 0.3
+      temperature: 1.0
     });
 
     const result = JSON.parse(response.choices[0].message.content || '{}');
