@@ -19,6 +19,7 @@ import { ThemeSelector } from "@/components/ThemeSelector";
 import { useDebounce } from "@/hooks/useDebounce";
 import { eventBus, EVENTS } from "@/utils/eventBus";
 import { Link } from "wouter";
+import { performLogout } from "@/lib/logout";
 
 interface User {
   id: string;
@@ -186,20 +187,7 @@ function Home() {
   }, [agents, conversations, debouncedSearchQuery, selectedCategory]);
 
   const handleLogout = useCallback(async () => {
-    try {
-      const response = await fetch('/api/logout', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-      
-      if (response.ok) {
-        window.location.href = '/auth';
-      }
-    } catch (error) {
-      console.error('Logout failed:', error);
-    }
+    await performLogout();
   }, []);
 
   return (

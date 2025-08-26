@@ -125,12 +125,30 @@ export function setupAuth(app: Express) {
   });
 
   app.post("/api/logout", (req, res, next) => {
+    console.log('📤 로그아웃 요청 처리 시작');
+    
     req.logout((err) => {
-      if (err) return next(err);
+      if (err) {
+        console.error('Passport 로그아웃 실패:', err);
+        return next(err);
+      }
+      
       req.session.destroy((err) => {
-        if (err) return next(err);
-        res.clearCookie('connect.sid');
-        res.sendStatus(200);
+        if (err) {
+          console.error('세션 삭제 실패:', err);
+          // 세션 삭제 실패해도 쿠키는 클리어하고 성공 응답
+        }
+        
+        // 세션 쿠키 완전 삭제
+        res.clearCookie('connect.sid', {
+          path: '/',
+          httpOnly: true,
+          secure: false, // 개발 환경
+          sameSite: 'lax'
+        });
+        
+        console.log('✅ 로그아웃 완료 - 세션 및 쿠키 정리됨');
+        res.json({ success: true, message: 'Logout successful' });
       });
     });
   });
