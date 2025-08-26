@@ -503,10 +503,15 @@ export default function IconChangeModal({ agent, isOpen, onClose, onSuccess }: I
                     key={iconOption.value}
                     variant={selectedIcon === iconOption.value ? "default" : "outline"}
                     size="sm"
-                    className="h-12 w-12 p-0"
-                    onClick={() => setSelectedIcon(iconOption.value)}
+                    className="h-12 w-12 p-0 relative z-10 pointer-events-auto"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      console.log("Icon button clicked:", iconOption.value);
+                      setSelectedIcon(iconOption.value);
+                    }}
                   >
-                    <IconComponent className="w-5 h-5" />
+                    <IconComponent className="w-5 h-5 pointer-events-none" />
                   </Button>
                 );
               })}
@@ -523,13 +528,18 @@ export default function IconChangeModal({ agent, isOpen, onClose, onSuccess }: I
                   key={colorOption.value}
                   variant="outline"
                   size="sm"
-                  className={`h-12 w-12 p-0 border-2 ${
+                  className={`h-12 w-12 p-0 border-2 relative z-10 pointer-events-auto ${
                     selectedColor === colorOption.value ? "border-foreground" : "border-border"
                   }`}
-                  onClick={() => setSelectedColor(colorOption.value)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    console.log("Color button clicked:", colorOption.value);
+                    setSelectedColor(colorOption.value);
+                  }}
                 >
                   <div 
-                    className={`w-8 h-8 rounded ${colorOption.bgClass}`}
+                    className={`w-8 h-8 rounded ${colorOption.bgClass} pointer-events-none`}
                   />
                 </Button>
               ))}
