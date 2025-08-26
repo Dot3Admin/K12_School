@@ -117,6 +117,14 @@ app.use(compression({
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: false, limit: '10mb' }));
 
+// 모든 POST 요청 로깅
+app.use((req, res, next) => {
+  if (req.method === 'POST') {
+    console.log('📤 POST 요청:', req.url, 'Body:', JSON.stringify(req.body, null, 2));
+  }
+  next();
+});
+
 // Serve uploaded files statically
 app.use('/uploads', express.static('uploads'));
 
