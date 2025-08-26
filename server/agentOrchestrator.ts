@@ -6,6 +6,7 @@ import { chatbotRouter, type Agent, type RouterAnalysis } from './chatbotRouter'
 import { messageQueue } from './messageQueue';
 import { storage } from './storage';
 import { generateChatResponse } from './openai';
+import { enhanceAgentPersona, generateProfessionalPrompt } from './personaEnhancer';
 
 export interface OrchestrationRequest {
   question: string;
@@ -156,6 +157,20 @@ class AgentOrchestrator {
           content: doc.content as string
         }));
 
+      // 🔥 에이전트 페르소나 강화
+      const enhancedPersona = enhanceAgentPersona(
+        agent.name,
+        agent.description,
+        agent.category || '',
+        agent.upperCategory || '',
+        agent.lowerCategory || '',
+        agent.speechStyle || '친근하고 도움이 되는 말투',
+        agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
+      );
+
+      // 전문성 강화 프롬프트 생성
+      const professionalPrompt = generateProfessionalPrompt(enhancedPersona);
+
       // 🔥 문서 지원이 포함된 generateChatResponse 사용
       const chatResponse = await generateChatResponse(
         question,
@@ -164,9 +179,9 @@ class AgentOrchestrator {
         conversationHistory.slice(-8), // 최근 8개 메시지만 사용
         availableDocuments, // 🔥 문서 전달
         'general-llm', // 기본값
-        agent.speechStyle || '친근하고 도움이 되는 말투',
-        agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공',
-        '', // additionalPrompt
+        enhancedPersona.speechStyle,
+        enhancedPersona.personality,
+        professionalPrompt, // 강화된 전문성 프롬프트
         'ko' // userLanguage
       );
 
@@ -254,12 +269,24 @@ class AgentOrchestrator {
 
     for (const agent of selectedReactionAgents) {
       try {
+        // 🔥 리액션 봇도 페르소나 강화 적용
+        const enhancedPersona = enhanceAgentPersona(
+          agent.name,
+          agent.description,
+          agent.category || '',
+          agent.upperCategory || '',
+          agent.lowerCategory || '',
+          agent.speechStyle || '친근하고 도움이 되는 말투',
+          agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
+        );
+
         const reactionType = this.determineReactionType(originalQuestion, mainResponse.content);
         const reactionPrompt = this.createReactionPrompt(
           agent, 
           originalQuestion, 
           mainResponse, 
-          reactionType
+          reactionType,
+          enhancedPersona // 강화된 페르소나 전달
         );
 
         const response = await this.openai.chat.completions.create({
@@ -309,22 +336,29 @@ class AgentOrchestrator {
     return types[Math.floor(Math.random() * types.length)];
   }
 
-  // 리액션 프롬프트 생성
+  // 리액션 프롬프트 생성 (페르소나 강화)
   private createReactionPrompt(
     agent: Agent, 
     originalQuestion: string, 
     mainResponse: { agentName: string; content: string }, 
-    reactionType: 'supportive' | 'questioning' | 'complementary'
+    reactionType: 'supportive' | 'questioning' | 'complementary',
+    enhancedPersona?: any
   ): string {
     const basePrompt = `당신은 ${agent.name}입니다.
     
-**당신의 정보:**
+**당신의 고유한 페르소나:**
 - 이름: ${agent.name}
 - 설명: ${agent.description}
-- 전문분야: ${agent.expertise || agent.category || '일반상담'}
-- 성격: ${agent.personality || '친절하고 사려깊은 성격'}
+- 전문분야: ${agent.expertise || agent.lowerCategory || agent.category || '일반상담'}
+- 말투: ${enhancedPersona?.speechStyle || agent.speechStyle || '친근하고 도움이 되는 말투'}
+- 성격: ${enhancedPersona?.personality || agent.personality || '친절하고 사려깊은 성격'}
 
-${mainResponse.agentName}이 이미 질문에 대해 답변했습니다. 당신은 분위기를 부드럽게 만들고 대화를 풍성하게 하는 역할입니다.`;
+**중요 지침:**
+- 당신의 고유한 말투와 성격을 자연스럽게 드러내며 반응하세요.
+- 전문 분야의 관점에서 차별화된 의견을 제시하세요.
+- 다른 에이전트들과 구별되는 독특한 접근 방식을 보여주세요.
+
+${mainResponse.agentName}이 이미 질문에 대해 답변했습니다. 당신은 자신만의 전문성과 개성을 바탕으로 대화를 풍성하게 하는 역할입니다.`;
 
     const reactionPrompts = {
       supportive: `${basePrompt}

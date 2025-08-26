@@ -963,6 +963,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         agentName: refreshedAgent?.name
       });
 
+      // 🔥 에이전트 페르소나 강화
+      const { enhanceAgentPersona, generateProfessionalPrompt } = await import('./personaEnhancer');
+      
+      const enhancedPersona = enhanceAgentPersona(
+        refreshedAgent?.name || agent.name,
+        refreshedAgent?.description || agent.description || '',
+        refreshedAgent?.category || agent.category || '',
+        refreshedAgent?.upperCategory || agent.upperCategory || '',
+        refreshedAgent?.lowerCategory || agent.lowerCategory || '',
+        speechStyle,
+        personality
+      );
+
+      // 전문성 강화 프롬프트 생성
+      const professionalPrompt = generateProfessionalPrompt(enhancedPersona);
+      const enhancedAdditionalPrompt = additionalPrompt ? `${additionalPrompt}\n\n${professionalPrompt}` : professionalPrompt;
+
       // Get user's language preference from request body or default to Korean
       const userLanguage = req.body.userLanguage || "ko";
 
@@ -976,9 +993,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           conversationHistory,
           documentContext,
           chatbotType,
-          speechStyle,
-          personality,
-          additionalPrompt,
+          enhancedPersona.speechStyle, // 🔥 강화된 페르소나 적용
+          enhancedPersona.personality, // 🔥 강화된 페르소나 적용
+          enhancedAdditionalPrompt, // 🔥 전문성 강화 프롬프트 포함
           userLanguage
         );
       } else {
@@ -990,9 +1007,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           conversationHistory,
           documentContext,
           chatbotType,
-          speechStyle,
-          personality,
-          additionalPrompt,
+          enhancedPersona.speechStyle, // 🔥 강화된 페르소나 적용
+          enhancedPersona.personality, // 🔥 강화된 페르소나 적용
+          enhancedAdditionalPrompt, // 🔥 전문성 강화 프롬프트 포함
           userLanguage
         );
       }
@@ -2672,6 +2689,21 @@ export async function setupDocumentFix(app: Express) {
 
               // 기존 OpenAI 함수 직접 호출
               const { generateChatResponse } = await import('./openai');
+              const { enhanceAgentPersona, generateProfessionalPrompt } = await import('./personaEnhancer');
+              
+              // 🔥 에이전트 페르소나 강화
+              const enhancedPersona = enhanceAgentPersona(
+                agent.name,
+                agent.description || '',
+                agent.category || '',
+                agent.upperCategory || '',
+                agent.lowerCategory || '',
+                agent.speechStyle || '친근하고 도움이 되는 말투',
+                agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
+              );
+
+              // 전문성 강화 프롬프트 생성
+              const professionalPrompt = generateProfessionalPrompt(enhancedPersona);
               
               // 🔥 에이전트의 문서들을 가져오기
               let agentDocuments: any[] = [];
@@ -2710,9 +2742,9 @@ export async function setupDocumentFix(app: Express) {
                 conversationHistory,
                 availableDocuments, // 🔥 에이전트 문서 전달
                 agent.type || 'general-llm',
-                agent.speechStyle || '친근하고 도움이 되는 말투',
-                agent.personality || '친절하고 전문적인 성격',
-                '',
+                enhancedPersona.speechStyle, // 🔥 강화된 페르소나 적용
+                enhancedPersona.personality, // 🔥 강화된 페르소나 적용
+                professionalPrompt, // 🔥 전문성 강화 프롬프트
                 'ko'
               );
               
@@ -2789,6 +2821,21 @@ export async function setupDocumentFix(app: Express) {
 
           // 기존 OpenAI 함수 직접 호출
           const { generateChatResponse } = await import('./openai');
+          const { enhanceAgentPersona, generateProfessionalPrompt } = await import('./personaEnhancer');
+          
+          // 🔥 에이전트 페르소나 강화
+          const enhancedPersona = enhanceAgentPersona(
+            targetAgent.name,
+            targetAgent.description || '',
+            targetAgent.category || '',
+            targetAgent.upperCategory || '',
+            targetAgent.lowerCategory || '',
+            targetAgent.speechStyle || '친근하고 도움이 되는 말투',
+            targetAgent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
+          );
+
+          // 전문성 강화 프롬프트 생성
+          const professionalPrompt = generateProfessionalPrompt(enhancedPersona);
           
           // 🔥 에이전트의 문서들을 가져오기
           const agentDocuments = await storage.getAgentDocuments(targetAgent.id);
@@ -2818,9 +2865,9 @@ export async function setupDocumentFix(app: Express) {
             conversationHistory,
             availableDocuments, // 🔥 에이전트 문서 전달
             targetAgent.type || 'general-llm',
-            targetAgent.speechStyle || '친근하고 도움이 되는 말투',
-            targetAgent.personality || '친절하고 전문적인 성격',
-            '',
+            enhancedPersona.speechStyle, // 🔥 강화된 페르소나 적용
+            enhancedPersona.personality, // 🔥 강화된 페르소나 적용
+            professionalPrompt, // 🔥 전문성 강화 프롬프트
             'ko'
           );
           
@@ -2864,6 +2911,21 @@ export async function setupDocumentFix(app: Express) {
 
             // 기존 OpenAI 함수 직접 호출
             const { generateChatResponse } = await import('./openai');
+            const { enhanceAgentPersona, generateProfessionalPrompt } = await import('./personaEnhancer');
+            
+            // 🔥 에이전트 페르소나 강화
+            const enhancedPersona = enhanceAgentPersona(
+              agent.name,
+              agent.description || '',
+              agent.category || '',
+              agent.upperCategory || '',
+              agent.lowerCategory || '',
+              agent.speechStyle || '친근하고 도움이 되는 말투',
+              agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
+            );
+
+            // 전문성 강화 프롬프트 생성
+            const professionalPrompt = generateProfessionalPrompt(enhancedPersona);
             
             // 그룹 채팅 메시지 히스토리 가져오기
             const recentMessages = await storage.getGroupChatMessages(groupChatId);
@@ -2881,9 +2943,9 @@ export async function setupDocumentFix(app: Express) {
               conversationHistory,
               [], // 빈 문서 배열
               agent.type || 'general-llm',
-              agent.speechStyle || '친근하고 도움이 되는 말투',
-              agent.personality || '친절하고 전문적인 성격',
-              '',
+              enhancedPersona.speechStyle, // 🔥 강화된 페르소나 적용
+              enhancedPersona.personality, // 🔥 강화된 페르소나 적용
+              professionalPrompt, // 🔥 전문성 강화 프롬프트
               'ko'
             );
             
@@ -2922,6 +2984,21 @@ export async function setupDocumentFix(app: Express) {
 
           // 기존 OpenAI 함수 직접 호출
           const { generateChatResponse } = await import('./openai');
+          const { enhanceAgentPersona, generateProfessionalPrompt } = await import('./personaEnhancer');
+          
+          // 🔥 에이전트 페르소나 강화
+          const enhancedPersona = enhanceAgentPersona(
+            selectedAgent.name,
+            selectedAgent.description || '',
+            selectedAgent.category || '',
+            selectedAgent.upperCategory || '',
+            selectedAgent.lowerCategory || '',
+            selectedAgent.speechStyle || '친근하고 도움이 되는 말투',
+            selectedAgent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
+          );
+
+          // 전문성 강화 프롬프트 생성
+          const professionalPrompt = generateProfessionalPrompt(enhancedPersona);
           
           // 그룹 채팅 메시지 히스토리 가져오기
           const recentMessages = await storage.getGroupChatMessages(groupChatId);
@@ -2939,9 +3016,9 @@ export async function setupDocumentFix(app: Express) {
             conversationHistory,
             [], // 빈 문서 배열
             selectedAgent.type || 'general-llm',
-            selectedAgent.speechStyle || '친근하고 도움이 되는 말투',
-            selectedAgent.personality || '친절하고 전문적인 성격',
-            '',
+            enhancedPersona.speechStyle, // 🔥 강화된 페르소나 적용
+            enhancedPersona.personality, // 🔥 강화된 페르소나 적용
+            professionalPrompt, // 🔥 전문성 강화 프롬프트
             'ko'
           );
           

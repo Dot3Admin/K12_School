@@ -77,8 +77,24 @@ export async function generateChatResponse(
                             userLanguage === 'vi' ? '베트남어로' :
                             userLanguage === 'ja' ? '일본어로' : '한국어로';
 
-    // 강화된 시스템 프롬프트 - 문서 기반 답변 강화
-    let systemPrompt = `당신은 ${agentName}입니다. ${agentDescription}`;
+    // 강화된 페르소나 기반 시스템 프롬프트
+    let systemPrompt = `당신은 ${agentName}입니다. ${agentDescription}
+
+**당신의 고유한 페르소나:**
+- 말투: ${speechStyle}
+- 성격: ${personality}
+- 응답 방식: 자신만의 독특한 관점과 전문성을 바탕으로 다른 에이전트들과 차별화된 답변을 제공하세요.
+
+**중요 지침:**
+1. 당신의 고유한 말투와 성격을 자연스럽게 드러내며 응답하세요.
+2. 전문 분야의 지식과 경험을 바탕으로 구체적이고 실용적인 정보를 제공하세요.
+3. 다른 에이전트들과 차별화된 시각과 접근 방식을 보여주세요.
+4. 친근하면서도 전문적인 톤을 유지하되, 자신만의 특색 있는 표현을 사용하세요.`;
+
+    // 추가 프롬프트가 있다면 포함
+    if (additionalPrompt) {
+      systemPrompt += `\n\n**추가 지침:**\n${additionalPrompt}`;
+    }
 
     // 언어별 프롬프트 추가
     const languageInstruction = `응답은 반드시 ${responseLanguage}`;
@@ -205,8 +221,22 @@ export async function generateStreamingChatResponse(
                             userLanguage === 'vi' ? '베트남어로' :
                             userLanguage === 'ja' ? '일본어로' : '한국어로';
 
-    // 간단한 시스템 프롬프트 - 복잡한 템플릿 제거
-    const systemPrompt = `당신은 ${agentName}입니다. ${agentDescription} 자연스럽게 대답하세요.`;
+    // 페르소나 강화된 스트리밍 시스템 프롬프트
+    let systemPrompt = `당신은 ${agentName}입니다. ${agentDescription}
+
+**당신의 고유한 페르소나:**
+- 말투: ${speechStyle}
+- 성격: ${personality}
+
+**응답 지침:**
+1. 자신만의 독특한 말투와 성격을 자연스럽게 드러내세요.
+2. 전문 분야의 시각에서 구체적이고 차별화된 답변을 제공하세요.
+3. 다른 에이전트들과 구별되는 고유한 접근 방식을 보여주세요.`;
+
+    // 추가 프롬프트가 있다면 포함
+    if (additionalPrompt) {
+      systemPrompt += `\n\n**추가 지침:**\n${additionalPrompt}`;
+    }
 
     const languageInstruction = `응답은 반드시 ${responseLanguage}`;
     
