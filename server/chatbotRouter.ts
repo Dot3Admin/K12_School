@@ -135,9 +135,31 @@ function fallbackRouting(question: string, availableAgents: Agent[]): RouteAnaly
   const isShortMessage = question.trim().length < 15;
   const isSimpleAtMention = question.trim() === '@' || (question.startsWith('@') && question.length < 10);
   
-  // 🔥 전공 선택 질문 감지 - 최우선 처리
+  // 🔥 전공 선택 질문 감지 - 최우선 처리 (훨씬 더 강화된 감지)
   const majorSelectionKeywords = ['전공을', '전공 선택', '어떤 전공', '전공 추천', '전공을 고르', '전공을 정하', '전공 선택하', '전공이', '전공에'];
-  const hasMajorSelection = majorSelectionKeywords.some(keyword => q.includes(keyword));
+  const hasMajorSelection = majorSelectionKeywords.some(keyword => q.includes(keyword)) ||
+    // 전공 관련 질문 확장 감지 - routes.ts와 동일
+    (q.includes('전공') && (
+      q.includes('비전') || q.includes('미래') || q.includes('전망') ||
+      q.includes('어떻') || q.includes('생각') || q.includes('의견') ||
+      q.includes('추천') || q.includes('조언') || q.includes('상담') ||
+      q.includes('각자') || q.includes('개별') || q.includes('경험') ||
+      q.includes('선택') || q.includes('결정') || q.includes('고민')
+    ));
+  
+  console.log(`[라우터] 전공 선택 감지: ${hasMajorSelection}, 질문: "${question}"`);
+  
+  if (q.includes('전공')) {
+    console.log(`[라우터] 전공 확장 감지 - 비전: ${q.includes('비전')}, 어떻: ${q.includes('어떻')}, 생각: ${q.includes('생각')}`);
+    
+    const expandedMatch = q.includes('비전') || q.includes('미래') || q.includes('전망') ||
+      q.includes('어떻') || q.includes('생각') || q.includes('의견') ||
+      q.includes('추천') || q.includes('조언') || q.includes('상담') ||
+      q.includes('각자') || q.includes('개별') || q.includes('경험') ||
+      q.includes('선택') || q.includes('결정') || q.includes('고민');
+      
+    console.log(`[라우터] 전공 확장 매치: ${expandedMatch}`);
+  }
   
   if (hasGreeting || isShortMessage || isSimpleAtMention) {
     return {
