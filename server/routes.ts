@@ -2802,39 +2802,43 @@ export async function setupDocumentFix(app: Express) {
       const hasHelp = content.includes('도움');
       const hasGeneralMajor = content.includes('전공') && !content.includes('과') && !content.includes('학과');
       
-      // 🔥 모든 전공 챗봇이 응답해야 하는 질문들 - 훨씬 더 강화된 감지
-      const shouldAllMajorsRespond = hasMajorChoice || hasEachMajor || 
+      // 🔥 모든 전공 챗봇이 응답해야 하는 질문들 - 더 단순하고 확실한 감지
+      const shouldAllMajorsRespond = 
+        // 기본 전공 선택 키워드
+        hasMajorChoice || hasEachMajor || 
         content.includes('어떤 전공') || content.includes('전공을') || content.includes('전공 추천') ||
         content.includes('전공이') || content.includes('전공에') || content.includes('전공을 추천') ||
         content.includes('전공 고르') || content.includes('전공 정하') || content.includes('전공 선택하') ||
-        // 전공 관련 질문 확장 - 비전, 미래, 진로, 어떻게 생각
+        // "각자" 키워드가 있으면 무조건 모든 챗봇 응답
+        content.includes('각자') ||
+        content.includes('각각') ||
+        content.includes('모두') ||
+        content.includes('전체') ||
+        content.includes('다들') ||
+        content.includes('여러분') ||
+        // 전공과 함께 나오는 확장 키워드들
         (content.includes('전공') && (
           content.includes('비전') || content.includes('미래') || content.includes('전망') ||
           content.includes('어떻') || content.includes('생각') || content.includes('의견') ||
           content.includes('추천') || content.includes('조언') || content.includes('상담') ||
-          content.includes('각자') || content.includes('개별') || content.includes('경험') ||
-          content.includes('선택') || content.includes('결정') || content.includes('고민')
+          content.includes('개별') || content.includes('경험') ||
+          content.includes('선택') || content.includes('결정') || content.includes('고민') ||
+          content.includes('장점') || content.includes('매력') || content.includes('특징') ||
+          content.includes('입장') || content.includes('관점')
         ));
         
       console.log(`[전공 감지] shouldAllMajorsRespond: ${shouldAllMajorsRespond}, 질문: "${content}"`);
       console.log(`[전공 감지 상세] hasMajorChoice: ${hasMajorChoice}, hasEachMajor: ${hasEachMajor}, 어떤전공: ${content.includes('어떤 전공')}, 전공을: ${content.includes('전공을')}`);
       
-      // 🔥 새로운 확장 감지 상세 로그
+      // 🔥 상세 감지 로그
+      console.log(`[키워드 감지] 각자: ${content.includes('각자')}, 각각: ${content.includes('각각')}, 모두: ${content.includes('모두')}`);
+      console.log(`[키워드 감지] 전체: ${content.includes('전체')}, 다들: ${content.includes('다들')}, 여러분: ${content.includes('여러분')}`);
+      
       if (content.includes('전공')) {
         console.log(`[전공 확장 감지] 전공 포함됨. 확인 중...`);
+        console.log(`[전공 확장 감지] 입장: ${content.includes('입장')}, 관점: ${content.includes('관점')}, 장점: ${content.includes('장점')}`);
         console.log(`[전공 확장 감지] 비전: ${content.includes('비전')}, 미래: ${content.includes('미래')}, 전망: ${content.includes('전망')}`);
         console.log(`[전공 확장 감지] 어떻: ${content.includes('어떻')}, 생각: ${content.includes('생각')}, 의견: ${content.includes('의견')}`);
-        console.log(`[전공 확장 감지] 추천: ${content.includes('추천')}, 조언: ${content.includes('조언')}, 상담: ${content.includes('상담')}`);
-        console.log(`[전공 확장 감지] 각자: ${content.includes('각자')}, 개별: ${content.includes('개별')}, 경험: ${content.includes('경험')}`);
-        console.log(`[전공 확장 감지] 선택: ${content.includes('선택')}, 결정: ${content.includes('결정')}, 고민: ${content.includes('고민')}`);
-        
-        const expandedMatch = content.includes('비전') || content.includes('미래') || content.includes('전망') ||
-          content.includes('어떻') || content.includes('생각') || content.includes('의견') ||
-          content.includes('추천') || content.includes('조언') || content.includes('상담') ||
-          content.includes('각자') || content.includes('개별') || content.includes('경험') ||
-          content.includes('선택') || content.includes('결정') || content.includes('고민');
-        
-        console.log(`[전공 확장 감지] 확장 키워드 매치: ${expandedMatch}`);
       }
       
       // 간단한 @멘션들 - 인사, 일반적인 질문들  
