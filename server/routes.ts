@@ -2802,8 +2802,14 @@ export async function setupDocumentFix(app: Express) {
       const hasHelp = content.includes('도움');
       const hasGeneralMajor = content.includes('전공') && !content.includes('과') && !content.includes('학과');
       
-      // 🔥 모든 전공 챗봇이 응답해야 하는 질문들
-      const shouldAllMajorsRespond = hasMajorChoice || hasEachMajor || content.includes('어떤 전공') || content.includes('전공을') || content.includes('전공 추천');
+      // 🔥 모든 전공 챗봇이 응답해야 하는 질문들 - 더 강화된 감지
+      const shouldAllMajorsRespond = hasMajorChoice || hasEachMajor || 
+        content.includes('어떤 전공') || content.includes('전공을') || content.includes('전공 추천') ||
+        content.includes('전공이') || content.includes('전공에') || content.includes('전공을 추천') ||
+        content.includes('전공 고르') || content.includes('전공 정하') || content.includes('전공 선택하');
+        
+      console.log(`[전공 감지] shouldAllMajorsRespond: ${shouldAllMajorsRespond}, 질문: "${content}"`);
+      console.log(`[전공 감지 상세] hasMajorChoice: ${hasMajorChoice}, hasEachMajor: ${hasEachMajor}, 어떤전공: ${content.includes('어떤 전공')}, 전공을: ${content.includes('전공을')}`);
       
       // 간단한 @멘션들 - 인사, 일반적인 질문들  
       const isGreeting = content.includes('인사') || content.includes('안녕') || content.includes('반가') || content.includes('처음') || content.includes('만나');
@@ -2964,18 +2970,18 @@ export async function setupDocumentFix(app: Express) {
                 // 🔥 전공 선택 상담 프롬프트 - 개인 경험 강조
                 responsePrompt = `**전공 선택 상담 모드 - 개인 경험 중심:**
                 - 당신은 ${agent.name}입니다. 자신의 전공 경험을 바탕으로 조언하세요.
-                - 반드시 자신의 전공 분야(${enhancedPersona.expertise || agent.lowerCategory || '전공'})에 대한 구체적인 개인 경험을 포함하세요.
+                - 반드시 자신의 전공 분야(${agent.lowerCategory || agent.upperCategory || '전공'})에 대한 구체적인 개인 경험을 포함하세요.
                 - 일반론이 아닌, 당신이 실제로 겪은 경험과 느낀 점을 말하세요.
                 - 다른 전공들과 차별화되는 당신 전공만의 특별한 점을 강조하세요.
                 - 자신의 전공을 선택한 이유, 배운 점, 추천하는 이유를 개인적 경험으로 설명하세요.
                 - 2-3문장으로 구체적이고 개인적인 조언을 제공하세요.
                 
                 예시 형식:
-                "저는 ${agent.name}이고 ${enhancedPersona.expertise || '이 분야'}를 전공했어요. 제가 실제로 [구체적 경험]을 해보니 [개인적 느낌/깨달음]이었어요. 특히 [전공 특징]이 정말 매력적이라고 생각해요!"
+                "저는 ${agent.name}이고 ${agent.lowerCategory || agent.upperCategory || '이 분야'}를 전공했어요. 제가 실제로 [구체적 경험]을 해보니 [개인적 느낌/깨달음]이었어요. 특히 [전공 특징]이 정말 매력적이라고 생각해요!"
                 
                 당신의 정보:
                 - 이름: ${agent.name}
-                - 전공분야: ${enhancedPersona.expertise || agent.lowerCategory || '종합상담'}
+                - 전공분야: ${agent.lowerCategory || agent.upperCategory || '종합상담'}
                 - 말투: ${enhancedPersona.speechStyle}
                 - 성격: ${enhancedPersona.personality}`;
               } else {
@@ -3002,7 +3008,7 @@ export async function setupDocumentFix(app: Express) {
                 
                 당신의 정보:
                 - 이름: ${agent.name}
-                - 전문분야: ${enhancedPersona.expertise || agent.lowerCategory || '종합상담'}
+                - 전문분야: ${agent.lowerCategory || agent.upperCategory || '종합상담'}
                 - 말투: ${enhancedPersona.speechStyle}
                 - 성격: ${enhancedPersona.personality}`;
               }
@@ -3074,7 +3080,7 @@ export async function setupDocumentFix(app: Express) {
           if (shouldAllMajorsRespond) {
             // 전공 선택 질문의 경우 개인 경험 중심 프롬프트
             professionalPrompt = `**전공 선택 상담 모드 - 주도권 에이전트 (개인 경험 중심):**
-            - 당신은 ${primaryAgent.name}이고, ${enhancedPersona.expertise || primaryAgent.lowerCategory || '이 전공'}을 전공한 선배입니다.
+            - 당신은 ${primaryAgent.name}이고, ${primaryAgent.lowerCategory || primaryAgent.upperCategory || '이 전공'}을 전공한 선배입니다.
             - 반드시 자신의 개인적인 전공 경험을 바탕으로 조언하세요.
             - 일반론이 아닌, 당신이 실제로 이 전공을 선택한 이유와 겪은 경험을 구체적으로 말하세요.
             - 당신 전공만의 특별한 매력, 어려운 점, 진로 전망을 개인적 경험으로 설명하세요.
@@ -3082,7 +3088,7 @@ export async function setupDocumentFix(app: Express) {
             - 3-4문장으로 구체적이고 개인적인 조언을 제공하세요.
             
             예시 형식:
-            "안녕! 저는 ${primaryAgent.name}이고 ${enhancedPersona.expertise || '이 분야'}를 전공했어요. 제가 이 전공을 선택한 이유는 [개인적 동기]였고, 실제로 공부해보니 [구체적 경험과 느낌]이었어요. 특히 [전공 특징]이 정말 매력적이에요!"`;
+            "안녕! 저는 ${primaryAgent.name}이고 ${primaryAgent.lowerCategory || primaryAgent.upperCategory || '이 분야'}를 전공했어요. 제가 이 전공을 선택한 이유는 [개인적 동기]였고, 실제로 공부해보니 [구체적 경험과 느낌]이었어요. 특히 [전공 특징]이 정말 매력적이에요!"`;
           } else {
             // 일반 전문 질문의 경우 기존 프롬프트
             professionalPrompt = generateProfessionalPrompt(enhancedPersona) + 
@@ -3187,11 +3193,11 @@ export async function setupDocumentFix(app: Express) {
             if (shouldAllMajorsRespond) {
               // 전공 선택 질문의 경우 개인 경험 포함
               reactionPrompt = `**전공 선택 상담 모드 - 추임새 (개인 경험 포함):**
-              - 당신은 ${agent.name}이고, ${enhancedPersona.expertise || agent.lowerCategory || '이 전공'}을 전공한 선배입니다.
+              - 당신은 ${agent.name}이고, ${agent.lowerCategory || agent.upperCategory || '이 전공'}을 전공한 선배입니다.
               - 주도권 에이전트가 답변했지만, 당신도 자신의 전공에 대한 간단한 개인 경험을 말하세요.
               - 1-2문장으로 자신의 전공 선택 이유나 경험을 포함해서 응답하세요.
               - 다른 전공과 차별화되는 당신 전공만의 특별한 점을 간단히 언급하세요.
-              - 예시: "저는 ${agent.name}인데, ${enhancedPersona.expertise || '이 분야'}도 정말 추천해요! 제가 공부해보니 [개인 경험]이었거든요."`;
+              - 예시: "저는 ${agent.name}인데, ${agent.lowerCategory || agent.upperCategory || '이 분야'}도 정말 추천해요! 제가 공부해보니 [개인 경험]이었거든요."`;
             } else {
               // 일반 질문의 경우 기존 프롬프트
               reactionPrompt = `**추임새 모드 - 짧은 반응만:**
