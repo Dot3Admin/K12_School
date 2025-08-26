@@ -457,28 +457,20 @@ export default function IconChangeModal({ agent, isOpen, onClose, onSuccess }: I
               >
                 기본 아이콘
               </div>
-              <div
+              <label
+                htmlFor="image-upload-drop"
                 className={`flex-1 px-4 py-2 text-center text-sm font-medium rounded-md cursor-pointer transition-colors ${
                   isUsingCustomImage 
                     ? "bg-primary text-primary-foreground" 
                     : "bg-background border border-input hover:bg-accent hover:text-accent-foreground"
                 }`}
                 onClick={() => {
-                  console.log("Image upload button clicked");
+                  console.log("Image upload label clicked");
                   setIsUsingCustomImage(true);
-                  // 이미지 업로드 탭 클릭 시 자동으로 파일 선택 창 열기
-                  setTimeout(() => {
-                    if (fileInputRef.current) {
-                      console.log("Triggering file input click");
-                      fileInputRef.current.click();
-                    } else {
-                      console.log("File input ref not found");
-                    }
-                  }, 10);
                 }}
               >
                 이미지 업로드
-              </div>
+              </label>
             </div>
           </div>
 
