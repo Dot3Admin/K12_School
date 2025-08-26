@@ -2735,18 +2735,20 @@ export async function setupDocumentFix(app: Express) {
       }
 
       // 1단계: 특정 챗봇 지정 확인 (@챗봇이름 형태)
-      const specificAgentMatch = content.match(/@([^\s@]+)/);
       let targetAgent = null;
       
-      if (specificAgentMatch) {
-        const mentionedName = specificAgentMatch[1];
-        // 정확한 이름 매칭 또는 부분 매칭
-        targetAgent = availableAgents.find(agent => 
-          agent.name === mentionedName || 
-          agent.name.includes(mentionedName) ||
-          mentionedName.includes(agent.name)
-        );
-        console.log(`[특정 챗봇 지정] @${mentionedName} -> ${targetAgent ? targetAgent.name : '매칭 안됨'}`);
+      // 실제 에이전트 이름들과 정확히 매칭
+      for (const agent of availableAgents) {
+        const mentionPattern = `@${agent.name}`;
+        if (content.includes(mentionPattern)) {
+          targetAgent = agent;
+          console.log(`[특정 챗봇 지정] @${agent.name} -> 매칭 성공`);
+          break;
+        }
+      }
+      
+      if (!targetAgent) {
+        console.log('[특정 챗봇 지정] 매칭된 에이전트 없음 - 모든 에이전트 응답');
       }
       
       // 2단계: @질문 유형 판단 - 모든 챗봇이 응답해야 하는 질문들
