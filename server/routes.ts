@@ -2582,6 +2582,7 @@ export async function setupDocumentFix(app: Express) {
 
   // 그룹 채팅 메시지 전송
   app.post('/api/group-chats/:groupChatId/messages', isAuthenticated, async (req: any, res) => {
+    console.log('🔥🔥🔥 라우트 핸들러 실행됨! 🔥🔥🔥');
     console.log('🔥 POST 요청 도달! URL:', req.url, 'Body:', JSON.stringify(req.body, null, 2));
     try {
       const groupChatId = parseInt(req.params.groupChatId);
