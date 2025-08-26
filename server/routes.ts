@@ -3562,16 +3562,27 @@ export async function setupDocumentFix(app: Express) {
         return res.status(400).json({ message: "User is not a member of this group chat" });
       }
 
-      // 방장은 자기 자신을 제거할 수 없음
-      if (isCreator && isSelfRemoval) {
-        return res.status(400).json({ message: "Creator cannot leave the group. Transfer ownership or delete the group." });
-      }
-
       // 사용자 정보 조회 (제거하기 전)
       const targetUser = await storage.getUser(targetUserId);
       
       // 사용자 제거
       await storage.removeGroupChatMember(groupChatId, targetUserId);
+      
+      // 제거 후 남은 멤버 수 확인
+      const updatedGroupChat = await storage.getGroupChatById(groupChatId);
+      const remainingMembers = updatedGroupChat?.members || [];
+      
+      // 마지막 사용자가 나간 경우 대화방 삭제
+      if (remainingMembers.length === 0) {
+        console.log(`[대화방 나가기] 마지막 사용자가 나감. 대화방 ${groupChatId} 자동 삭제`);
+        await storage.deleteGroupChat(groupChatId);
+        
+        // 삭제 알림 브로드캐스트 (나간 사용자에게)
+        const { broadcastGroupChatDeleted } = await import('./index.js');
+        broadcastGroupChatDeleted(groupChatId, [targetUserId]);
+        
+        return res.json({ success: true, deleted: true });
+      }
       
       // 퇴장 알림 메시지 생성 (시스템 메시지)
       const leaveMessage = isSelfRemoval 

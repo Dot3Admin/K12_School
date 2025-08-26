@@ -308,21 +308,28 @@ export default function GroupChat() {
     },
   });
 
-  // 그룹 채팅 삭제 뮤테이션
-  const deleteGroupChatMutation = useMutation({
+  // 대화방 나가기 뮤테이션
+  const leaveGroupChatMutation = useMutation({
     mutationFn: async () => {
-      const response = await fetch(`/api/group-chats/${groupChatId}`, {
+      const response = await fetch(`/api/group-chats/${groupChatId}/members/${user?.id}`, {
         method: 'DELETE'
       });
-      if (!response.ok) throw new Error('Failed to delete group chat');
+      if (!response.ok) throw new Error('Failed to leave group chat');
       return response.json();
     },
-    onSuccess: () => {
-      toast({
-        title: "대화방 삭제 완료",
-        description: "그룹 채팅이 삭제되었습니다.",
-      });
-      // 그룹 채팅 목록에서 삭제된 채팅 제거 (부드러운 UI 업데이트)
+    onSuccess: (data) => {
+      if (data.deleted) {
+        toast({
+          title: "대화방 삭제됨",
+          description: "마지막 사용자가 나가서 대화방이 삭제되었습니다.",
+        });
+      } else {
+        toast({
+          title: "대화방 나가기 완료",
+          description: "그룹 채팅을 나갔습니다.",
+        });
+      }
+      // 그룹 채팅 목록에서 해당 채팅 제거 (부드러운 UI 업데이트)
       queryClient.setQueryData(["/api/group-chats"], (oldData: any) => {
         if (!oldData) return [];
         return oldData.filter((chat: any) => chat.id !== parseInt(groupChatId));
@@ -332,8 +339,8 @@ export default function GroupChat() {
     },
     onError: () => {
       toast({
-        title: "대화방 삭제 실패",
-        description: "대화방 삭제 중 오류가 발생했습니다.",
+        title: "대화방 나가기 실패",
+        description: "대화방 나가기 중 오류가 발생했습니다.",
         variant: "destructive",
       });
     },
@@ -695,34 +702,32 @@ export default function GroupChat() {
                 사용자 추가
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              {/* 방장만 삭제 가능 */}
-              {groupChat.createdBy === user?.id && (
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                      <Trash2 className="mr-2 h-4 w-4 text-red-500" />
-                      <span className="text-red-500">대화방 삭제</span>
-                    </DropdownMenuItem>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>대화방을 삭제하시겠습니까?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        이 작업은 되돌릴 수 없습니다. 모든 메시지와 데이터가 영구적으로 삭제됩니다.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>취소</AlertDialogCancel>
-                      <AlertDialogAction 
-                        onClick={() => deleteGroupChatMutation.mutate()}
-                        className="bg-red-600 hover:bg-red-700"
-                      >
-                        삭제
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              )}
+              {/* 모든 사용자가 나가기 가능 */}
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                    <Trash2 className="mr-2 h-4 w-4 text-red-500" />
+                    <span className="text-red-500">대화방 나가기</span>
+                  </DropdownMenuItem>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>대화방을 나가시겠습니까?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      대화방을 나가면 더 이상 이 대화방의 메시지를 받을 수 없습니다. 마지막 사용자가 나가면 대화방이 자동으로 삭제됩니다.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>취소</AlertDialogCancel>
+                    <AlertDialogAction 
+                      onClick={() => leaveGroupChatMutation.mutate()}
+                      className="bg-red-600 hover:bg-red-700"
+                    >
+                      나가기
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
