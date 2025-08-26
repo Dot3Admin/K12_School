@@ -13,7 +13,8 @@ import {
   UserPlus,
   Bot,
   Trash2,
-  X
+  X,
+  LogOut
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -706,8 +707,8 @@ export default function GroupChat() {
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                    <Trash2 className="mr-2 h-4 w-4 text-red-500" />
-                    <span className="text-red-500">대화방 나가기</span>
+                    <LogOut className="mr-2 h-4 w-4" />
+                    <span>대화방 나가기</span>
                   </DropdownMenuItem>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
