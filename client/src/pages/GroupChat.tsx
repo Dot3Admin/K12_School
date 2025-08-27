@@ -484,6 +484,12 @@ export default function GroupChat() {
     
     // @멘션 찾아서 볼드체로 변환
     let formattedContent = content;
+    
+    // @모두 처리
+    const allMentionRegex = new RegExp(`(@모두)`, 'g');
+    formattedContent = formattedContent.replace(allMentionRegex, `<strong>$1</strong>`);
+    
+    // 개별 에이전트 @멘션 처리
     agentNames.forEach(agentName => {
       const mentionText = `@${agentName}`;
       const mentionRegex = new RegExp(`(${mentionText})`, 'g');
@@ -504,7 +510,25 @@ export default function GroupChat() {
     );
   }
 
-  const handleMentionSelect = (agent: GroupChatAgent) => {
+  const handleMentionSelect = (agent: GroupChatAgent | 'all') => {
+    if (agent === 'all') {
+      // '@모두' 선택 시 특별 처리
+      const allSuggestion: MentionSuggestion = {
+        id: -1,  // 특별한 ID로 -1 사용
+        name: '모두',
+        icon: '👥',
+        backgroundColor: '#6366f1',
+      };
+      
+      console.log('[클라이언트] @모두 선택');
+      
+      const newMessage = message.replace(/@[^@\s]*$/, '');
+      setMessage(newMessage);
+      setSelectedAgents([allSuggestion]);
+      setShowMentionList(false);
+      return;
+    }
+    
     const suggestion: MentionSuggestion = {
       id: agent.agentId,  // GroupChatAgent의 agentId 사용
       name: agent.agent?.name || '',
@@ -530,8 +554,14 @@ export default function GroupChat() {
 
     // @ 멘션 처리
     if (selectedAgents.length > 0) {
-      targetAgentIds = selectedAgents.map(agent => agent.id);  // MentionSuggestion의 id는 agentId임
-      console.log('[클라이언트] 선택된 에이전트 ID들:', targetAgentIds);
+      // @모두 선택 확인
+      if (selectedAgents.some(agent => agent.id === -1)) {
+        targetAgentIds = [-1];  // 특별한 -1 값으로 모든 에이전트 응답 표시
+        console.log('[클라이언트] @모두 선택 - 모든 에이전트 응답');
+      } else {
+        targetAgentIds = selectedAgents.map(agent => agent.id).filter(id => id !== -1);
+        console.log('[클라이언트] 선택된 에이전트 ID들:', targetAgentIds);
+      }
       
       // 메시지 앞에 @멘션 추가
       const mentionPrefix = selectedAgents.map(agent => `@${agent.name}`).join(' ');
@@ -575,6 +605,23 @@ export default function GroupChat() {
       agentName?: string;
       text?: string;
     }> = [];
+    
+    // @모두 멘션 찾기
+    const allMentionText = '@모두';
+    let index = 0;
+    while (true) {
+      const foundIndex = content.indexOf(allMentionText, index);
+      if (foundIndex === -1) break;
+      
+      replacements.push({
+        start: foundIndex,
+        end: foundIndex + allMentionText.length,
+        type: 'mention',
+        text: '@모두'
+      });
+      
+      index = foundIndex + allMentionText.length;
+    }
     
     // @멘션 찾기
     agentNames.forEach(agentName => {
@@ -828,6 +875,23 @@ export default function GroupChat() {
         {/* 멘션 제안 목록 */}
         {showMentionList && (
           <div className="border-b border-gray-200 bg-white max-h-40 overflow-y-auto">
+            {/* @모두 옵션 (맨 위에 항상 표시) */}
+            <div
+              className="flex items-center justify-between p-3 hover:bg-gray-50 cursor-pointer border-b border-gray-100 bg-blue-50"
+              onClick={() => handleMentionSelect('all')}
+            >
+              <div className="flex items-center gap-3">
+                <div
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm"
+                  style={{ backgroundColor: '#6366f1' }}
+                >
+                  👥
+                </div>
+                <span className="font-medium text-blue-700">모두</span>
+              </div>
+            </div>
+            
+            {/* 기존 에이전트 목록 */}
             {filteredAgents.map((agent) => (
               <div
                 key={agent.id}

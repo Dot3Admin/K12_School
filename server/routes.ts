@@ -2664,8 +2664,116 @@ export async function setupDocumentFix(app: Express) {
         return res.json({ error: '사용 가능한 에이전트가 없습니다.' });
       }
 
-      // 0단계: targetAgentIds가 있으면 해당 에이전트들만 응답 (최우선)
+      // 0단계: targetAgentIds 처리 - @모두(-1) 또는 특정 에이전트 선택
       if (targetAgentIds && targetAgentIds.length > 0) {
+        // @모두 선택된 경우 (-1이 포함된 경우)
+        if (targetAgentIds.includes(-1)) {
+          console.log('[모든 에이전트 응답] @모두가 선택됨 - 모든 에이전트가 응답합니다');
+          
+          // 모든 에이전트가 순차적으로 응답
+          for (let i = 0; i < availableAgents.length; i++) {
+            const agent = availableAgents[i];
+            
+            try {
+              // 에이전트 간 응답 간격
+              if (i > 0) {
+                await new Promise(resolve => setTimeout(resolve, 2000 + Math.random() * 1000));
+              }
+              
+              broadcastGroupChatStatus(groupChatId, 'typing_start', {
+                name: agent.name,
+                icon: agent.icon || '🤖',
+                backgroundColor: agent.backgroundColor || '#6B7280'
+              });
+
+              // 기존 OpenAI 함수 직접 호출
+              const { generateChatResponse } = await import('./openai');
+              const { enhanceAgentPersona, generateProfessionalPrompt } = await import('./personaEnhancer');
+              
+              // 🔥 에이전트 페르소나 강화
+              const enhancedPersona = enhanceAgentPersona(
+                agent.name,
+                agent.description || '',
+                agent.category || '',
+                agent.upperCategory || '',
+                agent.lowerCategory || '',
+                agent.speechStyle || '친근하고 도움이 되는 말투',
+                agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
+              );
+
+              // 전문성 강화 프롬프트 생성
+              const professionalPrompt = generateProfessionalPrompt(enhancedPersona);
+              
+              // 🔥 에이전트의 문서들을 가져오기
+              let agentDocuments: any[] = [];
+              try {
+                agentDocuments = await storage.getAgentDocuments(agent.id);
+                console.log(`[문서 연동] ${agent.name}에 연결된 문서 ${agentDocuments.length}개 발견`);
+                if (agentDocuments.length > 0) {
+                  console.log(`[문서 목록] ${agentDocuments.map(d => d.filename).join(', ')}`);
+                }
+              } catch (docError) {
+                console.error(`[문서 연동 오류] ${agent.name}:`, docError);
+                agentDocuments = [];
+              }
+              
+              // 문서를 generateChatResponse 형식으로 변환
+              const availableDocuments = agentDocuments
+                .filter(doc => doc.content !== null)
+                .map(doc => ({
+                  filename: doc.filename,
+                  content: doc.content as string
+                }));
+              
+              // 그룹 채팅 메시지 히스토리 가져오기
+              const recentMessages = await storage.getGroupChatMessages(groupChatId);
+              
+              // 대화 히스토리 준비
+              const conversationHistory = recentMessages.slice(-10).map(msg => ({
+                role: msg.senderId ? 'user' as const : 'assistant' as const,
+                content: msg.content
+              }));
+              
+              const response = await generateChatResponse(
+                content,
+                agent.name,
+                agent.description || '',
+                conversationHistory,
+                availableDocuments, // 🔥 에이전트 문서 전달
+                agent.type || 'general-llm',
+                enhancedPersona.speechStyle, // 🔥 강화된 페르소나 적용
+                enhancedPersona.personality, // 🔥 강화된 페르소나 적용
+                professionalPrompt, // 🔥 전문성 강화 프롬프트
+                'ko'
+              );
+              
+              const botMessage = await storage.createGroupChatMessage({
+                groupChatId,
+                content: response.message,
+                agentId: agent.id,
+                replyOrder: replyOrder ? replyOrder + 1 + i : undefined
+              });
+              
+              console.log(`[@모두 응답 ${i+1}/${availableAgents.length}] ${agent.name}: ${response.message.slice(0, 100)}...`);
+              
+            } catch (error) {
+              console.error(`[@모두 응답 오류] ${agent.name}:`, error);
+              
+              const fallbackMessage = await storage.createGroupChatMessage({
+                groupChatId,
+                content: `안녕하세요! 저는 ${agent.name}입니다. 현재 시스템에 일시적인 문제가 있어 정상적인 응답을 드리지 못해 죄송합니다.`,
+                agentId: agent.id,
+                replyOrder: replyOrder ? replyOrder + 1 + i : undefined
+              });
+            }
+          }
+          
+          // 모든 에이전트 응답 완료 후 타이핑 종료
+          broadcastGroupChatStatus(groupChatId, 'typing_end');
+          return res.json(userMessage);
+        }
+        
+        // 특정 에이전트들만 선택된 경우
         console.log(`[사용자 지정 에이전트] ${targetAgentIds.length}개 에이전트 선택됨`);
         
         const selectedAgents = availableAgents.filter(agent => targetAgentIds.includes(agent.id));
