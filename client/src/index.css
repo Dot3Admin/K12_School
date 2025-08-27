@@ -475,13 +475,13 @@
   color: #ffffff;
   margin: 8px auto;
   text-align: center;
-  font-size: 1.75rem; /* 글자 크기 2배로 넓게 */
+  font-size: 0.875rem; /* 글자 크기 원래대로 */
   line-height: 1.2; /* 행 간격 타이트하게 */
-  max-width: 98%; /* 알림 폭을 더욱 넓게 */
-  width: 98%;
+  max-width: none; /* 최대 폭 제한 제거 */
+  width: calc(100% - 16px); /* 양쪽 8px 마진만 남기고 전체 폭 사용 */
   float: none;
   border-radius: 16px;
-  padding: 0.5em 1.5em; /* 위아래 마진 타이트하게 */
+  padding: 0.5em 3em; /* 좌우 패딩을 늘려서 더 넓게 */
   white-space: pre-line;
   word-wrap: break-word;
   overflow-wrap: break-word;
