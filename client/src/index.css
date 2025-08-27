@@ -363,8 +363,8 @@
 
 /* 사용자 메시지 - 미니멀 플랫 스타일 with 말풍선 tail */
 .minimal-message.user {
-  background: #f9f6f1 !important;
-  color: #1e293b !important;
+  background: #3b82f6 !important;
+  color: #ffffff !important;
   margin-left: auto;
   margin-right: 8px;
   float: right;
@@ -381,7 +381,7 @@
   width: 0;
   height: 0;
   border: 8px solid transparent;
-  border-left-color: #f9f6f1 !important;
+  border-left-color: #3b82f6 !important;
   border-bottom: none;
   transform: rotate(45deg);
 }
@@ -424,13 +424,13 @@
 
 /* 다크모드에서 사용자 메시지 */
 .dark .minimal-message.user {
-  background: #f9f6f1 !important;
-  color: #1e293b !important;
+  background: #3b82f6 !important;
+  color: #ffffff !important;
 }
 
 /* 다크모드 사용자 메시지 tail 색상 */
 .dark .minimal-message.user::after {
-  border-left-color: #f9f6f1 !important;
+  border-left-color: #3b82f6 !important;
 }
 
 /* 다른 사용자 메시지 - 파란색 계열 */

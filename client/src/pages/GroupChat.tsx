@@ -888,7 +888,7 @@ export default function GroupChat() {
                   </p>
                   <div
                     className={`text-xs mt-1 ${
-                      isMyMessage(msg) ? 'text-white/70' : 'text-gray-500'
+                      isMyMessage(msg) ? 'text-white/80' : 'text-gray-500'
                     }`}
                   >
                     {formatMessageTime(msg.createdAt)}
