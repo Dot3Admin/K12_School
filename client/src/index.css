@@ -469,26 +469,28 @@
   border-right-color: #dbeafe !important;
 }
 
-/* 시스템 메시지 - 말풍선 형태 없이 심플한 스타일 */
+/* 시스템 메시지 - 어두운 회색 배경의 넓은 직사각형 */
 .minimal-message.system-message {
-  background: #fef3c7;
-  color: #92400e;
+  background: #374151;
+  color: #ffffff;
   margin: 8px auto;
-  text-align: left;
+  text-align: center;
   font-size: 0.875rem;
-  max-width: 95%; /* 모바일에서 더 넓게 사용 (5% 마진) */
+  max-width: 85%; /* 기존보다 2배 넓게 (95% → 85% 마진) */
+  width: 85%;
   float: none;
-  border-radius: 12px;
-  border-left: 4px solid #f59e0b;
+  border-radius: 16px;
+  padding: 1.75em 1.5em; /* 텍스트 높이보다 위아래 75% 마진 */
   white-space: pre-line;
   word-wrap: break-word;
   overflow-wrap: break-word;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
 .dark .minimal-message.system-message {
-  background: #451a03;
-  color: #fbbf24;
-  border-left: 4px solid #d97706;
+  background: #4b5563;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
 /* 입력 영역 - 미니멀 플랫 스타일 */
