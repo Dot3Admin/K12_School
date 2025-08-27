@@ -482,9 +482,10 @@
   float: none;
   border-radius: 16px;
   padding: 0.5em 4.5em; /* 좌우 패딩을 더 늘려서 50% 더 넓게 */
-  white-space: pre-line;
-  word-wrap: break-word;
-  overflow-wrap: break-word;
+  white-space: nowrap;
+  word-wrap: normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
