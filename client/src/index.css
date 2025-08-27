@@ -388,7 +388,7 @@
 
 /* AI 메시지 - 미니멀 플랫 스타일 with 말풍선 tail */
 .minimal-message.assistant {
-  background: #f0fdf4;
+  background: #f3f4f6;
   color: #1e293b;
   margin-right: auto;
   margin-left: 0;
@@ -406,7 +406,7 @@
   width: 0;
   height: 0;
   border: 8px solid transparent;
-  border-right-color: #f0fdf4;
+  border-right-color: #f3f4f6;
   border-bottom: none;
   transform: rotate(-45deg);
 }
