@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { useParams } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
@@ -97,6 +97,7 @@ export default function GroupChat() {
   const [showUserModal, setShowUserModal] = useState(false);
   const [selectedAgentToAdd, setSelectedAgentToAdd] = useState("");
   const [selectedUserToAdd, setSelectedUserToAdd] = useState("");
+  const [userSearchInput, setUserSearchInput] = useState("");
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -125,6 +126,25 @@ export default function GroupChat() {
     queryKey: ['/api/users'],
     enabled: showUserModal,
   });
+
+  // 검색어에 따른 사용자 필터링
+  const filteredAvailableUsers = useMemo(() => {
+    if (!userSearchInput || !Array.isArray(availableUsers)) return [];
+    
+    return availableUsers
+      .filter((user: any) => !groupChat?.members?.some(member => member.userId === user.id))
+      .filter((user: any) => {
+        const searchLower = userSearchInput.toLowerCase();
+        const userName = (user.name || user.username || '').toLowerCase();
+        const userEmail = (user.email || '').toLowerCase();
+        const userId = (user.id || '').toLowerCase();
+        
+        return userName.includes(searchLower) || 
+               userEmail.includes(searchLower) || 
+               userId.includes(searchLower);
+      })
+      .slice(0, 5); // 최대 5개만 표시
+  }, [userSearchInput, availableUsers, groupChat?.members]);
 
   // 메시지 전송 뮤테이션
   const sendMessageMutation = useMutation({
@@ -272,6 +292,7 @@ export default function GroupChat() {
       });
       setShowUserModal(false);
       setSelectedUserToAdd("");
+      setUserSearchInput("");
       queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
     },
     onError: () => {
@@ -1114,15 +1135,30 @@ export default function GroupChat() {
             <div>
               <h3 className="text-sm font-medium mb-3 text-gray-700">새 사용자 초대</h3>
               <div className="flex gap-2">
-                <Select value={selectedUserToAdd} onValueChange={setSelectedUserToAdd}>
-                  <SelectTrigger className="flex-1">
-                    <SelectValue placeholder="초대할 사용자 선택" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(Array.isArray(availableUsers) ? availableUsers : [])
-                      .filter((user: any) => !groupChat?.members?.some(member => member.userId === user.id))
-                      .map((user: any) => (
-                        <SelectItem key={user.id} value={user.id}>
+                <div className="flex-1 relative">
+                  <Input
+                    type="text"
+                    placeholder="사용자 이름, 이메일 또는 ID 입력"
+                    value={userSearchInput}
+                    onChange={(e) => setUserSearchInput(e.target.value)}
+                    onBlur={() => {
+                      // 지연시켜서 클릭 이벤트가 발생할 수 있도록 함
+                      setTimeout(() => setUserSearchInput(""), 200);
+                    }}
+                    className="w-full"
+                  />
+                  {/* 검색 결과 드롭다운 */}
+                  {userSearchInput && filteredAvailableUsers.length > 0 && (
+                    <div className="absolute top-full left-0 right-0 bg-white border border-gray-200 rounded-md shadow-lg z-50 max-h-40 overflow-y-auto">
+                      {filteredAvailableUsers.map((user: any) => (
+                        <div
+                          key={user.id}
+                          className="p-2 hover:bg-gray-50 cursor-pointer border-b border-gray-100 last:border-b-0"
+                          onClick={() => {
+                            setSelectedUserToAdd(user.id);
+                            setUserSearchInput("");
+                          }}
+                        >
                           <div className="flex items-center gap-3">
                             <div className="w-6 h-6 bg-gray-100 rounded-full flex items-center justify-center">
                               <span className="text-xs font-medium text-gray-600">
@@ -1130,7 +1166,7 @@ export default function GroupChat() {
                               </span>
                             </div>
                             <div>
-                              <span className="font-medium">{user.name || user.username}</span>
+                              <span className="font-medium text-sm">{user.name || user.username}</span>
                               <span className="text-xs text-gray-500 ml-2">({user.email})</span>
                               {user.upper_category && (
                                 <div className="text-xs text-gray-400">
@@ -1140,10 +1176,11 @@ export default function GroupChat() {
                               )}
                             </div>
                           </div>
-                        </SelectItem>
+                        </div>
                       ))}
-                  </SelectContent>
-                </Select>
+                    </div>
+                  )}
+                </div>
                 <Button
                   onClick={() => selectedUserToAdd && addUserMutation.mutate(selectedUserToAdd)}
                   disabled={!selectedUserToAdd || addUserMutation.isPending}
