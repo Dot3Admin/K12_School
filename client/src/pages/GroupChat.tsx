@@ -881,7 +881,6 @@ export default function GroupChat() {
                       ? 'minimal-message assistant'
                       : 'minimal-message other-user'
                   }`}
-                  data-debug={`senderId: ${msg.senderId}, userId: ${user?.id}, isMyMessage: ${isMyMessage(msg)}, isBot: ${msg.isBot}, hasAgent: ${!!msg.agent}`}
                 >
                   <p className="whitespace-pre-wrap">
                     {typeof msg.content === 'string' ? formatMessageContent(msg.content) : JSON.stringify(msg.content)}

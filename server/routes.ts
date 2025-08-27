@@ -3612,8 +3612,16 @@ export async function setupDocumentFix(app: Express) {
       // 사용자 정보 조회
       const newUser = await storage.getUser(newUserId);
       
+      // 사용자 이름 결정 (안전한 fallback 처리)
+      let displayName = '알 수 없는 사용자';
+      if (newUser) {
+        displayName = newUser.firstName || newUser.username || newUser.name || newUserId;
+      } else {
+        displayName = newUserId;
+      }
+      
       // 참여 알림 메시지 생성 (시스템 메시지)
-      const joinMessage = `👤 ${newUser?.firstName || newUser?.username || newUserId}님이 대화방에 참여했습니다.`;
+      const joinMessage = `👤 ${displayName}님이 대화방에 참여했습니다.`;
       
       await storage.createGroupChatMessage({
         groupChatId,
