@@ -3523,7 +3523,7 @@ export async function setupDocumentFix(app: Express) {
       const agent = await storage.getAgent(agentId);
       
       // 참여 알림 메시지 생성 (시스템 메시지)
-      const joinMessage = `🤖 ${agent?.name || '챗봇'}이 대화방에 참여했습니다.`;
+      const joinMessage = `${agent?.name || '챗봇'}이 대화방에 참여했습니다.`;
       
       await storage.createGroupChatMessage({
         groupChatId,
@@ -3621,7 +3621,7 @@ export async function setupDocumentFix(app: Express) {
       }
       
       // 참여 알림 메시지 생성 (시스템 메시지)
-      const joinMessage = `👤 ${displayName}님이 대화방에 참여했습니다.`;
+      const joinMessage = `${displayName}님이 대화방에 참여했습니다.`;
       
       await storage.createGroupChatMessage({
         groupChatId,
@@ -3689,8 +3689,8 @@ export async function setupDocumentFix(app: Express) {
       
       // 퇴장 알림 메시지 생성 (시스템 메시지)
       const leaveMessage = isSelfRemoval 
-        ? `👋 ${targetUser?.firstName || targetUser?.username || targetUserId}님이 대화방을 나갔습니다.`
-        : `👋 ${targetUser?.firstName || targetUser?.username || targetUserId}님이 대화방에서 제거되었습니다.`;
+        ? `${targetUser?.firstName || targetUser?.username || targetUserId}님이 대화방을 나갔습니다.`
+        : `${targetUser?.firstName || targetUser?.username || targetUserId}님이 대화방에서 제거되었습니다.`;
       
       await storage.createGroupChatMessage({
         groupChatId,
