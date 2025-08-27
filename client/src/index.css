@@ -473,15 +473,15 @@
 .minimal-message.system-message {
   background: #374151;
   color: #ffffff;
-  margin: 8px auto;
+  margin: 4px auto; /* 마진을 절반으로 줄여서 더 넓게 */
   text-align: center;
   font-size: 0.875rem; /* 글자 크기 원래대로 */
   line-height: 1.2; /* 행 간격 타이트하게 */
   max-width: none; /* 최대 폭 제한 제거 */
-  width: calc(100% - 16px); /* 양쪽 8px 마진만 남기고 전체 폭 사용 */
+  width: calc(100% - 8px); /* 양쪽 4px 마진만 남기고 전체 폭 사용 (50% 더 넓게) */
   float: none;
   border-radius: 16px;
-  padding: 0.5em 3em; /* 좌우 패딩을 늘려서 더 넓게 */
+  padding: 0.5em 4.5em; /* 좌우 패딩을 더 늘려서 50% 더 넓게 */
   white-space: pre-line;
   word-wrap: break-word;
   overflow-wrap: break-word;
