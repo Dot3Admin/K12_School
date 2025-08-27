@@ -244,22 +244,24 @@ export default function AgentList({ agents, conversations, groupChats = [] }: Ag
                   <div className="flex items-center space-x-3">
                     <div className={`w-10 h-10 ${bgColor} rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden md:w-12 md:h-12 shadow-sm`}>
                       {(agent.isCustomIcon && agent.icon?.startsWith('/uploads/')) ? (
-                        <img 
-                          src={agent.icon} 
-                          alt={`${agent.name} icon`}
-                          className="w-full h-full object-cover"
-                          onError={(e) => {
-                            console.log(`Failed to load custom icon: ${agent.icon}`);
-                            const target = e.target as HTMLImageElement;
-                            target.style.display = 'none';
-                            target.nextElementSibling?.classList.remove('hidden');
-                          }}
-                        />
+                        <>
+                          <img 
+                            src={agent.icon} 
+                            alt={`${agent.name} icon`}
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              const target = e.target as HTMLImageElement;
+                              const fallbackIcon = target.parentElement?.querySelector('.fallback-icon') as HTMLElement;
+                              target.style.display = 'none';
+                              if (fallbackIcon) {
+                                fallbackIcon.style.display = 'block';
+                              }
+                            }}
+                          />
+                          <IconComponent className="fallback-icon text-white w-5 h-5 md:w-6 md:h-6" style={{ display: 'none' }} />
+                        </>
                       ) : (
-                        <IconComponent className="text-white w-5 h-5" />
-                      )}
-                      {(agent.isCustomIcon && agent.icon?.startsWith('/uploads/')) && (
-                        <IconComponent className="text-white w-5 h-5 hidden" />
+                        <IconComponent className="text-white w-5 h-5 md:w-6 md:h-6" />
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
