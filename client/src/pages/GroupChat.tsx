@@ -567,6 +567,11 @@ export default function GroupChat() {
       const mentionPrefix = selectedAgents.map(agent => `@${agent.name}`).join(' ');
       messageToSend = mentionPrefix + (message.trim() ? ` ${message}` : '');
       
+      // 디버깅: 전송될 메시지 내용 확인
+      console.log('[디버깅] 전송될 메시지:', messageToSend);
+      console.log('[디버깅] mentionPrefix:', mentionPrefix);
+      console.log('[디버꺅] 선택된 에이전트들:', selectedAgents);
+      
       if (selectedAgents.some(agent => agent.order)) {
         replyOrder = Math.min(...selectedAgents.map(agent => agent.order || 999));
       }
