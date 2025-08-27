@@ -1041,36 +1041,6 @@ export default function GroupChat() {
               </div>
             </div>
 
-            {/* 새 에이전트 추가 */}
-            <div>
-              <h3 className="text-sm font-medium mb-2">에이전트 추가</h3>
-              <div className="flex gap-2">
-                <Select value={selectedAgentToAdd} onValueChange={setSelectedAgentToAdd}>
-                  <SelectTrigger className="flex-1">
-                    <SelectValue placeholder="추가할 에이전트 선택" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(Array.isArray(availableAgents) ? availableAgents : [])
-                      .filter((agent: any) => !groupChat.agents?.some(ga => ga.agentId === agent.id))
-                      .map((agent: any) => (
-                        <SelectItem key={agent.id} value={agent.id.toString()}>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs">{agent.icon || '🤖'}</span>
-                            <span>{agent.name}</span>
-                          </div>
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-                <Button
-                  onClick={() => selectedAgentToAdd && addAgentMutation.mutate(parseInt(selectedAgentToAdd))}
-                  disabled={!selectedAgentToAdd || addAgentMutation.isPending}
-                  size="sm"
-                >
-                  추가
-                </Button>
-              </div>
-            </div>
           </div>
         </DialogContent>
       </Dialog>
