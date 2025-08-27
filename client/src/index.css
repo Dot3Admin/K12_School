@@ -481,7 +481,7 @@
   width: calc(100% - 8px); /* 양쪽 4px 마진만 남기고 전체 폭 사용 (50% 더 넓게) */
   float: none;
   border-radius: 16px;
-  padding: 0.5em 4.5em; /* 좌우 패딩을 더 늘려서 50% 더 넓게 */
+  padding: 0.5em 1em; /* 좌우 패딩을 줄여서 텍스트 공간 확보 */
   white-space: nowrap;
   word-wrap: normal;
   overflow: hidden;
