@@ -236,18 +236,18 @@ export default function CreateGroupChat() {
           </CardContent>
         </Card>
 
-        {/* 챗봇 선택 */}
+        {/* 에이전트 선택 */}
         <Card>
           <CardContent className="p-4">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <label className="text-sm font-medium text-gray-700">
-                  초대할 챗봇 선택
+                  초대할 에이전트 선택
                 </label>
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
                   <Input
-                    placeholder="챗봇 검색..."
+                    placeholder="에이전트 검색..."
                     value={agentSearch}
                     onChange={(e) => setAgentSearch(e.target.value)}
                     className="pl-10 w-48"
@@ -255,7 +255,7 @@ export default function CreateGroupChat() {
                 </div>
               </div>
 
-              {/* 사용 가능한 챗봇 목록 */}
+              {/* 사용 가능한 에이전트 목록 */}
               <div className="space-y-2 max-h-80 overflow-y-auto">
                 {availableAgents.map((agent, index) => (
                   <div
@@ -287,13 +287,13 @@ export default function CreateGroupChat() {
           </CardContent>
         </Card>
 
-        {/* 선택된 챗봇 목록 */}
+        {/* 선택된 에이전트 목록 */}
         {selectedAgents.length > 0 && (
           <Card>
             <CardContent className="p-4">
               <div className="space-y-3">
                 <label className="text-sm font-medium text-gray-700">
-                  선택된 챗봇 ({selectedAgents.length}개)
+                  선택된 에이전트 ({selectedAgents.length}개)
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {selectedAgents.map((agent) => (

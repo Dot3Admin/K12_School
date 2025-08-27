@@ -751,7 +751,7 @@ export default function GroupChat() {
                 <Users className="w-4 h-4" />
                 <span>{groupChat.members.length}명</span>
                 <span>•</span>
-                <span>챗봇 {groupChat.agents.length}개</span>
+                <span>에이전트 {groupChat.agents.length}개</span>
               </div>
             </div>
           </div>
@@ -764,7 +764,7 @@ export default function GroupChat() {
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuItem onClick={() => setShowAgentModal(true)}>
                 <Bot className="mr-2 h-4 w-4" />
-                챗봇 관리
+                에이전트 관리
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setShowUserModal(true)}>
                 <UserPlus className="mr-2 h-4 w-4" />
@@ -965,7 +965,7 @@ export default function GroupChat() {
                   <div className="flex-1 min-w-0">
                     <textarea
                       ref={inputRef}
-                      placeholder={selectedAgents.length > 0 ? "" : "메시지를 입력하세요... (@로 챗봇 멘션)"}
+                      placeholder={selectedAgents.length > 0 ? "" : "메시지를 입력하세요... (@로 에이전트 멘션)"}
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
                       onKeyPress={(e) => {
@@ -1005,16 +1005,16 @@ export default function GroupChat() {
         </div>
       </div>
 
-      {/* 챗봇 관리 모달 */}
+      {/* 에이전트 관리 모달 */}
       <Dialog open={showAgentModal} onOpenChange={setShowAgentModal}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>챗봇 관리</DialogTitle>
+            <DialogTitle>에이전트 관리</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            {/* 현재 참여 중인 챗봇들 */}
+            {/* 현재 참여 중인 에이전트들 */}
             <div>
-              <h3 className="text-sm font-medium mb-2">참여 중인 챗봇</h3>
+              <h3 className="text-sm font-medium mb-2">참여 중인 에이전트</h3>
               <div className="space-y-2">
                 {groupChat.agents?.map((groupAgent) => (
                   <div key={groupAgent.agentId} className="flex items-center justify-between p-2 border rounded-lg">
@@ -1041,13 +1041,13 @@ export default function GroupChat() {
               </div>
             </div>
 
-            {/* 새 챗봇 추가 */}
+            {/* 새 에이전트 추가 */}
             <div>
-              <h3 className="text-sm font-medium mb-2">챗봇 추가</h3>
+              <h3 className="text-sm font-medium mb-2">에이전트 추가</h3>
               <div className="flex gap-2">
                 <Select value={selectedAgentToAdd} onValueChange={setSelectedAgentToAdd}>
                   <SelectTrigger className="flex-1">
-                    <SelectValue placeholder="추가할 챗봇 선택" />
+                    <SelectValue placeholder="추가할 에이전트 선택" />
                   </SelectTrigger>
                   <SelectContent>
                     {(Array.isArray(availableAgents) ? availableAgents : [])
