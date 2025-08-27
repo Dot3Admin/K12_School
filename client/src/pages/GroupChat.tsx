@@ -844,7 +844,7 @@ export default function GroupChat() {
               <div key={msg.id} className="flex justify-center">
                 <div className="max-w-[95%] md:max-w-[60ch] text-center">
                   <div className="minimal-message system-message">
-                    <p className="whitespace-pre-wrap">
+                    <p className="whitespace-nowrap">
                       {typeof msg.content === 'string' ? formatMessageContent(msg.content) : msg.content}
                     </p>
                     <div className="text-xs opacity-70 mt-2">
