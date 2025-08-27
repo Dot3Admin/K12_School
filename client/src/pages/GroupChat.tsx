@@ -876,10 +876,10 @@ export default function GroupChat() {
       <div className={`bg-white border-t border-gray-200 flex-shrink-0 ${!isTablet ? 'fixed bottom-0 left-0 right-0 z-40' : ''}`}>
         {/* 멘션 제안 목록 */}
         {showMentionList && (
-          <div className="border-b border-gray-200 bg-white max-h-40 overflow-y-auto">
+          <div className="border-b border-gray-200 bg-white max-h-36 overflow-y-auto">
             {/* @모두 옵션 (맨 위에 항상 표시) */}
             <div
-              className="flex items-center justify-between p-3 hover:bg-gray-50 cursor-pointer border-b border-gray-100 bg-blue-50"
+              className="flex items-center justify-between p-1.5 hover:bg-gray-50 cursor-pointer border-b border-gray-100 bg-blue-50"
               onClick={() => handleMentionSelect('all')}
             >
               <div className="flex items-center gap-3">
@@ -897,7 +897,7 @@ export default function GroupChat() {
             {filteredAgents.map((agent) => (
               <div
                 key={agent.id}
-                className="flex items-center justify-between p-3 hover:bg-gray-50 cursor-pointer border-b border-gray-100"
+                className="flex items-center p-1.5 hover:bg-gray-50 cursor-pointer border-b border-gray-100"
                 onClick={() => handleMentionSelect(agent)}
               >
                 <div className="flex items-center gap-3">
@@ -909,25 +909,6 @@ export default function GroupChat() {
                   </div>
                   <span className="font-medium">{agent.agent?.name}</span>
                 </div>
-                
-                {groupChat.agents.length > 1 && (
-                  <div className="flex items-center gap-2">
-                    {selectedAgents.find(s => s.id === agent.agentId)?.order && (
-                      <Badge variant="secondary" className="w-6 h-6 rounded-full p-0 flex items-center justify-center">
-                        {selectedAgents.find(s => s.id === agent.agentId)?.order}
-                      </Badge>
-                    )}
-                    <div className={`w-5 h-5 rounded border-2 ${
-                      selectedAgents.some(s => s.id === agent.agentId)
-                        ? 'bg-primary border-primary'
-                        : 'border-gray-300'
-                    }`}>
-                      {selectedAgents.some(s => s.id === agent.agentId) && (
-                        <div className="w-full h-full flex items-center justify-center text-white text-xs">✓</div>
-                      )}
-                    </div>
-                  </div>
-                )}
               </div>
             ))}
           </div>
