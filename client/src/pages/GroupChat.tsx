@@ -1009,7 +1009,7 @@ export default function GroupChat() {
       <Dialog open={showAgentModal} onOpenChange={setShowAgentModal}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>에이전트 관리</DialogTitle>
+            <DialogTitle>에이전트 추가</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             {/* 현재 참여 중인 에이전트들 */}
