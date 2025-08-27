@@ -56,13 +56,14 @@ export class AgentOrchestrator {
         conversationContext
       );
       
-      log.push(`[오케스트레이터] 라우터 선택: ${routerAnalysis.selectedAgentName} (신뢰도: ${routerAnalysis.confidence})`);
-
       // 2단계: 선택된 챗봇으로 메인 응답 생성
       const selectedAgent = request.availableAgents.find(a => a.id === routerAnalysis.selectedAgentId);
       if (!selectedAgent) {
         throw new Error('선택된 에이전트를 찾을 수 없습니다');
       }
+      
+      const selectedAgentName = selectedAgent.name;
+      log.push(`[오케스트레이터] 라우터 선택: ${selectedAgentName} (신뢰도: ${routerAnalysis.confidence})`);
 
       const mainResponse = await this.generateMainResponse(
         request.question,
@@ -139,7 +140,7 @@ export class AgentOrchestrator {
     question: string,
     agent: Agent,
     conversationHistory: Array<{ role: 'user' | 'assistant'; content: string }>,
-    routerAnalysis: RouterAnalysis
+    routerAnalysis: RouteAnalysis
   ): Promise<{ content: string }> {
     
     console.log(`### 함수 시작 - generateMainResponse for ${agent.name} ###`);
@@ -160,7 +161,7 @@ export class AgentOrchestrator {
       // 🔥 에이전트 페르소나 강화
       const enhancedPersona = enhanceAgentPersona(
         agent.name,
-        agent.description,
+        agent.description || '',
         agent.category || '',
         agent.upperCategory || '',
         agent.lowerCategory || '',
@@ -175,7 +176,7 @@ export class AgentOrchestrator {
       const chatResponse = await generateChatResponse(
         question,
         agent.name,
-        agent.description,
+        agent.description || '',
         conversationHistory.slice(-8), // 최근 8개 메시지만 사용
         availableDocuments, // 🔥 문서 전달
         'general-llm', // 기본값
@@ -201,20 +202,20 @@ export class AgentOrchestrator {
   }
 
   // 메인 응답 프롬프트 생성
-  private createMainResponsePrompt(agent: Agent, routerAnalysis: RouterAnalysis): string {
+  private createMainResponsePrompt(agent: Agent, routerAnalysis: RouteAnalysis): string {
     return `당신은 ${agent.name}입니다.
 
 **당신의 정보:**
 - 이름: ${agent.name}
 - 설명: ${agent.description}
-- 전문분야: ${agent.expertise || agent.category || '일반상담'}
+- 전문분야: ${agent.category || '일반상담'}
 - 성격: ${agent.personality || '친절하고 전문적인 성격'}
 - 말투: ${agent.speechStyle || '정중하고 도움이 되는 말투'}
 
 **현재 상황:**
 - 당신이 이 질문에 대해 가장 적합한 전문가로 선택되었습니다
 - 선택 이유: ${routerAnalysis.reasoning}
-- 질문 유형: ${routerAnalysis.questionType}
+- 질문 유형: 일반 질문
 - 신뢰도: ${routerAnalysis.confidence}
 
 **응답 지침:**
@@ -231,11 +232,11 @@ export class AgentOrchestrator {
   private shouldTriggerReactionBots(
     question: string, 
     mainResponse: string, 
-    routerAnalysis: RouterAnalysis
+    routerAnalysis: RouteAnalysis
   ): boolean {
     // 다음 조건들을 고려하여 리액션 봇 활성화 결정
     const factors = {
-      questionComplexity: routerAnalysis.questionType === 'technical' || routerAnalysis.questionType === 'academic',
+      questionComplexity: question.includes('기술') || question.includes('학술') || question.includes('전문'),
       questionLength: question.length > 100,
       lowConfidence: routerAnalysis.confidence < 0.8,
       responseLength: mainResponse.length > 200,
@@ -272,7 +273,7 @@ export class AgentOrchestrator {
         // 🔥 리액션 봇도 페르소나 강화 적용
         const enhancedPersona = enhanceAgentPersona(
           agent.name,
-          agent.description,
+          agent.description || '',
           agent.category || '',
           agent.upperCategory || '',
           agent.lowerCategory || '',
@@ -349,7 +350,7 @@ export class AgentOrchestrator {
 **당신의 고유한 정체성:**
 - 이름: ${agent.name}
 - 설명: ${agent.description}
-- 전문분야: ${agent.expertise || agent.lowerCategory || agent.category || '일반상담'}
+- 전문분야: ${agent.lowerCategory || agent.category || '일반상담'}
 - 말투: ${enhancedPersona?.speechStyle || agent.speechStyle || '친근하고 도움이 되는 말투'}
 - 성격: ${enhancedPersona?.personality || agent.personality || '친절하고 사려깊은 성격'}
 
