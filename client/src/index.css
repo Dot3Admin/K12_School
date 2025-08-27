@@ -433,6 +433,42 @@
   border-left-color: #f9f6f1 !important;
 }
 
+/* 다른 사용자 메시지 - 파란색 계열 */
+.minimal-message.other-user {
+  background: #dbeafe !important;
+  color: #1e3a8a !important;
+  margin-left: auto;
+  margin-right: 8px;
+  float: right;
+  clear: both;
+  border-radius: 20px 20px 4px 20px;
+}
+
+/* 다른 사용자 메시지 말풍선 tail - 오른쪽 하단 */
+.minimal-message.other-user::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  right: -8px;
+  width: 0;
+  height: 0;
+  border: 8px solid transparent;
+  border-left-color: #dbeafe !important;
+  border-bottom: none;
+  transform: rotate(45deg);
+}
+
+/* 다크모드에서 다른 사용자 메시지 */
+.dark .minimal-message.other-user {
+  background: #dbeafe !important;
+  color: #1e3a8a !important;
+}
+
+/* 다크모드 다른 사용자 메시지 tail 색상 */
+.dark .minimal-message.other-user::after {
+  border-left-color: #dbeafe !important;
+}
+
 /* 시스템 메시지 - 말풍선 형태 없이 심플한 스타일 */
 .minimal-message.system-message {
   background: #fef3c7;
