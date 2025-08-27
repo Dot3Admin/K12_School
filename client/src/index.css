@@ -475,10 +475,10 @@
   color: #ffffff;
   margin: 8px auto;
   text-align: center;
-  font-size: 0.875rem;
-  line-height: 4; /* 텍스트 행 높이 4배로 증가 */
-  max-width: 95%; /* 알림 폭을 더 넓게 */
-  width: 95%;
+  font-size: 1.75rem; /* 글자 크기 2배로 넓게 */
+  line-height: 1.2; /* 행 간격 타이트하게 */
+  max-width: 98%; /* 알림 폭을 더욱 넓게 */
+  width: 98%;
   float: none;
   border-radius: 16px;
   padding: 0.5em 1.5em; /* 위아래 마진 타이트하게 */
