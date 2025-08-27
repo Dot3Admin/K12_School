@@ -494,6 +494,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get public agents for group chat creation (visibility = 'public' only)
+  app.get('/api/agents/public', isAuthenticated, async (req: any, res) => {
+    try {
+      // Set cache headers
+      res.set({
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        'Pragma': 'no-cache',
+        'Expires': '0',
+        'ETag': `"public-agents-${Date.now()}"`
+      });
+      
+      const allAgents = await storage.getAllAgents();
+      const userId = req.user.id;
+      
+      console.log(`[DEBUG] *** /api/agents/public *** called by user: ${userId}`);
+      console.log(`[DEBUG] *** Total agents in database: ${allAgents.length} ***`);
+      
+      // Load user-specific hidden agents
+      let userHiddenAgents: number[] = [];
+      try {
+        const userHiddenAgentsFile = path.join(process.cwd(), 'data', 'user-hidden-agents.json');
+        if (fs.existsSync(userHiddenAgentsFile)) {
+          const hiddenAgentsData = JSON.parse(fs.readFileSync(userHiddenAgentsFile, 'utf8'));
+          userHiddenAgents = hiddenAgentsData[userId] || [];
+        }
+      } catch (error) {
+        console.log("Error loading user-specific hidden agents for public endpoint:", error);
+      }
+      
+      // Filter only public agents (excluding user's hidden agents)
+      const publicAgents = allAgents.filter(agent => {
+        return agent.visibility === 'public' && !userHiddenAgents.includes(agent.id);
+      });
+      
+      console.log(`[DEBUG] Public agents for user ${userId}:`, publicAgents.length);
+      console.log(`[DEBUG] Public agent IDs:`, publicAgents.map(a => a.id));
+      
+      res.json(publicAgents);
+    } catch (error) {
+      console.error("Error fetching public agents:", error);
+      res.status(500).json({ message: "Failed to fetch public agents" });
+    }
+  });
+
   // Get documents for a specific agent (for regular users)
   app.get('/api/agents/:id/documents', isAuthenticated, async (req: any, res) => {
     try {

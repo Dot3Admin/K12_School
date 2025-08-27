@@ -148,7 +148,7 @@ export default function GroupChat() {
 
   // 사용 가능한 에이전트 목록 조회
   const { data: availableAgents = [] } = useQuery({
-    queryKey: ['/api/agents'],
+    queryKey: ['/api/agents/public'],
     enabled: showAgentModal,
   });
 
