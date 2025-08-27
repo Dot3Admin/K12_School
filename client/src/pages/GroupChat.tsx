@@ -764,7 +764,7 @@ export default function GroupChat() {
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuItem onClick={() => setShowAgentModal(true)}>
                 <Bot className="mr-2 h-4 w-4" />
-                에이전트 관리
+                에이전트 추가
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setShowUserModal(true)}>
                 <UserPlus className="mr-2 h-4 w-4" />
