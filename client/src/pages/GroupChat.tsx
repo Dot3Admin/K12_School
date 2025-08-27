@@ -1054,10 +1054,7 @@ export default function GroupChat() {
                       .filter((agent: any) => !groupChat.agents?.some(ga => ga.agentId === agent.id))
                       .map((agent: any) => (
                         <SelectItem key={agent.id} value={agent.id.toString()}>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs">{agent.icon || '🤖'}</span>
-                            <span>{agent.name}</span>
-                          </div>
+                          {agent.name}
                         </SelectItem>
                       ))}
                   </SelectContent>
