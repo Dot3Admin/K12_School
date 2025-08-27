@@ -633,7 +633,34 @@ export class DatabaseStorage implements IStorage {
         .from(groupChats)
         .innerJoin(groupChatMembers, eq(groupChats.id, groupChatMembers.groupChatId))
         .where(eq(groupChatMembers.userId, userId));
-      return results;
+      
+      // For each group chat, fetch the last message content
+      const enrichedResults = await Promise.all(results.map(async (groupChat) => {
+        try {
+          // Get the most recent message for this group chat
+          const lastMessage = await db
+            .select({
+              content: groupChatMessages.content
+            })
+            .from(groupChatMessages)
+            .where(eq(groupChatMessages.groupChatId, groupChat.id))
+            .orderBy(desc(groupChatMessages.createdAt))
+            .limit(1);
+          
+          return {
+            ...groupChat,
+            lastMessage: lastMessage.length > 0 ? lastMessage[0].content : null
+          };
+        } catch (error) {
+          console.error(`Error fetching last message for group chat ${groupChat.id}:`, error);
+          return {
+            ...groupChat,
+            lastMessage: null
+          };
+        }
+      }));
+      
+      return enrichedResults;
     } catch (error) {
       console.error('Error getting user group chats:', error);
       return [];
