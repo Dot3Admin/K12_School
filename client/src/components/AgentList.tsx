@@ -200,10 +200,7 @@ export default function AgentList({ agents, conversations, groupChats = [] }: Ag
                     ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800' 
                     : 'bg-white dark:bg-gray-900 hover:bg-gray-50/50 dark:hover:bg-gray-800/20'
                 }`}>
-                  <div className="flex items-center space-x-3">
-                    <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-purple-600 rounded-lg flex items-center justify-center flex-shrink-0 md:w-12 md:h-12 shadow-sm">
-                      <User className="w-5 h-5 text-white md:w-6 md:h-6" />
-                    </div>
+                  <div className="flex items-center">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between">
                         <h3 className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate korean-text">
