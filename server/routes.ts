@@ -523,9 +523,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log("Error loading user-specific hidden agents for public endpoint:", error);
       }
       
-      // Filter only public agents (excluding user's hidden agents)
+      // Filter public and organization agents (excluding user's hidden agents)
       const publicAgents = allAgents.filter(agent => {
-        return agent.visibility === 'public' && !userHiddenAgents.includes(agent.id);
+        return (agent.visibility === 'public' || agent.visibility === 'organization') && !userHiddenAgents.includes(agent.id);
       });
       
       console.log(`[DEBUG] Public agents for user ${userId}:`, publicAgents.length);
