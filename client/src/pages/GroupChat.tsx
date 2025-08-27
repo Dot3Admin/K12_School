@@ -623,35 +623,9 @@ export default function GroupChat() {
         replyOrder = Math.min(...selectedAgents.map(agent => agent.order || 999));
       }
     } else if (message.trim().startsWith('@')) {
-      // 메시지에서 @멘션된 에이전트들 자동 감지
-      const mentionedAgentIds: number[] = [];
-      
-      // @모두 감지
-      if (message.includes('@모두')) {
-        targetAgentIds = [-1];
-        console.log('[클라이언트] @모두 직접 입력 - 모든 에이전트 응답');
-      } else {
-        // 각 에이전트 이름 확인
-        groupChat.agents.forEach(groupAgent => {
-          if (groupAgent.agent && message.includes(`@${groupAgent.agent.name}`)) {
-            mentionedAgentIds.push(groupAgent.agent.id);
-          }
-        });
-        
-        if (mentionedAgentIds.length > 0) {
-          targetAgentIds = mentionedAgentIds;
-          console.log('[클라이언트] 직접 입력된 멘션 감지:', { 
-            mentionedAgents: mentionedAgentIds.map(id => {
-              const agent = groupChat.agents.find(ga => ga.agent?.id === id);
-              return agent?.agent?.name;
-            }).filter(Boolean),
-            agentIds: mentionedAgentIds 
-          });
-        } else {
-          targetAgentIds = [];
-          console.log('[클라이언트] @멘션이지만 에이전트 미선택 - 모든 에이전트 응답');
-        }
-      }
+      // @로 시작하지만 특정 챗봇이 선택되지 않은 경우 모든 챗봇이 응답하도록 함
+      targetAgentIds = [];
+      console.log('[클라이언트] @멘션이지만 에이전트 미선택 - 모든 에이전트 응답');
     }
 
     // 메시지 전송 전에 즉시 입력창 클리어
