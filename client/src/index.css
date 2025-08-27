@@ -363,8 +363,8 @@
 
 /* 사용자 메시지 - 미니멀 플랫 스타일 with 말풍선 tail */
 .minimal-message.user {
-  background: #2563eb;
-  color: white;
+  background: #f9f6f1;
+  color: #1e293b;
   margin-left: auto;
   margin-right: 8px;
   float: right;
@@ -381,7 +381,7 @@
   width: 0;
   height: 0;
   border: 8px solid transparent;
-  border-left-color: #2563eb;
+  border-left-color: #f9f6f1;
   border-bottom: none;
   transform: rotate(45deg);
 }
