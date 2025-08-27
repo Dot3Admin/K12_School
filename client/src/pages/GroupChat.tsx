@@ -675,10 +675,10 @@ export default function GroupChat() {
       }
       
       if (replacement.type === 'mention') {
-        // @에이전트이름 추가 (기본 볼드 처리)
+        // @에이전트이름 또는 @모두 추가 (기본 볼드 처리)
         parts.push(
           <strong key={`mention-${index}`}>
-            @{replacement.agentName}
+            {replacement.text || `@${replacement.agentName}`}
           </strong>
         );
       } else if (replacement.type === 'bold') {
@@ -792,12 +792,9 @@ export default function GroupChat() {
               <div key={msg.id} className="flex justify-center">
                 <div className="max-w-[95%] md:max-w-[60ch] text-center">
                   <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 text-sm text-blue-700">
-                    <p 
-                      className="whitespace-pre-wrap"
-                      dangerouslySetInnerHTML={{
-                        __html: typeof msg.content === 'string' ? formatMessageContent(msg.content) : msg.content
-                      }}
-                    />
+                    <p className="whitespace-pre-wrap">
+                      {typeof msg.content === 'string' ? formatMessageContent(msg.content) : msg.content}
+                    </p>
                     <div className="text-xs text-blue-500 mt-2">
                       {formatMessageTime(msg.createdAt)}
                     </div>
@@ -831,12 +828,9 @@ export default function GroupChat() {
                       : 'minimal-message assistant'
                   }`}
                 >
-                  <p 
-                    className="whitespace-pre-wrap"
-                    dangerouslySetInnerHTML={{
-                      __html: typeof msg.content === 'string' ? formatMessageContent(msg.content) : JSON.stringify(msg.content)
-                    }}
-                  />
+                  <p className="whitespace-pre-wrap">
+                    {typeof msg.content === 'string' ? formatMessageContent(msg.content) : JSON.stringify(msg.content)}
+                  </p>
                   <div
                     className={`text-xs mt-1 ${
                       isMyMessage(msg) ? 'text-white/70' : 'text-gray-500'
