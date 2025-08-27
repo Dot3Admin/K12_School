@@ -843,11 +843,11 @@ export default function GroupChat() {
             return (
               <div key={msg.id} className="flex justify-center">
                 <div className="max-w-[95%] md:max-w-[60ch] text-center">
-                  <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 text-sm text-blue-700">
+                  <div className="minimal-message system-message">
                     <p className="whitespace-pre-wrap">
                       {typeof msg.content === 'string' ? formatMessageContent(msg.content) : msg.content}
                     </p>
-                    <div className="text-xs text-blue-500 mt-2">
+                    <div className="text-xs opacity-70 mt-2">
                       {formatMessageTime(msg.createdAt)}
                     </div>
                   </div>
@@ -877,7 +877,7 @@ export default function GroupChat() {
                   className={`${
                     isMyMessage(msg)
                       ? 'minimal-message user'
-                      : msg.isBot || msg.agent
+                      : msg.agentId || msg.agent
                       ? 'minimal-message assistant'
                       : 'minimal-message other-user'
                   }`}
@@ -1073,13 +1073,13 @@ export default function GroupChat() {
                               }}
                             />
                             {(() => {
-                              const IconComponent = iconMap[groupAgent.agent?.icon] || User;
+                              const IconComponent = iconMap[groupAgent.agent?.icon || ''] || User;
                               return <IconComponent className="fallback-icon text-white w-4 h-4" style={{ display: 'none' }} />;
                             })()}
                           </>
                         ) : (
                           (() => {
-                            const IconComponent = iconMap[groupAgent.agent?.icon] || User;
+                            const IconComponent = iconMap[groupAgent.agent?.icon || ''] || User;
                             return <IconComponent className="text-white w-4 h-4" />;
                           })()
                         )}
