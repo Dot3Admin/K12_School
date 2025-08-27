@@ -210,10 +210,12 @@ export default function AgentList({ agents, conversations, groupChats = [] }: Ag
                           {chat.title}
                         </h3>
                       </div>
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="category-badge group">그룹</span>
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm truncate korean-text flex-1 text-gray-600 dark:text-gray-400">
+                          {chat.groupChat?.lastMessage || "그룹 채팅방"}
+                        </p>
                         {chat.lastMessageAt && (
-                          <span className="text-xs text-gray-500 dark:text-gray-400">
+                          <span className="text-xs text-gray-500 dark:text-gray-400 ml-2">
                             {getTimeAgo(chat.lastMessageAt)}
                           </span>
                         )}
