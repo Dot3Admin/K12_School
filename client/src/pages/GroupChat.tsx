@@ -876,7 +876,7 @@ export default function GroupChat() {
       <div className={`bg-white border-t border-gray-200 flex-shrink-0 ${!isTablet ? 'fixed bottom-0 left-0 right-0 z-40' : ''}`}>
         {/* 멘션 제안 목록 */}
         {showMentionList && (
-          <div className="border-b border-gray-200 bg-white max-h-36 overflow-y-auto">
+          <div className="border-b border-gray-200 bg-white max-h-44 overflow-y-auto">
             {/* @모두 옵션 (맨 위에 항상 표시) */}
             <div
               className="flex items-center justify-between p-1.5 hover:bg-gray-50 cursor-pointer border-b border-gray-100 bg-blue-50"
