@@ -47,9 +47,9 @@ export default function CreateGroupChat() {
   const [emailStatus, setEmailStatus] = useState<"idle" | "checking" | "valid" | "invalid">("idle");
   const [agentSearch, setAgentSearch] = useState("");
 
-  // 사용 가능한 에이전트 목록 조회
+  // 사용 가능한 에이전트 목록 조회 (공개/조직 에이전트)
   const { data: agents = [], isLoading: agentsLoading } = useQuery<Agent[]>({
-    queryKey: ['/api/agents'],
+    queryKey: ['/api/agents/public'],
   });
 
   // 사용자가 볼 수 있는 모든 에이전트 필터링 (기존 agents API에서 이미 필터링됨)
