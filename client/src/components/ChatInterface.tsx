@@ -1053,27 +1053,29 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
                   style={{ backgroundColor: agent.backgroundColor }}
                 >
                   {(agent.isCustomIcon && agent.icon?.startsWith('/uploads/')) ? (
-                    <img 
-                      src={agent.icon} 
-                      alt={`${agent.name} icon`}
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        console.log(`Failed to load custom icon: ${agent.icon}`);
-                        const target = e.target as HTMLImageElement;
-                        target.style.display = 'none';
-                        target.nextElementSibling?.classList.remove('hidden');
-                      }}
-                    />
+                    <>
+                      <img 
+                        src={agent.icon} 
+                        alt={`${agent.name} icon`}
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          const target = e.target as HTMLImageElement;
+                          const fallbackIcon = target.parentElement?.querySelector('.fallback-icon') as HTMLElement;
+                          target.style.display = 'none';
+                          if (fallbackIcon) {
+                            fallbackIcon.style.display = 'block';
+                          }
+                        }}
+                      />
+                      {(() => {
+                        const IconComponent = iconMap[agent.icon] || User;
+                        return <IconComponent className="fallback-icon text-white w-5 h-5" style={{ display: 'none' }} />;
+                      })()}
+                    </>
                   ) : (
                     (() => {
                       const IconComponent = iconMap[agent.icon] || User;
                       return <IconComponent className="text-white w-5 h-5" />;
-                    })()
-                  )}
-                  {(agent.isCustomIcon && agent.icon?.startsWith('/uploads/')) && (
-                    (() => {
-                      const IconComponent = iconMap[agent.icon] || User;
-                      return <IconComponent className="text-white w-5 h-5 hidden" />;
                     })()
                   )}
                 </div>

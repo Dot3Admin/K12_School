@@ -14,7 +14,20 @@ import {
   Bot,
   Trash2,
   X,
-  LogOut
+  LogOut,
+  User,
+  GraduationCap,
+  Code,
+  FlaskRound,
+  Map,
+  Languages,
+  Dumbbell,
+  Database,
+  Lightbulb,
+  Heart,
+  Calendar,
+  Pen,
+  FileText
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,6 +56,24 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+
+// Icon mapping for agent icons
+const iconMap: Record<string, any> = {
+  "fas fa-graduation-cap": GraduationCap,
+  "fas fa-code": Code,
+  "fas fa-robot": Bot,
+  "fas fa-user": User,
+  "fas fa-flask": FlaskRound,
+  "fas fa-map": Map,
+  "fas fa-language": Languages,
+  "fas fa-dumbbell": Dumbbell,
+  "fas fa-database": Database,
+  "fas fa-lightbulb": Lightbulb,
+  "fas fa-heart": Heart,
+  "fas fa-calendar": Calendar,
+  "fas fa-pen": Pen,
+  "fas fa-file-alt": FileText,
+};
 import {
   AlertDialog,
   AlertDialogAction,
@@ -1020,11 +1051,36 @@ export default function GroupChat() {
                   <div key={groupAgent.agentId} className="flex items-center justify-between p-2 border rounded-lg">
                     <div className="flex items-center gap-2">
                       <div 
-                        className={`w-8 h-8 rounded-full flex items-center justify-center text-white text-sm ${
+                        className={`w-8 h-8 rounded-full flex items-center justify-center overflow-hidden text-white text-sm ${
                           groupAgent.agent?.backgroundColor || 'bg-blue-500'
                         }`}
                       >
-                        {groupAgent.agent?.icon || '🤖'}
+                        {(groupAgent.agent?.isCustomIcon && groupAgent.agent?.icon?.startsWith('/uploads/')) ? (
+                          <>
+                            <img 
+                              src={groupAgent.agent.icon} 
+                              alt={`${groupAgent.agent.name} icon`}
+                              className="w-full h-full object-cover"
+                              onError={(e) => {
+                                const target = e.target as HTMLImageElement;
+                                const fallbackIcon = target.parentElement?.querySelector('.fallback-icon') as HTMLElement;
+                                target.style.display = 'none';
+                                if (fallbackIcon) {
+                                  fallbackIcon.style.display = 'block';
+                                }
+                              }}
+                            />
+                            {(() => {
+                              const IconComponent = iconMap[groupAgent.agent?.icon] || User;
+                              return <IconComponent className="fallback-icon text-white w-4 h-4" style={{ display: 'none' }} />;
+                            })()}
+                          </>
+                        ) : (
+                          (() => {
+                            const IconComponent = iconMap[groupAgent.agent?.icon] || User;
+                            return <IconComponent className="text-white w-4 h-4" />;
+                          })()
+                        )}
                       </div>
                       <span className="text-sm">{groupAgent.agent?.name}</span>
                     </div>
