@@ -1020,13 +1020,13 @@ export default function GroupChat() {
 
         {/* 입력 영역 */}
         <div className="p-4">
-          <div className="flex items-end gap-2">
+          <div className="flex items-center gap-2">
             {/* + 버튼 */}
             <Button
               variant="outline"
               size="sm"
               onClick={() => fileInputRef.current?.click()}
-              className="mb-0 flex-shrink-0 w-10 h-10 p-0"
+              className="flex-shrink-0 w-10 h-10 p-0"
               title="문서 업로드"
             >
               <Plus className="w-4 h-4" />
