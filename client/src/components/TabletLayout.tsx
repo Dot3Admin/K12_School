@@ -342,13 +342,13 @@ function TabletLayout() {
 
             <div className="flex-1 overflow-y-auto">
               {activeTab === "chat" && (
-                <div className="p-3 space-y-3">
+                <div className="p-3 space-y-1.5">
                   {sortedCombinedChats.map((chat) => {
                     if (chat.type === 'group') {
                       // Group chat rendering
                       return (
                         <Link key={`group-${chat.id}`} href={`/group-chat/${chat.id}`} className="block w-full">
-                          <div className="relative bg-card rounded-2xl p-5 shadow-sm hover:shadow-md transition-all cursor-pointer border-2 min-h-[80px] border-transparent">
+                          <div className="relative bg-card rounded-2xl p-2.5 shadow-sm hover:shadow-md transition-all cursor-pointer border-2 min-h-[60px] border-transparent">
                             <div className="flex items-center space-x-3">
                               <div className="w-11 h-11 bg-purple-600 rounded-2xl flex items-center justify-center flex-shrink-0">
                                 <Users className="text-white w-6 h-6" />
@@ -390,7 +390,7 @@ function TabletLayout() {
                         <div
                           key={agent.id}
                           onClick={() => handleAgentSelect(agent.id)}
-                          className={`relative bg-card rounded-2xl p-5 shadow-sm hover:shadow-md transition-all cursor-pointer border-2 min-h-[80px] ${
+                          className={`relative bg-card rounded-2xl p-2.5 shadow-sm hover:shadow-md transition-all cursor-pointer border-2 min-h-[60px] ${
                             isSelected ? 'border-primary bg-primary/5' : 'border-transparent'
                           }`}
                         >
