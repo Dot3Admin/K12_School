@@ -398,30 +398,29 @@ export default function CreateGroupChat() {
             </div>
           </CardContent>
         </Card>
-      </div>
 
-      {/* 하단 고정 버튼 */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 p-4">
-        <div className="flex gap-3">
-          <Button
-            variant="outline"
-            className="flex-1"
-            onClick={() => setLocation("/")}
-          >
-            취소
-          </Button>
-          <Button
-            className="flex-1"
-            disabled={!canCreate || createGroupChatMutation.isPending}
-            onClick={handleCreateGroupChat}
-          >
-            {createGroupChatMutation.isPending ? "생성 중..." : "그룹채팅방 만들기"}
-          </Button>
-        </div>
+        {/* 하단 버튼 */}
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex gap-3">
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => setLocation("/")}
+              >
+                취소
+              </Button>
+              <Button
+                className="flex-1"
+                disabled={!canCreate || createGroupChatMutation.isPending}
+                onClick={handleCreateGroupChat}
+              >
+                {createGroupChatMutation.isPending ? "생성 중..." : "그룹채팅방 만들기"}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       </div>
-
-      {/* 하단 여백 */}
-      <div className="h-20"></div>
     </div>
   );
 }
