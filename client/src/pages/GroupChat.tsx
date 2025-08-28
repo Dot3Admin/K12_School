@@ -565,11 +565,6 @@ export default function GroupChat() {
         formData.append('documentType', '기타');
         formData.append('description', '');
 
-        toast({
-          title: "업로드 중",
-          description: `${file.name} 파일을 업로드하고 있습니다...`,
-        });
-
         const response = await fetch(`/api/group-chats/${groupChatId}/documents`, {
           method: 'POST',
           body: formData,
@@ -583,12 +578,8 @@ export default function GroupChat() {
 
         const result = await response.json();
         
-        toast({
-          title: "성공",
-          description: `${file.name} 파일이 그룹 채팅에 성공적으로 업로드되었습니다.`,
-        });
-
-        // 그룹 채팅 관련 쿼리 무효화
+        // 그룹 채팅 메시지 목록 즉시 새로고침하여 시스템 메시지 표시
+        queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
         queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/documents`] });
         queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
         
