@@ -3872,7 +3872,8 @@ export async function setupDocumentFix(app: Express) {
         conversationId,
         content: `📎 ${fileName} 파일이 업로드되었습니다. (에이전트가 이 문서를 참조할 수 있습니다)`,
         sender: 'system',
-        agentId: null
+        agentId: null,
+        isFromUser: false
       });
       console.log(`System message created successfully:`, systemMessage);
 
