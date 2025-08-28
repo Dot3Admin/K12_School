@@ -215,7 +215,7 @@ export default function AgentList({ agents, conversations, groupChats = [] }: Ag
                       </div>
                       <div className="flex items-center justify-between">
                         <p className="text-sm truncate korean-text flex-1 text-gray-600 dark:text-gray-400">
-                          {chat.groupChat?.lastMessage || "그룹 채팅방"}
+                          {chat.groupChat?.lastMessage || "새로운 대화를 시작해보세요"}
                         </p>
                         {chat.lastMessageAt && (
                           <span className="text-xs text-gray-500 dark:text-gray-400 ml-2">
