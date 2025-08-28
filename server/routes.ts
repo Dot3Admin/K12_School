@@ -3785,27 +3785,6 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
-  // 테스트: 시스템 메시지 생성
-  app.post('/api/group-chats/:groupChatId/test-message', isAuthenticated, async (req: any, res) => {
-    try {
-      const groupChatId = parseInt(req.params.groupChatId);
-      console.log('Testing system message creation for group:', groupChatId);
-      
-      const systemMessage = await storage.createGroupChatMessage({
-        groupChatId,
-        content: '🧪 테스트 시스템 메시지입니다.',
-        senderId: null,
-        agentId: null,
-        replyOrder: undefined
-      });
-      
-      console.log('Test system message created:', systemMessage);
-      res.json({ success: true, message: systemMessage });
-    } catch (error) {
-      console.error('Error creating test message:', error);
-      res.status(500).json({ error: error.message });
-    }
-  });
 
   // 그룹 채팅 문서 업로드
   app.post('/api/group-chats/:groupChatId/documents', isAuthenticated, upload.single('file'), async (req: any, res) => {
