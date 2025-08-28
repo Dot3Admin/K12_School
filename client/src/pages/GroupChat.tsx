@@ -89,7 +89,6 @@ import {
 import { apiRequest } from "@/lib/queryClient";
 import { Link, useLocation } from "wouter";
 import { useIsTablet } from "@/hooks/use-tablet";
-import GroupFileUploadModal from "@/components/GroupFileUploadModal";
 import type { 
   GroupChatWithDetails, 
   GroupChatMessage, 
@@ -123,7 +122,7 @@ export default function GroupChat() {
   const [isGroupChatBusy, setIsGroupChatBusy] = useState(false);
   const [typingBotInfo, setTypingBotInfo] = useState<{name: string, icon: string, backgroundColor: string} | null>(null);
   const [isAnyBotTyping, setIsAnyBotTyping] = useState(false);
-  const [showFileUploadModal, setShowFileUploadModal] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   
   // 모달 상태 관리
@@ -554,6 +553,61 @@ export default function GroupChat() {
     return formattedContent;
   };
 
+  // 파일 선택 및 업로드 처리
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    for (const file of files) {
+      try {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('documentType', '기타');
+        formData.append('description', '');
+
+        toast({
+          title: "업로드 중",
+          description: `${file.name} 파일을 업로드하고 있습니다...`,
+        });
+
+        const response = await fetch(`/api/group-chats/${groupChatId}/documents`, {
+          method: 'POST',
+          body: formData,
+          credentials: 'include',
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.message || '업로드 실패');
+        }
+
+        const result = await response.json();
+        
+        toast({
+          title: "성공",
+          description: `${file.name} 파일이 그룹 채팅에 성공적으로 업로드되었습니다.`,
+        });
+
+        // 그룹 채팅 관련 쿼리 무효화
+        queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/documents`] });
+        queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
+        
+      } catch (error) {
+        console.error('업로드 오류:', error);
+        toast({
+          title: "오류",
+          description: `${file.name} 파일 업로드에 실패했습니다.`,
+          variant: "destructive",
+        });
+      }
+    }
+
+    // 파일 입력 필드 초기화
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
   if (isLoading || !groupChat) {
     return (
       <div className="min-h-screen bg-white flex items-center justify-center">
@@ -979,12 +1033,19 @@ export default function GroupChat() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setShowFileUploadModal(true)}
+              onClick={() => fileInputRef.current?.click()}
               className="mb-0 flex-shrink-0 w-10 h-10 p-0"
               title="문서 업로드"
             >
               <Plus className="w-4 h-4" />
             </Button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".txt,.docx,.doc"
+              style={{ display: 'none' }}
+              onChange={handleFileSelect}
+            />
             <div className="flex-1 relative">
               {/* Custom input area with @mention tags */}
               <div className="border border-gray-300 rounded-lg min-h-[40px] max-h-[120px] overflow-y-auto focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-500 p-2 bg-white">
@@ -1264,18 +1325,6 @@ export default function GroupChat() {
         </DialogContent>
       </Dialog>
 
-      {/* 그룹 파일 업로드 모달 */}
-      <GroupFileUploadModal
-        groupChatId={parseInt(groupChatId)}
-        isOpen={showFileUploadModal}
-        onClose={() => setShowFileUploadModal(false)}
-        onSuccess={(message) => {
-          toast({
-            title: "성공",
-            description: message,
-          });
-        }}
-      />
     </div>
   );
 }
