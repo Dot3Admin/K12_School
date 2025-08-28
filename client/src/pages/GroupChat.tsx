@@ -912,11 +912,23 @@ export default function GroupChat() {
               className={`flex ${isMyMessage(msg) ? 'justify-end' : 'justify-start'}`}
             >
               <div className={`max-w-[95%] md:max-w-[60ch] ${isMyMessage(msg) ? 'order-2' : 'order-1'}`}>
-                {/* 발신자 이름 (내 메시지가 아닌 경우) */}
-                {!isMyMessage(msg) && (
-                  <div className="text-xs mb-1 px-2">
-                    <span className={`${msg.agent?.name ? 'text-black' : 'text-gray-500'}`}>
+                {/* 발신자 이름과 시간 (챗봇 메시지인 경우) */}
+                {!isMyMessage(msg) && (msg.agentId || msg.agent) && (
+                  <div className="flex items-center justify-between w-full mb-1 px-2">
+                    <span className="text-xs font-medium text-muted-foreground korean-text">
                       {msg.agent?.name || msg.sender?.name || msg.sender?.username}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {formatMessageTime(msg.createdAt)}
+                    </span>
+                  </div>
+                )}
+
+                {/* 발신자 이름 (일반 사용자 메시지인 경우) */}
+                {!isMyMessage(msg) && !(msg.agentId || msg.agent) && (
+                  <div className="text-xs mb-1 px-2">
+                    <span className="text-gray-500">
+                      {msg.sender?.name || msg.sender?.username}
                     </span>
                   </div>
                 )}
@@ -934,13 +946,16 @@ export default function GroupChat() {
                   <p className="whitespace-pre-wrap">
                     {typeof msg.content === 'string' ? formatMessageContent(msg.content) : JSON.stringify(msg.content)}
                   </p>
-                  <div
-                    className={`text-xs mt-1 ${
-                      isMyMessage(msg) ? 'text-white/80' : 'text-gray-500'
-                    }`}
-                  >
-                    {formatMessageTime(msg.createdAt)}
-                  </div>
+                  {/* 시간 표시 - 내 메시지이거나 일반 사용자 메시지인 경우만 */}
+                  {(isMyMessage(msg) || !(msg.agentId || msg.agent)) && (
+                    <div
+                      className={`text-xs mt-1 ${
+                        isMyMessage(msg) ? 'text-white/80' : 'text-gray-500'
+                      }`}
+                    >
+                      {formatMessageTime(msg.createdAt)}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
