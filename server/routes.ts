@@ -1086,6 +1086,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Add request logging middleware specifically for this route
+  app.use('/api/conversations/:id/messages', (req, res, next) => {
+    console.log(`[ROUTE DEBUG] ${req.method} ${req.originalUrl} - Route handler called`);
+    next();
+  });
+
   // Delete all messages from a conversation (chat history deletion)
   app.delete('/api/conversations/:id/messages', isAuthenticated, async (req, res) => {
     try {
