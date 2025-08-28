@@ -1096,12 +1096,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid conversation ID" });
       }
 
-      // Verify conversation belongs to user
+      // Verify conversation belongs to user or user is master admin
       const allConversations = await storage.getAllConversations();
-      const conversation = allConversations.find(conv => conv.id === conversationId && conv.userId === userId);
+      const conversation = allConversations.find(conv => conv.id === conversationId);
       
       if (!conversation) {
         return res.status(404).json({ message: "Conversation not found" });
+      }
+
+      // Check if user has permission (owner or master admin)
+      if (conversation.userId !== userId && userId !== 'master_admin') {
+        return res.status(403).json({ message: "Unauthorized to delete this conversation's messages" });
       }
 
       // Delete all messages from the conversation
