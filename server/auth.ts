@@ -242,8 +242,14 @@ export function setupAuth(app: Express) {
 }
 
 export const isAuthenticated = (req: any, res: any, next: any) => {
+  console.log(`[AUTH DEBUG] isAuthenticated called for ${req.method} ${req.path}`);
+  console.log(`[AUTH DEBUG] req.isAuthenticated(): ${req.isAuthenticated()}`);
+  console.log(`[AUTH DEBUG] req.user:`, req.user ? { id: req.user.id, username: req.user.username } : 'undefined');
+  
   if (req.isAuthenticated()) {
+    console.log(`[AUTH DEBUG] Authentication successful, proceeding...`);
     return next();
   }
+  console.log(`[AUTH DEBUG] Authentication failed, returning 401`);
   res.status(401).json({ message: "Unauthorized" });
 };
