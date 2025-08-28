@@ -46,7 +46,8 @@ import {
   Monitor,
   Globe,
   LogOut,
-  Image
+  Image,
+  Plus
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -127,6 +128,7 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Fetch current user information
   const { data: user } = useQuery({
@@ -969,6 +971,54 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
     }
   };
 
+  // 파일 업로드 핸들러
+  const handleFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('documentType', '기타');
+      formData.append('description', '');
+
+      if (!conversation?.id) {
+        throw new Error('대화를 찾을 수 없습니다.');
+      }
+
+      const response = await fetch(`/api/conversations/${conversation.id}/documents`, {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || '업로드 실패');
+      }
+
+      const result = await response.json();
+      
+      // 대화 메시지 목록 강제 새로고침하여 시스템 메시지 표시
+      await queryClient.invalidateQueries({ queryKey: [`/api/conversations/${conversation.id}/messages`] });
+      await queryClient.refetchQueries({ queryKey: [`/api/conversations/${conversation.id}/messages`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/agents/${agent.id}/documents`] });
+      
+    } catch (error) {
+      console.error('업로드 오류:', error);
+      toast({
+        title: "업로드 실패",
+        description: error instanceof Error ? error.message : "파일 업로드 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    }
+
+    // 파일 입력 초기화
+    if (event.target) {
+      event.target.value = '';
+    }
+  };
+
   // Only scroll to bottom when initially entering a conversation (one time only)
   const [hasInitialScrolled, setHasInitialScrolled] = useState(false);
   
@@ -1483,7 +1533,25 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
       {/* Message Input */}
       <div className={`bg-white border-t border-gray-200 flex-shrink-0 ${!isTablet ? 'fixed bottom-0 left-0 right-0 z-40' : ''}`}>
         <div className="p-4">
-          <div className="flex items-end gap-2">
+          <div className="flex items-center gap-2">
+            {/* + 버튼 */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => fileInputRef.current?.click()}
+              className="flex-shrink-0 w-10 h-10 p-0"
+              title="문서 업로드"
+            >
+              <Plus className="w-4 h-4" />
+            </Button>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".txt,.docx,.doc"
+              style={{ display: 'none' }}
+              onChange={handleFileSelect}
+            />
             <div className="flex-1 relative">
               <textarea
                 ref={textareaRef}

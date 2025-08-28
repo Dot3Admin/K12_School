@@ -3786,6 +3786,118 @@ export async function setupDocumentFix(app: Express) {
   });
 
 
+  // 1:1 채팅 문서 업로드
+  app.post('/api/conversations/:conversationId/documents', isAuthenticated, upload.single('file'), async (req: any, res) => {
+    try {
+      const conversationId = parseInt(req.params.conversationId);
+      const userId = req.user.id;
+
+      console.log('1:1 chat document upload request:', {
+        conversationId,
+        userId,
+        hasFile: !!req.file,
+        fileDetails: req.file ? {
+          originalname: req.file.originalname,
+          mimetype: req.file.mimetype,
+          size: req.file.size,
+          path: req.file.path
+        } : null,
+        body: req.body
+      });
+
+      // 대화 존재 여부 확인
+      const conversation = await storage.getConversationById(conversationId);
+      if (!conversation) {
+        return res.status(404).json({ message: "Conversation not found" });
+      }
+
+      // 사용자가 대화 소유자인지 확인
+      if (String(conversation.userId) !== String(userId) && userId !== 'master_admin') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      if (!req.file) {
+        console.log('No file received in request');
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      if (!req.file.originalname) {
+        console.log('File received but originalname is missing:', req.file);
+        return res.status(400).json({ message: "Invalid file - missing filename" });
+      }
+
+      const { documentType = '기타', description = '' } = req.body;
+
+      // 파일 내용 추출
+      let extractedContent = '';
+      const filePath = req.file.path;
+      const fileName = req.file.originalname;
+      
+      try {
+        if (req.file.mimetype === 'text/plain') {
+          extractedContent = fs.readFileSync(filePath, 'utf8');
+        } else if (req.file.mimetype === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+          const result = await mammoth.extractRawText({ path: filePath });
+          extractedContent = result.value;
+        } else {
+          extractedContent = `파일: ${fileName} (${req.file.mimetype})`;
+        }
+      } catch (error) {
+        console.error("Error extracting file content:", error);
+        extractedContent = `파일: ${fileName} (내용 추출 실패)`;
+      }
+
+      // 해당 에이전트에 문서 생성
+      console.log(`Creating document for agent ${conversation.agentId}`);
+      const document = await storage.createDocument({
+        agentId: conversation.agentId,
+        filename: fileName,
+        originalName: fileName,
+        mimeType: req.file.mimetype,
+        size: req.file.size,
+        content: extractedContent,
+        uploadedBy: userId,
+        type: documentType,
+        description: description,
+        status: '사용 중',
+        connectedAgents: JSON.stringify([conversation.agentId]),
+        isVisibleToUsers: true
+      });
+
+      console.log(`Document created successfully for agent ${conversation.agentId}`);
+
+      // 시스템 메시지 생성
+      console.log(`Creating system message for file upload: ${fileName}`);
+      const systemMessage = await storage.createMessage({
+        conversationId,
+        content: `📎 ${fileName} 파일이 업로드되었습니다. (에이전트가 이 문서를 참조할 수 있습니다)`,
+        sender: 'system',
+        agentId: null
+      });
+      console.log(`System message created successfully:`, systemMessage);
+
+      res.json({
+        message: "문서가 성공적으로 업로드되었습니다.",
+        document: document,
+        systemMessage: systemMessage
+      });
+
+    } catch (error) {
+      console.error("Error uploading 1:1 chat document:", error);
+      
+      // 업로드된 파일 삭제
+      if (req.file && req.file.path) {
+        try {
+          fs.unlinkSync(req.file.path);
+        } catch (err) {
+          console.error("Error deleting uploaded file:", err);
+        }
+      }
+      
+      res.status(500).json({ message: "Failed to upload document" });
+    }
+  });
+
   // 그룹 채팅 문서 업로드
   app.post('/api/group-chats/:groupChatId/documents', isAuthenticated, upload.single('file'), async (req: any, res) => {
     try {
