@@ -1105,7 +1105,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Check if user has permission (owner or master admin)
-      if (conversation.userId !== userId && userId !== 'master_admin') {
+      const user = await storage.getUser(userId!);
+      const isMasterAdmin = user?.role === 'master_admin';
+      
+      if (conversation.userId !== userId && !isMasterAdmin) {
         return res.status(403).json({ message: "Unauthorized to delete this conversation's messages" });
       }
 
