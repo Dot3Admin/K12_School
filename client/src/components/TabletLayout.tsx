@@ -348,7 +348,7 @@ function TabletLayout() {
                       // Group chat rendering
                       return (
                         <Link key={`group-${chat.id}`} href={`/group-chat/${chat.id}`} className="block w-full">
-                          <div className="relative bg-card rounded-2xl p-2.5 shadow-sm hover:shadow-md transition-all cursor-pointer border-2 min-h-[60px] border-transparent">
+                          <div className="relative bg-card rounded-2xl p-2.5 shadow-sm hover:shadow-md transition-all cursor-pointer border border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500 min-h-[60px]">
                             <div className="flex items-center space-x-3">
                               <div className="w-11 h-11 bg-purple-600 rounded-2xl flex items-center justify-center flex-shrink-0">
                                 <Users className="text-white w-6 h-6" />
@@ -390,8 +390,8 @@ function TabletLayout() {
                         <div
                           key={agent.id}
                           onClick={() => handleAgentSelect(agent.id)}
-                          className={`relative bg-card rounded-2xl p-2.5 shadow-sm hover:shadow-md transition-all cursor-pointer border-2 min-h-[60px] ${
-                            isSelected ? 'border-primary bg-primary/5' : 'border-transparent'
+                          className={`relative bg-card rounded-2xl p-2.5 shadow-sm hover:shadow-md transition-all cursor-pointer border border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500 min-h-[60px] ${
+                            isSelected ? 'border-primary bg-primary/5' : ''
                           }`}
                         >
                           <div className="flex items-center space-x-3">

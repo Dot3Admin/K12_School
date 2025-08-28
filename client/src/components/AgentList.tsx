@@ -195,7 +195,7 @@ export default function AgentList({ agents, conversations, groupChats = [] }: Ag
             // 그룹 채팅 렌더링
             return (
               <Link key={`group-${chat.id}`} href={`/group-chat/${chat.id}`} className="block w-full">
-                <div className={`p-1.5 md:p-2 rounded-lg transition-all duration-200 cursor-pointer border border-gray-100 dark:border-gray-800 hover:border-gray-200 dark:hover:border-gray-700 mb-1 last:mb-0 shadow-sm hover:shadow-md ${
+                <div className={`p-1.5 md:p-2 rounded-lg transition-all duration-200 cursor-pointer border border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500 mb-1 last:mb-0 shadow-sm hover:shadow-md ${
                   location === `/group-chat/${chat.id}`
                     ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800' 
                     : 'bg-white dark:bg-gray-900 hover:bg-gray-50/50 dark:hover:bg-gray-800/20'
@@ -236,7 +236,7 @@ export default function AgentList({ agents, conversations, groupChats = [] }: Ag
             
             return (
               <Link key={agent.id} href={`/chat/${agent.id}`} className="block w-full">
-                <div className={`p-1.5 md:p-2 rounded-lg transition-all duration-200 cursor-pointer border border-gray-100 dark:border-gray-800 hover:border-gray-200 dark:hover:border-gray-700 mb-1 last:mb-0 shadow-sm hover:shadow-md ${
+                <div className={`p-1.5 md:p-2 rounded-lg transition-all duration-200 cursor-pointer border border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500 mb-1 last:mb-0 shadow-sm hover:shadow-md ${
                   isActive 
                     ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800' 
                     : 'bg-white dark:bg-gray-900 hover:bg-gray-50/50 dark:hover:bg-gray-800/20'
