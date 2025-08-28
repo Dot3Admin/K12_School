@@ -3785,6 +3785,107 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
+  // 그룹 채팅 문서 업로드
+  app.post('/api/group-chats/:groupChatId/documents', isAuthenticated, upload.single('file'), async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.groupChatId);
+      const userId = req.user.id;
+
+      // 그룹 채팅 존재 여부 확인
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      if (!groupChat) {
+        return res.status(404).json({ message: "Group chat not found" });
+      }
+
+      // 사용자가 그룹 채팅 멤버인지 확인
+      const members = await storage.getGroupChatMembers(groupChatId);
+      const isMember = members.some(member => String(member.userId) === String(userId));
+      
+      if (!isMember && userId !== 'master_admin') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      const { documentType = '기타', description = '' } = req.body;
+
+      // 파일 내용 추출
+      let extractedContent = '';
+      const filePath = req.file.path;
+      const fileName = req.file.originalname;
+      
+      try {
+        if (req.file.mimetype === 'text/plain') {
+          extractedContent = fs.readFileSync(filePath, 'utf8');
+        } else if (req.file.mimetype === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+          const result = await mammoth.extractRawText({ path: filePath });
+          extractedContent = result.value;
+        } else {
+          extractedContent = `파일: ${fileName} (${req.file.mimetype})`;
+        }
+      } catch (error) {
+        console.error("Error extracting file content:", error);
+        extractedContent = `파일: ${fileName} (내용 추출 실패)`;
+      }
+
+      // 그룹 채팅의 모든 에이전트에 문서를 연결
+      const groupAgents = await storage.getGroupChatAgents(groupChatId);
+      
+      if (groupAgents.length === 0) {
+        // 파일 삭제
+        try {
+          fs.unlinkSync(filePath);
+        } catch (err) {
+          console.error("Error deleting uploaded file:", err);
+        }
+        return res.status(400).json({ message: "그룹 채팅에 에이전트가 없습니다." });
+      }
+
+      const uploadedDocuments = [];
+
+      // 각 에이전트에 대해 문서 생성
+      for (const groupAgent of groupAgents) {
+        const document = await storage.createDocument({
+          agentId: groupAgent.agentId,
+          fileName: fileName,
+          filePath: filePath,
+          documentType: documentType,
+          content: extractedContent,
+          description: description,
+          isVisible: true,
+          isUsedForTraining: true,
+          uploadedBy: userId,
+          connectedAgents: [groupAgent.agentId],
+          status: '사용 중'
+        });
+
+        uploadedDocuments.push(document);
+      }
+
+      res.json({
+        message: "그룹 채팅에 문서가 성공적으로 업로드되었습니다.",
+        documents: uploadedDocuments,
+        connectedAgents: groupAgents.length
+      });
+
+    } catch (error) {
+      console.error("Error uploading group chat document:", error);
+      
+      // 업로드된 파일 삭제
+      if (req.file && req.file.path) {
+        try {
+          fs.unlinkSync(req.file.path);
+        } catch (err) {
+          console.error("Error deleting uploaded file:", err);
+        }
+      }
+      
+      res.status(500).json({ message: "Failed to upload document" });
+    }
+  });
+
   // 이메일로 사용자 확인
   app.post('/api/users/check-email', isAuthenticated, async (req: any, res) => {
     try {

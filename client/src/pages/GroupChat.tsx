@@ -27,7 +27,8 @@ import {
   Heart,
   Calendar,
   Pen,
-  FileText
+  FileText,
+  Plus
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -88,6 +89,7 @@ import {
 import { apiRequest } from "@/lib/queryClient";
 import { Link, useLocation } from "wouter";
 import { useIsTablet } from "@/hooks/use-tablet";
+import GroupFileUploadModal from "@/components/GroupFileUploadModal";
 import type { 
   GroupChatWithDetails, 
   GroupChatMessage, 
@@ -121,6 +123,7 @@ export default function GroupChat() {
   const [isGroupChatBusy, setIsGroupChatBusy] = useState(false);
   const [typingBotInfo, setTypingBotInfo] = useState<{name: string, icon: string, backgroundColor: string} | null>(null);
   const [isAnyBotTyping, setIsAnyBotTyping] = useState(false);
+  const [showFileUploadModal, setShowFileUploadModal] = useState(false);
 
   
   // 모달 상태 관리
@@ -972,6 +975,16 @@ export default function GroupChat() {
         {/* 입력 영역 */}
         <div className="p-4">
           <div className="flex items-end gap-2">
+            {/* + 버튼 */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowFileUploadModal(true)}
+              className="mb-0 flex-shrink-0 w-10 h-10 p-0"
+              title="문서 업로드"
+            >
+              <Plus className="w-4 h-4" />
+            </Button>
             <div className="flex-1 relative">
               {/* Custom input area with @mention tags */}
               <div className="border border-gray-300 rounded-lg min-h-[40px] max-h-[120px] overflow-y-auto focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-500 p-2 bg-white">
@@ -1250,6 +1263,19 @@ export default function GroupChat() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* 그룹 파일 업로드 모달 */}
+      <GroupFileUploadModal
+        groupChatId={parseInt(groupChatId)}
+        isOpen={showFileUploadModal}
+        onClose={() => setShowFileUploadModal(false)}
+        onSuccess={(message) => {
+          toast({
+            title: "성공",
+            description: message,
+          });
+        }}
+      />
     </div>
   );
 }
