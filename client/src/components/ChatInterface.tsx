@@ -1411,7 +1411,7 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
                     >
                         {/* Chatbot name and time header for AI messages */}
                         {!msg.isFromUser && !isSystem && (
-                          <div className="flex items-center justify-between w-full mb-1">
+                          <div className="flex items-center gap-2 mb-1">
                             <div className="text-xs font-medium text-muted-foreground korean-text">
                               {agent.name}
                             </div>

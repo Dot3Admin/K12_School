@@ -914,7 +914,7 @@ export default function GroupChat() {
               <div className={`max-w-[95%] md:max-w-[60ch] ${isMyMessage(msg) ? 'order-2' : 'order-1'}`}>
                 {/* 발신자 이름과 시간 (챗봇 메시지인 경우) */}
                 {!isMyMessage(msg) && (msg.agentId || msg.agent) && (
-                  <div className="flex items-center justify-between w-full mb-1 px-2">
+                  <div className="flex items-center gap-2 mb-1 px-2">
                     <span className="text-xs font-medium text-muted-foreground korean-text">
                       {msg.agent?.name || msg.sender?.name || msg.sender?.username}
                     </span>
