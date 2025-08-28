@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import { formatDistanceToNow } from "date-fns";
 import { ko, enUS } from "date-fns/locale";
-import { GraduationCap, Code, Bot, User, FlaskRound, Map, Languages, Dumbbell, Database, Lightbulb, Heart, Calendar, Pen, FileText } from "lucide-react";
+import { GraduationCap, Code, Bot, User, Users, FlaskRound, Map, Languages, Dumbbell, Database, Lightbulb, Heart, Calendar, Pen, FileText } from "lucide-react";
 import { useMemo } from "react";
 import { debounce } from "@/utils/performance";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -200,7 +200,10 @@ export default function AgentList({ agents, conversations, groupChats = [] }: Ag
                     ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800' 
                     : 'bg-white dark:bg-gray-900 hover:bg-gray-50/50 dark:hover:bg-gray-800/20'
                 }`}>
-                  <div className="flex items-center">
+                  <div className="flex items-center space-x-3">
+                    <div className="w-10 h-10 bg-purple-600 rounded-lg flex items-center justify-center flex-shrink-0 md:w-12 md:h-12 shadow-sm">
+                      <Users className="text-white w-5 h-5 md:w-6 md:h-6" />
+                    </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between">
                         <h3 className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate korean-text">
