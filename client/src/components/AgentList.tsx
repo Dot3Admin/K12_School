@@ -195,7 +195,7 @@ export default function AgentList({ agents, conversations, groupChats = [] }: Ag
             // 그룹 채팅 렌더링
             return (
               <Link key={`group-${chat.id}`} href={`/group-chat/${chat.id}`} className="block w-full">
-                <div className={`p-1.5 md:p-2 rounded-lg transition-all duration-200 cursor-pointer border border-gray-200 dark:border-gray-600 mb-1 last:mb-0 ${
+                <div className={`p-1.5 md:p-2 rounded-lg transition-all duration-200 cursor-pointer  mb-1 last:mb-0 ${
                   location === `/group-chat/${chat.id}`
                     ? 'bg-blue-200 dark:bg-blue-700' 
                     : 'bg-white dark:bg-gray-900 hover:bg-blue-100 dark:hover:bg-blue-800'
@@ -236,7 +236,7 @@ export default function AgentList({ agents, conversations, groupChats = [] }: Ag
             
             return (
               <Link key={agent.id} href={`/chat/${agent.id}`} className="block w-full">
-                <div className={`p-1.5 md:p-2 rounded-lg transition-all duration-200 cursor-pointer border border-gray-200 dark:border-gray-600 mb-1 last:mb-0 ${
+                <div className={`p-1.5 md:p-2 rounded-lg transition-all duration-200 cursor-pointer  mb-1 last:mb-0 ${
                   isActive 
                     ? 'bg-blue-200 dark:bg-blue-700' 
                     : 'bg-white dark:bg-gray-900 hover:bg-blue-100 dark:hover:bg-blue-800'
