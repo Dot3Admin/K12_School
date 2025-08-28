@@ -3791,6 +3791,19 @@ export async function setupDocumentFix(app: Express) {
       const groupChatId = parseInt(req.params.groupChatId);
       const userId = req.user.id;
 
+      console.log('Group chat document upload request:', {
+        groupChatId,
+        userId,
+        hasFile: !!req.file,
+        fileDetails: req.file ? {
+          originalname: req.file.originalname,
+          mimetype: req.file.mimetype,
+          size: req.file.size,
+          path: req.file.path
+        } : null,
+        body: req.body
+      });
+
       // 그룹 채팅 존재 여부 확인
       const groupChat = await storage.getGroupChatById(groupChatId);
       if (!groupChat) {
@@ -3806,7 +3819,13 @@ export async function setupDocumentFix(app: Express) {
       }
 
       if (!req.file) {
+        console.log('No file received in request');
         return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      if (!req.file.originalname) {
+        console.log('File received but originalname is missing:', req.file);
+        return res.status(400).json({ message: "Invalid file - missing filename" });
       }
 
       const { documentType = '기타', description = '' } = req.body;
@@ -3849,16 +3868,17 @@ export async function setupDocumentFix(app: Express) {
       for (const groupAgent of groupAgents) {
         const document = await storage.createDocument({
           agentId: groupAgent.agentId,
-          fileName: fileName,
-          filePath: filePath,
-          documentType: documentType,
+          filename: fileName,
+          originalName: fileName,
+          mimeType: req.file.mimetype,
+          size: req.file.size,
           content: extractedContent,
-          description: description,
-          isVisible: true,
-          isUsedForTraining: true,
           uploadedBy: userId,
-          connectedAgents: [groupAgent.agentId],
-          status: '사용 중'
+          type: documentType,
+          description: description,
+          status: '사용 중',
+          connectedAgents: JSON.stringify([groupAgent.agentId]),
+          isVisibleToUsers: true
         });
 
         uploadedDocuments.push(document);
