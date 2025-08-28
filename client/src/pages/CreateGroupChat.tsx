@@ -212,7 +212,7 @@ export default function CreateGroupChat() {
             </Button>
             <div className="flex items-center gap-2">
               <MessageCircle className="w-5 h-5 text-primary" />
-              <h1 className="text-lg font-semibold">그룹 채팅 만들기</h1>
+              <h1 className="text-lg font-semibold">새 채팅방 만들기</h1>
             </div>
           </div>
         </div>
