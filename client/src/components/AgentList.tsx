@@ -131,6 +131,12 @@ export default function AgentList({ agents, conversations, groupChats = [] }: Ag
 
     // 그룹 채팅 추가
     groupChats.forEach(groupChat => {
+      console.log('[DEBUG] Processing group chat:', {
+        id: groupChat.id,
+        title: groupChat.title,
+        lastMessage: groupChat.lastMessage,
+        lastMessageAt: groupChat.lastMessageAt
+      });
       allChats.push({
         type: 'group',
         id: groupChat.id,
