@@ -1030,6 +1030,30 @@ export default function GroupChat() {
             >
               <Plus className="w-4 h-4" />
             </Button>
+
+            {/* 임시 테스트 버튼 */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={async () => {
+                try {
+                  console.log('테스트 메시지 버튼 클릭됨');
+                  const response = await fetch(`/api/group-chats/${groupChatId}/test-message`, {
+                    method: 'POST',
+                    credentials: 'include',
+                  });
+                  const result = await response.json();
+                  console.log('Test message result:', result);
+                  queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
+                } catch (error) {
+                  console.error('Test message error:', error);
+                }
+              }}
+              className="mb-0 flex-shrink-0 w-10 h-10 p-0"
+              title="테스트 메시지"
+            >
+              🧪
+            </Button>
             <input
               ref={fileInputRef}
               type="file"
