@@ -197,8 +197,8 @@ export default function AgentList({ agents, conversations, groupChats = [] }: Ag
               <Link key={`group-${chat.id}`} href={`/group-chat/${chat.id}`} className="block w-full">
                 <div className={`p-1.5 md:p-2 rounded-lg transition-all duration-200 cursor-pointer border border-gray-200 dark:border-gray-600 mb-1 last:mb-0 ${
                   location === `/group-chat/${chat.id}`
-                    ? 'bg-gray-100 dark:bg-gray-700' 
-                    : 'bg-white dark:bg-gray-900 hover:bg-gray-100 dark:hover:bg-gray-700'
+                    ? 'bg-blue-100 dark:bg-blue-800' 
+                    : 'bg-white dark:bg-gray-900 hover:bg-blue-50 dark:hover:bg-blue-900'
                 }`}>
                   <div className="flex items-center space-x-3">
                     <div className="w-10 h-10 bg-purple-600 rounded-lg flex items-center justify-center flex-shrink-0 md:w-12 md:h-12 shadow-sm">
@@ -238,8 +238,8 @@ export default function AgentList({ agents, conversations, groupChats = [] }: Ag
               <Link key={agent.id} href={`/chat/${agent.id}`} className="block w-full">
                 <div className={`p-1.5 md:p-2 rounded-lg transition-all duration-200 cursor-pointer border border-gray-200 dark:border-gray-600 mb-1 last:mb-0 ${
                   isActive 
-                    ? 'bg-gray-100 dark:bg-gray-700' 
-                    : 'bg-white dark:bg-gray-900 hover:bg-gray-100 dark:hover:bg-gray-700'
+                    ? 'bg-blue-100 dark:bg-blue-800' 
+                    : 'bg-white dark:bg-gray-900 hover:bg-blue-50 dark:hover:bg-blue-900'
                 }`}>
                   <div className="flex items-center space-x-3">
                     <div className={`w-10 h-10 ${bgColor} rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden md:w-12 md:h-12 shadow-sm`}>
