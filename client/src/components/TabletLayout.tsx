@@ -248,22 +248,6 @@ function TabletLayout() {
                   />
                 </div>
                 
-                {/* Group Chat Creation Button */}
-                <div className="relative group flex-shrink-0">
-                  <Link href="/create-group-chat">
-                    <button className="w-11 h-11 flex items-center justify-center transition-all duration-200 flex-shrink-0 relative shadow-sm hover:shadow-md ml-2">
-                      <div className="relative">
-                        <div className="w-8 h-6 bg-black hover:bg-gray-800 rounded-full flex items-center justify-center relative transition-colors duration-200">
-                          <Plus className="w-4 h-4 text-white stroke-[3]" />
-                        </div>
-                        <div className="absolute -bottom-1 left-2.5">
-                          <div className="w-0 h-0 border-l-[3px] border-l-transparent border-r-[3px] border-r-transparent border-t-[3px] border-t-black group-hover:border-t-gray-800 transition-colors duration-200"></div>
-                        </div>
-                      </div>
-                    </button>
-                  </Link>
-                </div>
-                
                 {/* Category Filter */}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -289,6 +273,22 @@ function TabletLayout() {
                     ))}
                   </DropdownMenuContent>
                 </DropdownMenu>
+                
+                {/* Group Chat Creation Button */}
+                <div className="relative group flex-shrink-0">
+                  <Link href="/create-group-chat">
+                    <button className="w-11 h-11 flex items-center justify-center transition-all duration-200 flex-shrink-0 relative shadow-sm hover:shadow-md ml-2">
+                      <div className="relative">
+                        <div className="w-8 h-6 bg-black hover:bg-gray-800 rounded-full flex items-center justify-center relative transition-colors duration-200">
+                          <Plus className="w-4 h-4 text-white stroke-[3]" />
+                        </div>
+                        <div className="absolute -bottom-1 left-2.5">
+                          <div className="w-0 h-0 border-l-[3px] border-l-transparent border-r-[3px] border-r-transparent border-t-[3px] border-t-black group-hover:border-t-gray-800 transition-colors duration-200"></div>
+                        </div>
+                      </div>
+                    </button>
+                  </Link>
+                </div>
                 
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
