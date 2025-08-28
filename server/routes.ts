@@ -3865,35 +3865,46 @@ export async function setupDocumentFix(app: Express) {
       const uploadedDocuments = [];
 
       // 각 에이전트에 대해 문서 생성
+      console.log(`About to create documents for ${groupAgents.length} agents`);
       for (const groupAgent of groupAgents) {
-        const document = await storage.createDocument({
-          agentId: groupAgent.agentId,
-          filename: fileName,
-          originalName: fileName,
-          mimeType: req.file.mimetype,
-          size: req.file.size,
-          content: extractedContent,
-          uploadedBy: userId,
-          type: documentType,
-          description: description,
-          status: '사용 중',
-          connectedAgents: JSON.stringify([groupAgent.agentId]),
-          isVisibleToUsers: true
-        });
+        try {
+          console.log(`Creating document for agent ${groupAgent.agentId}`);
+          const document = await storage.createDocument({
+            agentId: groupAgent.agentId,
+            filename: fileName,
+            originalName: fileName,
+            mimeType: req.file.mimetype,
+            size: req.file.size,
+            content: extractedContent,
+            uploadedBy: userId,
+            type: documentType,
+            description: description,
+            status: '사용 중',
+            connectedAgents: JSON.stringify([groupAgent.agentId]),
+            isVisibleToUsers: true
+          });
 
-        uploadedDocuments.push(document);
+          uploadedDocuments.push(document);
+          console.log(`Document created successfully for agent ${groupAgent.agentId}`);
+        } catch (docError) {
+          console.error(`Error creating document for agent ${groupAgent.agentId}:`, docError);
+        }
       }
 
       // 파일 업로드 완료 시스템 메시지 생성
       console.log(`Creating system message for file upload: ${fileName}`);
-      const systemMessage = await storage.createGroupChatMessage({
-        groupChatId,
-        content: `📎 ${fileName} 파일이 업로드되었습니다. (모든 에이전트가 이 문서를 참조할 수 있습니다)`,
-        senderId: null, // 시스템 메시지
-        agentId: null,
-        replyOrder: undefined
-      });
-      console.log(`System message created:`, systemMessage);
+      try {
+        const systemMessage = await storage.createGroupChatMessage({
+          groupChatId,
+          content: `📎 ${fileName} 파일이 업로드되었습니다. (모든 에이전트가 이 문서를 참조할 수 있습니다)`,
+          senderId: null, // 시스템 메시지
+          agentId: null,
+          replyOrder: undefined
+        });
+        console.log(`System message created successfully:`, systemMessage);
+      } catch (msgError) {
+        console.error('Error creating system message:', msgError);
+      }
 
       res.json({
         message: "그룹 채팅에 문서가 성공적으로 업로드되었습니다.",
