@@ -3884,6 +3884,15 @@ export async function setupDocumentFix(app: Express) {
         uploadedDocuments.push(document);
       }
 
+      // 파일 업로드 완료 시스템 메시지 생성
+      await storage.createGroupChatMessage({
+        groupChatId,
+        content: `📎 ${fileName} 파일이 업로드되었습니다. (모든 에이전트가 이 문서를 참조할 수 있습니다)`,
+        senderId: null, // 시스템 메시지
+        agentId: null,
+        replyOrder: undefined
+      });
+
       res.json({
         message: "그룹 채팅에 문서가 성공적으로 업로드되었습니다.",
         documents: uploadedDocuments,
