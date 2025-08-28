@@ -1409,6 +1409,22 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
                       className={`relative w-full flex flex-col ${msg.isFromUser ? 'items-end' : 'items-start'} overflow-visible`}
 
                     >
+                        {/* Chatbot name and time header for AI messages */}
+                        {!msg.isFromUser && !isSystem && (
+                          <div className="flex items-center justify-between w-full mb-1">
+                            <div className="text-xs font-medium text-muted-foreground korean-text">
+                              {agent.name}
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              {new Date(msg.createdAt).toLocaleTimeString('ko-KR', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                hour12: false
+                              })}
+                            </div>
+                          </div>
+                        )}
+
                         <div
                           className={`${
                             msg.isFromUser
@@ -1444,8 +1460,8 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
                           </div>
                         </div>
 
-                        {/* Time info and reactions below message bubble */}
-                        {!isSystem && (
+                        {/* Time info and reactions below message bubble - only for user messages and system messages */}
+                        {!isSystem && msg.isFromUser && (
                           <div 
                             className={`flex items-center gap-2 mt-1 ${msg.isFromUser ? 'justify-end' : 'justify-start'} relative overflow-visible`}
                             onClick={(e) => {
@@ -1461,9 +1477,22 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
                                 hour12: false
                               })}
                             </div>
+                          </div>
+                        )}
+
+                        {/* Reactions for AI messages - positioned below message bubble */}
+                        {!msg.isFromUser && !isSystem && (
+                          <div 
+                            className="flex items-center gap-2 mt-1 justify-start relative overflow-visible"
+                            onClick={(e) => {
+                              // Prevent click from dismissing reaction UI if it's active for this message
+                              if (activeReactionMessageId === msg.id) {
+                                e.stopPropagation();
+                              }
+                            }}>
                             
                             {/* Reaction display for AI messages - positioned absolutely */}
-                            {!msg.isFromUser && messageReactions[msg.id] && (
+                            {messageReactions[msg.id] && (
                               <div 
                                 className="absolute left-full top-0 text-sm"
                                 style={{ 
@@ -1475,7 +1504,7 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
                             )}
 
                             {/* Reaction Options - positioned absolutely with proper overflow handling */}
-                            {!msg.isFromUser && activeReactionMessageId === msg.id && (
+                            {activeReactionMessageId === msg.id && (
                               <div 
                                 className="absolute left-full top-1/2 -translate-y-1/2 flex gap-1 bg-background border border-border rounded-full shadow-lg px-1 py-1 animate-in fade-in-0 zoom-in-95 duration-150"
                                 data-reaction-ui
