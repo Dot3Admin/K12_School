@@ -1092,6 +1092,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const conversationId = parseInt(req.params.id);
       const userId = req.user?.id;
 
+      console.log(`[DELETE MESSAGES DEBUG] Start - conversationId: ${conversationId}, userId: ${userId}`);
+
       if (isNaN(conversationId)) {
         return res.status(400).json({ message: "Invalid conversation ID" });
       }
@@ -1100,15 +1102,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const allConversations = await storage.getAllConversations();
       const conversation = allConversations.find(conv => conv.id === conversationId);
       
+      console.log(`[DELETE MESSAGES DEBUG] Found conversation:`, conversation);
+      
       if (!conversation) {
+        console.log(`[DELETE MESSAGES DEBUG] Conversation not found`);
         return res.status(404).json({ message: "Conversation not found" });
       }
 
       // Check if user has permission (owner or master admin)
       const user = await storage.getUser(userId!);
+      console.log(`[DELETE MESSAGES DEBUG] User info:`, user);
       const isMasterAdmin = user?.role === 'master_admin';
       
+      console.log(`[DELETE MESSAGES DEBUG] Permission check - conversation.userId: ${conversation.userId}, userId: ${userId}, isMasterAdmin: ${isMasterAdmin}`);
+      
       if (conversation.userId !== userId && !isMasterAdmin) {
+        console.log(`[DELETE MESSAGES DEBUG] Permission denied`);
         return res.status(403).json({ message: "Unauthorized to delete this conversation's messages" });
       }
 
