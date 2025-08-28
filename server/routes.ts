@@ -3850,9 +3850,12 @@ export async function setupDocumentFix(app: Express) {
       }
 
       // 그룹 채팅의 모든 에이전트에 문서를 연결
+      console.log('Getting group chat agents for groupChatId:', groupChatId);
       const groupAgents = await storage.getGroupChatAgents(groupChatId);
+      console.log('Found agents:', groupAgents.length, 'agents:', groupAgents);
       
       if (groupAgents.length === 0) {
+        console.log('No agents found in group chat - returning error');
         // 파일 삭제
         try {
           fs.unlinkSync(filePath);
