@@ -2498,7 +2498,6 @@ export async function setupDocumentFix(app: Express) {
     try {
       const userId = req.user.id;
       const groupChats = await storage.getUserGroupChats(userId);
-      console.log('[DEBUG] Group chats API response:', JSON.stringify(groupChats, null, 2));
       res.json(groupChats);
     } catch (error) {
       console.error("Error fetching group chats:", error);

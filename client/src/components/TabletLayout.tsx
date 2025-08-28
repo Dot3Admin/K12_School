@@ -372,7 +372,7 @@ function TabletLayout() {
                                 </div>
                                 <div className="flex items-center justify-between space-x-2">
                                   <p className="text-sm text-muted-foreground truncate korean-text chat-list-preview flex-1">
-                                    {chat.groupChat?.lastMessage?.content || "그룹 채팅방"}
+                                    {chat.groupChat?.lastMessage || "새로운 대화를 시작해보세요"}
                                   </p>
                                 </div>
                               </div>
