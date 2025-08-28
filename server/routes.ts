@@ -3806,7 +3806,7 @@ export async function setupDocumentFix(app: Express) {
       });
 
       // 대화 존재 여부 확인
-      const conversation = await storage.getConversationById(conversationId);
+      const conversation = await storage.getConversation(conversationId);
       if (!conversation) {
         return res.status(404).json({ message: "Conversation not found" });
       }
