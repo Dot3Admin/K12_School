@@ -11,6 +11,7 @@ interface AgentListProps {
   agents: Agent[];
   conversations: Conversation[];
   groupChats?: any[];
+  searchQuery?: string;
 }
 
 const iconMap: Record<string, any> = {
@@ -62,7 +63,7 @@ function getCategoryBadgeStyle(category: string) {
   }
 }
 
-export default function AgentList({ agents, conversations, groupChats = [] }: AgentListProps) {
+export default function AgentList({ agents, conversations, groupChats = [], searchQuery = "" }: AgentListProps) {
   const [location] = useLocation();
   const { t, language } = useLanguage();
   const getConversationForAgent = useMemo(() => {
@@ -152,8 +153,25 @@ export default function AgentList({ agents, conversations, groupChats = [] }: Ag
       });
     });
 
+    // 검색 필터링 적용
+    let filteredChats = allChats;
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
+      filteredChats = allChats.filter(chat => {
+        if (chat.type === 'group') {
+          // 그룹 채팅: 제목과 마지막 메시지 내용 검색
+          return chat.title.toLowerCase().includes(query) || 
+                 (chat.groupChat?.lastMessage && chat.groupChat.lastMessage.toLowerCase().includes(query));
+        } else {
+          // 개별 에이전트: 이름과 설명 검색
+          return chat.title.toLowerCase().includes(query) || 
+                 (chat.agent?.description && chat.agent.description.toLowerCase().includes(query));
+        }
+      });
+    }
+
     // 최근 활동 순으로 정렬
-    return allChats.sort((a, b) => {
+    return filteredChats.sort((a, b) => {
       const hasRecentA = a.lastMessageAt;
       const hasRecentB = b.lastMessageAt;
       
@@ -184,7 +202,7 @@ export default function AgentList({ agents, conversations, groupChats = [] }: Ag
         return a.title.localeCompare(b.title);
       }
     });
-  }, [agents, groupChats, conversations, getConversationForAgent, getCategoryPriority]);
+  }, [agents, groupChats, conversations, getConversationForAgent, getCategoryPriority, searchQuery]);
 
   return (
     <div className="space-y-0.5 px-4">

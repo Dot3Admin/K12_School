@@ -202,7 +202,7 @@ function Home() {
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
               <input
                 type="text"
-                placeholder={t('home.searchPlaceholder')}
+                placeholder="채팅방 키워드 또는 에이전트 이름을 검색하세요."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full h-10 pl-10 pr-3 text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent korean-text"
@@ -353,6 +353,7 @@ function Home() {
               agents={filteredAgents as any} 
               conversations={conversations as any}
               groupChats={groupChats as any}
+              searchQuery={debouncedSearchQuery}
             />
           </div>
         )}
