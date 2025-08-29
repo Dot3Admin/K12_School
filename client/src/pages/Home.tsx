@@ -330,7 +330,7 @@ function Home() {
       </header>
 
       {/* Content */}
-      <main className="flex-1 main-content pt-32 md:pt-6">
+      <main className="flex-1 main-content pt-6 md:pt-6">
         {activeTab === "chat" && (
           <div className="agent-list-container">
             {/* 통합 대화방 목록 제목 */}
