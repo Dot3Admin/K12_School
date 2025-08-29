@@ -209,31 +209,6 @@ function Home() {
               />
             </div>
 
-            {/* 그룹 채팅 생성 버튼 - 검은 말풍선 + 흰색 플러스 아이콘 */}
-            <div className="relative group flex-shrink-0">
-              <Link href="/create-group-chat">
-                <button className="w-10 h-10 md:w-12 md:h-12 flex items-center justify-center transition-all duration-200 flex-shrink-0 relative shadow-sm hover:shadow-md">
-                  {/* 말풍선 모양 */}
-                  <div className="relative">
-                    {/* 메인 말풍선 타원 영역 */}
-                    <div className="w-7 h-5 md:w-8 md:h-6 bg-black hover:bg-gray-800 dark:bg-black dark:hover:bg-gray-800 rounded-full flex items-center justify-center relative transition-colors duration-200">
-                      {/* 흰색 + 아이콘 */}
-                      <Plus className="w-3 h-3 md:w-4 md:h-4 text-white stroke-[3]" />
-                    </div>
-                    {/* 말풍선 꼬리 (삼각형) */}
-                    <div className="absolute -bottom-1 left-2 md:left-2.5">
-                      <div className="w-0 h-0 border-l-[3px] border-l-transparent border-r-[3px] border-r-transparent border-t-[3px] border-t-black group-hover:border-t-gray-800 dark:border-t-black dark:group-hover:border-t-gray-800 transition-colors duration-200"></div>
-                    </div>
-                  </div>
-                </button>
-              </Link>
-              {/* PC에서 툴팁 */}
-              <div className="hidden md:block absolute top-full mt-2 left-1/2 transform -translate-x-1/2 bg-gray-900 dark:bg-gray-700 text-white text-xs px-3 py-2 rounded-md opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-50 shadow-lg">
-                그룹 채팅방 만들기
-                <div className="absolute -top-1 left-1/2 transform -translate-x-1/2 w-2 h-2 bg-gray-900 dark:bg-gray-700 rotate-45"></div>
-              </div>
-            </div>
-            
             {/* Category Filter */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -260,6 +235,31 @@ function Home() {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
+
+            {/* 그룹 채팅 생성 버튼 - 검은 말풍선 + 흰색 플러스 아이콘 */}
+            <div className="relative group flex-shrink-0">
+              <Link href="/create-group-chat">
+                <button className="w-10 h-10 md:w-12 md:h-12 flex items-center justify-center transition-all duration-200 flex-shrink-0 relative shadow-sm hover:shadow-md">
+                  {/* 말풍선 모양 */}
+                  <div className="relative">
+                    {/* 메인 말풍선 타원 영역 */}
+                    <div className="w-7 h-5 md:w-8 md:h-6 bg-black hover:bg-gray-800 dark:bg-black dark:hover:bg-gray-800 rounded-full flex items-center justify-center relative transition-colors duration-200">
+                      {/* 흰색 + 아이콘 */}
+                      <Plus className="w-3 h-3 md:w-4 md:h-4 text-white stroke-[3]" />
+                    </div>
+                    {/* 말풍선 꼬리 (삼각형) */}
+                    <div className="absolute -bottom-1 left-2 md:left-2.5">
+                      <div className="w-0 h-0 border-l-[3px] border-l-transparent border-r-[3px] border-r-transparent border-t-[3px] border-t-black group-hover:border-t-gray-800 dark:border-t-black dark:group-hover:border-t-gray-800 transition-colors duration-200"></div>
+                    </div>
+                  </div>
+                </button>
+              </Link>
+              {/* PC에서 툴팁 */}
+              <div className="hidden md:block absolute top-full mt-2 left-1/2 transform -translate-x-1/2 bg-gray-900 dark:bg-gray-700 text-white text-xs px-3 py-2 rounded-md opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-50 shadow-lg">
+                그룹 채팅방 만들기
+                <div className="absolute -top-1 left-1/2 transform -translate-x-1/2 w-2 h-2 bg-gray-900 dark:bg-gray-700 rotate-45"></div>
+              </div>
+            </div>
             
             {/* Settings Dropdown */}
             <DropdownMenu open={settingsDropdownOpen} onOpenChange={setSettingsDropdownOpen}>
