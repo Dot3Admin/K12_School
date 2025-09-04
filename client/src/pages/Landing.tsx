@@ -9,13 +9,73 @@ export default function Landing() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
 
-  const handleLogin = () => {
-    window.location.href = "/api/login";
+  const handleLogin = async () => {
+    if (!username || !password) {
+      alert("학번/교번과 비밀번호를 입력해주세요.");
+      return;
+    }
+
+    try {
+      console.log("로그인 시도:", { username, password });
+      
+      const response = await fetch("/api/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          username,
+          password,
+        }),
+      });
+
+      if (response.ok) {
+        // 로그인 성공 시 홈 페이지로 리다이렉트
+        window.location.href = "/";
+      } else {
+        const errorData = await response.text();
+        console.error("로그인 실패:", errorData);
+        alert("로그인에 실패했습니다. 학번/교번과 비밀번호를 확인해주세요.");
+      }
+    } catch (error) {
+      console.error("로그인 오류:", error);
+      alert("로그인 중 오류가 발생했습니다. 다시 시도해주세요.");
+    }
   };
 
-  const handleDemoAccountClick = (demoUsername: string, demoPassword: string) => {
+  const handleDemoAccountClick = async (demoUsername: string, demoPassword: string) => {
     setUsername(demoUsername);
     setPassword(demoPassword);
+    
+    // 데모계정 정보를 설정한 후 자동으로 로그인 실행
+    try {
+      console.log("데모계정 로그인 시도:", { username: demoUsername, password: demoPassword });
+      
+      const response = await fetch("/api/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          username: demoUsername,
+          password: demoPassword,
+        }),
+      });
+
+      if (response.ok) {
+        // 로그인 성공 시 홈 페이지로 리다이렉트
+        window.location.href = "/";
+      } else {
+        const errorData = await response.text();
+        console.error("데모계정 로그인 실패:", errorData);
+        alert("데모계정 로그인에 실패했습니다.");
+      }
+    } catch (error) {
+      console.error("데모계정 로그인 오류:", error);
+      alert("로그인 중 오류가 발생했습니다. 다시 시도해주세요.");
+    }
   };
 
   return (
