@@ -314,6 +314,54 @@ export const qaImprovementComments = pgTable("qa_improvement_comments", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// ============================================================================
+// 통합된 채팅 시스템 - Unified Chat System
+// ============================================================================
+
+// 통합된 채팅방 테이블 - 모든 종류의 채팅방을 하나로 관리
+export const unifiedChats = pgTable("unified_chats", {
+  id: serial("id").primaryKey(),
+  title: varchar("title", { length: 100 }), // 채팅방 제목 (그룹 채팅의 경우)
+  type: varchar("type").notNull().default("one_on_one"), // "one_on_one", "group", "multi_agent"
+  createdBy: varchar("created_by").references(() => users.id).notNull(), // 채팅방 생성자
+  isResponseBlocked: boolean("is_response_blocked").default(false), // 챗봇 응답 중 다른 사용자 입력 차단
+  currentRespondingAgent: integer("current_responding_agent"), // 현재 응답 중인 에이전트 ID
+  responseStartedAt: timestamp("response_started_at"), // 응답 시작 시간
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  lastMessageAt: timestamp("last_message_at").defaultNow(),
+});
+
+// 통합된 채팅 참가자 테이블 - 사용자와 에이전트를 하나로 관리
+export const chatParticipants = pgTable("chat_participants", {
+  id: serial("id").primaryKey(),
+  chatId: integer("chat_id").references(() => unifiedChats.id).notNull(),
+  participantType: varchar("participant_type").notNull(), // "user" or "agent"
+  userId: varchar("user_id").references(() => users.id), // 사용자인 경우
+  agentId: integer("agent_id").references(() => agents.id), // 에이전트인 경우
+  joinedAt: timestamp("joined_at").defaultNow(),
+  lastReadAt: timestamp("last_read_at"),
+  isActive: boolean("is_active").default(true), // 참가자가 활성 상태인지
+});
+
+// 통합된 채팅 메시지 테이블 - 모든 메시지를 하나로 관리
+export const chatMessages = pgTable("chat_messages", {
+  id: serial("id").primaryKey(),
+  chatId: integer("chat_id").references(() => unifiedChats.id).notNull(),
+  content: text("content").notNull(),
+  senderType: varchar("sender_type").notNull(), // "user" or "agent"
+  senderId: varchar("sender_id"), // 사용자 ID (사용자인 경우)
+  agentId: integer("agent_id"), // 에이전트 ID (에이전트인 경우)
+  targetAgentIds: jsonb("target_agent_ids").default("[]"), // 특정 에이전트들을 대상으로 한 메시지
+  // 기존 메시지 필드들 유지
+  templateUsed: varchar("template_used"), // 사용된 템플릿 ID
+  isGreeting: boolean("is_greeting").default(false), // 인사 메시지 여부
+  isSynthesized: boolean("is_synthesized").default(false), // 종합 의견 여부
+  responseQuality: varchar("response_quality"), // low, medium, high
+  similarityScore: numeric("similarity_score"), // 유사도 점수
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   conversations: many(conversations),
@@ -458,6 +506,46 @@ export const groupChatMessagesRelations = relations(groupChatMessages, ({ one })
   }),
 }));
 
+// 통합 채팅 시스템 Relations
+export const unifiedChatsRelations = relations(unifiedChats, ({ one, many }) => ({
+  createdBy: one(users, {
+    fields: [unifiedChats.createdBy],
+    references: [users.id],
+  }),
+  participants: many(chatParticipants),
+  messages: many(chatMessages),
+}));
+
+export const chatParticipantsRelations = relations(chatParticipants, ({ one }) => ({
+  chat: one(unifiedChats, {
+    fields: [chatParticipants.chatId],
+    references: [unifiedChats.id],
+  }),
+  user: one(users, {
+    fields: [chatParticipants.userId],
+    references: [users.id],
+  }),
+  agent: one(agents, {
+    fields: [chatParticipants.agentId],
+    references: [agents.id],
+  }),
+}));
+
+export const chatMessagesRelations = relations(chatMessages, ({ one }) => ({
+  chat: one(unifiedChats, {
+    fields: [chatMessages.chatId],
+    references: [unifiedChats.id],
+  }),
+  sender: one(users, {
+    fields: [chatMessages.senderId],
+    references: [users.id],
+  }),
+  agent: one(agents, {
+    fields: [chatMessages.agentId],
+    references: [agents.id],
+  }),
+}));
+
 // Insert schemas
 export const insertAgentSchema = createInsertSchema(agents).omit({
   id: true,
@@ -591,6 +679,57 @@ export const insertGroupChatAgentSchema = createInsertSchema(groupChatAgents).om
   id: true,
   addedAt: true,
 });
+
+// 통합 채팅 시스템 Insert Schemas
+export const insertUnifiedChatSchema = createInsertSchema(unifiedChats).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  lastMessageAt: true,
+}).extend({
+  title: z.string().max(100, "채팅방 제목은 최대 100자입니다").optional(),
+  type: z.enum(["one_on_one", "group", "multi_agent"]).optional(),
+  createdBy: z.string().min(1, "생성자 ID는 필수입니다"),
+});
+
+export const insertChatParticipantSchema = createInsertSchema(chatParticipants).omit({
+  id: true,
+  joinedAt: true,
+}).extend({
+  chatId: z.number().min(1, "채팅방 ID는 필수입니다"),
+  participantType: z.enum(["user", "agent"], { required_error: "참가자 타입은 필수입니다" }),
+  userId: z.string().optional(),
+  agentId: z.number().optional(),
+}).refine(
+  (data) => (data.participantType === "user" && data.userId) || (data.participantType === "agent" && data.agentId),
+  {
+    message: "사용자인 경우 userId가, 에이전트인 경우 agentId가 필요합니다",
+    path: ["userId", "agentId"],
+  }
+);
+
+export const insertChatMessageSchema = createInsertSchema(chatMessages).omit({
+  id: true,
+  createdAt: true,
+  templateUsed: true,
+  isGreeting: true,
+  isSynthesized: true,
+  responseQuality: true,
+  similarityScore: true,
+}).extend({
+  chatId: z.number().min(1, "채팅방 ID는 필수입니다"),
+  content: z.string().min(1, "메시지 내용은 필수입니다"),
+  senderType: z.enum(["user", "agent"], { required_error: "발신자 타입은 필수입니다" }),
+  senderId: z.string().optional(),
+  agentId: z.number().optional(),
+  targetAgentIds: z.array(z.number()).optional(),
+}).refine(
+  (data) => (data.senderType === "user" && data.senderId) || (data.senderType === "agent" && data.agentId),
+  {
+    message: "사용자인 경우 senderId가, 에이전트인 경우 agentId가 필요합니다",
+    path: ["senderId", "agentId"],
+  }
+);
 
 export const insertGroupChatMessageSchema = createInsertSchema(groupChatMessages).omit({
   id: true,
@@ -743,3 +882,11 @@ export const userEditSchema = z.object({
 });
 
 export type UserEditFormData = z.infer<typeof userEditSchema>;
+
+// 통합 채팅 시스템 타입들
+export type UnifiedChat = typeof unifiedChats.$inferSelect;
+export type InsertUnifiedChat = z.infer<typeof insertUnifiedChatSchema>;
+export type ChatParticipant = typeof chatParticipants.$inferSelect;
+export type InsertChatParticipant = z.infer<typeof insertChatParticipantSchema>;
+export type ChatMessage = typeof chatMessages.$inferSelect;
+export type InsertChatMessage = z.infer<typeof insertChatMessageSchema>;
