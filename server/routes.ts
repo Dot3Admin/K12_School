@@ -2678,13 +2678,17 @@ export async function setupDocumentFix(app: Express) {
   app.post('/api/group-chats/:groupChatId/messages', isAuthenticated, async (req: any, res) => {
     console.log('🔥🔥🔥 라우트 핸들러 실행됨! 🔥🔥🔥');
     console.log('🔥 POST 요청 도달! URL:', req.url, 'Body:', JSON.stringify(req.body, null, 2));
+    
+    const groupChatId = parseInt(req.params.groupChatId);
+    let isLocked = false;
+    
     try {
-      const groupChatId = parseInt(req.params.groupChatId);
       const userId = req.user.id;
       const { content, targetAgentIds, replyOrder } = req.body;
       
       console.log('[서버] 수신된 데이터:', { content: content?.slice(0, 50), targetAgentIds, replyOrder });
 
+      // SECURITY FIX: Authorization checks FIRST before any response status operations
       // Master Admin은 모든 그룹 채팅에 접근 가능
       if (userId !== 'master_admin') {
         // 사용자가 이 그룹 채팅의 멤버인지 확인
@@ -2724,6 +2728,17 @@ export async function setupDocumentFix(app: Express) {
       console.log('[다중 에이전트 시스템] @질문 처리 시작');
       console.log(`[DEBUG] targetAgentIds:`, targetAgentIds);
 
+      // RACE CONDITION FIX: Use atomic locking instead of separate check+set
+      const lockResult = await storage.lockGroupChatForResponse(groupChatId);
+      if (!lockResult.success) {
+        return res.status(423).json({ 
+          message: "Cannot send messages while agent is responding",
+          isBlocked: true,
+          respondingAgent: lockResult.currentRespondingAgent
+        });
+      }
+      isLocked = true; // Track that we successfully locked
+
       // 그룹 채팅의 에이전트들 조회
       const groupAgents = await storage.getGroupChatAgents(groupChatId);
       
@@ -2737,7 +2752,6 @@ export async function setupDocumentFix(app: Express) {
       }
       
       if (availableAgents.length === 0) {
-        broadcastGroupChatStatus(groupChatId, 'typing_end');
         return res.json({ error: '사용 가능한 에이전트가 없습니다.' });
       }
 
@@ -2845,8 +2859,6 @@ export async function setupDocumentFix(app: Express) {
             }
           }
           
-          // 모든 에이전트 응답 완료 후 타이핑 종료
-          broadcastGroupChatStatus(groupChatId, 'typing_end');
           return res.json(userMessage);
         }
         
@@ -3527,18 +3539,22 @@ export async function setupDocumentFix(app: Express) {
         }
       }
 
-      // 모든 에이전트 응답 완료 후 타이핑 종료
-      broadcastGroupChatStatus(groupChatId, 'typing_end');
-
       res.json(userMessage);
     } catch (error) {
       console.error("Error sending group chat message:", error);
-      
-      // 오류 발생 시에도 전송 버튼 재활성화
-      const { broadcastGroupChatStatus } = await import('./index');
-      broadcastGroupChatStatus(parseInt(req.params.groupChatId), 'typing_end');
-      
       res.status(500).json({ message: "Failed to send message" });
+    } finally {
+      // CENTRALIZED CLEANUP: Ensure unlock and typing_end broadcast on all code paths
+      if (isLocked) {
+        try {
+          await storage.unlockGroupChatResponse(groupChatId);
+          const { broadcastGroupChatStatus } = await import('./index');
+          broadcastGroupChatStatus(groupChatId, 'typing_end');
+        } catch (cleanupError) {
+          console.error('Error during cleanup:', cleanupError);
+          // Don't throw from finally block - just log the error
+        }
+      }
     }
   });
 

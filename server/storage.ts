@@ -182,6 +182,14 @@ export interface IStorage {
   createChatMessage(messageData: InsertChatMessage): Promise<ChatMessage>;
   getChatMessages(chatId: number): Promise<(ChatMessage & { sender?: User | null; agent?: Agent | null })[]>;
   markChatAsRead(chatId: number, userId: string): Promise<void>;
+  
+  // Group Chat Response Status operations
+  setGroupChatResponseStatus(groupChatId: number, isBlocked: boolean, respondingAgentId?: number): Promise<void>;
+  getGroupChatResponseStatus(groupChatId: number): Promise<{ isResponseBlocked: boolean; currentRespondingAgent?: number }>;
+  
+  // Atomic locking operations to prevent race conditions
+  lockGroupChatForResponse(groupChatId: number, respondingAgentId?: number): Promise<{ success: boolean; currentRespondingAgent?: number }>;
+  unlockGroupChatResponse(groupChatId: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1391,6 +1399,97 @@ export class DatabaseStorage implements IStorage {
         eq(chatParticipants.userId, userId),
         eq(chatParticipants.participantType, "user")
       ));
+  }
+
+  // Group Chat Response Status operations
+  async setGroupChatResponseStatus(groupChatId: number, isBlocked: boolean, respondingAgentId?: number): Promise<void> {
+    await db
+      .update(groupChats)
+      .set({
+        isResponseBlocked: isBlocked,
+        currentRespondingAgent: respondingAgentId || null,
+        responseStartedAt: isBlocked ? new Date() : null,
+        updatedAt: new Date(),
+      })
+      .where(eq(groupChats.id, groupChatId));
+  }
+
+  async getGroupChatResponseStatus(groupChatId: number): Promise<{ isResponseBlocked: boolean; currentRespondingAgent?: number }> {
+    const [groupChat] = await db
+      .select({
+        isResponseBlocked: groupChats.isResponseBlocked,
+        currentRespondingAgent: groupChats.currentRespondingAgent,
+      })
+      .from(groupChats)
+      .where(eq(groupChats.id, groupChatId));
+
+    return {
+      isResponseBlocked: groupChat?.isResponseBlocked || false,
+      currentRespondingAgent: groupChat?.currentRespondingAgent || undefined,
+    };
+  }
+
+  // Atomic locking operation to prevent race conditions
+  async lockGroupChatForResponse(groupChatId: number, respondingAgentId?: number): Promise<{ success: boolean; currentRespondingAgent?: number }> {
+    try {
+      // Atomic conditional update: only lock if not already locked
+      const result = await db
+        .update(groupChats)
+        .set({
+          isResponseBlocked: true,
+          currentRespondingAgent: respondingAgentId || null,
+          responseStartedAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(and(
+          eq(groupChats.id, groupChatId),
+          eq(groupChats.isResponseBlocked, false) // Only update if not already blocked
+        ))
+        .returning({ 
+          id: groupChats.id,
+          currentRespondingAgent: groupChats.currentRespondingAgent 
+        });
+
+      if (result.length > 0) {
+        // Successfully locked
+        return { success: true, currentRespondingAgent: respondingAgentId };
+      } else {
+        // Failed to lock - already locked by another process
+        // Get the current responding agent info
+        const [currentStatus] = await db
+          .select({
+            currentRespondingAgent: groupChats.currentRespondingAgent,
+          })
+          .from(groupChats)
+          .where(eq(groupChats.id, groupChatId));
+        
+        return { 
+          success: false, 
+          currentRespondingAgent: currentStatus?.currentRespondingAgent || undefined 
+        };
+      }
+    } catch (error) {
+      console.error('Error locking group chat for response:', error);
+      return { success: false };
+    }
+  }
+
+  // Centralized unlock operation with error handling
+  async unlockGroupChatResponse(groupChatId: number): Promise<void> {
+    try {
+      await db
+        .update(groupChats)
+        .set({
+          isResponseBlocked: false,
+          currentRespondingAgent: null,
+          responseStartedAt: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(groupChats.id, groupChatId));
+    } catch (error) {
+      console.error('Error unlocking group chat response:', error);
+      // Don't throw - this is cleanup code that shouldn't break the main flow
+    }
   }
 }
 
