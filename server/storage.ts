@@ -11,6 +11,9 @@ import {
   groupChatMembers,
   groupChatAgents,
   groupChatMessages,
+  unifiedChats,
+  chatParticipants,
+  chatMessages,
   type User,
   type UpsertUser,
   type Agent,
@@ -28,10 +31,19 @@ import {
   type InsertOrganizationCategory,
   type QAImprovementComment,
   type InsertQAImprovementComment,
+  type UnifiedChat,
+  type InsertUnifiedChat,
+  type ChatParticipant,
+  type InsertChatParticipant,
+  type ChatMessage,
+  type InsertChatMessage,
   insertGroupChatSchema,
   insertGroupChatMemberSchema,
   insertGroupChatAgentSchema,
   insertGroupChatMessageSchema,
+  insertUnifiedChatSchema,
+  insertChatParticipantSchema,
+  insertChatMessageSchema,
 } from "@shared/schema";
 import { db } from "./db";
 import { organizationCategories } from "@shared/schema";
@@ -150,6 +162,26 @@ export interface IStorage {
   addAgentToGroupChat(groupChatId: number, agentId: number): Promise<void>;
   removeAgentFromGroupChat(groupChatId: number, agentId: number): Promise<void>;
   addMemberToGroupChat(groupChatId: number, userId: string): Promise<void>;
+
+  // Unified Chat System operations
+  createUnifiedChat(chatData: InsertUnifiedChat): Promise<UnifiedChat>;
+  getUnifiedChat(id: number): Promise<UnifiedChat | undefined>;
+  getUserUnifiedChats(userId: string): Promise<(UnifiedChat & { lastMessage?: ChatMessage | null; lastReadAt?: Date | null })[]>;
+  updateUnifiedChat(id: number, updates: Partial<UnifiedChat>): Promise<UnifiedChat>;
+  deleteUnifiedChat(id: number): Promise<void>;
+  setChatResponseStatus(chatId: number, isBlocked: boolean, respondingAgentId?: number): Promise<void>;
+  getChatResponseStatus(chatId: number): Promise<{ isResponseBlocked: boolean; currentRespondingAgent?: number }>;
+  
+  // Chat Participants operations
+  addChatParticipant(participantData: InsertChatParticipant): Promise<ChatParticipant>;
+  removeChatParticipant(chatId: number, participantType: string, participantId: string | number): Promise<void>;
+  getChatParticipants(chatId: number): Promise<(ChatParticipant & { user?: User | null; agent?: Agent | null })[]>;
+  updateChatParticipant(chatId: number, participantId: string | number, updates: Partial<ChatParticipant>): Promise<void>;
+  
+  // Unified Chat Messages operations
+  createChatMessage(messageData: InsertChatMessage): Promise<ChatMessage>;
+  getChatMessages(chatId: number): Promise<(ChatMessage & { sender?: User | null; agent?: Agent | null })[]>;
+  markChatAsRead(chatId: number, userId: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1140,6 +1172,225 @@ export class DatabaseStorage implements IStorage {
       .where(eq(qaImprovementComments.conversationId, conversationId))
       .returning();
     return updated;
+  }
+
+  // ============================================================================
+  // Unified Chat System Implementation
+  // ============================================================================
+
+  // Unified Chat operations
+  async createUnifiedChat(chatData: InsertUnifiedChat): Promise<UnifiedChat> {
+    const [newChat] = await db.insert(unifiedChats).values(chatData).returning();
+    return newChat;
+  }
+
+  async getUnifiedChat(id: number): Promise<UnifiedChat | undefined> {
+    const [chat] = await db.select().from(unifiedChats).where(eq(unifiedChats.id, id));
+    return chat;
+  }
+
+  async getUserUnifiedChats(userId: string): Promise<(UnifiedChat & { lastMessage?: ChatMessage | null; lastReadAt?: Date | null })[]> {
+    // 사용자가 참가한 모든 채팅방 조회
+    const result = await db
+      .select({
+        chat: unifiedChats,
+        participant: chatParticipants,
+      })
+      .from(chatParticipants)
+      .innerJoin(unifiedChats, eq(chatParticipants.chatId, unifiedChats.id))
+      .where(and(
+        eq(chatParticipants.userId, userId),
+        eq(chatParticipants.participantType, "user"),
+        eq(chatParticipants.isActive, true)
+      ))
+      .orderBy(desc(unifiedChats.lastMessageAt));
+
+    // 각 채팅방의 마지막 메시지 가져오기
+    const chatsWithMessages = await Promise.all(
+      result.map(async ({ chat, participant }) => {
+        const [lastMessage] = await db
+          .select()
+          .from(chatMessages)
+          .where(eq(chatMessages.chatId, chat.id))
+          .orderBy(desc(chatMessages.createdAt))
+          .limit(1);
+
+        return {
+          ...chat,
+          lastMessage,
+          lastReadAt: participant.lastReadAt,
+        };
+      })
+    );
+
+    return chatsWithMessages;
+  }
+
+  async updateUnifiedChat(id: number, updates: Partial<UnifiedChat>): Promise<UnifiedChat> {
+    const [updatedChat] = await db
+      .update(unifiedChats)
+      .set({
+        ...updates,
+        updatedAt: new Date(),
+      })
+      .where(eq(unifiedChats.id, id))
+      .returning();
+    return updatedChat;
+  }
+
+  async deleteUnifiedChat(id: number): Promise<void> {
+    // 관련된 메시지들 먼저 삭제
+    await db.delete(chatMessages).where(eq(chatMessages.chatId, id));
+    // 참가자들 삭제
+    await db.delete(chatParticipants).where(eq(chatParticipants.chatId, id));
+    // 채팅방 삭제
+    await db.delete(unifiedChats).where(eq(unifiedChats.id, id));
+  }
+
+  async setChatResponseStatus(chatId: number, isBlocked: boolean, respondingAgentId?: number): Promise<void> {
+    await db
+      .update(unifiedChats)
+      .set({
+        isResponseBlocked: isBlocked,
+        currentRespondingAgent: respondingAgentId || null,
+        responseStartedAt: isBlocked ? new Date() : null,
+        updatedAt: new Date(),
+      })
+      .where(eq(unifiedChats.id, chatId));
+  }
+
+  async getChatResponseStatus(chatId: number): Promise<{ isResponseBlocked: boolean; currentRespondingAgent?: number }> {
+    const [chat] = await db
+      .select({
+        isResponseBlocked: unifiedChats.isResponseBlocked,
+        currentRespondingAgent: unifiedChats.currentRespondingAgent,
+      })
+      .from(unifiedChats)
+      .where(eq(unifiedChats.id, chatId));
+
+    return {
+      isResponseBlocked: chat?.isResponseBlocked || false,
+      currentRespondingAgent: chat?.currentRespondingAgent || undefined,
+    };
+  }
+
+  // Chat Participants operations
+  async addChatParticipant(participantData: InsertChatParticipant): Promise<ChatParticipant> {
+    const [newParticipant] = await db.insert(chatParticipants).values(participantData).returning();
+    return newParticipant;
+  }
+
+  async removeChatParticipant(chatId: number, participantType: string, participantId: string | number): Promise<void> {
+    if (participantType === "user") {
+      await db
+        .update(chatParticipants)
+        .set({ isActive: false })
+        .where(and(
+          eq(chatParticipants.chatId, chatId),
+          eq(chatParticipants.participantType, "user"),
+          eq(chatParticipants.userId, participantId as string)
+        ));
+    } else if (participantType === "agent") {
+      await db
+        .update(chatParticipants)
+        .set({ isActive: false })
+        .where(and(
+          eq(chatParticipants.chatId, chatId),
+          eq(chatParticipants.participantType, "agent"),
+          eq(chatParticipants.agentId, participantId as number)
+        ));
+    }
+  }
+
+  async getChatParticipants(chatId: number): Promise<(ChatParticipant & { user?: User | null; agent?: Agent | null })[]> {
+    const result = await db
+      .select({
+        participant: chatParticipants,
+        user: users,
+        agent: agents,
+      })
+      .from(chatParticipants)
+      .leftJoin(users, eq(chatParticipants.userId, users.id))
+      .leftJoin(agents, eq(chatParticipants.agentId, agents.id))
+      .where(and(
+        eq(chatParticipants.chatId, chatId),
+        eq(chatParticipants.isActive, true)
+      ))
+      .orderBy(chatParticipants.joinedAt);
+
+    return result.map(({ participant, user, agent }) => ({
+      ...participant,
+      user,
+      agent,
+    }));
+  }
+
+  async updateChatParticipant(chatId: number, participantId: string | number, updates: Partial<ChatParticipant>): Promise<void> {
+    // participantId가 userId인지 agentId인지에 따라 다르게 처리
+    if (typeof participantId === "string") {
+      await db
+        .update(chatParticipants)
+        .set(updates)
+        .where(and(
+          eq(chatParticipants.chatId, chatId),
+          eq(chatParticipants.userId, participantId)
+        ));
+    } else {
+      await db
+        .update(chatParticipants)
+        .set(updates)
+        .where(and(
+          eq(chatParticipants.chatId, chatId),
+          eq(chatParticipants.agentId, participantId)
+        ));
+    }
+  }
+
+  // Unified Chat Messages operations
+  async createChatMessage(messageData: InsertChatMessage): Promise<ChatMessage> {
+    const [newMessage] = await db.insert(chatMessages).values(messageData).returning();
+    
+    // 채팅방의 lastMessageAt 업데이트
+    await db
+      .update(unifiedChats)
+      .set({
+        lastMessageAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(unifiedChats.id, messageData.chatId));
+
+    return newMessage;
+  }
+
+  async getChatMessages(chatId: number): Promise<(ChatMessage & { sender?: User | null; agent?: Agent | null })[]> {
+    const result = await db
+      .select({
+        message: chatMessages,
+        sender: users,
+        agent: agents,
+      })
+      .from(chatMessages)
+      .leftJoin(users, eq(chatMessages.senderId, users.id))
+      .leftJoin(agents, eq(chatMessages.agentId, agents.id))
+      .where(eq(chatMessages.chatId, chatId))
+      .orderBy(chatMessages.createdAt);
+
+    return result.map(({ message, sender, agent }) => ({
+      ...message,
+      sender,
+      agent,
+    }));
+  }
+
+  async markChatAsRead(chatId: number, userId: string): Promise<void> {
+    await db
+      .update(chatParticipants)
+      .set({ lastReadAt: new Date() })
+      .where(and(
+        eq(chatParticipants.chatId, chatId),
+        eq(chatParticipants.userId, userId),
+        eq(chatParticipants.participantType, "user")
+      ));
   }
 }
 
