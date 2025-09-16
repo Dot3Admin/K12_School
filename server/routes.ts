@@ -332,7 +332,16 @@ if (process.env.OPENAI_API_KEY) {
   });
 }
 
-import { insertMessageSchema, insertDocumentSchema, conversations, agents } from "@shared/schema";
+import { 
+  insertMessageSchema, 
+  insertDocumentSchema, 
+  conversations, 
+  agents,
+  insertUnifiedChatSchema,
+  insertChatParticipantSchema,
+  insertChatMessageSchema
+} from "@shared/schema";
+import { z } from "zod";
 import { db } from "./db";
 import { eq, and, sql } from "drizzle-orm";
 import { organizationCategories } from './organization-categories';
@@ -4086,6 +4095,651 @@ export async function setupDocumentFix(app: Express) {
     } catch (error) {
       console.error("Error checking email:", error);
       res.status(500).json({ message: "Failed to check email" });
+    }
+  });
+
+  // ============================================================================
+  // Unified Chat System API Routes
+  // ============================================================================
+
+  // 통합 채팅방 목록 조회 (사용자가 참가한 모든 채팅방)
+  app.get('/api/unified-chats', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const chats = await storage.getUserUnifiedChats(userId);
+      res.json(chats);
+    } catch (error) {
+      console.error("Error fetching unified chats:", error);
+      res.status(500).json({ message: "Failed to fetch chats" });
+    }
+  });
+
+  // 새 통합 채팅방 생성
+  app.post('/api/unified-chats', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      
+      // Zod 스키마로 요청 데이터 검증
+      const chatSchema = insertUnifiedChatSchema.extend({
+        agentIds: z.array(z.union([z.string(), z.number()])).optional().default([]),
+        userIds: z.array(z.string()).optional().default([])
+      }).pick({
+        title: true,
+        type: true
+      }).extend({
+        chatType: z.string().min(1),
+        agentIds: z.array(z.union([z.string(), z.number()])).optional().default([]),
+        userIds: z.array(z.string()).optional().default([])
+      });
+
+      const validationResult = chatSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          message: "Invalid request data",
+          errors: validationResult.error.format()
+        });
+      }
+
+      const { title, chatType, agentIds = [], userIds = [] } = validationResult.data;
+
+      // 에이전트 ID 타입 정규화 및 검증
+      const normalizedAgentIds: number[] = [];
+      for (const agentId of agentIds) {
+        const numericId = typeof agentId === 'string' ? parseInt(agentId, 10) : agentId;
+        if (isNaN(numericId) || numericId <= 0) {
+          return res.status(400).json({ 
+            message: `Invalid agent ID: ${agentId}` 
+          });
+        }
+        normalizedAgentIds.push(numericId);
+      }
+
+      // 에이전트 존재 여부 확인
+      for (const agentId of normalizedAgentIds) {
+        const agent = await storage.getAgent(agentId);
+        if (!agent || !agent.isActive) {
+          return res.status(404).json({ 
+            message: `Agent with ID ${agentId} not found or inactive` 
+          });
+        }
+      }
+
+      // 초대할 사용자 존재 여부 확인
+      for (const inviteUserId of userIds) {
+        if (inviteUserId !== userId) {
+          const user = await storage.getUser(inviteUserId);
+          if (!user) {
+            return res.status(404).json({ 
+              message: `User with ID ${inviteUserId} not found` 
+            });
+          }
+        }
+      }
+
+      // 채팅방 생성
+      const newChat = await storage.createUnifiedChat({
+        title,
+        type: chatType,
+        createdBy: userId,
+        isResponseBlocked: false,
+        currentRespondingAgent: undefined,
+        responseStartedAt: undefined,
+      });
+
+      // 생성자를 참가자로 추가
+      await storage.addChatParticipant({
+        chatId: newChat.id,
+        participantType: "user",
+        userId: userId,
+        agentId: undefined,
+        isActive: true,
+        lastReadAt: new Date(),
+      });
+
+      // 초기 에이전트들 추가 (정규화된 ID 사용)
+      for (const agentId of normalizedAgentIds) {
+        await storage.addChatParticipant({
+          chatId: newChat.id,
+          participantType: "agent",
+          userId: undefined,
+          agentId: agentId,
+          isActive: true,
+          lastReadAt: undefined,
+        });
+      }
+
+      // 초기 사용자들 추가
+      if (userIds && userIds.length > 0) {
+        for (const inviteUserId of userIds) {
+          if (inviteUserId !== userId) {
+            await storage.addChatParticipant({
+              chatId: newChat.id,
+              participantType: "user",
+              userId: inviteUserId,
+              agentId: undefined,
+              isActive: true,
+              lastReadAt: new Date(),
+            });
+          }
+        }
+      }
+
+      res.json(newChat);
+    } catch (error) {
+      console.error("Error creating unified chat:", error);
+      res.status(500).json({ message: "Failed to create chat" });
+    }
+  });
+
+  // 특정 통합 채팅방 정보 조회
+  app.get('/api/unified-chats/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const chatId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      const chat = await storage.getUnifiedChat(chatId);
+      if (!chat) {
+        return res.status(404).json({ message: "Chat not found" });
+      }
+
+      // 사용자 권한 확인
+      const participants = await storage.getChatParticipants(chatId);
+      const userParticipant = participants.find(p => p.participantType === "user" && p.userId === userId && p.isActive);
+      
+      if (!userParticipant && userId !== 'master_admin') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      res.json({ chat, participants });
+    } catch (error) {
+      console.error("Error fetching unified chat:", error);
+      res.status(500).json({ message: "Failed to fetch chat" });
+    }
+  });
+
+  // 통합 채팅방 정보 수정
+  app.put('/api/unified-chats/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const chatId = parseInt(req.params.id);
+      if (isNaN(chatId) || chatId <= 0) {
+        return res.status(400).json({ message: "Invalid chat ID" });
+      }
+
+      const userId = req.user.id;
+
+      // Zod 스키마로 요청 데이터 검증 (허용되는 필드만)
+      const updateChatSchema = z.object({
+        title: z.string().min(1).max(100).optional(),
+        isResponseBlocked: z.boolean().optional(),
+        currentRespondingAgent: z.number().nullable().optional()
+      }).strict(); // 정의되지 않은 필드는 거부
+
+      const validationResult = updateChatSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          message: "Invalid request data",
+          errors: validationResult.error.format()
+        });
+      }
+
+      const updates = validationResult.data;
+
+      const chat = await storage.getUnifiedChat(chatId);
+      if (!chat) {
+        return res.status(404).json({ message: "Chat not found" });
+      }
+
+      // 강화된 권한 확인 (소유자 또는 마스터 관리자만 수정 가능)
+      const user = await storage.getUser(userId);
+      const isMasterAdmin = user?.role === 'master_admin';
+      
+      if (chat.createdBy !== userId && !isMasterAdmin) {
+        return res.status(403).json({ message: "Only chat creator or master admin can modify this chat" });
+      }
+
+      // currentRespondingAgent이 설정되는 경우 해당 에이전트가 채팅방에 참여 중인지 확인
+      if (updates.currentRespondingAgent !== undefined && updates.currentRespondingAgent !== null) {
+        const participants = await storage.getChatParticipants(chatId);
+        const agentParticipant = participants.find(p => 
+          p.participantType === "agent" && 
+          p.agentId === updates.currentRespondingAgent && 
+          p.isActive
+        );
+        
+        if (!agentParticipant) {
+          return res.status(400).json({ message: "Agent not found in this chat" });
+        }
+      }
+
+      const updatedChat = await storage.updateUnifiedChat(chatId, updates);
+      res.json(updatedChat);
+    } catch (error) {
+      console.error("Error updating unified chat:", error);
+      res.status(500).json({ message: "Failed to update chat" });
+    }
+  });
+
+  // 통합 채팅방 삭제
+  app.delete('/api/unified-chats/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const chatId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      const chat = await storage.getUnifiedChat(chatId);
+      if (!chat) {
+        return res.status(404).json({ message: "Chat not found" });
+      }
+
+      // 권한 확인 (소유자만 삭제 가능)
+      if (chat.createdBy !== userId && userId !== 'master_admin') {
+        return res.status(403).json({ message: "Only chat creator can delete this chat" });
+      }
+
+      await storage.deleteUnifiedChat(chatId);
+      res.json({ message: "Chat deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting unified chat:", error);
+      res.status(500).json({ message: "Failed to delete chat" });
+    }
+  });
+
+  // 채팅방 참가자 목록 조회
+  app.get('/api/unified-chats/:id/participants', isAuthenticated, async (req: any, res) => {
+    try {
+      const chatId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      // 사용자 권한 확인
+      const participants = await storage.getChatParticipants(chatId);
+      const userParticipant = participants.find(p => p.participantType === "user" && p.userId === userId && p.isActive);
+      
+      if (!userParticipant && userId !== 'master_admin') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      res.json(participants);
+    } catch (error) {
+      console.error("Error fetching chat participants:", error);
+      res.status(500).json({ message: "Failed to fetch participants" });
+    }
+  });
+
+  // 채팅방에 참가자 추가
+  app.post('/api/unified-chats/:id/participants', isAuthenticated, async (req: any, res) => {
+    try {
+      const chatId = parseInt(req.params.id);
+      if (isNaN(chatId) || chatId <= 0) {
+        return res.status(400).json({ message: "Invalid chat ID" });
+      }
+
+      const userId = req.user.id;
+
+      // Zod 스키마로 요청 데이터 검증
+      const addParticipantSchema = z.object({
+        participantType: z.enum(["user", "agent"]),
+        participantId: z.union([z.string().min(1), z.number().positive()])
+      });
+
+      const validationResult = addParticipantSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          message: "Invalid request data",
+          errors: validationResult.error.format()
+        });
+      }
+
+      const { participantType, participantId } = validationResult.data;
+
+      const chat = await storage.getUnifiedChat(chatId);
+      if (!chat) {
+        return res.status(404).json({ message: "Chat not found" });
+      }
+
+      // 권한 확인 (참가자라면 추가 가능)
+      const participants = await storage.getChatParticipants(chatId);
+      const userParticipant = participants.find(p => p.participantType === "user" && p.userId === userId && p.isActive);
+      
+      if (!userParticipant && userId !== 'master_admin') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      // 참가자 타입별 검증 및 처리
+      let normalizedUserId: string | undefined;
+      let normalizedAgentId: number | undefined;
+
+      if (participantType === "user") {
+        normalizedUserId = typeof participantId === 'string' ? participantId : String(participantId);
+        
+        // 사용자 존재 여부 확인
+        const user = await storage.getUser(normalizedUserId);
+        if (!user) {
+          return res.status(404).json({ message: "User not found" });
+        }
+        
+        // 이미 참가 중인지 확인
+        const existingParticipant = participants.find(p => 
+          p.participantType === "user" && p.userId === normalizedUserId && p.isActive
+        );
+        if (existingParticipant) {
+          return res.status(409).json({ message: "User is already a participant" });
+        }
+      } else {
+        normalizedAgentId = typeof participantId === 'string' ? parseInt(participantId, 10) : participantId;
+        if (isNaN(normalizedAgentId) || normalizedAgentId <= 0) {
+          return res.status(400).json({ message: "Invalid agent ID" });
+        }
+        
+        // 에이전트 존재 여부 확인
+        const agent = await storage.getAgent(normalizedAgentId);
+        if (!agent || !agent.isActive) {
+          return res.status(404).json({ message: "Agent not found or inactive" });
+        }
+        
+        // 이미 참가 중인지 확인
+        const existingParticipant = participants.find(p => 
+          p.participantType === "agent" && p.agentId === normalizedAgentId && p.isActive
+        );
+        if (existingParticipant) {
+          return res.status(409).json({ message: "Agent is already a participant" });
+        }
+      }
+
+      // 참가자 추가
+      const newParticipant = await storage.addChatParticipant({
+        chatId,
+        participantType,
+        userId: normalizedUserId,
+        agentId: normalizedAgentId,
+        isActive: true,
+        lastReadAt: participantType === "user" ? new Date() : undefined,
+      });
+
+      // 마지막 메시지 시간 업데이트
+      await storage.updateUnifiedChat(chatId, {
+        lastMessageAt: new Date(),
+      });
+
+      res.json(newParticipant);
+    } catch (error) {
+      console.error("Error adding participant:", error);
+      res.status(500).json({ message: "Failed to add participant" });
+    }
+  });
+
+  // 채팅방에서 참가자 제거
+  app.delete('/api/unified-chats/:id/participants/:participantId', isAuthenticated, async (req: any, res) => {
+    try {
+      const chatId = parseInt(req.params.id);
+      if (isNaN(chatId) || chatId <= 0) {
+        return res.status(400).json({ message: "Invalid chat ID" });
+      }
+
+      const participantId = req.params.participantId;
+      const userId = req.user.id;
+
+      // Zod 스키마로 요청 데이터 검증 (필수 participantType)
+      const removeParticipantSchema = z.object({
+        participantType: z.enum(["user", "agent"])
+      });
+
+      const validationResult = removeParticipantSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          message: "Invalid request data - participantType is required",
+          errors: validationResult.error.format()
+        });
+      }
+
+      const { participantType } = validationResult.data;
+
+      const chat = await storage.getUnifiedChat(chatId);
+      if (!chat) {
+        return res.status(404).json({ message: "Chat not found" });
+      }
+
+      // 권한 확인
+      const participants = await storage.getChatParticipants(chatId);
+      const userParticipant = participants.find(p => p.participantType === "user" && p.userId === userId && p.isActive);
+      
+      if (!userParticipant && userId !== 'master_admin') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      // 참가자 ID 타입 정규화 및 검증
+      let normalizedParticipantId: string | number;
+      
+      if (participantType === "user") {
+        normalizedParticipantId = participantId; // 문자열 그대로 사용
+        
+        // 사용자 존재 여부 확인
+        const user = await storage.getUser(participantId);
+        if (!user) {
+          return res.status(404).json({ message: "User not found" });
+        }
+      } else {
+        // agent인 경우 숫자로 변환
+        const agentId = parseInt(participantId, 10);
+        if (isNaN(agentId) || agentId <= 0) {
+          return res.status(400).json({ message: "Invalid agent ID" });
+        }
+        normalizedParticipantId = agentId;
+        
+        // 에이전트 존재 여부 확인
+        const agent = await storage.getAgent(agentId);
+        if (!agent || !agent.isActive) {
+          return res.status(404).json({ message: "Agent not found or inactive" });
+        }
+      }
+
+      // 참가자가 실제로 채팅방에 있는지 확인
+      const targetParticipant = participants.find(p => {
+        if (participantType === "user") {
+          return p.participantType === "user" && p.userId === normalizedParticipantId && p.isActive;
+        } else {
+          return p.participantType === "agent" && p.agentId === normalizedParticipantId && p.isActive;
+        }
+      });
+      
+      if (!targetParticipant) {
+        return res.status(404).json({ message: "Participant not found in this chat" });
+      }
+
+      // 강화된 권한 확인
+      const isSelfRemoval = participantType === "user" && participantId === userId;
+      const user = await storage.getUser(userId);
+      const isMasterAdmin = user?.role === 'master_admin';
+      
+      if (!isSelfRemoval && chat.createdBy !== userId && !isMasterAdmin) {
+        return res.status(403).json({ message: "Only chat creator or master admin can remove other participants" });
+      }
+
+      await storage.removeChatParticipant(chatId, participantType, normalizedParticipantId);
+
+      // 마지막 메시지 시간 업데이트
+      await storage.updateUnifiedChat(chatId, {
+        lastMessageAt: new Date(),
+      });
+
+      res.json({ message: "Participant removed successfully" });
+    } catch (error) {
+      console.error("Error removing participant:", error);
+      res.status(500).json({ message: "Failed to remove participant" });
+    }
+  });
+
+  // 채팅방 메시지 목록 조회
+  app.get('/api/unified-chats/:id/messages', isAuthenticated, async (req: any, res) => {
+    try {
+      const chatId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      // 사용자 권한 확인
+      const participants = await storage.getChatParticipants(chatId);
+      const userParticipant = participants.find(p => p.participantType === "user" && p.userId === userId && p.isActive);
+      
+      if (!userParticipant && userId !== 'master_admin') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const messages = await storage.getChatMessages(chatId);
+      res.json(messages);
+    } catch (error) {
+      console.error("Error fetching chat messages:", error);
+      res.status(500).json({ message: "Failed to fetch messages" });
+    }
+  });
+
+  // 채팅방에 메시지 전송
+  app.post('/api/unified-chats/:id/messages', isAuthenticated, async (req: any, res) => {
+    try {
+      const chatId = parseInt(req.params.id);
+      if (isNaN(chatId) || chatId <= 0) {
+        return res.status(400).json({ message: "Invalid chat ID" });
+      }
+
+      const userId = req.user.id;
+
+      // Zod 스키마로 요청 데이터 검증
+      const messageSchema = insertChatMessageSchema.pick({
+        content: true
+      }).extend({
+        targetAgentIds: z.array(z.number()).optional().default([])
+      });
+
+      const validationResult = messageSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          message: "Invalid request data",
+          errors: validationResult.error.format()
+        });
+      }
+
+      const { content, targetAgentIds = [] } = validationResult.data;
+
+      const chat = await storage.getUnifiedChat(chatId);
+      if (!chat) {
+        return res.status(404).json({ message: "Chat not found" });
+      }
+
+      // 응답 차단 상태 확인
+      const responseStatus = await storage.getChatResponseStatus(chatId);
+      if (responseStatus.isResponseBlocked) {
+        return res.status(423).json({ 
+          message: "Cannot send messages while agent is responding",
+          isBlocked: true,
+          respondingAgent: responseStatus.currentRespondingAgent
+        });
+      }
+
+      // 사용자 권한 확인
+      const participants = await storage.getChatParticipants(chatId);
+      const userParticipant = participants.find(p => p.participantType === "user" && p.userId === userId && p.isActive);
+      
+      if (!userParticipant && userId !== 'master_admin') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      // 메시지 생성
+      const newMessage = await storage.createChatMessage({
+        chatId,
+        content,
+        senderType: "user",
+        senderId: userId,
+        agentId: undefined,
+        targetAgentIds: targetAgentIds || [],
+      });
+
+      res.json(newMessage);
+    } catch (error) {
+      console.error("Error sending message:", error);
+      res.status(500).json({ message: "Failed to send message" });
+    }
+  });
+
+  // 채팅방 읽음 처리
+  app.put('/api/unified-chats/:id/read', isAuthenticated, async (req: any, res) => {
+    try {
+      const chatId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      await storage.markChatAsRead(chatId, userId);
+      res.json({ message: "Chat marked as read" });
+    } catch (error) {
+      console.error("Error marking chat as read:", error);
+      res.status(500).json({ message: "Failed to mark chat as read" });
+    }
+  });
+
+  // 채팅방 응답 상태 설정
+  app.post('/api/unified-chats/:id/response-status', isAuthenticated, async (req: any, res) => {
+    try {
+      const chatId = parseInt(req.params.id);
+      if (isNaN(chatId) || chatId <= 0) {
+        return res.status(400).json({ message: "Invalid chat ID" });
+      }
+
+      const userId = req.user.id;
+
+      // Zod 스키마로 요청 데이터 검증
+      const responseStatusSchema = z.object({
+        isBlocked: z.boolean(),
+        respondingAgentId: z.number().nullable().optional()
+      });
+
+      const validationResult = responseStatusSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          message: "Invalid request data",
+          errors: validationResult.error.format()
+        });
+      }
+
+      const { isBlocked, respondingAgentId } = validationResult.data;
+
+      const chat = await storage.getUnifiedChat(chatId);
+      if (!chat) {
+        return res.status(404).json({ message: "Chat not found" });
+      }
+
+      // 강화된 권한 확인 - 소유자 또는 마스터 관리자만 응답 상태 변경 가능
+      const user = await storage.getUser(userId);
+      const isMasterAdmin = user?.role === 'master_admin';
+      
+      if (chat.createdBy !== userId && !isMasterAdmin) {
+        return res.status(403).json({ message: "Only chat creator or master admin can change response status" });
+      }
+
+      // respondingAgentId가 설정되는 경우 해당 에이전트가 채팅방에 참여 중인지 확인
+      if (respondingAgentId) {
+        const participants = await storage.getChatParticipants(chatId);
+        const agentParticipant = participants.find(p => 
+          p.participantType === "agent" && 
+          p.agentId === respondingAgentId && 
+          p.isActive
+        );
+        
+        if (!agentParticipant) {
+          return res.status(400).json({ message: "Agent not found in this chat" });
+        }
+      }
+
+      await storage.setChatResponseStatus(chatId, isBlocked, respondingAgentId);
+      res.json({ message: "Response status updated" });
+    } catch (error) {
+      console.error("Error updating response status:", error);
+      res.status(500).json({ message: "Failed to update response status" });
+    }
+  });
+
+  // 채팅방 응답 상태 조회
+  app.get('/api/unified-chats/:id/response-status', isAuthenticated, async (req: any, res) => {
+    try {
+      const chatId = parseInt(req.params.id);
+      const status = await storage.getChatResponseStatus(chatId);
+      res.json(status);
+    } catch (error) {
+      console.error("Error fetching response status:", error);
+      res.status(500).json({ message: "Failed to fetch response status" });
     }
   });
 
