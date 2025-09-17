@@ -1453,7 +1453,7 @@ export default function GroupChat() {
                     <div className="flex items-center gap-2">
                       <span className="text-xs text-gray-500 min-w-fit">나와의 관계:</span>
                       <Select 
-                        value={agentRelationships[groupAgent.agentId] || "친구"}
+                        value={agentRelationships[groupAgent.agentId] || "어시스턴트"}
                         onValueChange={(value) => handleRelationshipChange(groupAgent.agentId, value as RelationshipType)}
                       >
                         <SelectTrigger className="h-8 text-xs flex-1">

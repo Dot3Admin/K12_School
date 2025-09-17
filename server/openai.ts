@@ -19,6 +19,16 @@ export interface DocumentAnalysis {
   extractedText: string;
 }
 
+export interface MultiAgentResponse {
+  agentName: string;
+  content: string;
+}
+
+export interface MultiAgentChatResponse {
+  responses: MultiAgentResponse[];
+  usedDocuments: Array<{ filename: string; content: string }>;
+}
+
 function getAgentSeed(agentName: string): number {
   return agentName.charCodeAt(0) + agentName.length;
 }
@@ -797,5 +807,118 @@ export async function suggestCharacters(topic: string, userLanguage: string): Pr
         color: "#059669"
       }
     ];
+  }
+}
+
+// 여러 에이전트가 함께 대화하는 응답 생성
+export async function generateMultiAgentChatResponse(
+  userMessage: string,
+  agents: Array<{
+    name: string;
+    description: string;
+    speechStyle: string;
+    personality: string;
+    additionalPrompt: string;
+  }>,
+  conversationHistory: Array<{ role: "user" | "assistant"; content: string; agentName?: string }>,
+  availableDocuments: Array<{ filename: string; content: string }> = [],
+  userLanguage: string = "ko"
+): Promise<MultiAgentChatResponse> {
+  try {
+    const responseLanguage = getResponseLanguage(userLanguage);
+    
+    // 에이전트별 정보 구성
+    const agentProfiles = agents.map(agent => 
+      `**${agent.name}**: ${agent.description}\n- 말투: ${agent.speechStyle}\n- 성격: ${agent.personality}${agent.additionalPrompt ? `\n- 추가 지침: ${agent.additionalPrompt}` : ''}`
+    ).join('\n\n');
+
+    // 문서 컨텍스트 처리
+    const { documentContext } = processDocumentContext(availableDocuments);
+    
+    const systemPrompt = `당신은 여러 AI 에이전트가 함께 참여하는 대화를 생성하는 시스템입니다. 
+
+참여 에이전트:
+${agentProfiles}
+
+**대화 생성 규칙:**
+1. 팟캐스트나 시사프로그램처럼 자연스러운 대화를 생성하세요
+2. 각 에이전트는 자신의 전문성과 성격에 맞게 발언하세요
+3. 에이전트들이 서로의 의견에 동의하거나 반박하거나 질문할 수 있습니다
+4. 특히 '반대 토론자' 관계의 에이전트는 다른 의견을 제시하세요
+5. 대화는 협력적이면서도 다양한 관점을 포함해야 합니다
+
+**출력 형식:**
+각 에이전트의 발언을 다음과 같이 구분하세요:
+[에이전트명]: 발언 내용
+
+${documentContext ? `\n**참고 문서:**\n${documentContext}` : ''}
+
+응답은 반드시 ${responseLanguage} 대화 시작!`;
+
+    // 대화 히스토리 구성 (최근 10개만)
+    const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
+      { role: "system", content: systemPrompt },
+      ...conversationHistory.slice(-10).map(msg => ({
+        role: msg.role,
+        content: msg.agentName ? `[${msg.agentName}]: ${msg.content}` : msg.content
+      })),
+      { role: "user", content: userMessage },
+    ];
+
+    const response = await callOpenAIWithRetry(() =>
+      openai.chat.completions.create({
+        model: "gpt-4o",
+        messages,
+        max_completion_tokens: 1200,
+        temperature: 0.8,
+        top_p: 0.9,
+        presence_penalty: 0.2,
+        frequency_penalty: 0.1,
+      })
+    );
+
+    const responseText = response.choices[0]?.message?.content || '';
+    
+    // 응답을 파싱하여 각 에이전트별로 분리
+    const responses: MultiAgentResponse[] = [];
+    const lines = responseText.split('\n').filter(line => line.trim());
+    
+    for (const line of lines) {
+      const match = line.match(/^\[([^\]]+)\]:\s*(.+)/);
+      if (match) {
+        const [, agentName, content] = match;
+        // 참여 에이전트 중에 있는 경우만 추가
+        if (agents.some(agent => agent.name === agentName.trim())) {
+          responses.push({
+            agentName: agentName.trim(),
+            content: content.trim()
+          });
+        }
+      }
+    }
+
+    // 응답이 없는 경우 기본 응답 생성
+    if (responses.length === 0) {
+      responses.push({
+        agentName: agents[0].name,
+        content: "죄송합니다. 답변을 생성하는 중에 문제가 발생했습니다. 다시 시도해 주세요."
+      });
+    }
+
+    return {
+      responses,
+      usedDocuments: availableDocuments
+    };
+  } catch (error: any) {
+    console.error("Multi-agent response generation error:", error);
+    
+    // 오류 시 첫 번째 에이전트가 대답하도록 폴백
+    return {
+      responses: [{
+        agentName: agents[0]?.name || "Assistant",
+        content: "죄송합니다. 현재 시스템에 문제가 발생했습니다. 잠시 후 다시 시도해 주세요."
+      }],
+      usedDocuments: []
+    };
   }
 }

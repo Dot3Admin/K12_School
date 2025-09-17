@@ -16,6 +16,7 @@ import { relations } from "drizzle-orm";
 
 // 관계 타입 상수 정의
 export const RELATIONSHIP_TYPES = [
+  "어시스턴트",
   "멘토",
   "멘티", 
   "친구",
@@ -25,7 +26,7 @@ export const RELATIONSHIP_TYPES = [
   "영감 제공자",
   "튜터",
   "전문가",
-  "어시스턴트"
+  "반대 토론자"
 ] as const;
 
 export type RelationshipType = typeof RELATIONSHIP_TYPES[number];
