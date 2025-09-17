@@ -291,11 +291,11 @@ export async function generateChatResponse(
     
     const response = await callOpenAIWithRetry(() =>
       openai.chat.completions.create({
-        // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
-        model: "gpt-5",
+        // Using stable GPT-4o model for reliable performance
+        model: "gpt-4o",
         messages,
         max_completion_tokens: maxTokens,
-
+        temperature: adaptiveTemperature,
         top_p: 0.9,
         presence_penalty: 0.1,
         frequency_penalty: 0.1,
@@ -382,16 +382,18 @@ export async function generateStreamingChatResponse(
 
     // 🚀 스마트 토큰 최적화 및 매개변수 설정 - 스트리밍 모드
     const maxTokens = truncatedDocs.length > 0 ? 1000 : 800;
-    // GPT-5는 temperature=1만 지원하므로 파라미터 제거 (기본값 1 사용)
+    // GPT-4o에서는 adaptive temperature 사용 가능
+    const adaptiveTemperature = chatbotType === "strict-doc" ? 0.3 : 
+                               chatbotType === "doc-fallback-llm" ? 0.5 : 0.7;
     const agentSeed = getAgentSeed(agentName);
 
     const stream = await callOpenAIWithRetry(() =>
       openai.chat.completions.create({
-        // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
-        model: "gpt-5",
+        // Using stable GPT-4o model for reliable performance
+        model: "gpt-4o",
         messages,
         max_completion_tokens: maxTokens,
-
+        temperature: adaptiveTemperature,
         top_p: 0.9,
         presence_penalty: 0.1,
         frequency_penalty: 0.1,
