@@ -184,18 +184,17 @@ export default function CreateGroupChat() {
   };
 
   const handleCreateGroupChat = () => {
-    if (!groupTitle.trim() || selectedAgents.length === 0) return;
-
+    // 제목은 선택사항이므로 빈 문자열도 허용
     const data = {
-      title: groupTitle.trim(),
-      agentIds: selectedAgents.map(agent => agent.id),
+      title: groupTitle.trim(), // 빈 문자열이어도 백엔드에서 자동 생성
+      agentIds: selectedAgents.map(agent => agent.id), // 빈 배열이어도 백엔드에서 기본 LLM 추가
       userIds: invitedUsers.map(user => user.id),
     };
 
     createGroupChatMutation.mutate(data);
   };
 
-  const canCreate = groupTitle.trim() && selectedAgents.length > 0;
+  const canCreate = true; // 항상 생성 가능 (백엔드에서 처리)
 
   return (
     <div className="h-full bg-gray-50 flex flex-col">
@@ -224,14 +223,17 @@ export default function CreateGroupChat() {
           <CardContent className="p-4">
             <div className="space-y-2">
               <label className="text-sm font-medium text-gray-700">
-                그룹 채팅방 제목
+                그룹 채팅방 제목 <span className="text-gray-500 font-normal">(선택사항)</span>
               </label>
               <Input
-                placeholder="채팅방 제목을 입력하세요"
+                placeholder="채팅방 제목을 입력하세요 (비워두면 자동 생성됩니다)"
                 value={groupTitle}
                 onChange={(e) => setGroupTitle(e.target.value)}
                 className="w-full"
               />
+              <p className="text-xs text-gray-500">
+                제목을 입력하지 않으면 선택한 챗봇 이름으로 자동 생성됩니다.
+              </p>
             </div>
           </CardContent>
         </Card>
@@ -242,7 +244,7 @@ export default function CreateGroupChat() {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <label className="text-sm font-medium text-gray-700">
-                  초대할 에이전트 선택
+                  초대할 에이전트 선택 <span className="text-gray-500 font-normal">(선택사항)</span>
                 </label>
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
@@ -283,6 +285,15 @@ export default function CreateGroupChat() {
                   </div>
                 ))}
               </div>
+
+              {/* 에이전트 선택이 없을 때 안내 메시지 */}
+              {selectedAgents.length === 0 && (
+                <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                  <p className="text-sm text-blue-700">
+                    💡 에이전트를 선택하지 않으면 <strong>범용 LLM</strong>이 자동으로 추가됩니다.
+                  </p>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -399,27 +410,28 @@ export default function CreateGroupChat() {
           </CardContent>
         </Card>
 
-        {/* 하단 버튼 */}
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex gap-3">
-              <Button
-                variant="outline"
-                className="flex-1"
-                onClick={() => setLocation("/")}
-              >
-                취소
-              </Button>
-              <Button
-                className="flex-1"
-                disabled={!canCreate || createGroupChatMutation.isPending}
-                onClick={handleCreateGroupChat}
-              >
-                {createGroupChatMutation.isPending ? "생성 중..." : "그룹채팅방 만들기"}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+      </div>
+
+      {/* 하단 고정 버튼 */}
+      <div className="flex-shrink-0 bg-white border-t border-gray-200 p-4">
+        <div className="flex gap-3">
+          <Button
+            variant="outline"
+            className="flex-1"
+            onClick={() => setLocation("/")}
+            data-testid="button-cancel-create-group-chat"
+          >
+            취소
+          </Button>
+          <Button
+            className="flex-1"
+            disabled={!canCreate || createGroupChatMutation.isPending}
+            onClick={handleCreateGroupChat}
+            data-testid="button-create-group-chat"
+          >
+            {createGroupChatMutation.isPending ? "생성 중..." : "그룹채팅방 만들기"}
+          </Button>
+        </div>
       </div>
     </div>
   );
