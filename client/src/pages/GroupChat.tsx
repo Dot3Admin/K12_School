@@ -720,8 +720,15 @@ export default function GroupChat() {
       setSuggestedCharacters([]);
       setCharacterTopic('');
       
-      // 그룹 채팅 데이터 리프레시
-      queryClient.invalidateQueries({ queryKey: ['/api/group-chats', groupChatId] });
+      // 그룹 채팅 데이터 강제 리프레시 (여러 방법 동시 적용)
+      await queryClient.refetchQueries({ queryKey: ['/api/group-chats', groupChatId] });
+      await queryClient.invalidateQueries({ queryKey: ['/api/group-chats', groupChatId] });
+      queryClient.removeQueries({ queryKey: ['/api/group-chats', groupChatId] });
+      
+      // 잠시 대기 후 다시 한번 리프레시
+      setTimeout(async () => {
+        await queryClient.refetchQueries({ queryKey: ['/api/group-chats', groupChatId] });
+      }, 500);
       
       toast({
         title: "캐릭터 추가 완료",
