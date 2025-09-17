@@ -291,12 +291,12 @@ export default function GroupChat() {
     },
     onSuccess: (data) => {
       setSuggestedCharacters(data.characters);
-      setShowCharacterModal(true);
       setIsLoadingCharacters(false);
       console.log('[캐릭터 추천] 성공:', data.characters.length, '개 캐릭터');
     },
     onError: (error) => {
       setIsLoadingCharacters(false);
+      setShowCharacterModal(false); // 에러 시 모달 닫기
       console.error('[캐릭터 추천] 오류:', error);
       toast({
         title: "캐릭터 추천 실패",
@@ -842,6 +842,10 @@ export default function GroupChat() {
       console.log('[캐릭터 추천] 주제:', topic);
       setCharacterTopic(topic);
       setMessage("");  // 입력창 클리어
+      
+      // 모달을 먼저 열어서 로딩 UI를 보여줌
+      setShowCharacterModal(true);
+      setSuggestedCharacters([]); // 이전 캐릭터 목록 클리어
       
       // 캐릭터 추천 API 호출
       suggestCharactersMutation.mutate(topic);
@@ -1547,14 +1551,54 @@ export default function GroupChat() {
           
           <div className="mt-6">
             {isLoadingCharacters ? (
-              <div className="flex items-center justify-center py-12">
-                <div className="text-center">
-                  <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-                  <p className="text-sm text-gray-600">캐릭터를 추천하고 있습니다...</p>
+              <div className="flex items-center justify-center py-16">
+                <div className="text-center max-w-md">
+                  {/* 메인 로딩 애니메이션 */}
+                  <div className="relative mb-8">
+                    <div className="w-16 h-16 border-4 border-blue-100 rounded-full mx-auto"></div>
+                    <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin absolute top-0 left-1/2 transform -translate-x-1/2"></div>
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <span className="text-2xl">🎭</span>
+                    </div>
+                  </div>
+                  
+                  {/* 동적 메시지 */}
+                  <div className="space-y-2">
+                    <h3 className="text-lg font-semibold text-gray-800">캐릭터 생성 중...</h3>
+                    <p className="text-sm text-gray-600 animate-pulse">
+                      AI가 "{characterTopic}" 주제에 맞는 다양한 캐릭터들을 생성하고 있습니다
+                    </p>
+                  </div>
+                  
+                  {/* 진행 단계 표시 */}
+                  <div className="mt-6 flex justify-center space-x-2">
+                    <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce"></div>
+                    <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
+                    <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
+                  </div>
+                  
+                  <p className="text-xs text-gray-500 mt-4">보통 10-15초 정도 소요됩니다</p>
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 relative">
+                {/* 바리에이션 생성 중 오버레이 */}
+                {isLoadingVariations && (
+                  <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-10 rounded-lg flex items-center justify-center">
+                    <div className="text-center">
+                      <div className="relative mb-4">
+                        <div className="w-12 h-12 border-4 border-purple-100 rounded-full mx-auto"></div>
+                        <div className="w-12 h-12 border-4 border-purple-500 border-t-transparent rounded-full animate-spin absolute top-0 left-1/2 transform -translate-x-1/2"></div>
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <span className="text-lg">✨</span>
+                        </div>
+                      </div>
+                      <p className="text-sm font-medium text-gray-700">바리에이션 생성 중...</p>
+                      <p className="text-xs text-gray-500 mt-1">새로운 캐릭터들을 만들고 있습니다</p>
+                    </div>
+                  </div>
+                )}
+                
                 {suggestedCharacters.map((character, index) => (
                   <Card key={index} className="hover:shadow-md transition-shadow group relative">
                     <CardContent className="p-4">
@@ -1645,26 +1689,45 @@ export default function GroupChat() {
             
             {/* More 버튼 - 캐릭터가 있고 로딩 중이 아닐 때만 표시 */}
             {!isLoadingCharacters && suggestedCharacters.length > 0 && (
-              <div className="flex justify-center mt-6">
+              <div className="flex flex-col items-center mt-6 space-y-3">
                 <Button 
                   variant="outline" 
                   size="lg"
                   onClick={() => suggestMoreCharactersMutation.mutate(characterTopic)}
-                  disabled={isLoadingMoreCharacters}
-                  className="px-8"
+                  disabled={isLoadingMoreCharacters || isLoadingVariations}
+                  className="px-8 py-3 border-2 border-dashed border-gray-300 hover:border-primary hover:bg-primary/5 transition-all duration-200"
                 >
                   {isLoadingMoreCharacters ? (
                     <>
-                      <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin mr-2"></div>
-                      추가 캐릭터 생성 중...
+                      <div className="flex items-center space-x-2">
+                        <div className="relative">
+                          <div className="w-5 h-5 border-2 border-blue-200 rounded-full"></div>
+                          <div className="w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin absolute top-0"></div>
+                        </div>
+                        <span className="font-medium">추가 캐릭터 생성 중...</span>
+                      </div>
                     </>
                   ) : (
                     <>
-                      <Plus className="w-4 h-4 mr-2" />
-                      More
+                      <Plus className="w-5 h-5 mr-2" />
+                      <span className="font-medium">More Characters</span>
                     </>
                   )}
                 </Button>
+                
+                {/* 로딩 중일 때 하단 메시지 */}
+                {isLoadingMoreCharacters && (
+                  <div className="text-center">
+                    <p className="text-xs text-gray-500 animate-pulse">
+                      "{characterTopic}" 주제의 새로운 관점을 찾고 있습니다...
+                    </p>
+                    <div className="flex justify-center space-x-1 mt-2">
+                      <div className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce"></div>
+                      <div className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
+                      <div className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
