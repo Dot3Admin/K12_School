@@ -14,6 +14,22 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { relations } from "drizzle-orm";
 
+// 관계 타입 상수 정의
+export const RELATIONSHIP_TYPES = [
+  "멘토",
+  "멘티", 
+  "친구",
+  "동반자",
+  "PM",
+  "인터뷰어",
+  "영감 제공자",
+  "튜터",
+  "전문가",
+  "어시스턴트"
+] as const;
+
+export type RelationshipType = typeof RELATIONSHIP_TYPES[number];
+
 // Session storage table.
 // (IMPORTANT) This table is mandatory for Replit Auth, don't drop it.
 export const sessions = pgTable(
@@ -167,6 +183,7 @@ export const conversations = pgTable("conversations", {
   userId: varchar("user_id").references(() => users.id).notNull(),
   agentId: integer("agent_id").references(() => agents.id).notNull(),
   type: varchar("type").notNull().default("general"), // "general" or "management"
+  relationshipType: varchar("relationship_type").default("친구"), // 사용자와 에이전트 간의 관계
   unreadCount: integer("unread_count").default(0),
   lastReadAt: timestamp("last_read_at"),
   lastMessageAt: timestamp("last_message_at").defaultNow(),

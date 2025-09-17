@@ -3725,14 +3725,20 @@ export async function setupDocumentFix(app: Express) {
   app.post('/api/group-chats/:groupChatId/character-agent', isAuthenticated, async (req: any, res) => {
     try {
       const groupChatId = parseInt(req.params.groupChatId);
-      const { character } = req.body;
+      const { character, relationship = "친구" } = req.body;
       const userId = req.user.id;
 
-      console.log('[캐릭터 변환] 요청 데이터:', { groupChatId, character: character?.name });
+      console.log('[캐릭터 변환] 요청 데이터:', { groupChatId, character: character?.name, relationship });
 
       // 입력 검증
       if (!character) {
         return res.status(400).json({ message: "Character data is required" });
+      }
+
+      // 관계 타입 검증
+      const validRelationships = ["멘토", "멘티", "친구", "동반자", "PM", "인터뷰어", "영감 제공자", "튜터", "전문가", "어시스턴트"];
+      if (!validRelationships.includes(relationship)) {
+        return res.status(400).json({ message: "Invalid relationship type" });
       }
 
       // 사용자가 그룹 채팅 멤버인지 확인
@@ -3747,6 +3753,8 @@ export async function setupDocumentFix(app: Express) {
       }
 
       // 캐릭터 정보를 에이전트 데이터로 변환
+      const relationshipPrompt = `사용자와의 관계: 당신은 사용자와 "${relationship}" 관계입니다. 이 관계에 맞게 적절한 존댓말이나 반말, 친밀도를 조절하여 대화하세요.`;
+      
       const agentData = {
         name: character.name.slice(0, 20), // 20자 제한
         description: character.description.slice(0, 200), // 200자 제한
@@ -3755,7 +3763,10 @@ export async function setupDocumentFix(app: Express) {
         backgroundColor: character.color || '#6366f1',
         speechStyle: character.speechStyle || '공손하고 친절한 말투로 대화합니다',
         personality: character.personality || '친절하고 도움이 되는 성격',
-        additionalPrompt: character.background ? `배경 설정: ${character.background}` : undefined,
+        additionalPrompt: [
+          character.background ? `배경 설정: ${character.background}` : '',
+          relationshipPrompt
+        ].filter(Boolean).join('\n\n'),
         extraPrompt: character.expertise ? `전문 분야: ${character.expertise}` : undefined,
         llmModel: 'gpt-4o',
         chatbotType: 'general-llm' as const,

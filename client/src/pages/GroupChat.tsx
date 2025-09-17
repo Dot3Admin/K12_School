@@ -57,6 +57,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { RELATIONSHIP_TYPES, RelationshipType } from "@shared/schema";
 
 // Icon mapping for agent icons
 const iconMap: Record<string, any> = {
@@ -152,6 +153,7 @@ export default function GroupChat() {
   const [isLoadingVariations, setIsLoadingVariations] = useState(false);
   const [suggestedCharacters, setSuggestedCharacters] = useState<CharacterSuggestion[]>([]);
   const [characterTopic, setCharacterTopic] = useState("");
+  const [characterRelationships, setCharacterRelationships] = useState<Record<number, RelationshipType>>({});
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -774,15 +776,15 @@ export default function GroupChat() {
   };
 
   // 캐릭터 선택 핸들러
-  const handleSelectCharacter = async (character: any) => {
+  const handleSelectCharacter = async (character: any, relationship: RelationshipType = "친구") => {
     try {
-      console.log('[캐릭터 선택] 선택된 캐릭터:', character);
+      console.log('[캐릭터 선택] 선택된 캐릭터:', character, '관계:', relationship);
       
       // 캐릭터를 에이전트로 변환하여 그룹 채팅에 추가
       const response = await fetch(`/api/group-chats/${groupChatId}/character-agent`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ character }),
+        body: JSON.stringify({ character, relationship }),
         credentials: 'include',
       });
 
@@ -803,6 +805,7 @@ export default function GroupChat() {
       setShowCharacterModal(false);
       setSuggestedCharacters([]);
       setCharacterTopic('');
+      setCharacterRelationships({});
       
       console.log('[캐릭터 선택] 데이터 강제 리프레시 시작');
       
@@ -1681,10 +1684,37 @@ export default function GroupChat() {
                         </p>
                       </div>
                       
+                      {/* 관계 선택 드롭다운 */}
+                      <div className="mt-4">
+                        <label className="text-sm font-medium text-gray-700 mb-2 block">
+                          나와의 관계 설정
+                        </label>
+                        <Select 
+                          value={characterRelationships[index] || "친구"} 
+                          onValueChange={(value: RelationshipType) => {
+                            setCharacterRelationships(prev => ({
+                              ...prev,
+                              [index]: value
+                            }));
+                          }}
+                        >
+                          <SelectTrigger className="w-full">
+                            <SelectValue placeholder="관계를 선택하세요" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {RELATIONSHIP_TYPES.map((relationship) => (
+                              <SelectItem key={relationship} value={relationship}>
+                                {relationship}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      
                       <Button 
                         className="w-full mt-4" 
                         size="sm"
-                        onClick={() => handleSelectCharacter(character)}
+                        onClick={() => handleSelectCharacter(character, characterRelationships[index] || "친구")}
                       >
                         <Plus className="w-4 h-4 mr-2" />
                         채팅방에 추가
