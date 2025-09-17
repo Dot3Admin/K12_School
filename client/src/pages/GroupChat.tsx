@@ -113,6 +113,8 @@ interface CharacterSuggestion {
   background: string;
   icon: string;
   color: string;
+  isVariation?: boolean; // 바리에이션 캐릭터인지 표시
+  baseCharacter?: string; // 기본 캐릭터 이름 (바리에이션인 경우)
 }
 
 export default function GroupChat() {
@@ -147,6 +149,7 @@ export default function GroupChat() {
   const [showCharacterModal, setShowCharacterModal] = useState(false);
   const [isLoadingCharacters, setIsLoadingCharacters] = useState(false);
   const [isLoadingMoreCharacters, setIsLoadingMoreCharacters] = useState(false);
+  const [isLoadingVariations, setIsLoadingVariations] = useState(false);
   const [suggestedCharacters, setSuggestedCharacters] = useState<CharacterSuggestion[]>([]);
   const [characterTopic, setCharacterTopic] = useState("");
 
@@ -726,6 +729,48 @@ export default function GroupChat() {
     setMessage(newMessage);
     setSelectedAgents([suggestion]);
     setShowMentionList(false);
+  };
+
+  // 캐릭터 바리에이션 생성 핸들러
+  const handleCreateVariation = async (baseCharacter: CharacterSuggestion) => {
+    try {
+      console.log('[바리에이션 생성] 기본 캐릭터:', baseCharacter);
+      
+      setIsLoadingVariations(true);
+      
+      const response = await fetch('/api/suggest-character-variations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ baseCharacter }),
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to generate character variations');
+      }
+
+      const result = await response.json();
+      console.log('[바리에이션 생성] 성공:', result.variations.length, '개 바리에이션');
+
+      // 기존 캐릭터 목록에 바리에이션들을 추가
+      setSuggestedCharacters(prev => [...prev, ...result.variations]);
+      
+      setIsLoadingVariations(false);
+      
+      toast({
+        title: "바리에이션 생성 완료",
+        description: `${baseCharacter.name}의 바리에이션 ${result.variations.length}개가 생성되었습니다.`,
+      });
+
+    } catch (error) {
+      setIsLoadingVariations(false);
+      console.error('[바리에이션 생성] 오류:', error);
+      toast({
+        title: "바리에이션 생성 실패",
+        description: "바리에이션 생성 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    }
   };
 
   // 캐릭터 선택 핸들러
@@ -1511,8 +1556,33 @@ export default function GroupChat() {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {suggestedCharacters.map((character, index) => (
-                  <Card key={index} className="hover:shadow-md transition-shadow cursor-pointer group">
+                  <Card key={index} className="hover:shadow-md transition-shadow group relative">
                     <CardContent className="p-4">
+                      {/* 바리에이션 표시 배지 */}
+                      {character.isVariation && (
+                        <div className="absolute top-2 left-2 bg-purple-100 text-purple-700 text-xs px-2 py-1 rounded-full border border-purple-200">
+                          <span className="text-xs">V</span>
+                          <span className="ml-1 text-xs">{character.baseCharacter}</span>
+                        </div>
+                      )}
+                      
+                      {/* 바리에이션 버튼 - 우상단 */}
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleCreateVariation(character);
+                        }}
+                        disabled={isLoadingVariations}
+                        className="absolute top-2 right-2 w-8 h-8 bg-gray-100 hover:bg-purple-100 text-gray-600 hover:text-purple-700 rounded-full flex items-center justify-center transition-all group-hover:opacity-100 opacity-60 disabled:opacity-30 disabled:cursor-not-allowed"
+                        title="바리에이션 생성"
+                      >
+                        {isLoadingVariations ? (
+                          <div className="w-3 h-3 border border-purple-500 border-t-transparent rounded-full animate-spin"></div>
+                        ) : (
+                          <span className="text-sm font-bold">V</span>
+                        )}
+                      </button>
+                      
                       <div className="flex items-start gap-3 mb-3">
                         <div 
                           className="w-12 h-12 rounded-full flex items-center justify-center text-2xl flex-shrink-0"

@@ -8,7 +8,7 @@ import { storage } from "./storage";
 import { cache } from "./cache";
 import { setupAuth, isAuthenticated } from "./auth";
 import { setupAdminRoutes } from "./admin";
-import { generateChatResponse, analyzeDocument, extractTextFromFile, suggestCharacters } from "./openai";
+import { generateChatResponse, analyzeDocument, extractTextFromFile, suggestCharacters, suggestCharacterVariations } from "./openai";
 import { messageQueue } from "./messageQueue";
 // import { agentOrchestrator, type Agent } from "./agentOrchestrator"; // 사용하지 않음
 
@@ -4914,6 +4914,53 @@ export async function setupDocumentFix(app: Express) {
       console.error("[Character Suggestion] API 오류:", error);
       res.status(500).json({ 
         message: "캐릭터 추천 중 오류가 발생했습니다.",
+        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      });
+    }
+  });
+
+  // 캐릭터 바리에이션 생성 API 엔드포인트
+  app.post('/api/suggest-character-variations', isAuthenticated, async (req: any, res) => {
+    try {
+      const { baseCharacter } = req.body;
+      const userId = req.user.id;
+
+      console.log(`[Character Variation] 사용자 ${userId}가 "${baseCharacter?.name}" 기반 바리에이션 요청`);
+
+      if (!baseCharacter || typeof baseCharacter !== 'object') {
+        return res.status(400).json({ 
+          message: "기본 캐릭터 정보가 필요합니다." 
+        });
+      }
+
+      // 필수 필드 검증
+      const requiredFields = ['name', 'description', 'personality', 'speechStyle', 'expertise', 'background', 'icon', 'color'];
+      for (const field of requiredFields) {
+        if (!baseCharacter[field]) {
+          return res.status(400).json({ 
+            message: `캐릭터의 ${field} 정보가 누락되었습니다.` 
+          });
+        }
+      }
+
+      // 사용자 언어 감지 (기본값: 한국어)
+      const userLanguage = req.query.lang || 'ko';
+
+      // OpenAI API를 통한 캐릭터 바리에이션 생성
+      const variations = await suggestCharacterVariations(baseCharacter, userLanguage);
+
+      console.log(`[Character Variation] 바리에이션 생성 완료: ${variations.length}개 캐릭터`);
+
+      res.json({
+        baseCharacter: baseCharacter,
+        variations: variations,
+        message: "캐릭터 바리에이션이 생성되었습니다."
+      });
+
+    } catch (error) {
+      console.error("[Character Variation] API 오류:", error);
+      res.status(500).json({ 
+        message: "캐릭터 바리에이션 생성 중 오류가 발생했습니다.",
         error: process.env.NODE_ENV === 'development' ? String(error) : undefined
       });
     }

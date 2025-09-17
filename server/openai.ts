@@ -525,9 +525,141 @@ export interface CharacterSuggestion {
   background: string;
   icon: string;
   color: string;
+  isVariation?: boolean; // 바리에이션 캐릭터인지 표시
+  baseCharacter?: string; // 기본 캐릭터 이름 (바리에이션인 경우)
 }
 
 // OpenAI API를 사용한 캐릭터 추천 함수
+// 특정 캐릭터의 바리에이션 생성 함수
+export async function suggestCharacterVariations(baseCharacter: CharacterSuggestion, userLanguage: string): Promise<CharacterSuggestion[]> {
+  try {
+    const responseLanguage = getResponseLanguage(userLanguage);
+    
+    const systemPrompt = `당신은 캐릭터 바리에이션 생성 전문가입니다. 주어진 기본 캐릭터의 핵심 특성과 방향성을 바탕으로 유사하지만 구별되는 바리에이션 캐릭터들을 생성해주세요.
+
+바리에이션 생성 원칙:
+1. 기본 캐릭터의 핵심 테마/분야는 유지하되, 다른 접근 방식이나 배경을 가진 캐릭터들 생성
+2. 성격이나 말투는 조금씩 다르게 하여 대화의 다양성 제공  
+3. 시대, 지역, 관점이 다른 유사 인물들 포함
+4. 실존 인물과 가상 인물을 적절히 혼합
+
+반드시 JSON 배열 형태로 응답하세요:
+[
+  {
+    "name": "캐릭터 이름",
+    "description": "한 줄 설명 (20자 이내)", 
+    "personality": "성격 특성",
+    "speechStyle": "말하는 방식",
+    "expertise": "전문 분야",
+    "background": "배경 설명",
+    "icon": "이모지 하나",
+    "color": "HEX 색상 코드"
+  }
+]`;
+
+    const userPrompt = `기본 캐릭터:
+이름: ${baseCharacter.name}
+설명: ${baseCharacter.description}
+성격: ${baseCharacter.personality}
+말투: ${baseCharacter.speechStyle}
+전문분야: ${baseCharacter.expertise}
+배경: ${baseCharacter.background}
+
+이 캐릭터의 방향성을 기반으로 6개의 바리에이션 캐릭터를 생성해주세요. 각 바리에이션은 기본 캐릭터와 관련성은 유지하되, 독특한 관점이나 접근법을 가져야 합니다.`;
+
+    console.log('[Character Variation] API 호출 시작:', baseCharacter.name);
+
+    const completion = await callOpenAIWithRetry(async () => {
+      return openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt }
+        ],
+        temperature: 0.8, // 창의성을 위해 조금 높게 설정
+        max_tokens: 2000
+      });
+    });
+
+    const response = completion.choices[0]?.message?.content?.trim();
+    
+    if (!response) {
+      throw new Error("OpenAI API에서 응답을 받지 못했습니다.");
+    }
+
+    console.log('[Character Variation] OpenAI 원본 응답:', response);
+
+    // JSON 파싱 시도
+    try {
+      // JSON 코드 블록이 있는 경우 추출
+      const jsonMatch = response.match(/```json\s*([\s\S]*?)\s*```/) || response.match(/\[[\s\S]*\]/);
+      const jsonString = jsonMatch ? jsonMatch[jsonMatch.length - 1] : response;
+      
+      const characters = JSON.parse(jsonString);
+      
+      if (!Array.isArray(characters)) {
+        throw new Error("응답이 배열 형태가 아닙니다.");
+      }
+
+      // 데이터 검증 및 정리
+      const validatedCharacters = characters.map((char: any) => ({
+        name: char.name || "알 수 없는 캐릭터",
+        description: char.description || "다양한 관점을 가진 인물",
+        personality: char.personality || "지혜롭고 통찰력 있는",
+        speechStyle: char.speechStyle || "명료하고 사려 깊은",
+        expertise: char.expertise || "전문 지식과 경험",
+        background: char.background || "다양한 경험을 가진 인물",
+        icon: char.icon || "🎭",
+        color: char.color || "#6366f1",
+        isVariation: true, // 바리에이션임을 표시
+        baseCharacter: baseCharacter.name // 기본 캐릭터 이름 저장
+      }));
+
+      console.log('[Character Variation] 바리에이션 생성 완료:', validatedCharacters.length, '개');
+      return validatedCharacters;
+
+    } catch (parseError) {
+      console.error('[Character Variation] JSON 파싱 오류:', parseError);
+      console.error('[Character Variation] 원본 응답:', response);
+      
+      // 파싱 실패 시 기본 바리에이션 반환
+      return [
+        {
+          name: `${baseCharacter.name} 스타일 사상가`,
+          description: `${baseCharacter.name}과 유사한 관점의 철학자`,
+          personality: "사색적이고 분석적인",
+          speechStyle: "논리적이고 체계적인",
+          expertise: baseCharacter.expertise,
+          background: `${baseCharacter.name}과 비슷한 배경을 가진 인물`,
+          icon: baseCharacter.icon,
+          color: baseCharacter.color,
+          isVariation: true,
+          baseCharacter: baseCharacter.name
+        }
+      ];
+    }
+
+  } catch (error) {
+    console.error('[Character Variation] API 오류:', error);
+    
+    // 에러 시 기본 바리에이션 반환
+    return [
+      {
+        name: `${baseCharacter.name} 계열`,
+        description: `${baseCharacter.name}과 유사한 인물`,
+        personality: baseCharacter.personality,
+        speechStyle: baseCharacter.speechStyle,
+        expertise: baseCharacter.expertise,
+        background: `${baseCharacter.name}과 관련된 배경`,
+        icon: baseCharacter.icon,
+        color: baseCharacter.color,
+        isVariation: true,
+        baseCharacter: baseCharacter.name
+      }
+    ];
+  }
+}
+
 export async function suggestCharacters(topic: string, userLanguage: string): Promise<CharacterSuggestion[]> {
   try {
     const responseLanguage = getResponseLanguage(userLanguage);
