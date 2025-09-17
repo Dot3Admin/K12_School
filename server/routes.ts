@@ -3721,6 +3721,85 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
+  // 캐릭터를 에이전트로 변환하여 그룹 채팅에 추가
+  app.post('/api/group-chats/:groupChatId/character-agent', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.groupChatId);
+      const { character } = req.body;
+      const userId = req.user.id;
+
+      console.log('[캐릭터 변환] 요청 데이터:', { groupChatId, character: character?.name });
+
+      // 입력 검증
+      if (!character) {
+        return res.status(400).json({ message: "Character data is required" });
+      }
+
+      // 사용자가 그룹 채팅 멤버인지 확인
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      if (!groupChat) {
+        return res.status(404).json({ message: "Group chat not found" });
+      }
+
+      const isMember = groupChat.members.some((member: any) => member.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      // 캐릭터 정보를 에이전트 데이터로 변환
+      const agentData = {
+        name: character.name.slice(0, 20), // 20자 제한
+        description: character.description.slice(0, 200), // 200자 제한
+        creatorId: userId,
+        icon: character.icon || '🤖',
+        backgroundColor: character.color || '#6366f1',
+        speechStyle: character.speechStyle || '공손하고 친절한 말투로 대화합니다',
+        personality: character.personality || '친절하고 도움이 되는 성격',
+        additionalPrompt: character.background ? `배경 설정: ${character.background}` : undefined,
+        extraPrompt: character.expertise ? `전문 분야: ${character.expertise}` : undefined,
+        llmModel: 'gpt-4o',
+        chatbotType: 'general-llm',
+        visibility: 'private', // 임시 생성된 에이전트는 비공개
+        upperCategory: '캐릭터',
+        lowerCategory: '추천',
+        detailCategory: '임시생성',
+        isCustomIcon: false
+      };
+
+      console.log('[캐릭터 변환] 에이전트 데이터:', agentData);
+
+      // 새로운 에이전트 생성
+      const newAgent = await storage.createAgent(agentData);
+      console.log('[캐릭터 변환] 에이전트 생성 완료:', newAgent.id);
+
+      // 그룹 채팅에 에이전트 추가
+      await storage.addAgentToGroupChat(groupChatId, newAgent.id);
+      console.log('[캐릭터 변환] 그룹 채팅 추가 완료');
+
+      // 참여 알림 메시지 생성 (시스템 메시지)
+      const joinMessage = `🎭 ${character.name}이 대화방에 참여했습니다! "${character.description}"`;
+      
+      await storage.createGroupChatMessage({
+        groupChatId,
+        content: joinMessage,
+        senderId: null, // 시스템 메시지
+        agentId: null,
+        replyOrder: undefined
+      });
+
+      res.json({ 
+        success: true, 
+        agentId: newAgent.id,
+        agent: newAgent,
+        message: "Character successfully added to group chat"
+      });
+
+    } catch (error) {
+      console.error("Error adding character agent to group chat:", error);
+      res.status(500).json({ message: "Failed to add character agent" });
+    }
+  });
+
   // 그룹 채팅에 사용자 추가
   app.post('/api/group-chats/:groupChatId/members', isAuthenticated, async (req: any, res) => {
     try {

@@ -104,6 +104,17 @@ interface MentionSuggestion {
   order?: number;
 }
 
+interface CharacterSuggestion {
+  name: string;
+  description: string;
+  personality: string;
+  speechStyle: string;
+  expertise: string;
+  background: string;
+  icon: string;
+  color: string;
+}
+
 export default function GroupChat() {
   const { groupChatId } = useParams<{ groupChatId: string }>();
   const { user } = useAuth();
@@ -131,6 +142,12 @@ export default function GroupChat() {
   const [selectedAgentToAdd, setSelectedAgentToAdd] = useState("");
   const [selectedUserToAdd, setSelectedUserToAdd] = useState("");
   const [userSearchInput, setUserSearchInput] = useState("");
+
+  // 캐릭터 추천 관련 상태
+  const [showCharacterModal, setShowCharacterModal] = useState(false);
+  const [isLoadingCharacters, setIsLoadingCharacters] = useState(false);
+  const [suggestedCharacters, setSuggestedCharacters] = useState<CharacterSuggestion[]>([]);
+  const [characterTopic, setCharacterTopic] = useState("");
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -250,6 +267,38 @@ export default function GroupChat() {
     },
     onSettled: () => {
       setIsSendingDisabled(false);
+    },
+  });
+
+  // 캐릭터 추천 뮤테이션
+  const suggestCharactersMutation = useMutation({
+    mutationFn: async (topic: string) => {
+      setIsLoadingCharacters(true);
+      const response = await fetch('/api/suggest-characters', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic }),
+        credentials: 'include',
+      });
+      if (!response.ok) {
+        throw new Error('Failed to suggest characters');
+      }
+      return response.json();
+    },
+    onSuccess: (data) => {
+      setSuggestedCharacters(data.characters);
+      setShowCharacterModal(true);
+      setIsLoadingCharacters(false);
+      console.log('[캐릭터 추천] 성공:', data.characters.length, '개 캐릭터');
+    },
+    onError: (error) => {
+      setIsLoadingCharacters(false);
+      console.error('[캐릭터 추천] 오류:', error);
+      toast({
+        title: "캐릭터 추천 실패",
+        description: "캐릭터 추천 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
     },
   });
 
@@ -646,8 +695,74 @@ export default function GroupChat() {
     setShowMentionList(false);
   };
 
+  // 캐릭터 선택 핸들러
+  const handleSelectCharacter = async (character: any) => {
+    try {
+      console.log('[캐릭터 선택] 선택된 캐릭터:', character);
+      
+      // 캐릭터를 에이전트로 변환하여 그룹 채팅에 추가
+      const response = await fetch(`/api/group-chats/${groupChatId}/character-agent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ character }),
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to add character agent');
+      }
+
+      const result = await response.json();
+      console.log('[캐릭터 선택] 에이전트 추가 성공:', result);
+
+      // 성공 시 모달 닫기 및 데이터 리프레시
+      setShowCharacterModal(false);
+      setSuggestedCharacters([]);
+      setCharacterTopic('');
+      
+      // 그룹 채팅 데이터 리프레시
+      queryClient.invalidateQueries({ queryKey: ['/api/group-chats', groupChatId] });
+      
+      toast({
+        title: "캐릭터 추가 완료",
+        description: `${character.name}이(가) 채팅방에 추가되었습니다.`,
+      });
+
+    } catch (error) {
+      console.error('[캐릭터 선택] 오류:', error);
+      toast({
+        title: "캐릭터 추가 실패",
+        description: "캐릭터를 채팅방에 추가하는 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    }
+  };
+
   const handleSendMessage = () => {
     if ((!message.trim() && selectedAgents.length === 0) || isSendingDisabled) return;
+
+    const messageContent = message.trim();
+
+    // # 접두사 감지 - 캐릭터 추천 시스템
+    if (messageContent.startsWith('#')) {
+      const topic = messageContent.substring(1).trim();
+      if (topic.length === 0) {
+        toast({
+          title: "주제를 입력해주세요",
+          description: "# 뒤에 대화하고 싶은 주제를 입력해주세요.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      console.log('[캐릭터 추천] 주제:', topic);
+      setCharacterTopic(topic);
+      setMessage("");  // 입력창 클리어
+      
+      // 캐릭터 추천 API 호출
+      suggestCharactersMutation.mutate(topic);
+      return;
+    }
 
     let targetAgentIds: number[] = [];
     let replyOrder: number | undefined;
@@ -1329,6 +1444,101 @@ export default function GroupChat() {
                 </Button>
               </div>
             </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* 캐릭터 선택 모달 */}
+      <Dialog open={showCharacterModal} onOpenChange={setShowCharacterModal}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <span className="text-2xl">🎭</span>
+              캐릭터 추천 - "{characterTopic}"
+            </DialogTitle>
+            <p className="text-sm text-gray-600 mt-2">
+              주제와 관련된 다양한 캐릭터들과 대화해보세요. 원하는 캐릭터를 선택하면 채팅방에 추가됩니다.
+            </p>
+          </DialogHeader>
+          
+          <div className="mt-6">
+            {isLoadingCharacters ? (
+              <div className="flex items-center justify-center py-12">
+                <div className="text-center">
+                  <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+                  <p className="text-sm text-gray-600">캐릭터를 추천하고 있습니다...</p>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {suggestedCharacters.map((character, index) => (
+                  <Card key={index} className="hover:shadow-md transition-shadow cursor-pointer group">
+                    <CardContent className="p-4">
+                      <div className="flex items-start gap-3 mb-3">
+                        <div 
+                          className="w-12 h-12 rounded-full flex items-center justify-center text-2xl flex-shrink-0"
+                          style={{ backgroundColor: character.color }}
+                        >
+                          {character.icon}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="font-semibold text-gray-900 group-hover:text-primary transition-colors">
+                            {character.name}
+                          </h3>
+                          <p className="text-sm text-gray-600 line-clamp-2">
+                            {character.description}
+                          </p>
+                        </div>
+                      </div>
+                      
+                      <div className="space-y-2 text-xs">
+                        <div>
+                          <span className="font-medium text-gray-700">전문분야:</span>
+                          <span className="text-gray-600 ml-1">{character.expertise}</span>
+                        </div>
+                        <div>
+                          <span className="font-medium text-gray-700">성격:</span>
+                          <span className="text-gray-600 ml-1">{character.personality}</span>
+                        </div>
+                        <div>
+                          <span className="font-medium text-gray-700">말투:</span>
+                          <span className="text-gray-600 ml-1">{character.speechStyle}</span>
+                        </div>
+                      </div>
+                      
+                      <div className="mt-4 pt-3 border-t border-gray-100">
+                        <p className="text-xs text-gray-500 line-clamp-2">
+                          {character.background}
+                        </p>
+                      </div>
+                      
+                      <Button 
+                        className="w-full mt-4" 
+                        size="sm"
+                        onClick={() => handleSelectCharacter(character)}
+                      >
+                        <Plus className="w-4 h-4 mr-2" />
+                        채팅방에 추가
+                      </Button>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+            
+            {!isLoadingCharacters && suggestedCharacters.length === 0 && (
+              <div className="text-center py-12">
+                <div className="text-6xl mb-4">🤔</div>
+                <p className="text-gray-600">추천할 캐릭터를 찾을 수 없습니다.</p>
+                <p className="text-sm text-gray-500 mt-2">다른 주제로 다시 시도해보세요.</p>
+              </div>
+            )}
+          </div>
+          
+          <div className="flex justify-end mt-6 pt-4 border-t border-gray-100">
+            <Button variant="outline" onClick={() => setShowCharacterModal(false)}>
+              닫기
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
