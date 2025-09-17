@@ -2518,7 +2518,53 @@ export async function setupDocumentFix(app: Express) {
   app.post('/api/group-chats', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.id;
-      const { title, agentIds, userIds } = req.body;
+      let { title, agentIds, userIds } = req.body;
+
+      // 에이전트 처리: 아무것도 선택하지 않으면 범용 LLM 자동 추가
+      if (!agentIds || !Array.isArray(agentIds) || agentIds.length === 0) {
+        // 범용 LLM 에이전트 찾기
+        const allAgents = await storage.getAllAgents();
+        const generalLLMAgent = allAgents.find(agent => agent.name === '범용 LLM');
+        
+        if (generalLLMAgent) {
+          agentIds = [generalLLMAgent.id];
+        }
+      }
+
+      // 제목 처리: 없으면 참석하는 챗봇 이름으로 자동 생성
+      if (!title || !title.trim()) {
+        if (agentIds && Array.isArray(agentIds) && agentIds.length > 0) {
+          // 선택된 에이전트들의 이름 조회
+          const allAgents = await storage.getAllAgents();
+          const selectedAgents = allAgents.filter(agent => agentIds.includes(agent.id));
+          
+          const agentNames = selectedAgents.map((agent: { name: string }) => agent.name);
+          let proposedTitle = agentNames.length === 1 
+            ? agentNames[0] 
+            : agentNames.slice(0, 2).join(', ') + (agentNames.length > 2 ? ' 외' : '');
+          
+          // 같은 이름의 채팅방이 있는지 확인하고 숫자 붙이기
+          const userGroupChats = await storage.getUserGroupChats(userId);
+          const existingChats = userGroupChats.filter((chat: { title: string }) => 
+            chat.title && chat.title.startsWith(proposedTitle)
+          );
+          
+          if (existingChats.length > 0) {
+            const duplicateCount = existingChats.filter((chat: { title: string }) => 
+              chat.title === proposedTitle || 
+              /^.+ \(\d+\)$/.test(chat.title || '')
+            ).length;
+            
+            if (duplicateCount > 0) {
+              proposedTitle = `${proposedTitle} (${duplicateCount + 1})`;
+            }
+          }
+          
+          title = proposedTitle;
+        } else {
+          title = "새 채팅방";
+        }
+      }
 
       // 그룹 채팅 생성
       const groupChat = await storage.createGroupChat({
@@ -3920,8 +3966,6 @@ export async function setupDocumentFix(app: Express) {
       const systemMessage = await storage.createMessage({
         conversationId,
         content: `📎 ${fileName} 파일이 업로드되었습니다. (에이전트가 이 문서를 참조할 수 있습니다)`,
-        sender: 'system',
-        agentId: null,
         isFromUser: false
       });
       console.log(`System message created successfully:`, systemMessage);
@@ -4195,7 +4239,7 @@ export async function setupDocumentFix(app: Express) {
       // 채팅방 생성
       const newChat = await storage.createUnifiedChat({
         title,
-        type: chatType,
+        type: chatType as "one_on_one" | "group" | "multi_agent",
         createdBy: userId,
         isResponseBlocked: false,
         currentRespondingAgent: undefined,
@@ -4616,9 +4660,8 @@ export async function setupDocumentFix(app: Express) {
       const userId = req.user.id;
 
       // Zod 스키마로 요청 데이터 검증
-      const messageSchema = insertChatMessageSchema.pick({
-        content: true
-      }).extend({
+      const messageSchema = z.object({
+        content: z.string().min(1, "메시지 내용을 입력해주세요"),
         targetAgentIds: z.array(z.number()).optional().default([])
       });
 
@@ -4739,7 +4782,7 @@ export async function setupDocumentFix(app: Express) {
         }
       }
 
-      await storage.setChatResponseStatus(chatId, isBlocked, respondingAgentId);
+      await storage.setChatResponseStatus(chatId, isBlocked, respondingAgentId ?? undefined);
       res.json({ message: "Response status updated" });
     } catch (error) {
       console.error("Error updating response status:", error);

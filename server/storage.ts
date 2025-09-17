@@ -196,21 +196,22 @@ export class DatabaseStorage implements IStorage {
   // User operations
   async updateUser(id: string, updates: any): Promise<User | undefined> {
     const result = await db.update(users).set(updates).where(eq(users.id, id)).returning();
-    return result[0];
+    return result[0] as User;
   }
 
   async getUser(id: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
-    return user;
+    return user as User;
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.username, username));
-    return user;
+    return user as User;
   }
 
   async getAllUsers(): Promise<User[]> {
-    return await db.select().from(users);
+    const userList = await db.select().from(users);
+    return userList as User[];
   }
 
   async deleteUser(id: string): Promise<void> {
@@ -222,7 +223,7 @@ export class DatabaseStorage implements IStorage {
       .insert(users)
       .values(userData)
       .returning();
-    return user;
+    return user as User;
   }
 
   async upsertUser(userData: UpsertUser): Promise<User> {
@@ -237,7 +238,7 @@ export class DatabaseStorage implements IStorage {
         },
       })
       .returning();
-    return user;
+    return user as User;
   }
 
   // Agent operations
@@ -251,7 +252,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createAgent(agent: InsertAgent): Promise<Agent> {
-    const [newAgent] = await db.insert(agents).values(agent).returning();
+    const [newAgent] = await db.insert(agents).values(agent as any).returning();
     return newAgent;
   }
 
@@ -299,7 +300,7 @@ export class DatabaseStorage implements IStorage {
       // 6단계: 마지막으로 agent 삭제
       console.log(`[STORAGE] Deleting agent ${id}`);
       const result = await db.delete(agents).where(eq(agents.id, id));
-      const success = result.rowCount !== undefined && result.rowCount > 0;
+      const success = (result.rowCount ?? 0) > 0;
       console.log(`[STORAGE] Agent deletion ${success ? 'successful' : 'failed'}, affected rows: ${result.rowCount}`);
       return success;
     } catch (error) {
@@ -839,7 +840,7 @@ export class DatabaseStorage implements IStorage {
         .set({ content })
         .where(eq(groupChatMessages.id, messageId))
         .returning();
-      return result[0];
+      return result;
     } catch (error) {
       console.error('Error updating group chat message:', error);
       throw error;
@@ -994,7 +995,7 @@ export class DatabaseStorage implements IStorage {
   async updateDocumentVisibility(id: number, isVisible: boolean): Promise<Document | undefined> {
     try {
       const [result] = await db.update(documents)
-        .set({ isVisible })
+        .set({ isVisibleToUsers: isVisible })
         .where(eq(documents.id, id))
         .returning();
       return result;
@@ -1020,7 +1021,7 @@ export class DatabaseStorage implements IStorage {
   async updateDocumentAgentConnections(id: number, connectedAgentIds: number[]): Promise<Document | undefined> {
     try {
       const [result] = await db.update(documents)
-        .set({ connectedAgentIds })
+        .set({ connectedAgents: connectedAgentIds })
         .where(eq(documents.id, id))
         .returning();
       return result;
@@ -1033,10 +1034,10 @@ export class DatabaseStorage implements IStorage {
   async getDocumentConnectedAgents(documentId: number): Promise<Agent[]> {
     try {
       const document = await db.select().from(documents).where(eq(documents.id, documentId)).limit(1);
-      if (!document[0] || !document[0].connectedAgentIds) {
+      if (!document[0] || !document[0].connectedAgents) {
         return [];
       }
-      const agentIds = document[0].connectedAgentIds;
+      const agentIds = document[0].connectedAgents as number[];
       const results = await db.select().from(agents).where(inArray(agents.id, agentIds));
       return results;
     } catch (error) {
@@ -1176,7 +1177,7 @@ export class DatabaseStorage implements IStorage {
 
   async updateQAImprovementComment(conversationId: number, comment: string, updatedBy: string): Promise<QAImprovementComment | undefined> {
     const [updated] = await db.update(qaImprovementComments)
-      .set({ comment, updatedBy, updatedAt: new Date() })
+      .set({ comment, updatedAt: new Date() })
       .where(eq(qaImprovementComments.conversationId, conversationId))
       .returning();
     return updated;
@@ -1328,7 +1329,7 @@ export class DatabaseStorage implements IStorage {
 
     return result.map(({ participant, user, agent }) => ({
       ...participant,
-      user,
+      user: user as User | null,
       agent,
     }));
   }
@@ -1385,7 +1386,7 @@ export class DatabaseStorage implements IStorage {
 
     return result.map(({ message, sender, agent }) => ({
       ...message,
-      sender,
+      sender: sender as User | null,
       agent,
     }));
   }

@@ -177,7 +177,7 @@ export const conversations = pgTable("conversations", {
 // 그룹 채팅방 테이블
 export const groupChats = pgTable("group_chats", {
   id: serial("id").primaryKey(),
-  title: varchar("title", { length: 100 }).notNull(),
+  title: varchar("title", { length: 100 }), // 선택사항으로 변경
   createdBy: varchar("created_by").references(() => users.id).notNull(),
   isResponseBlocked: boolean("is_response_blocked").default(false), // 챗봇 응답 중 다른 사용자 입력 차단
   currentRespondingAgent: integer("current_responding_agent"), // 현재 응답 중인 에이전트 ID
