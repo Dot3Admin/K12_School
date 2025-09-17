@@ -3758,11 +3758,12 @@ export async function setupDocumentFix(app: Express) {
         additionalPrompt: character.background ? `배경 설정: ${character.background}` : undefined,
         extraPrompt: character.expertise ? `전문 분야: ${character.expertise}` : undefined,
         llmModel: 'gpt-4o',
-        chatbotType: 'general-llm',
-        visibility: 'private', // 임시 생성된 에이전트는 비공개
+        chatbotType: 'general-llm' as const,
+        visibility: 'private' as const, // 임시 생성된 에이전트는 비공개
         upperCategory: '캐릭터',
         lowerCategory: '추천',
         detailCategory: '임시생성',
+        category: '캐릭터', // 필수 category 필드 추가
         isCustomIcon: false
       };
 
