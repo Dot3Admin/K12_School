@@ -146,6 +146,7 @@ export default function GroupChat() {
   // 캐릭터 추천 관련 상태
   const [showCharacterModal, setShowCharacterModal] = useState(false);
   const [isLoadingCharacters, setIsLoadingCharacters] = useState(false);
+  const [isLoadingMoreCharacters, setIsLoadingMoreCharacters] = useState(false);
   const [suggestedCharacters, setSuggestedCharacters] = useState<CharacterSuggestion[]>([]);
   const [characterTopic, setCharacterTopic] = useState("");
 
@@ -297,6 +298,38 @@ export default function GroupChat() {
       toast({
         title: "캐릭터 추천 실패",
         description: "캐릭터 추천 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // 추가 캐릭터 추천 뮤테이션
+  const suggestMoreCharactersMutation = useMutation({
+    mutationFn: async (topic: string) => {
+      setIsLoadingMoreCharacters(true);
+      const response = await fetch('/api/suggest-characters', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic }),
+        credentials: 'include',
+      });
+      if (!response.ok) {
+        throw new Error('Failed to suggest more characters');
+      }
+      return response.json();
+    },
+    onSuccess: (data) => {
+      // 기존 캐릭터 목록에 새 캐릭터들을 추가
+      setSuggestedCharacters(prev => [...prev, ...data.characters]);
+      setIsLoadingMoreCharacters(false);
+      console.log('[추가 캐릭터 추천] 성공:', data.characters.length, '개 캐릭터 추가');
+    },
+    onError: (error) => {
+      setIsLoadingMoreCharacters(false);
+      console.error('[추가 캐릭터 추천] 오류:', error);
+      toast({
+        title: "추가 캐릭터 추천 실패",
+        description: "추가 캐릭터 추천 중 오류가 발생했습니다.",
         variant: "destructive",
       });
     },
@@ -1538,6 +1571,31 @@ export default function GroupChat() {
                 <div className="text-6xl mb-4">🤔</div>
                 <p className="text-gray-600">추천할 캐릭터를 찾을 수 없습니다.</p>
                 <p className="text-sm text-gray-500 mt-2">다른 주제로 다시 시도해보세요.</p>
+              </div>
+            )}
+            
+            {/* More 버튼 - 캐릭터가 있고 로딩 중이 아닐 때만 표시 */}
+            {!isLoadingCharacters && suggestedCharacters.length > 0 && (
+              <div className="flex justify-center mt-6">
+                <Button 
+                  variant="outline" 
+                  size="lg"
+                  onClick={() => suggestMoreCharactersMutation.mutate(characterTopic)}
+                  disabled={isLoadingMoreCharacters}
+                  className="px-8"
+                >
+                  {isLoadingMoreCharacters ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin mr-2"></div>
+                      추가 캐릭터 생성 중...
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="w-4 h-4 mr-2" />
+                      More
+                    </>
+                  )}
+                </Button>
               </div>
             )}
           </div>
