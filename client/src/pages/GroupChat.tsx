@@ -1585,16 +1585,32 @@ export default function GroupChat() {
                 {/* 바리에이션 생성 중 오버레이 */}
                 {isLoadingVariations && (
                   <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-10 rounded-lg flex items-center justify-center">
-                    <div className="text-center">
-                      <div className="relative mb-4">
-                        <div className="w-12 h-12 border-4 border-purple-100 rounded-full mx-auto"></div>
-                        <div className="w-12 h-12 border-4 border-purple-500 border-t-transparent rounded-full animate-spin absolute top-0 left-1/2 transform -translate-x-1/2"></div>
+                    <div className="text-center max-w-md">
+                      {/* 메인 로딩 애니메이션 */}
+                      <div className="relative mb-8">
+                        <div className="w-16 h-16 border-4 border-purple-100 rounded-full mx-auto"></div>
+                        <div className="w-16 h-16 border-4 border-purple-500 border-t-transparent rounded-full animate-spin absolute top-0 left-1/2 transform -translate-x-1/2"></div>
                         <div className="absolute inset-0 flex items-center justify-center">
-                          <span className="text-lg">✨</span>
+                          <span className="text-2xl">✨</span>
                         </div>
                       </div>
-                      <p className="text-sm font-medium text-gray-700">바리에이션 생성 중...</p>
-                      <p className="text-xs text-gray-500 mt-1">새로운 캐릭터들을 만들고 있습니다</p>
+                      
+                      {/* 동적 메시지 */}
+                      <div className="space-y-2">
+                        <h3 className="text-lg font-semibold text-gray-800">바리에이션 생성 중...</h3>
+                        <p className="text-sm text-gray-600 animate-pulse">
+                          선택한 캐릭터를 바탕으로 새로운 관점의 캐릭터들을 생성하고 있습니다
+                        </p>
+                      </div>
+                      
+                      {/* 진행 단계 표시 */}
+                      <div className="mt-6 flex justify-center space-x-2">
+                        <div className="w-2 h-2 bg-purple-500 rounded-full animate-bounce"></div>
+                        <div className="w-2 h-2 bg-purple-500 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
+                        <div className="w-2 h-2 bg-purple-500 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
+                      </div>
+                      
+                      <p className="text-xs text-gray-500 mt-4">보통 10-15초 정도 소요됩니다</p>
                     </div>
                   </div>
                 )}
@@ -1699,12 +1715,15 @@ export default function GroupChat() {
                 >
                   {isLoadingMoreCharacters ? (
                     <>
-                      <div className="flex items-center space-x-2">
+                      <div className="flex items-center space-x-3">
                         <div className="relative">
-                          <div className="w-5 h-5 border-2 border-blue-200 rounded-full"></div>
-                          <div className="w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin absolute top-0"></div>
+                          <div className="w-6 h-6 border-2 border-blue-100 rounded-full"></div>
+                          <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin absolute top-0"></div>
+                          <div className="absolute inset-0 flex items-center justify-center">
+                            <span className="text-sm">🎭</span>
+                          </div>
                         </div>
-                        <span className="font-medium">추가 캐릭터 생성 중...</span>
+                        <span className="font-semibold text-gray-800">추가 캐릭터 생성 중...</span>
                       </div>
                     </>
                   ) : (
@@ -1718,14 +1737,15 @@ export default function GroupChat() {
                 {/* 로딩 중일 때 하단 메시지 */}
                 {isLoadingMoreCharacters && (
                   <div className="text-center">
-                    <p className="text-xs text-gray-500 animate-pulse">
+                    <p className="text-sm text-gray-600 animate-pulse">
                       "{characterTopic}" 주제의 새로운 관점을 찾고 있습니다...
                     </p>
-                    <div className="flex justify-center space-x-1 mt-2">
-                      <div className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce"></div>
-                      <div className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
-                      <div className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
+                    <div className="flex justify-center space-x-2 mt-3">
+                      <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce"></div>
+                      <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
+                      <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
                     </div>
+                    <p className="text-xs text-gray-500 mt-3">잠시만 기다려 주세요</p>
                   </div>
                 )}
               </div>
