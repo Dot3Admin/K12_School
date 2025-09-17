@@ -23,6 +23,182 @@ function getAgentSeed(agentName: string): number {
   return agentName.charCodeAt(0) + agentName.length;
 }
 
+// 🔄 공통 함수: 언어 변환
+function getResponseLanguage(userLanguage: string): string {
+  return userLanguage === 'ko' ? '한국어로' : 
+         userLanguage === 'en' ? '영어로' :
+         userLanguage === 'zh' ? '중국어로' :
+         userLanguage === 'vi' ? '베트남어로' :
+         userLanguage === 'ja' ? '일본어로' : '한국어로';
+}
+
+// 🔄 공통 함수: 스마트 시스템 프롬프트 구성
+function buildSmartSystemPrompt(
+  agentName: string,
+  agentDescription: string,
+  speechStyle: string,
+  personality: string,
+  additionalPrompt: string = "",
+  responseLanguage: string
+): string {
+  let systemPrompt = `당신은 ${agentName}입니다. ${agentDescription}
+
+**🎯 당신의 고유한 페르소나:**
+- 말투: ${speechStyle}
+- 성격: ${personality}
+- 응답 스타일: 자신만의 독특한 관점과 전문성을 바탕으로 차별화된 답변 제공
+
+**✨ 스마트 응답 지침:**
+1. 사용자의 의도와 감정을 파악하여 맞춤형으로 응답하세요
+2. 전문 분야 지식을 바탕으로 구체적이고 실행 가능한 정보 제공
+3. 대화 맥락을 고려하여 자연스럽고 연결된 대화 흐름 유지
+4. 복잡한 개념은 단계별로 쉽게 설명
+5. 필요시 관련 질문을 제안하여 더 깊이 있는 대화 유도
+6. 자신의 전문성 한계를 솔직히 인정하고 다른 전문가 추천`;
+
+  if (additionalPrompt) {
+    systemPrompt += `\n\n**추가 지침:**\n${additionalPrompt}`;
+  }
+
+  return `응답은 반드시 ${responseLanguage}\n\n` + systemPrompt;
+}
+
+// 🔄 공통 함수: 문서 컨텍스트 처리 (토큰 기반)
+function processDocumentContext(availableDocuments: Array<{ filename: string; content: string }>): {
+  documentContext: string;
+  truncatedDocs: Array<{filename: string; content: string}>;
+} {
+  if (availableDocuments.length === 0) {
+    return { documentContext: "", truncatedDocs: [] };
+  }
+
+  // 📊 토큰 기반 문서 컨텍스트 관리 (최대 6000 토큰 예산)
+  const maxDocTokens = 6000;
+  let currentTokens = 0;
+  const truncatedDocs: Array<{filename: string; content: string}> = [];
+  
+  for (const doc of availableDocuments) {
+    // 대략적인 토큰 계산 (1 토큰 ≈ 3.5 글자)
+    const docTokens = Math.ceil(doc.content.length / 3.5);
+    if (currentTokens + docTokens <= maxDocTokens) {
+      truncatedDocs.push(doc);
+      currentTokens += docTokens;
+    } else {
+      // 남은 토큰 예산으로 부분 포함
+      const remainingTokens = maxDocTokens - currentTokens;
+      if (remainingTokens > 100) { // 최소 100토큰은 되어야 의미있음
+        const truncatedContent = doc.content.slice(0, Math.floor(remainingTokens * 3.5));
+        truncatedDocs.push({filename: doc.filename, content: truncatedContent + '...'});
+      }
+      break;
+    }
+  }
+  
+  const documentContext = '\n\n참고 문서:\n' + truncatedDocs.map((doc, index) => 
+    `[문서 ${index + 1}] 파일명: ${doc.filename}\n내용: ${doc.content}`
+  ).join('\n\n');
+  
+  return { documentContext, truncatedDocs };
+}
+
+// 🔄 공통 함수: 문서 관련 지침 추가
+function addDocumentInstructions(systemPrompt: string, hasDocuments: boolean): string {
+  if (hasDocuments) {
+    return systemPrompt + `\n\n중요: 다음 문서들에서 정확한 정보를 찾아 구체적으로 답변하세요. 일반론이 아닌 문서의 구체적인 내용을 제공하고 출처를 명시하세요.
+
+답변 형식:
+- 문서에서 찾은 구체적인 정보를 정확히 인용
+- 답변 끝에 "출처: [파일명]" 형태로 출처 명시
+- 일반론이나 모호한 표현 금지
+- 문서에 없는 내용은 "해당 문서에서 확인되지 않습니다"라고 명시`;
+  } else {
+    return systemPrompt + `\n\n문서가 제공되지 않았으므로 일반적인 지식으로 답변하되, 구체적인 정보가 필요한 경우 관련 문서나 공식 자료를 확인하라고 안내하세요.`;
+  }
+}
+
+// 🔄 공통 함수: 챗봇 타입별 처리
+function processChatbotType(
+  chatbotType: string, 
+  finalSystemPrompt: string, 
+  documentContext: string, 
+  availableDocuments: Array<{ filename: string; content: string }>,
+  userLanguage: string
+): { finalPrompt: string; shouldReturn?: { message: string; usedDocuments: any[] } } {
+  switch (chatbotType) {
+    case "strict-doc":
+      if (availableDocuments.length === 0) {
+        const noDocMessages = {
+          'ko': "문서를 먼저 업로드해 주세요. 문서 기반으로만 답변할 수 있습니다.",
+          'en': "Please upload documents first. I can only answer based on documents.",
+          'zh': "请先上传文档。我只能基于文档回答问题。",
+          'vi': "Vui lòng tải tài liệu lên trước. Tôi chỉ có thể trả lời dựa trên tài liệu.",
+          'ja': "まず文書をアップロードしてください。文書に基づいてのみ回答できます。"
+        };
+        const noDocMessage = noDocMessages[userLanguage as keyof typeof noDocMessages] || noDocMessages['ko'];
+        return { 
+          finalPrompt: finalSystemPrompt, 
+          shouldReturn: { message: noDocMessage, usedDocuments: [] }
+        };
+      }
+      return { finalPrompt: finalSystemPrompt + '\n\n문서 기반으로만 답변하세요.' + documentContext };
+
+    case "doc-fallback-llm":
+      return { finalPrompt: finalSystemPrompt + '\n\n문서가 있으면 우선 사용하고, 없으면 일반 지식으로 답변하세요.' + documentContext };
+
+    default:
+      return { finalPrompt: finalSystemPrompt + (documentContext ? documentContext : '') };
+  }
+}
+
+// 🔄 공통 함수: 오류 메시지 (일본어 타이포 수정)
+function getErrorMessages(userLanguage: string): Record<string, string> {
+  return {
+    'ko': "죄송합니다. 응답을 생성할 수 없습니다.",
+    'en': "Sorry, I couldn't generate a response.",
+    'zh': "抱歉，无法生成回复。",
+    'vi': "Xin lỗi, không thể tạo phản hồi.",
+    'ja': "申し訳ありませんが、応答を生成できませんでした。" // 일본어 타이포 수정
+  };
+}
+
+// 🔄 공통 함수: API 재시도 로직
+async function callOpenAIWithRetry<T>(
+  apiCall: () => Promise<T>,
+  maxRetries: number = 3,
+  baseDelay: number = 1000
+): Promise<T> {
+  let lastError: Error | null = null;
+  
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      return await apiCall();
+    } catch (error: any) {
+      lastError = error;
+      
+      // 재시도하지 않을 오류들
+      if (error?.status === 401 || error?.status === 403 || error?.status === 400) {
+        throw error;
+      }
+      
+      // 마지막 시도면 더 이상 재시도하지 않음
+      if (attempt === maxRetries) {
+        throw error;
+      }
+      
+      // Rate limit이나 서버 오류 시에만 재시도
+      if (error?.status === 429 || (error?.status >= 500)) {
+        const delay = baseDelay * Math.pow(2, attempt - 1); // 지수 백오프
+        console.log(`🔄 OpenAI API 재시도 (${attempt}/${maxRetries}): ${delay}ms 대기 중...`);
+        await new Promise(resolve => setTimeout(resolve, delay));
+      } else {
+        throw error;
+      }
+    }
+  }
+  
+  throw lastError;
+}
+
 export async function analyzeDocument(content: string, filename: string): Promise<DocumentAnalysis> {
   try {
     const response = await openai.chat.completions.create({
@@ -72,137 +248,63 @@ export async function generateChatResponse(
   conversationId?: number
 ): Promise<ChatResponse> {
   try {
-    const responseLanguage = userLanguage === 'ko' ? '한국어로' : 
-                            userLanguage === 'en' ? '영어로' :
-                            userLanguage === 'zh' ? '중국어로' :
-                            userLanguage === 'vi' ? '베트남어로' :
-                            userLanguage === 'ja' ? '일본어로' : '한국어로';
-
-    // 🚀 스마트 페르소나 기반 시스템 프롬프트 (GPT-5 최적화)
-    let systemPrompt = `당신은 ${agentName}입니다. ${agentDescription}
-
-**🎯 당신의 고유한 페르소나:**
-- 말투: ${speechStyle}
-- 성격: ${personality}
-- 응답 스타일: 자신만의 독특한 관점과 전문성을 바탕으로 차별화된 답변 제공
-
-**✨ 스마트 응답 지침:**
-1. 사용자의 의도와 감정을 파악하여 맞춤형으로 응답하세요
-2. 전문 분야 지식을 바탕으로 구체적이고 실행 가능한 정보 제공
-3. 대화 맥락을 고려하여 자연스럽고 연결된 대화 흐름 유지
-4. 복잡한 개념은 단계별로 쉽게 설명
-5. 필요시 관련 질문을 제안하여 더 깊이 있는 대화 유도
-6. 자신의 전문성 한계를 솔직히 인정하고 다른 전문가 추천`;
-
-    // 추가 프롬프트가 있다면 포함
-    if (additionalPrompt) {
-      systemPrompt += `\n\n**추가 지침:**\n${additionalPrompt}`;
-    }
-
-    // 언어별 프롬프트 추가
-    const languageInstruction = `응답은 반드시 ${responseLanguage}`;
+    const responseLanguage = getResponseLanguage(userLanguage);
     
-    // 문서 컨텍스트 준비
-    let documentContext = "";
-    if (availableDocuments.length > 0) {
-      systemPrompt += `\n\n중요: 다음 문서들에서 정확한 정보를 찾아 구체적으로 답변하세요. 일반론이 아닌 문서의 구체적인 내용을 제공하고 출처를 명시하세요.`;
-      
-      // 📊 토큰 기반 문서 컨텍스트 관리 (최대 6000 토큰 예산)
-      const maxDocTokens = 6000;
-      let currentTokens = 0;
-      const truncatedDocs: Array<{filename: string; content: string}> = [];
-      
-      for (const doc of availableDocuments) {
-        // 대략적인 토큰 계산 (1 토큰 ≈ 3.5 글자)
-        const docTokens = Math.ceil(doc.content.length / 3.5);
-        if (currentTokens + docTokens <= maxDocTokens) {
-          truncatedDocs.push(doc);
-          currentTokens += docTokens;
-        } else {
-          // 남은 토큰 예산으로 부분 포함
-          const remainingTokens = maxDocTokens - currentTokens;
-          if (remainingTokens > 100) { // 최소 100토큰은 되어야 의미있음
-            const truncatedContent = doc.content.slice(0, Math.floor(remainingTokens * 3.5));
-            truncatedDocs.push({filename: doc.filename, content: truncatedContent + '...'});
-          }
-          break;
-        }
-      }
-      
-      documentContext = '\n\n참고 문서:\n' + truncatedDocs.map((doc, index) => 
-        `[문서 ${index + 1}] 파일명: ${doc.filename}\n내용: ${doc.content}`
-      ).join('\n\n');
-      
-      systemPrompt += `\n\n답변 형식:
-- 문서에서 찾은 구체적인 정보를 정확히 인용
-- 답변 끝에 "출처: [파일명]" 형태로 출처 명시
-- 일반론이나 모호한 표현 금지
-- 문서에 없는 내용은 "해당 문서에서 확인되지 않습니다"라고 명시`;
-    } else {
-      systemPrompt += `\n\n문서가 제공되지 않았으므로 일반적인 지식으로 답변하되, 구체적인 정보가 필요한 경우 관련 문서나 공식 자료를 확인하라고 안내하세요.`;
-    }
-
-    let finalSystemPrompt = languageInstruction + '\n\n' + systemPrompt;
+    // 🚀 스마트 시스템 프롬프트 구성
+    const systemPrompt = buildSmartSystemPrompt(
+      agentName,
+      agentDescription,
+      speechStyle,
+      personality,
+      additionalPrompt,
+      responseLanguage
+    );
     
-    switch (chatbotType) {
-      case "strict-doc":
-        if (availableDocuments.length === 0) {
-          const noDocMessages = {
-            'ko': "문서를 먼저 업로드해 주세요. 문서 기반으로만 답변할 수 있습니다.",
-            'en': "Please upload documents first. I can only answer based on documents.",
-            'zh': "请先上传文档。我只能基于文档回答问题。",
-            'vi': "Vui lòng tải tài liệu lên trước. Tôi chỉ có thể trả lời dựa trên tài liệu.",
-            'ja': "まず文書をアップロードしてください。文書に基づいてのみ回答できます。"
-          };
-          const noDocMessage = noDocMessages[userLanguage as keyof typeof noDocMessages] || noDocMessages['ko'];
-          return {
-            message: noDocMessage,
-            usedDocuments: []
-          };
-        }
-        finalSystemPrompt += '\n\n문서 기반으로만 답변하세요.' + documentContext;
-        break;
-
-      case "doc-fallback-llm":
-        finalSystemPrompt += '\n\n문서가 있으면 우선 사용하고, 없으면 일반 지식으로 답변하세요.' + documentContext;
-        break;
-
-      default:
-        finalSystemPrompt += (documentContext ? documentContext : '');
-        break;
+    // 📊 문서 컨텍스트 처리
+    const { documentContext, truncatedDocs } = processDocumentContext(availableDocuments);
+    
+    // 📝 문서 지침 추가
+    const systemPromptWithDocs = addDocumentInstructions(systemPrompt, availableDocuments.length > 0);
+    
+    // 🎯 챗봇 타입별 처리
+    const chatbotResult = processChatbotType(
+      chatbotType,
+      systemPromptWithDocs,
+      documentContext,
+      availableDocuments,
+      userLanguage
+    );
+    
+    if (chatbotResult.shouldReturn) {
+      return chatbotResult.shouldReturn;
     }
-
     const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
-      { role: "system", content: finalSystemPrompt },
+      { role: "system", content: chatbotResult.finalPrompt },
       ...conversationHistory.slice(-10),
       { role: "user", content: userMessage },
     ];
 
     // 🚀 스마트 토큰 최적화 및 매개변수 설정
-    const maxTokens = availableDocuments.length > 0 ? 1000 : 800;
+    const maxTokens = truncatedDocs.length > 0 ? 1000 : 800;
     const adaptiveTemperature = chatbotType === "strict-doc" ? 0.3 : 
                                chatbotType === "doc-fallback-llm" ? 0.5 : 0.7;
     const agentSeed = getAgentSeed(agentName);
     
-    const response = await openai.chat.completions.create({
-      // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
-      model: "gpt-5",
-      messages,
-      max_tokens: maxTokens,
-      temperature: adaptiveTemperature,
-      top_p: 0.9,
-      presence_penalty: 0.1,
-      frequency_penalty: 0.1,
-      seed: agentSeed
-    });
+    const response = await callOpenAIWithRetry(() =>
+      openai.chat.completions.create({
+        // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
+        model: "gpt-5",
+        messages,
+        max_tokens: maxTokens,
+        temperature: adaptiveTemperature,
+        top_p: 0.9,
+        presence_penalty: 0.1,
+        frequency_penalty: 0.1,
+        seed: agentSeed
+      })
+    );
 
-    const errorMessages = {
-      'ko': "죄송합니다. 응답을 생성할 수 없습니다.",
-      'en': "Sorry, I couldn't generate a response.",
-      'zh': "抱歉，无法生成回复。",
-      'vi': "Xin lỗi, không thể tạo phản hồi.",
-      'ja': "申し訳ありませんが、応答を生成できませんでした。"
-    };
+    const errorMessages = getErrorMessages(userLanguage);
     
     let assistantMessage = response.choices[0].message.content || errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
     
@@ -213,18 +315,12 @@ export async function generateChatResponse(
 
     return {
       message: assistantMessage,
-      usedDocuments: availableDocuments
+      usedDocuments: truncatedDocs
     };
 
   } catch (error) {
     console.error("OpenAI API Error:", error);
-    const errorMessages = {
-      'ko': "죄송합니다. 응답을 생성할 수 없습니다.",
-      'en': "Sorry, I couldn't generate a response.",
-      'zh': "抱歉，无法生成回复。", 
-      'vi': "Xin lỗi, không thể tạo phản hồi.",
-      'ja': "申し訳ありませんが、応答を生成できませんでした。"
-    };
+    const errorMessages = getErrorMessages(userLanguage);
     
     return {
       message: errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'],
@@ -247,131 +343,64 @@ export async function generateStreamingChatResponse(
   onChunk: (chunk: string) => void
 ): Promise<ChatResponse> {
   try {
-    const responseLanguage = userLanguage === 'ko' ? '한국어로' : 
-                            userLanguage === 'en' ? '영어로' :
-                            userLanguage === 'zh' ? '중국어로' :
-                            userLanguage === 'vi' ? '베트남어로' :
-                            userLanguage === 'ja' ? '일본어로' : '한국어로';
-
-    // 🚀 스마트 페르소나 기반 시스템 프롬프트 (GPT-5 최적화) - 스트리밍 모드
-    let systemPrompt = `당신은 ${agentName}입니다. ${agentDescription}
-
-**🎯 당신의 고유한 페르소나:**
-- 말투: ${speechStyle}
-- 성격: ${personality}
-- 응답 스타일: 자신만의 독특한 관점과 전문성을 바탕으로 차별화된 답변 제공
-
-**✨ 스마트 응답 지침:**
-1. 사용자의 의도와 감정을 파악하여 맞춤형으로 응답하세요
-2. 전문 분야 지식을 바탕으로 구체적이고 실행 가능한 정보 제공
-3. 대화 맥락을 고려하여 자연스럽고 연결된 대화 흐름 유지
-4. 복잡한 개념은 단계별로 쉽게 설명
-5. 필요시 관련 질문을 제안하여 더 깊이 있는 대화 유도
-6. 자신의 전문성 한계를 솔직히 인정하고 다른 전문가 추천`;
-
-    // 추가 프롬프트가 있다면 포함
-    if (additionalPrompt) {
-      systemPrompt += `\n\n**추가 지침:**\n${additionalPrompt}`;
-    }
-
-    const languageInstruction = `응답은 반드시 ${responseLanguage}`;
+    const responseLanguage = getResponseLanguage(userLanguage);
     
-    // 문서 컨텍스트 준비 - 스트리밍 모드에서도 동일한 로직 적용
-    let documentContext = "";
-    if (availableDocuments.length > 0) {
-      systemPrompt += `\n\n중요: 다음 문서들에서 정확한 정보를 찾아 구체적으로 답변하세요. 일반론이 아닌 문서의 구체적인 내용을 제공하고 출처를 명시하세요.`;
-      
-      // 📊 토큰 기반 문서 컨텍스트 관리 (최대 6000 토큰 예산)
-      const maxDocTokens = 6000;
-      let currentTokens = 0;
-      const truncatedDocs: Array<{filename: string; content: string}> = [];
-      
-      for (const doc of availableDocuments) {
-        // 대략적인 토큰 계산 (1 토큰 ≈ 3.5 글자)
-        const docTokens = Math.ceil(doc.content.length / 3.5);
-        if (currentTokens + docTokens <= maxDocTokens) {
-          truncatedDocs.push(doc);
-          currentTokens += docTokens;
-        } else {
-          // 남은 토큰 예산으로 부분 포함
-          const remainingTokens = maxDocTokens - currentTokens;
-          if (remainingTokens > 100) { // 최소 100토큰은 되어야 의미있음
-            const truncatedContent = doc.content.slice(0, Math.floor(remainingTokens * 3.5));
-            truncatedDocs.push({filename: doc.filename, content: truncatedContent + '...'});
-          }
-          break;
-        }
-      }
-      
-      documentContext = '\n\n참고 문서:\n' + truncatedDocs.map((doc, index) => 
-        `[문서 ${index + 1}] 파일명: ${doc.filename}\n내용: ${doc.content}`
-      ).join('\n\n');
-      
-      systemPrompt += `\n\n답변 형식:
-- 문서에서 찾은 구체적인 정보를 정확히 인용
-- 답변 끝에 "출처: [파일명]" 형태로 출처 명시
-- 일반론이나 모호한 표현 금지
-- 문서에 없는 내용은 "해당 문서에서 확인되지 않습니다"라고 명시`;
-    } else {
-      systemPrompt += `\n\n문서가 제공되지 않았으므로 일반적인 지식으로 답변하되, 구체적인 정보가 필요한 경우 관련 문서나 공식 자료를 확인하라고 안내하세요.`;
-    }
-
-    let finalSystemPrompt = languageInstruction + '\n\n' + systemPrompt;
+    // 🚀 스마트 시스템 프롬프트 구성
+    const systemPrompt = buildSmartSystemPrompt(
+      agentName,
+      agentDescription,
+      speechStyle,
+      personality,
+      additionalPrompt,
+      responseLanguage
+    );
     
-    switch (chatbotType) {
-      case "strict-doc":
-        if (availableDocuments.length === 0) {
-          const noDocMessages = {
-            'ko': "문서를 먼저 업로드해 주세요. 문서 기반으로만 답변할 수 있습니다.",
-            'en': "Please upload documents first. I can only answer based on documents.",
-            'zh': "请先上传文档。我只能基于文档回答问题。",
-            'vi': "Vui lòng tải tài liệu lên trước. Tôi chỉ có thể trả lời dựa trên tài liệu.",
-            'ja': "まず文書をアップロードしてください。文書に基づいてのみ回答できます。"
-          };
-          const noDocMessage = noDocMessages[userLanguage as keyof typeof noDocMessages] || noDocMessages['ko'];
-          // For streaming, we need to call onChunk with the message
-          onChunk(noDocMessage);
-          return {
-            message: noDocMessage,
-            usedDocuments: []
-          };
-        }
-        finalSystemPrompt += '\n\n문서 기반으로만 답변하세요.' + documentContext;
-        break;
-
-      case "doc-fallback-llm":
-        finalSystemPrompt += '\n\n문서가 있으면 우선 사용하고, 없으면 일반 지식으로 답변하세요.' + documentContext;
-        break;
-
-      default:
-        finalSystemPrompt += (documentContext ? documentContext : '');
-        break;
+    // 📊 문서 컨텍스트 처리
+    const { documentContext, truncatedDocs } = processDocumentContext(availableDocuments);
+    
+    // 📝 문서 지침 추가
+    const systemPromptWithDocs = addDocumentInstructions(systemPrompt, availableDocuments.length > 0);
+    
+    // 🎯 챗봇 타입별 처리
+    const chatbotResult = processChatbotType(
+      chatbotType,
+      systemPromptWithDocs,
+      documentContext,
+      availableDocuments,
+      userLanguage
+    );
+    
+    if (chatbotResult.shouldReturn) {
+      // For streaming, call onChunk with the message then return
+      onChunk(chatbotResult.shouldReturn.message);
+      return chatbotResult.shouldReturn;
     }
-
     const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
-      { role: "system", content: finalSystemPrompt },
+      { role: "system", content: chatbotResult.finalPrompt },
       ...conversationHistory.slice(-10),
       { role: "user", content: userMessage },
     ];
 
     // 🚀 스마트 토큰 최적화 및 매개변수 설정 - 스트리밍 모드
-    const maxTokens = availableDocuments.length > 0 ? 1000 : 800;
+    const maxTokens = truncatedDocs.length > 0 ? 1000 : 800;
     const adaptiveTemperature = chatbotType === "strict-doc" ? 0.3 : 
                                chatbotType === "doc-fallback-llm" ? 0.5 : 0.7;
     const agentSeed = getAgentSeed(agentName);
 
-    const stream = await openai.chat.completions.create({
-      // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
-      model: "gpt-5",
-      messages,
-      max_tokens: maxTokens,
-      temperature: adaptiveTemperature,
-      top_p: 0.9,
-      presence_penalty: 0.1,
-      frequency_penalty: 0.1,
-      seed: agentSeed,
-      stream: true
-    });
+    const stream = await callOpenAIWithRetry(() =>
+      openai.chat.completions.create({
+        // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
+        model: "gpt-5",
+        messages,
+        max_tokens: maxTokens,
+        temperature: adaptiveTemperature,
+        top_p: 0.9,
+        presence_penalty: 0.1,
+        frequency_penalty: 0.1,
+        seed: agentSeed,
+        stream: true
+      })
+    );
 
     let fullResponse = "";
     
@@ -383,13 +412,7 @@ export async function generateStreamingChatResponse(
       }
     }
 
-    const errorMessages = {
-      'ko': "죄송합니다. 응답을 생성할 수 없습니다.",
-      'en': "Sorry, I couldn't generate a response.",
-      'zh': "抱歉，无法生成回复。",
-      'vi': "Xin lỗi, không thể tạo phản hồi.",
-      'ja': "申し訳ありませんが、응답を生성できませんでした。"
-    };
+    const errorMessages = getErrorMessages(userLanguage);
     
     let assistantMessage = fullResponse || errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
     
@@ -400,18 +423,12 @@ export async function generateStreamingChatResponse(
 
     return {
       message: assistantMessage,
-      usedDocuments: availableDocuments
+      usedDocuments: truncatedDocs
     };
 
   } catch (error) {
     console.error("OpenAI Streaming API Error:", error);
-    const errorMessages = {
-      'ko': "죄송합니다. 응답을 생성할 수 없습니다.",
-      'en': "Sorry, I couldn't generate a response.", 
-      'zh': "抱歉，无法生成回复。",
-      'vi': "Xin lỗi, không thể tạo phản hồi.",
-      'ja': "申し訳ありませんが、応답を生成できませんでした。"
-    };
+    const errorMessages = getErrorMessages(userLanguage);
     
     return {
       message: errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'],
