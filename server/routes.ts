@@ -3812,6 +3812,78 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
+  // 그룹 채팅 에이전트의 관계 업데이트
+  app.patch('/api/group-chats/:groupChatId/agents/:agentId/relationship', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.groupChatId);
+      const agentId = parseInt(req.params.agentId);
+      const { relationship } = req.body;
+      const userId = req.user.id;
+
+      console.log('[관계 업데이트] 요청 데이터:', { groupChatId, agentId, relationship, userId });
+
+      // 관계 타입 검증
+      const validRelationships = ["멘토", "멘티", "친구", "동반자", "PM", "인터뷰어", "영감 제공자", "튜터", "전문가", "어시스턴트"];
+      if (!validRelationships.includes(relationship)) {
+        return res.status(400).json({ message: "Invalid relationship type" });
+      }
+
+      // 사용자가 그룹 채팅 멤버인지 확인
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      if (!groupChat) {
+        return res.status(404).json({ message: "Group chat not found" });
+      }
+
+      const isMember = groupChat.members.some((member: any) => member.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      // 에이전트가 그룹 채팅에 참여 중인지 확인
+      const agentInGroup = groupChat.agents?.find((ga: any) => ga.agentId === agentId);
+      if (!agentInGroup) {
+        return res.status(404).json({ message: "Agent not found in group chat" });
+      }
+
+      // 에이전트의 additionalPrompt 업데이트
+      const agent = await storage.getAgent(agentId);
+      if (!agent) {
+        return res.status(404).json({ message: "Agent not found" });
+      }
+
+      // 기존 관계 프롬프트 제거하고 새로운 관계 프롬프트 추가
+      const relationshipPrompt = `사용자와의 관계: 당신은 사용자와 "${relationship}" 관계입니다. 이 관계에 맞게 적절한 존댓말이나 반말, 친밀도를 조절하여 대화하세요.`;
+      
+      let updatedAdditionalPrompt = agent.additionalPrompt || '';
+      
+      // 기존 관계 프롬프트 제거 (정확한 문자열 매칭)
+      updatedAdditionalPrompt = updatedAdditionalPrompt.replace(/사용자와의 관계:[\s\S]*?적절한 존댓말이나 반말, 친밀도를 조절하여 대화하세요\./g, '').trim();
+      
+      // 새로운 관계 프롬프트 추가
+      if (updatedAdditionalPrompt) {
+        updatedAdditionalPrompt += '\n\n' + relationshipPrompt;
+      } else {
+        updatedAdditionalPrompt = relationshipPrompt;
+      }
+
+      // 에이전트 업데이트
+      await storage.updateAgent(agentId, {
+        additionalPrompt: updatedAdditionalPrompt
+      });
+
+      console.log('[관계 업데이트] 완료:', { agentId, relationship });
+
+      res.json({ 
+        success: true,
+        message: "Relationship updated successfully"
+      });
+
+    } catch (error) {
+      console.error("Error updating agent relationship:", error);
+      res.status(500).json({ message: "Failed to update agent relationship" });
+    }
+  });
+
   // 그룹 채팅에 사용자 추가
   app.post('/api/group-chats/:groupChatId/members', isAuthenticated, async (req: any, res) => {
     try {

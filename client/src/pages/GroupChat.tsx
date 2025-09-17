@@ -154,6 +154,10 @@ export default function GroupChat() {
   const [suggestedCharacters, setSuggestedCharacters] = useState<CharacterSuggestion[]>([]);
   const [characterTopic, setCharacterTopic] = useState("");
   const [characterRelationships, setCharacterRelationships] = useState<Record<number, RelationshipType>>({});
+  
+  // 에이전트 관계 관리 상태
+  const [agentRelationships, setAgentRelationships] = useState<Record<number, RelationshipType>>({});
+  const [pendingRelationshipUpdates, setPendingRelationshipUpdates] = useState<Record<number, boolean>>({});
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -487,6 +491,66 @@ export default function GroupChat() {
       });
     },
   });
+
+  // 에이전트 관계 업데이트 뮤테이션
+  const updateRelationshipMutation = useMutation({
+    mutationFn: async ({ agentId, relationship }: { agentId: number; relationship: RelationshipType }) => {
+      const response = await fetch(`/api/group-chats/${groupChatId}/agents/${agentId}/relationship`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ relationship })
+      });
+      if (!response.ok) {
+        throw new Error('Failed to update relationship');
+      }
+      return response.json();
+    },
+    onSuccess: (data, variables) => {
+      // 성공시 관련 상태 업데이트
+      setPendingRelationshipUpdates(prev => {
+        const updated = { ...prev };
+        delete updated[variables.agentId];
+        return updated;
+      });
+      
+      toast({
+        title: "성공",
+        description: "에이전트와의 관계가 업데이트되었습니다.",
+        variant: "default"
+      });
+    },
+    onError: (error) => {
+      console.error('Error updating agent relationship:', error);
+      toast({
+        title: "오류",
+        description: "관계 업데이트 중 오류가 발생했습니다.",
+        variant: "destructive"
+      });
+    }
+  });
+
+  // 관계 변경 처리 함수
+  const handleRelationshipChange = (agentId: number, relationship: RelationshipType) => {
+    setAgentRelationships(prev => ({
+      ...prev,
+      [agentId]: relationship
+    }));
+    
+    setPendingRelationshipUpdates(prev => ({
+      ...prev,
+      [agentId]: true
+    }));
+  };
+
+  // 관계 변경 저장 함수
+  const saveRelationshipChange = (agentId: number) => {
+    const relationship = agentRelationships[agentId];
+    if (!relationship) return;
+    
+    updateRelationshipMutation.mutate({ agentId, relationship });
+  };
 
   // SSE 연결 및 그룹 채팅 상태/삭제 감지
   useEffect(() => {
@@ -1336,52 +1400,84 @@ export default function GroupChat() {
             {/* 현재 참여 중인 에이전트들 */}
             <div>
               <h3 className="text-sm font-medium mb-2">참여 중인 에이전트</h3>
-              <div className="space-y-2">
+              <div className="space-y-3">
                 {groupChat.agents?.map((groupAgent) => (
-                  <div key={groupAgent.agentId} className="flex items-center justify-between p-2 border rounded-lg">
-                    <div className="flex items-center gap-2">
-                      <div 
-                        className={`w-8 h-8 rounded-full flex items-center justify-center overflow-hidden text-white text-sm ${
-                          groupAgent.agent?.backgroundColor || 'bg-blue-500'
-                        }`}
-                      >
-                        {(groupAgent.agent?.isCustomIcon && groupAgent.agent?.icon?.startsWith('/uploads/')) ? (
-                          <>
-                            <img 
-                              src={groupAgent.agent.icon} 
-                              alt={`${groupAgent.agent.name} icon`}
-                              className="w-full h-full object-cover"
-                              onError={(e) => {
-                                const target = e.target as HTMLImageElement;
-                                const fallbackIcon = target.parentElement?.querySelector('.fallback-icon') as HTMLElement;
-                                target.style.display = 'none';
-                                if (fallbackIcon) {
-                                  fallbackIcon.style.display = 'block';
-                                }
-                              }}
-                            />
-                            {(() => {
+                  <div key={groupAgent.agentId} className="p-3 border rounded-lg space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div 
+                          className={`w-8 h-8 rounded-full flex items-center justify-center overflow-hidden text-white text-sm ${
+                            groupAgent.agent?.backgroundColor || 'bg-blue-500'
+                          }`}
+                        >
+                          {(groupAgent.agent?.isCustomIcon && groupAgent.agent?.icon?.startsWith('/uploads/')) ? (
+                            <>
+                              <img 
+                                src={groupAgent.agent.icon} 
+                                alt={`${groupAgent.agent.name} icon`}
+                                className="w-full h-full object-cover"
+                                onError={(e) => {
+                                  const target = e.target as HTMLImageElement;
+                                  const fallbackIcon = target.parentElement?.querySelector('.fallback-icon') as HTMLElement;
+                                  target.style.display = 'none';
+                                  if (fallbackIcon) {
+                                    fallbackIcon.style.display = 'block';
+                                  }
+                                }}
+                              />
+                              {(() => {
+                                const IconComponent = iconMap[groupAgent.agent?.icon || ''] || User;
+                                return <IconComponent className="fallback-icon text-white w-4 h-4" style={{ display: 'none' }} />;
+                              })()}
+                            </>
+                          ) : (
+                            (() => {
                               const IconComponent = iconMap[groupAgent.agent?.icon || ''] || User;
-                              return <IconComponent className="fallback-icon text-white w-4 h-4" style={{ display: 'none' }} />;
-                            })()}
-                          </>
-                        ) : (
-                          (() => {
-                            const IconComponent = iconMap[groupAgent.agent?.icon || ''] || User;
-                            return <IconComponent className="text-white w-4 h-4" />;
-                          })()
-                        )}
+                              return <IconComponent className="text-white w-4 h-4" />;
+                            })()
+                          )}
+                        </div>
+                        <span className="text-sm font-medium">{groupAgent.agent?.name}</span>
                       </div>
-                      <span className="text-sm">{groupAgent.agent?.name}</span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => removeAgentMutation.mutate(groupAgent.agentId)}
+                        disabled={removeAgentMutation.isPending}
+                      >
+                        <X className="w-4 h-4" />
+                      </Button>
                     </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => removeAgentMutation.mutate(groupAgent.agentId)}
-                      disabled={removeAgentMutation.isPending}
-                    >
-                      <X className="w-4 h-4" />
-                    </Button>
+                    
+                    {/* 관계 설정 */}
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-gray-500 min-w-fit">나와의 관계:</span>
+                      <Select 
+                        value={agentRelationships[groupAgent.agentId] || "친구"}
+                        onValueChange={(value) => handleRelationshipChange(groupAgent.agentId, value as RelationshipType)}
+                      >
+                        <SelectTrigger className="h-8 text-xs flex-1">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {RELATIONSHIP_TYPES.map((type) => (
+                            <SelectItem key={type} value={type} className="text-xs">
+                              {type}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {pendingRelationshipUpdates[groupAgent.agentId] && (
+                        <Button
+                          size="sm"
+                          onClick={() => saveRelationshipChange(groupAgent.agentId)}
+                          disabled={updateRelationshipMutation.isPending}
+                          className="h-8 px-2 text-xs"
+                        >
+                          저장
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
