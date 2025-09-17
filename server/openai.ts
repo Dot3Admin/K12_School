@@ -295,7 +295,7 @@ export async function generateChatResponse(
         // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
         model: "gpt-5",
         messages,
-        max_tokens: maxTokens,
+        max_completion_tokens: maxTokens,
         temperature: adaptiveTemperature,
         top_p: 0.9,
         presence_penalty: 0.1,
@@ -392,7 +392,7 @@ export async function generateStreamingChatResponse(
         // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
         model: "gpt-5",
         messages,
-        max_tokens: maxTokens,
+        max_completion_tokens: maxTokens,
         temperature: adaptiveTemperature,
         top_p: 0.9,
         presence_penalty: 0.1,
