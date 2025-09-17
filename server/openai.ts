@@ -514,3 +514,156 @@ export async function extractTextFromFile(filePath: string, mimeType: string): P
     return '파일 처리 중 오류가 발생했습니다.';
   }
 }
+
+// 캐릭터 추천 인터페이스
+export interface CharacterSuggestion {
+  name: string;
+  description: string;
+  personality: string;
+  speechStyle: string;
+  expertise: string;
+  background: string;
+  icon: string;
+  color: string;
+}
+
+// OpenAI API를 사용한 캐릭터 추천 함수
+export async function suggestCharacters(topic: string, userLanguage: string): Promise<CharacterSuggestion[]> {
+  try {
+    const responseLanguage = getResponseLanguage(userLanguage);
+    
+    const systemPrompt = `당신은 캐릭터 추천 전문가입니다. 사용자가 제시한 주제와 관련하여 다양한 관점에서 대화할 수 있는 역사적 인물, 문학 캐릭터, 유명인, 전문가 등을 추천해주세요.
+
+추천 기준:
+1. 해당 주제와 관련된 전문성이나 경험을 가진 캐릭터
+2. 다양한 관점과 시각을 제공할 수 있는 캐릭터
+3. 흥미롭고 교육적인 대화를 이끌어낼 수 있는 캐릭터
+4. 실존했거나 잘 알려진 캐릭터 (OpenAI 학습 데이터에 충분한 정보가 있는)
+
+응답 형식은 반드시 다음 JSON 배열 형태로만 제공하세요:
+[
+  {
+    "name": "캐릭터 이름",
+    "description": "한 줄 소개",
+    "personality": "성격 특징",
+    "speechStyle": "말투와 대화 스타일",
+    "expertise": "전문 분야",
+    "background": "배경과 경력",
+    "icon": "적절한 이모지",
+    "color": "캐릭터를 나타내는 색상 (hex code)"
+  }
+]
+
+5-7개의 다양한 캐릭터를 추천해주세요. 응답은 반드시 ${responseLanguage}`;
+
+    const userPrompt = `주제: "${topic}"
+
+이 주제와 관련하여 다양한 관점에서 대화할 수 있는 캐릭터들을 추천해주세요. 역사적 인물, 문학 캐릭터, 전문가, 유명인 등 다양한 배경의 캐릭터를 포함해주세요.`;
+
+    console.log('[Character Suggestion] API 호출 시작:', topic);
+
+    const completion = await callOpenAIWithRetry(async () => {
+      return openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt }
+        ],
+        temperature: 0.8,
+        max_tokens: 2000,
+        top_p: 0.9
+      });
+    });
+
+    const response = completion.choices[0]?.message?.content;
+    
+    if (!response) {
+      throw new Error("OpenAI API에서 응답을 받지 못했습니다.");
+    }
+
+    console.log('[Character Suggestion] OpenAI 원본 응답:', response);
+
+    // JSON 파싱 시도
+    try {
+      // JSON 코드 블록이 있는 경우 추출
+      const jsonMatch = response.match(/```json\s*([\s\S]*?)\s*```/) || response.match(/\[[\s\S]*\]/);
+      const jsonString = jsonMatch ? (jsonMatch[1] || jsonMatch[0]) : response;
+      
+      const characters = JSON.parse(jsonString);
+      
+      if (!Array.isArray(characters)) {
+        throw new Error("응답이 배열 형태가 아닙니다.");
+      }
+
+      // 각 캐릭터 객체 검증 및 기본값 설정
+      const validatedCharacters = characters.map((char: any, index: number) => ({
+        name: char.name || `캐릭터 ${index + 1}`,
+        description: char.description || "흥미로운 대화 상대",
+        personality: char.personality || "친근하고 지적인",
+        speechStyle: char.speechStyle || "친근하지만 품격있는 말투",
+        expertise: char.expertise || "일반적인 지식",
+        background: char.background || "다양한 경험을 가진 인물",
+        icon: char.icon || "🎭",
+        color: char.color || "#6366f1"
+      }));
+
+      console.log('[Character Suggestion] 추천 완료:', validatedCharacters.length, '개');
+      return validatedCharacters;
+
+    } catch (parseError) {
+      console.error('[Character Suggestion] JSON 파싱 오류:', parseError);
+      console.error('[Character Suggestion] 원본 응답:', response);
+      
+      // 파싱 실패 시 기본 캐릭터 반환
+      return [
+        {
+          name: "아인슈타인",
+          description: "20세기 최고의 물리학자",
+          personality: "호기심 많고 철학적인",
+          speechStyle: "깊이 있고 사려깊은 말투",
+          expertise: "물리학, 철학, 과학",
+          background: "상대성 이론을 발견한 천재 물리학자",
+          icon: "🧠",
+          color: "#4f46e5"
+        },
+        {
+          name: "셰익스피어",
+          description: "영국 최고의 극작가",
+          personality: "창의적이고 감성적인",
+          speechStyle: "시적이고 우아한 표현",
+          expertise: "문학, 인간 심리, 창작",
+          background: "인간의 본성을 깊이 탐구한 작가",
+          icon: "🎭",
+          color: "#7c3aed"
+        },
+        {
+          name: "다빈치",
+          description: "르네상스의 만능 천재",
+          personality: "다재다능하고 탐구적인",
+          speechStyle: "예술가적 감성과 과학적 논리",
+          expertise: "예술, 과학, 발명",
+          background: "화가이자 발명가, 과학자",
+          icon: "🎨",
+          color: "#dc2626"
+        }
+      ];
+    }
+
+  } catch (error) {
+    console.error('[Character Suggestion] API 오류:', error);
+    
+    // 에러 시 기본 캐릭터 반환
+    return [
+      {
+        name: "소크라테스",
+        description: "고대 그리스의 철학자",
+        personality: "지혜롭고 질문을 좋아하는",
+        speechStyle: "대화를 통해 진리를 찾는 방식",
+        expertise: "철학, 윤리학, 교육",
+        background: "무지의 지를 설파한 철학자",
+        icon: "🏛️",
+        color: "#059669"
+      }
+    ];
+  }
+}

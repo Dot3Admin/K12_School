@@ -8,7 +8,7 @@ import { storage } from "./storage";
 import { cache } from "./cache";
 import { setupAuth, isAuthenticated } from "./auth";
 import { setupAdminRoutes } from "./admin";
-import { generateChatResponse, analyzeDocument, extractTextFromFile } from "./openai";
+import { generateChatResponse, analyzeDocument, extractTextFromFile, suggestCharacters } from "./openai";
 import { messageQueue } from "./messageQueue";
 // import { agentOrchestrator, type Agent } from "./agentOrchestrator"; // 사용하지 않음
 
@@ -4799,6 +4799,43 @@ export async function setupDocumentFix(app: Express) {
     } catch (error) {
       console.error("Error fetching response status:", error);
       res.status(500).json({ message: "Failed to fetch response status" });
+    }
+  });
+
+  // 캐릭터 추천 API 엔드포인트
+  app.post('/api/suggest-characters', isAuthenticated, async (req: any, res) => {
+    try {
+      const { topic } = req.body;
+      const userId = req.user.id;
+
+      console.log(`[Character Suggestion] 사용자 ${userId}가 주제 "${topic}"에 대한 캐릭터 추천 요청`);
+
+      if (!topic || typeof topic !== 'string' || topic.trim().length === 0) {
+        return res.status(400).json({ 
+          message: "주제가 필요합니다." 
+        });
+      }
+
+      // 사용자 언어 감지 (기본값: 한국어)
+      const userLanguage = req.query.lang || 'ko';
+
+      // OpenAI API를 통한 캐릭터 추천
+      const characters = await suggestCharacters(topic.trim(), userLanguage);
+
+      console.log(`[Character Suggestion] 추천 완료: ${characters.length}개 캐릭터`);
+
+      res.json({
+        topic: topic.trim(),
+        characters: characters,
+        message: "캐릭터 추천이 완료되었습니다."
+      });
+
+    } catch (error) {
+      console.error("[Character Suggestion] API 오류:", error);
+      res.status(500).json({ 
+        message: "캐릭터 추천 중 오류가 발생했습니다.",
+        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      });
     }
   });
 
