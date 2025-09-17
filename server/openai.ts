@@ -286,7 +286,9 @@ export async function generateChatResponse(
 
     // 🚀 스마트 토큰 최적화 및 매개변수 설정
     const maxTokens = truncatedDocs.length > 0 ? 1000 : 800;
-    // GPT-5는 temperature=1만 지원하므로 파라미터 제거 (기본값 1 사용)
+    // GPT-4o에서는 adaptive temperature 사용 가능
+    const adaptiveTemperature = chatbotType === "strict-doc" ? 0.3 : 
+                               chatbotType === "doc-fallback-llm" ? 0.5 : 0.7;
     const agentSeed = getAgentSeed(agentName);
     
     const response = await callOpenAIWithRetry(() =>
