@@ -748,26 +748,25 @@ export default function GroupChat() {
       const result = await response.json();
       console.log('[캐릭터 선택] 에이전트 추가 성공:', result);
 
-      // 성공 시 모달 닫기 및 데이터 리프레시
-      setShowCharacterModal(false);
-      setSuggestedCharacters([]);
-      setCharacterTopic('');
-      
-      // 그룹 채팅 데이터 강제 리프레시 (여러 방법 동시 적용)
-      await queryClient.refetchQueries({ queryKey: ['/api/group-chats', groupChatId] });
-      await queryClient.invalidateQueries({ queryKey: ['/api/group-chats', groupChatId] });
-      queryClient.removeQueries({ queryKey: ['/api/group-chats', groupChatId] });
-      
-      // 잠시 대기 후 다시 한번 리프레시
-      setTimeout(async () => {
-        await queryClient.refetchQueries({ queryKey: ['/api/group-chats', groupChatId] });
-      }, 500);
-      
+      // 성공 토스트 표시
       toast({
         title: "캐릭터 추가 완료",
         description: `${character.name}이(가) 채팅방에 추가되었습니다.`,
       });
 
+      // 성공 시 모달 닫기
+      setShowCharacterModal(false);
+      setSuggestedCharacters([]);
+      setCharacterTopic('');
+      
+      console.log('[캐릭터 선택] 데이터 강제 리프레시 시작');
+      
+      // 그룹 채팅 정보를 강제로 새로 가져오기
+      await queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
+      await queryClient.refetchQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
+      
+      console.log('[캐릭터 선택] 데이터 리프레시 완료');
+      
     } catch (error) {
       console.error('[캐릭터 선택] 오류:', error);
       toast({
