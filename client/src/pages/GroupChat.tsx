@@ -1730,45 +1730,43 @@ export default function GroupChat() {
                             <h3 className="font-semibold text-gray-900 group-hover:text-primary transition-colors">
                               {character.name}
                             </h3>
-                            {/* 바리에이션 버튼 - 원본 캐릭터에만 표시, 이름 오른쪽에 위치 */}
-                            {!character.isVariation && (
-                              <div className="relative z-30">
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    if (!isLoadingVariations) {
-                                      console.log('[V 버튼] 바리에이션 생성 시작:', character.name);
-                                      handleCreateVariation(character);
-                                    }
-                                  }}
-                                  onMouseDown={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                  }}
-                                  onTouchStart={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                  }}
-                                  onPointerDown={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                  }}
-                                  disabled={isLoadingVariations}
-                                  className="w-6 h-6 bg-white hover:bg-purple-100 text-gray-600 hover:text-purple-700 rounded-full flex items-center justify-center transition-all shadow-sm border border-gray-200 hover:border-purple-300 flex-shrink-0 relative z-30"
-                                  title="바리에이션 생성"
-                                  aria-label={`${character.name} 캐릭터의 바리에이션 생성`}
-                                  data-testid={`button-variation-${index}`}
-                                >
-                                {isLoadingVariations ? (
-                                  <div className="w-3 h-3 border border-purple-500 border-t-transparent rounded-full animate-spin"></div>
-                                ) : (
-                                  <span className="text-xs font-bold">V</span>
-                                )}
-                                </button>
-                              </div>
-                            )}
+                            {/* 바리에이션 버튼 - 모든 캐릭터에 표시, 이름 오른쪽에 위치 */}
+                            <div className="relative z-30">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  if (!isLoadingVariations) {
+                                    console.log('[V 버튼] 바리에이션 생성 시작:', character.name);
+                                    handleCreateVariation(character);
+                                  }
+                                }}
+                                onMouseDown={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                }}
+                                onTouchStart={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                }}
+                                onPointerDown={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                }}
+                                disabled={isLoadingVariations}
+                                className="w-6 h-6 bg-white hover:bg-purple-100 text-gray-600 hover:text-purple-700 rounded-full flex items-center justify-center transition-all shadow-sm border border-gray-200 hover:border-purple-300 flex-shrink-0 relative z-30"
+                                title="바리에이션 생성"
+                                aria-label={`${character.name} 캐릭터의 바리에이션 생성`}
+                                data-testid={`button-variation-${index}`}
+                              >
+                              {isLoadingVariations ? (
+                                <div className="w-3 h-3 border border-purple-500 border-t-transparent rounded-full animate-spin"></div>
+                              ) : (
+                                <span className="text-xs font-bold">V</span>
+                              )}
+                              </button>
+                            </div>
                           </div>
                           <p className="text-sm text-gray-600 line-clamp-2">
                             {character.description}
