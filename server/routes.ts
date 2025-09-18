@@ -1961,9 +1961,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isCustomIcon !== undefined) updateData.isCustomIcon = isCustomIcon;
       
       // 새로운 편집 가능 필드들
-      if (name !== undefined) updateData.name = name;
-      if (persona !== undefined) updateData.description = persona; // persona는 description 필드에 저장
-      if (model !== undefined) updateData.llmModel = model;
+      if (name !== undefined && name.trim()) updateData.name = name.trim();
+      if (persona !== undefined) {
+        // 페르소나는 기존 설정에 추가하는 방식으로 적용
+        const currentDescription = agent.description || "";
+        const additionalPersona = persona.trim();
+        if (additionalPersona) {
+          if (currentDescription) {
+            updateData.description = `${currentDescription}\n\n[추가 설정]: ${additionalPersona}`;
+          } else {
+            updateData.description = additionalPersona;
+          }
+        }
+      }
+      if (model !== undefined && model.trim()) {
+        // 유효한 모델 값만 업데이트
+        const validModels = ["gpt-4", "gpt-4-turbo", "gpt-3.5-turbo", "claude-3-opus", "claude-3-sonnet"];
+        if (validModels.includes(model)) {
+          updateData.llmModel = model;
+        }
+      }
 
       // 파일 업로드 처리
       if (req.files && req.files.length > 0) {

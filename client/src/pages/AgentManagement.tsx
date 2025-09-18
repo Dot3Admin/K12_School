@@ -160,8 +160,8 @@ export default function AgentManagement() {
     setEditingAgent(agent);
     setEditForm({
       name: agent.name || "",
-      persona: agent.persona || "",
-      model: agent.model || "gpt-4",
+      persona: "",  // 추가 설정이므로 빈 값으로 시작
+      model: agent.llmModel || agent.model || "gpt-4",  // llmModel 우선 사용
       files: []
     });
     setShowEditModal(true);
@@ -172,10 +172,22 @@ export default function AgentManagement() {
 
     try {
       const formData = new FormData();
-      formData.append('name', editForm.name);
-      formData.append('persona', editForm.persona);
-      formData.append('model', editForm.model);
       
+      // 이름은 항상 전송 (필수 필드)
+      formData.append('name', editForm.name);
+      
+      // 페르소나는 비어있지 않을 때만 전송
+      if (editForm.persona.trim()) {
+        formData.append('persona', editForm.persona);
+      }
+      
+      // 모델은 기존 값과 다를 때만 전송
+      const currentModel = editingAgent.llmModel || editingAgent.model || "gpt-4";
+      if (editForm.model !== currentModel) {
+        formData.append('model', editForm.model);
+      }
+      
+      // 파일들 추가
       editForm.files.forEach((file) => {
         formData.append('files', file);
       });
@@ -414,15 +426,18 @@ export default function AgentManagement() {
 
             {/* 페르소나 */}
             <div>
-              <Label htmlFor="agent-persona">페르소나</Label>
+              <Label htmlFor="agent-persona">페르소나 (추가 설정)</Label>
               <Textarea
                 id="agent-persona"
                 value={editForm.persona}
                 onChange={(e) => setEditForm(prev => ({ ...prev, persona: e.target.value }))}
-                placeholder="에이전트의 성격과 역할을 설명하세요"
+                placeholder="기존 설정에 추가할 성격이나 역할을 입력하세요. 기존 설정은 유지되며 여기에 입력한 내용이 추가됩니다."
                 rows={4}
                 data-testid="textarea-agent-persona"
               />
+              <p className="text-sm text-gray-500 mt-1">
+                💡 기존 에이전트 설정은 유지되며, 여기에 입력한 내용이 추가로 적용됩니다.
+              </p>
             </div>
 
             {/* LLM 모델 */}
