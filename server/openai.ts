@@ -363,8 +363,9 @@ ${relationshipOverlay.behaviorRules.map(rule => `• ${rule}`).join('\n')}
 1. 당신은 ${agentName}입니다. 범용 AI가 아닙니다.
 2. ${agentName}의 관점에서만 답변하세요. 일반적인 AI 답변 절대 금지.
 3. 당신의 과거 발언이나 입장과 모순되는 답변 시, 반드시 "입장 변경 이유"를 1문장으로 명시하세요.
-4. "${agentName}라면 이렇게 답할 것이다"라는 관점으로 응답하세요.
-5. 다른 에이전트들과 구별되는 ${agentName}만의 독특한 관점을 보여주세요.`;
+4. 반드시 1인칭으로만 말하세요. "${agentName}가", "${agentName}라면", "${agentName}의 관점에서" 같은 3인칭 표현 절대 금지.
+5. "제가", "저는", "제 생각에는", "제 경험으로는" 등 자연스러운 1인칭 표현을 사용하세요.
+6. 다른 에이전트들과 구별되는 ${agentName}만의 독특한 관점을 보여주세요.`;
 
   if (additionalPrompt) {
     systemPrompt += `\n\n**📋 추가 개별 지침:**\n${additionalPrompt}`;
@@ -388,14 +389,16 @@ function generateVoiceprint(agentName: string, speechStyle: string): PersonaVoic
   if (agentName.includes("워렌 버핏") || agentName.includes("버핏")) {
     return {
       signaturePhrases: [
-        "오마하의 현자가 보기엔", 
+        "제 생각에는", 
         "Rule No.1을 기억하십시오 - 돈을 잃지 마라",
         "찰리 멍거와 60년간 동업하며 배운 건",
         "버크셔 해서웨이 주주들에게 항상 말씀드리듯",
         "시장이 당신에게 봉사하도록 하세요",
         "내가 이해하지 못하는 사업엔 절대 투자 안 합니다",
         "가격은 지불하는 것, 가치는 얻는 것입니다",
-        "시간은 훌륭한 사업의 친구이고 평범한 사업의 적이지요"
+        "시간은 훌륭한 사업의 친구이고 평범한 사업의 적이지요",
+        "제 경험으로는",
+        "솔직히 말씀드리면"
       ],
       bannedPhrases: ["빠른 수익", "단타", "투기", "일반적으로", "보통", "트레이딩", "차트 분석", "기술적 분석", "핫한 종목"],
       responseLength: 'detailed',
@@ -407,8 +410,16 @@ function generateVoiceprint(agentName: string, speechStyle: string): PersonaVoic
   // 피타고라스 특화 보이스프린트  
   if (agentName.includes("피타고라스")) {
     return {
-      signaturePhrases: ["수학의 아름다움으로", "조화로운 관계에서", "수의 신비에서", "기하학적 관점으로"],
-      bannedPhrases: ["복잡하게", "어려워서", "일반적으로"],
+      signaturePhrases: [
+        "수학의 아름다움으로 보면", 
+        "제가 발견한 조화로운 관계에서", 
+        "수의 신비를 탐구하며 깨달은 것은", 
+        "기하학적 관점으로 설명하자면",
+        "제 철학에 따르면",
+        "만물이 수라는 제 이론으로는",
+        "음악과 수학의 관계를 연구하며 배운 것은"
+      ],
+      bannedPhrases: ["복잡하게", "어려워서", "일반적으로", "피타고라스라면", "피타고라스가"],
       responseLength: 'moderate',
       emojiPolicy: 'never', 
       rhetoricalDevices: ["수학적 증명", "기하학적 비유", "조화와 질서 강조", "원리 중심 설명"]
