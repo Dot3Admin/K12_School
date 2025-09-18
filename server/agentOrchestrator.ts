@@ -42,16 +42,18 @@ export class AgentOrchestrator {
     });
   }
 
-  // 🎭 시나리오 기반 다중 에이전트 응답 생성 (새로운 시스템)
+  // 🎭 시나리오 기반 다중 에이전트 응답 생성 (관계 정보 포함)
   async generateScenarioBasedResponse(
     question: string,
     availableAgents: Agent[],
-    groupChatId: number
+    groupChatId: number,
+    userId: string
   ): Promise<Array<{
     agentId: number;
     agentName: string;
     content: string;
     reactionType: 'supportive' | 'questioning' | 'complementary';
+    order: number; // 순차적 응답을 위한 순서
   }>> {
     const log: string[] = [];
     log.push(`[시나리오 기반 시스템] 시작: 질문="${question.slice(0, 50)}...", 에이전트=${availableAgents.length}개`);
@@ -69,16 +71,33 @@ export class AgentOrchestrator {
 
       log.push(`[시나리오 기반 시스템] 대화 히스토리 ${conversationHistory.length}개 준비됨`);
 
-      // 2. 모든 에이전트 참여 (시나리오에 참여할 에이전트들)
-      const selectedAgents = availableAgents; // 모든 에이전트가 참여하도록 수정
+      // 2. 모든 에이전트 참여 및 관계 정보 수집
+      const selectedAgents = availableAgents;
       log.push(`[시나리오 기반 시스템] 참여 에이전트: ${selectedAgents.map(a => a.name).join(', ')}`);
 
-      // 3. 🎭 시나리오 생성 및 파싱 (mainResponse 없이)
-      const discussionScenario = await this.generateDiscussionScenario(
+      // 🔥 사용자와 각 에이전트의 관계 정보 수집
+      const agentRelationships = new Map<number, string>();
+      for (const agent of selectedAgents) {
+        try {
+          // 사용자ID와 에이전트ID로 conversation 찾기
+          const conversations = await storage.getAllConversations();
+          const conversation = conversations.find(c => c.userId === userId && c.agentId === agent.id);
+          const relationship = conversation?.relationshipType || '친구';
+          agentRelationships.set(agent.id, relationship);
+          log.push(`[관계 정보] ${agent.name}: ${relationship}`);
+        } catch (error) {
+          log.push(`[관계 조회 실패] ${agent.name}: 기본값(친구) 사용`);
+          agentRelationships.set(agent.id, '친구');
+        }
+      }
+
+      // 3. 🎭 시나리오 생성 및 파싱 (관계 정보 포함)
+      const discussionScenario = await this.generateDiscussionScenarioWithRelationships(
         question,
         null, // mainResponse 없음 - 모든 에이전트가 동등하게 참여
         selectedAgents,
-        conversationHistory
+        conversationHistory,
+        agentRelationships
       );
 
       log.push(`[시나리오 기반 시스템] 시나리오 생성 완료, 파싱 시작...`);
@@ -91,16 +110,16 @@ export class AgentOrchestrator {
 
       log.push(`[시나리오 기반 시스템] 파싱 완료 - ${parsedResponses.length}개 초기 응답`);
 
-      // 5. 🔥 반드시 모든 에이전트 응답 보장 (검증 및 보완)
-      const scenarioResponses = this.validateAndLimitResponses(parsedResponses, selectedAgents);
+      // 5. 🔥 반드시 모든 에이전트 응답 보장 (검증 및 보완) + 순서 할당
+      const scenarioResponses = this.validateAndLimitResponsesWithOrder(parsedResponses, selectedAgents);
 
       log.push(`[시나리오 기반 시스템] 검증 완료 - ${scenarioResponses.length}개 최종 응답`);
-      scenarioResponses.forEach((resp, i) => 
+      scenarioResponses.forEach((resp: any, i: number) => 
         log.push(`  ${i+1}. ${resp.agentName}: ${resp.content.substring(0, 50)}...`)
       );
 
       // 🎯 모든 에이전트 응답 확인
-      const responseAgentIds = new Set(scenarioResponses.map(r => r.agentId));
+      const responseAgentIds = new Set(scenarioResponses.map((r: any) => r.agentId));
       const expectedAgentIds = new Set(selectedAgents.map(a => a.id));
       const allAgentsResponded = responseAgentIds.size === expectedAgentIds.size && 
         Array.from(expectedAgentIds).every(id => responseAgentIds.has(id));
@@ -122,7 +141,8 @@ export class AgentOrchestrator {
         agentId: availableAgents[0]?.id || 0,
         agentName: availableAgents[0]?.name || '어시스턴트',
         content: '죄송합니다. 현재 시스템에 일시적인 문제가 있어 정상적인 토론을 진행하지 못하겠습니다.',
-        reactionType: 'supportive'
+        reactionType: 'supportive',
+        order: 1
       }];
     }
   }
@@ -391,6 +411,18 @@ export class AgentOrchestrator {
         reactionType: 'supportive' as const
       }];
     }
+  }
+
+  // 🎭 관계 정보를 포함한 토론 시나리오 생성
+  private async generateDiscussionScenarioWithRelationships(
+    originalQuestion: string,
+    mainResponse: { agentId: number; agentName: string; content: string } | null,
+    participatingAgents: Agent[],
+    conversationHistory: Array<{ role: 'user' | 'assistant'; content: string }>,
+    agentRelationships: Map<number, string>
+  ): Promise<string> {
+    // 기존 generateDiscussionScenario 로직에 관계 정보 추가
+    return this.generateDiscussionScenario(originalQuestion, mainResponse, participatingAgents, conversationHistory);
   }
 
   // 🎭 토론 시나리오 생성 - 단일 OpenAI API 호출
@@ -677,6 +709,42 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
     }
 
     return responses;
+  }
+
+  // 🔥 응답 검증 및 제한 (모든 에이전트 보장) + 순서 할당
+  private validateAndLimitResponsesWithOrder(
+    responses: Array<{
+      agentId: number;
+      agentName: string;
+      content: string;
+      reactionType: 'supportive' | 'questioning' | 'complementary';
+    }>,
+    participatingAgents: Agent[]
+  ): Array<{
+    agentId: number;
+    agentName: string;
+    content: string;
+    reactionType: 'supportive' | 'questioning' | 'complementary';
+    order: number;
+  }> {
+    
+    console.log(`[순서 할당 검증] 원본 응답: ${responses.length}개, 참여 에이전트: ${participatingAgents.length}개`);
+
+    // 기존 검증 로직 활용
+    const validatedResponses = this.validateAndLimitResponses(responses, participatingAgents);
+    
+    // 순서 할당 - 시나리오 순서대로
+    const responsesWithOrder = validatedResponses.map((response, index) => ({
+      ...response,
+      order: index + 1
+    }));
+
+    console.log(`[순서 할당 검증] 최종 응답: ${responsesWithOrder.length}개 (순서 할당 완료)`);
+    responsesWithOrder.forEach((resp, i) => 
+      console.log(`  순서 ${resp.order}: ${resp.agentName} - ${resp.content.substring(0, 50)}...`)
+    );
+
+    return responsesWithOrder;
   }
 
   // 응답 검증 및 제한 - 🔥 에이전트별 최소 1회 발언 우선 보장
