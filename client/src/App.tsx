@@ -15,6 +15,7 @@ import Management from "@/pages/Management";
 import MasterAdmin from "@/pages/MasterAdmin";
 import CreateGroupChat from "@/pages/CreateGroupChat";
 import GroupChat from "@/pages/GroupChat";
+import AgentManagement from "@/pages/AgentManagement";
 import TabletLayout from "@/components/TabletLayout";
 import NotFound from "@/pages/not-found";
 import StyleDemo from "@/components/StyleDemo";
@@ -59,6 +60,7 @@ function Router() {
               <Route path="/management/:agentId" component={TabletLayout} />
               <Route path="/create-group-chat" component={TabletLayout} />
               <Route path="/group-chat/:groupChatId" component={TabletLayout} />
+              <Route path="/group-chat/:groupChatId/agents" component={TabletLayout} />
             </>
           ) : (
             <>
@@ -68,6 +70,7 @@ function Router() {
               <Route path="/chat/:agentId" component={Chat} />
               <Route path="/create-group-chat" component={CreateGroupChat} />
               <Route path="/group-chat/:groupChatId" component={GroupChat} />
+              <Route path="/group-chat/:groupChatId/agents" component={AgentManagement} />
             </>
           )}
         </>

@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from "react";
-import { useParams } from "wouter";
+import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -89,7 +89,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { apiRequest } from "@/lib/queryClient";
-import { Link, useLocation } from "wouter";
+import { Link } from "wouter";
 import { useIsTablet } from "@/hooks/use-tablet";
 import type { 
   GroupChatWithDetails, 
@@ -125,7 +125,6 @@ export default function GroupChat() {
   const { t } = useLanguage();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [, navigate] = useLocation();
   const isTablet = useIsTablet();
 
   const [message, setMessage] = useState("");
@@ -141,9 +140,8 @@ export default function GroupChat() {
 
   
   // 모달 상태 관리
-  const [showAgentModal, setShowAgentModal] = useState(false);
+  const [, setLocation] = useLocation();
   const [showUserModal, setShowUserModal] = useState(false);
-  const [selectedAgentToAdd, setSelectedAgentToAdd] = useState("");
   const [selectedUserToAdd, setSelectedUserToAdd] = useState("");
   const [userSearchInput, setUserSearchInput] = useState("");
 
@@ -180,11 +178,6 @@ export default function GroupChat() {
     refetchInterval: 2000, // 2초마다 새 메시지 확인
   });
 
-  // 사용 가능한 에이전트 목록 조회
-  const { data: availableAgents = [] } = useQuery({
-    queryKey: ['/api/agents/public'],
-    enabled: showAgentModal,
-  });
 
   // 사용 가능한 사용자 목록 조회
   const { data: availableUsers = [] } = useQuery({
@@ -349,59 +342,6 @@ export default function GroupChat() {
     },
   });
 
-  // 에이전트 추가 뮤테이션
-  const addAgentMutation = useMutation({
-    mutationFn: async (agentId: number) => {
-      const response = await fetch(`/api/group-chats/${groupChatId}/agents`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ agentId })
-      });
-      if (!response.ok) throw new Error('Failed to add agent');
-      return response.json();
-    },
-    onSuccess: () => {
-      toast({
-        title: "에이전트 추가 완료",
-        description: "그룹 채팅에 에이전트가 추가되었습니다.",
-      });
-      setShowAgentModal(false);
-      setSelectedAgentToAdd("");
-      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
-    },
-    onError: () => {
-      toast({
-        title: "에이전트 추가 실패",
-        description: "에이전트 추가 중 오류가 발생했습니다.",
-        variant: "destructive",
-      });
-    },
-  });
-
-  // 에이전트 제거 뮤테이션
-  const removeAgentMutation = useMutation({
-    mutationFn: async (agentId: number) => {
-      const response = await fetch(`/api/group-chats/${groupChatId}/agents/${agentId}`, {
-        method: 'DELETE'
-      });
-      if (!response.ok) throw new Error('Failed to remove agent');
-      return response.json();
-    },
-    onSuccess: () => {
-      toast({
-        title: "에이전트 제거 완료",
-        description: "그룹 채팅에서 에이전트가 제거되었습니다.",
-      });
-      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
-    },
-    onError: () => {
-      toast({
-        title: "에이전트 제거 실패",
-        description: "에이전트 제거 중 오류가 발생했습니다.",
-        variant: "destructive",
-      });
-    },
-  });
 
   // 사용자 추가 뮤테이션
   const addUserMutation = useMutation({
@@ -486,7 +426,7 @@ export default function GroupChat() {
         return oldData.filter((chat: any) => chat.id !== parseInt(groupChatId));
       });
       // 부드러운 네비게이션으로 홈 이동
-      navigate('/');
+      setLocation('/');
     },
     onError: () => {
       toast({
@@ -603,7 +543,7 @@ export default function GroupChat() {
             description: "방장에 의해 이 채팅방이 삭제되었습니다.",
             variant: "destructive",
           });
-          navigate('/');
+          setLocation('/');
         }
       } catch (error) {
         console.error('SSE 메시지 파싱 오류:', error);
@@ -617,7 +557,7 @@ export default function GroupChat() {
     return () => {
       eventSource.close();
     };
-  }, [groupChatId, navigate, toast]);
+  }, [groupChatId, setLocation, toast]);
 
   // 스크롤을 맨 아래로 (더 여유있게 완전히 보이도록)
   useEffect(() => {
@@ -1216,9 +1156,9 @@ export default function GroupChat() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem onClick={() => setShowAgentModal(true)}>
+              <DropdownMenuItem onClick={() => setLocation(`/group-chat/${groupChatId}/agents`)}>
                 <Bot className="mr-2 h-4 w-4" />
-                에이전트 추가
+                에이전트 관리
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setShowUserModal(true)}>
                 <UserPlus className="mr-2 h-4 w-4" />
@@ -1498,130 +1438,6 @@ export default function GroupChat() {
         </div>
       </div>
 
-      {/* 에이전트 관리 모달 */}
-      <Dialog open={showAgentModal} onOpenChange={setShowAgentModal}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>에이전트 관리</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            {/* 현재 참여 중인 에이전트들 */}
-            <div>
-              <h3 className="text-sm font-medium mb-2">참여 중인 에이전트</h3>
-              <div className="space-y-3">
-                {groupChat.agents?.map((groupAgent) => (
-                  <div key={groupAgent.agentId} className="p-3 border rounded-lg space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div 
-                          className={`w-8 h-8 rounded-full flex items-center justify-center overflow-hidden text-white text-sm ${
-                            groupAgent.agent?.backgroundColor || 'bg-blue-500'
-                          }`}
-                        >
-                          {(groupAgent.agent?.isCustomIcon && groupAgent.agent?.icon?.startsWith('/uploads/')) ? (
-                            <>
-                              <img 
-                                src={groupAgent.agent.icon} 
-                                alt={`${groupAgent.agent.name} icon`}
-                                className="w-full h-full object-cover"
-                                onError={(e) => {
-                                  const target = e.target as HTMLImageElement;
-                                  const fallbackIcon = target.parentElement?.querySelector('.fallback-icon') as HTMLElement;
-                                  target.style.display = 'none';
-                                  if (fallbackIcon) {
-                                    fallbackIcon.style.display = 'block';
-                                  }
-                                }}
-                              />
-                              {(() => {
-                                const IconComponent = iconMap[groupAgent.agent?.icon || ''] || User;
-                                return <IconComponent className="fallback-icon text-white w-4 h-4" style={{ display: 'none' }} />;
-                              })()}
-                            </>
-                          ) : (
-                            (() => {
-                              const IconComponent = iconMap[groupAgent.agent?.icon || ''] || User;
-                              return <IconComponent className="text-white w-4 h-4" />;
-                            })()
-                          )}
-                        </div>
-                        <span className="text-sm font-medium">{groupAgent.agent?.name}</span>
-                      </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => removeAgentMutation.mutate(groupAgent.agentId)}
-                        disabled={removeAgentMutation.isPending}
-                      >
-                        <X className="w-4 h-4" />
-                      </Button>
-                    </div>
-                    
-                    {/* 관계 설정 */}
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-gray-500 min-w-fit">나와의 관계:</span>
-                      <Select 
-                        value={agentRelationships[groupAgent.agentId] || "어시스턴트"}
-                        onValueChange={(value) => handleRelationshipChange(groupAgent.agentId, value as RelationshipType)}
-                      >
-                        <SelectTrigger className="h-8 text-xs flex-1">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {RELATIONSHIP_TYPES.map((type) => (
-                            <SelectItem key={type} value={type} className="text-xs">
-                              {type}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      {pendingRelationshipUpdates[groupAgent.agentId] && (
-                        <Button
-                          size="sm"
-                          onClick={() => saveRelationshipChange(groupAgent.agentId)}
-                          disabled={updateRelationshipMutation.isPending}
-                          className="h-8 px-2 text-xs"
-                        >
-                          저장
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* 에이전트 추가 */}
-            <div>
-              <h3 className="text-sm font-medium mb-2">에이전트 추가</h3>
-              <div className="flex gap-2">
-                <Select value={selectedAgentToAdd} onValueChange={setSelectedAgentToAdd}>
-                  <SelectTrigger className="flex-1">
-                    <SelectValue placeholder="추가할 에이전트 선택" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(Array.isArray(availableAgents) ? availableAgents : [])
-                      .filter((agent: any) => !groupChat.agents?.some(ga => ga.agentId === agent.id))
-                      .map((agent: any) => (
-                        <SelectItem key={agent.id} value={agent.id.toString()}>
-                          {agent.name}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-                <Button
-                  onClick={() => selectedAgentToAdd && addAgentMutation.mutate(parseInt(selectedAgentToAdd))}
-                  disabled={!selectedAgentToAdd || addAgentMutation.isPending}
-                  size="sm"
-                >
-                  추가
-                </Button>
-              </div>
-            </div>
-
-          </div>
-        </DialogContent>
-      </Dialog>
 
       {/* 사용자 추가 모달 */}
       <Dialog open={showUserModal} onOpenChange={setShowUserModal}>
