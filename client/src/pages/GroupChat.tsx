@@ -1710,20 +1710,20 @@ export default function GroupChat() {
                             data-testid={`checkbox-character-${index}`}
                           />
                         </div>
-                      {/* 바리에이션 표시 배지 */}
-                      {character.isVariation && (
-                        <div className="absolute top-2 left-2 bg-purple-100 text-purple-700 text-xs px-2 py-1 rounded-full border border-purple-200 z-20">
-                          <span className="text-xs">V</span>
-                          <span className="ml-1 text-xs">{character.baseCharacter}</span>
-                        </div>
-                      )}
-                      
                       <div className="flex items-start gap-3 mb-3">
-                        <div 
-                          className="w-12 h-12 rounded-full flex items-center justify-center text-2xl flex-shrink-0"
-                          style={{ backgroundColor: character.color }}
-                        >
-                          {character.icon}
+                        <div className="relative">
+                          <div 
+                            className="w-12 h-12 rounded-full flex items-center justify-center text-2xl flex-shrink-0"
+                            style={{ backgroundColor: character.color }}
+                          >
+                            {character.icon}
+                          </div>
+                          {/* 바리에이션 표시 배지 - 아이콘 하단 우측에 위치 */}
+                          {character.isVariation && (
+                            <div className="absolute -bottom-1 -right-1 bg-purple-100 text-purple-700 text-xs px-1.5 py-0.5 rounded-full border border-purple-200 z-20 shadow-sm">
+                              <span className="text-xs font-semibold">V</span>
+                            </div>
+                          )}
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between mb-1">
