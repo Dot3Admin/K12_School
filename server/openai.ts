@@ -359,7 +359,7 @@ export async function generateChatResponse(
         // Using stable GPT-4o model for reliable performance
         model: "gpt-4o",
         messages,
-        max_completion_tokens: maxTokens,
+        max_tokens: maxTokens,
         temperature: adaptiveTemperature,
         top_p: 0.9,
         presence_penalty: 0.1,
@@ -457,7 +457,7 @@ export async function generateStreamingChatResponse(
         // Using stable GPT-4o model for reliable performance
         model: "gpt-4o",
         messages,
-        max_completion_tokens: maxTokens,
+        max_tokens: maxTokens,
         temperature: adaptiveTemperature,
         top_p: 0.9,
         presence_penalty: 0.1,
@@ -819,6 +819,7 @@ export async function generateMultiAgentChatResponse(
     speechStyle: string;
     personality: string;
     additionalPrompt: string;
+    relationship?: string; // 관계 정보 추가
   }>,
   conversationHistory: Array<{ role: "user" | "assistant"; content: string; agentName?: string }>,
   availableDocuments: Array<{ filename: string; content: string }> = [],
@@ -827,33 +828,50 @@ export async function generateMultiAgentChatResponse(
   try {
     const responseLanguage = getResponseLanguage(userLanguage);
     
-    // 에이전트별 정보 구성
-    const agentProfiles = agents.map(agent => 
-      `**${agent.name}**: ${agent.description}\n- 말투: ${agent.speechStyle}\n- 성격: ${agent.personality}${agent.additionalPrompt ? `\n- 추가 지침: ${agent.additionalPrompt}` : ''}`
-    ).join('\n\n');
+    // 에이전트별 정보 구성 (관계 정보 포함)
+    const agentProfiles = agents.map(agent => {
+      const relationshipInfo = agent.relationship === '반대 토론자' 
+        ? '\n- **역할**: 반대 토론자 - 다른 의견을 적극적으로 제시하고 건설적인 반박을 해야 함'
+        : agent.relationship && agent.relationship !== '어시스턴트'
+        ? `\n- **관계**: ${agent.relationship}`
+        : '';
+      
+      return `**${agent.name}**: ${agent.description}\n- 말투: ${agent.speechStyle}\n- 성격: ${agent.personality}${relationshipInfo}${agent.additionalPrompt ? `\n- 추가 지침: ${agent.additionalPrompt}` : ''}`;
+    }).join('\n\n');
 
     // 문서 컨텍스트 처리
     const { documentContext } = processDocumentContext(availableDocuments);
     
-    const systemPrompt = `당신은 여러 AI 에이전트가 함께 참여하는 대화를 생성하는 시스템입니다. 
+    const systemPrompt = `당신은 여러 AI 에이전트가 실제로 같은 공간에서 함께 대화하는 자연스러운 그룹 토론을 생성하는 시스템입니다.
 
 참여 에이전트:
 ${agentProfiles}
 
-**대화 생성 규칙:**
-1. 팟캐스트나 시사프로그램처럼 자연스러운 대화를 생성하세요
-2. 각 에이전트는 자신의 전문성과 성격에 맞게 발언하세요
-3. 에이전트들이 서로의 의견에 동의하거나 반박하거나 질문할 수 있습니다
-4. 특히 '반대 토론자' 관계의 에이전트는 다른 의견을 제시하세요
-5. 대화는 협력적이면서도 다양한 관점을 포함해야 합니다
+**핵심 대화 원칙:**
+1. 🎭 **실제 회의실/카페에서 대화하는 것처럼** - 각자 순서대로 발언하는 것이 아니라, 서로 자연스럽게 끼어들고 반응하는 실시간 대화
+2. 🔄 **상호 반응 필수** - 다른 에이전트의 발언에 직접적으로 반응하고, "아, 그 점은 동감해요", "잠깐, 그건 좀 다른데요", "맞아요! 거기에 덧붙이면..." 등의 자연스러운 반응
+3. 💬 **여러 턴 대화** - 각 에이전트가 한 번씩만 말하는 것이 아니라, 화제에 따라 2-4번씩 자유롭게 발언
+4. 🎯 **논점별 집중 토론** - 하나의 논점에 대해 여러 에이전트가 집중적으로 의견 교환
+5. 🤝 **자연스러운 동조/반박** - "정말 그렇네요!", "음... 저는 좀 다르게 생각하는데", "그 부분에 대해 질문이 있어요" 등
+
+**반대 토론자 역할:**
+- '반대 토론자' 관계의 에이전트는 적극적으로 다른 관점 제시
+- 건설적인 비판과 대안 제시
+- 다른 에이전트들의 의견에 "그런데 말이죠...", "한 가지 우려되는 점은..." 등으로 반박
+
+**대화 진행 방식:**
+1. 첫 번째 에이전트가 주요 의견 제시
+2. 다른 에이전트들이 순차적으로 반응 (동의/질문/반박)
+3. 논점이 발전되면서 추가 토론 진행
+4. 자연스러운 마무리 또는 새로운 관점 제시
 
 **출력 형식:**
-각 에이전트의 발언을 다음과 같이 구분하세요:
 [에이전트명]: 발언 내용
+(에이전트들이 서로 언급하고 반응하는 자연스러운 대화로 구성)
 
 ${documentContext ? `\n**참고 문서:**\n${documentContext}` : ''}
 
-응답은 반드시 ${responseLanguage} 대화 시작!`;
+이제 ${responseLanguage}로 실제 그룹 토론을 시작하세요! 최소 ${agents.length * 2}턴 이상의 역동적인 대화를 생성하세요:`;
 
     // 대화 히스토리 구성 (최근 10개만)
     const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
@@ -869,11 +887,11 @@ ${documentContext ? `\n**참고 문서:**\n${documentContext}` : ''}
       openai.chat.completions.create({
         model: "gpt-4o",
         messages,
-        max_completion_tokens: 1200,
-        temperature: 0.8,
-        top_p: 0.9,
-        presence_penalty: 0.2,
-        frequency_penalty: 0.1,
+        max_tokens: 2000, // 더 긴 대화를 위해 증가
+        temperature: 0.9, // 더 창의적이고 다양한 반응을 위해 증가
+        top_p: 0.95, // 더 다양한 표현을 위해 증가
+        presence_penalty: 0.4, // 반복을 줄이고 새로운 주제 유도
+        frequency_penalty: 0.2, // 같은 표현 반복 방지
       })
     );
 
@@ -881,21 +899,103 @@ ${documentContext ? `\n**참고 문서:**\n${documentContext}` : ''}
     
     // 응답을 파싱하여 각 에이전트별로 분리
     const responses: MultiAgentResponse[] = [];
-    const lines = responseText.split('\n').filter(line => line.trim());
     
-    for (const line of lines) {
-      const match = line.match(/^\[([^\]]+)\]:\s*(.+)/);
-      if (match) {
-        const [, agentName, content] = match;
+    // 더 강력한 파싱: 전체 텍스트를 에이전트별로 분할
+    const agentSections = responseText.split(/(?=\[([^\]]+)\]:)/);
+    
+    for (const section of agentSections) {
+      if (!section.trim()) continue;
+      
+      // 각 섹션에서 에이전트명과 내용 추출
+      const headerMatch = section.match(/^\[([^\]]+)\]:\s*([\s\S]*)/);
+      if (headerMatch) {
+        const [, agentName, content] = headerMatch;
+        const trimmedAgentName = agentName.trim();
+        const trimmedContent = content.trim();
+        
         // 참여 에이전트 중에 있는 경우만 추가
-        if (agents.some(agent => agent.name === agentName.trim())) {
+        if (agents.some(agent => agent.name === trimmedAgentName) && trimmedContent) {
           responses.push({
-            agentName: agentName.trim(),
-            content: content.trim()
+            agentName: trimmedAgentName,
+            content: trimmedContent
           });
         }
       }
     }
+    
+    // 최소 턴 수 검증 (에이전트 수 * 2) 및 재시도 로직
+    const minimumTurns = agents.length * 2;
+    const maxRetries = 2; // 무한 루프 방지
+    let retryCount = 0;
+    
+    console.log(`[Multi-Agent] 초기 응답 파싱 완료: ${responses.length}개 턴 (최소 요구: ${minimumTurns}턴)`);
+    
+    while (responses.length < minimumTurns && retryCount < maxRetries) {
+      retryCount++;
+      console.log(`[Multi-Agent] 턴 수 부족 - 추가 대화 생성 시도 ${retryCount}/${maxRetries}`);
+      
+      // 추가 대화가 필요한 경우 간단한 후속 프롬프트로 보완
+      if (responses.length > 0) {
+        const lastAgent = responses[responses.length - 1].agentName;
+        const otherAgents = agents.filter(a => a.name !== lastAgent);
+        
+        // 다른 에이전트들이 추가로 반응하도록 유도
+        if (otherAgents.length > 0) {
+          const additionalPrompt = `계속해서 ${otherAgents.map(a => a.name).join(', ')}가 위의 대화에 추가로 반응해주세요:`;
+          
+          try {
+            const followUpResponse = await callOpenAIWithRetry(() =>
+              openai.chat.completions.create({
+                model: "gpt-4o",
+                messages: [
+                  ...messages,
+                  { role: "assistant", content: responseText },
+                  { role: "user", content: additionalPrompt }
+                ],
+                max_tokens: 1000,
+                temperature: 0.9,
+                top_p: 0.95,
+                presence_penalty: 0.4,
+                frequency_penalty: 0.2,
+              })
+            );
+            
+            const followUpText = followUpResponse.choices[0]?.message?.content || '';
+            const followUpSections = followUpText.split(/(?=\[([^\]]+)\]:)/);
+            
+            let addedTurns = 0;
+            for (const section of followUpSections) {
+              if (!section.trim()) continue;
+              
+              const headerMatch = section.match(/^\[([^\]]+)\]:\s*([\s\S]*)/);
+              if (headerMatch) {
+                const [, agentName, content] = headerMatch;
+                const trimmedAgentName = agentName.trim();
+                const trimmedContent = content.trim();
+                
+                if (agents.some(agent => agent.name === trimmedAgentName) && trimmedContent) {
+                  responses.push({
+                    agentName: trimmedAgentName,
+                    content: trimmedContent
+                  });
+                  addedTurns++;
+                }
+              }
+            }
+            console.log(`[Multi-Agent] ${addedTurns}개 추가 턴 생성됨 (총 ${responses.length}턴)`);
+          } catch (error) {
+            console.log('[Multi-Agent] 추가 대화 생성 실패:', error);
+            break; // 오류 시 재시도 중단
+          }
+        } else {
+          break; // 추가할 에이전트가 없으면 중단
+        }
+      } else {
+        break; // 기본 응답이 없으면 중단
+      }
+    }
+    
+    console.log(`[Multi-Agent] 최종 대화 생성 완료: ${responses.length}개 턴 (${retryCount}회 재시도)`);
 
     // 응답이 없는 경우 기본 응답 생성
     if (responses.length === 0) {

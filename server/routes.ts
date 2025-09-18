@@ -2831,12 +2831,24 @@ export async function setupDocumentFix(app: Express) {
                 agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
               );
 
+              // 사용자와 해당 에이전트의 관계 조회
+              let relationship = '어시스턴트'; // 기본값
+              try {
+                const conversation = await storage.getOrCreateConversation(userId, agent.id);
+                if (conversation && conversation.relationshipType) {
+                  relationship = conversation.relationshipType;
+                }
+              } catch (error) {
+                console.log(`[관계 조회 실패] User ${userId}, Agent ${agent.id}:`, error);
+              }
+
               agentData.push({
                 name: agent.name,
                 description: agent.description || '',
                 speechStyle: agent.speechStyle || '친근하고 도움이 되는 말투',
                 personality: agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공',
-                additionalPrompt: agent.additionalPrompt || ''
+                additionalPrompt: agent.additionalPrompt || '',
+                relationship: relationship // 관계 정보 추가
               });
             }
 
@@ -2909,13 +2921,28 @@ export async function setupDocumentFix(app: Express) {
 
               const { generateMultiAgentChatResponse } = await import('./openai');
 
-              const agentData = selectedAgents.map(agent => ({
-                name: agent.name,
-                description: agent.description || '',
-                speechStyle: agent.speechStyle || '친근하고 도움이 되는 말투',
-                personality: agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공',
-                additionalPrompt: agent.additionalPrompt || ''
-              }));
+              const agentData = [];
+              for (const agent of selectedAgents) {
+                // 사용자와 해당 에이전트의 관계 조회
+                let relationship = '어시스턴트'; // 기본값
+                try {
+                  const conversation = await storage.getOrCreateConversation(userId, agent.id);
+                  if (conversation && conversation.relationshipType) {
+                    relationship = conversation.relationshipType;
+                  }
+                } catch (error) {
+                  console.log(`[관계 조회 실패] User ${userId}, Agent ${agent.id}:`, error);
+                }
+
+                agentData.push({
+                  name: agent.name,
+                  description: agent.description || '',
+                  speechStyle: agent.speechStyle || '친근하고 도움이 되는 말투',
+                  personality: agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공',
+                  additionalPrompt: agent.additionalPrompt || '',
+                  relationship: relationship // 관계 정보 추가
+                });
+              }
 
               // 대화 히스토리 준비
               const recentMessages = await storage.getGroupChatMessages(groupChatId);
