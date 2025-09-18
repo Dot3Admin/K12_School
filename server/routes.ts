@@ -1934,11 +1934,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Agent icon/background update endpoint  
-  app.patch('/api/agents/:id', isAuthenticated, async (req: any, res) => {
+  app.patch('/api/agents/:id', isAuthenticated, upload.any(), async (req: any, res) => {
     try {
       const agentId = parseInt(req.params.id);
       const userId = req.user.id;
-      const { icon, backgroundColor, isCustomIcon } = req.body;
+      const { icon, backgroundColor, isCustomIcon, name, persona, model } = req.body;
 
       if (isNaN(agentId)) {
         return res.status(400).json({ message: "Invalid agent ID" });
@@ -1947,14 +1947,65 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Check if user has permission to manage this agent
       const agent = await storage.getAgent(agentId);
       const userType = req.user.userType;
-      if (!agent || (agent.managerId !== userId && userType !== 'admin' && userId !== 'master_admin')) {
+      
+      // 사용자가 만든 에이전트인지 확인 (creatorId가 현재 사용자와 일치하는지)
+      if (!agent || (agent.creatorId !== userId && agent.managerId !== userId && userType !== 'admin' && userId !== 'master_admin')) {
         return res.status(403).json({ message: "Unauthorized to modify this agent" });
       }
 
       const updateData: any = {};
+      
+      // 기존 아이콘/배경 관련 필드들
       if (icon !== undefined) updateData.icon = icon;
       if (backgroundColor !== undefined) updateData.backgroundColor = backgroundColor;
       if (isCustomIcon !== undefined) updateData.isCustomIcon = isCustomIcon;
+      
+      // 새로운 편집 가능 필드들
+      if (name !== undefined) updateData.name = name;
+      if (persona !== undefined) updateData.description = persona; // persona는 description 필드에 저장
+      if (model !== undefined) updateData.llmModel = model;
+
+      // 파일 업로드 처리
+      if (req.files && req.files.length > 0) {
+        console.log(`Processing ${req.files.length} uploaded files for agent ${agentId}`);
+        
+        for (const file of req.files) {
+          let filePath = file.path;
+          try {
+            // 파일을 에이전트와 연결된 문서로 저장
+            const extractedText = await extractTextFromFile(file.path, file.mimetype);
+            const analysis = await analyzeDocument(extractedText || "", file.originalname);
+            
+            const documentData = {
+              agentId: agentId,
+              filename: file.filename || file.originalname,
+              originalName: file.originalname,
+              mimeType: file.mimetype,
+              size: file.size,
+              uploadedBy: userId,
+              content: extractedText,
+              description: analysis.summary,
+              type: "uploaded",
+              status: "active",
+              isVisibleToUsers: true,
+              isUsedForTraining: true
+            };
+            
+            await storage.createDocument(documentData);
+            console.log(`Document created successfully for agent ${agentId}: ${file.originalname}`);
+          } catch (fileError) {
+            console.error(`Error processing file ${file.originalname}:`, fileError);
+            // 파일 처리 실패 시에도 에이전트 업데이트는 계속 진행
+          } finally {
+            // 항상 업로드된 파일 정리 (비동기)
+            try {
+              await fs.promises.unlink(filePath);
+            } catch (unlinkError) {
+              console.error(`Failed to cleanup temp file ${filePath}:`, unlinkError);
+            }
+          }
+        }
+      }
 
       const updatedAgent = await storage.updateAgent(agentId, updateData);
 
