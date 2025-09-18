@@ -798,8 +798,8 @@ async function callOpenAIWithRetry<T>(
 export async function analyzeDocument(content: string, filename: string): Promise<DocumentAnalysis> {
   try {
     const response = await openai.chat.completions.create({
-      // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
-      model: "gpt-5",
+      // Using GPT-4o for document analysis
+      model: "gpt-4o",
       messages: [
         {
           role: "system",
