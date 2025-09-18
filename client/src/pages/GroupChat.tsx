@@ -35,6 +35,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import {
   DropdownMenu,
@@ -1821,9 +1822,26 @@ export default function GroupChat() {
                   </div>
                 )}
                 
-                {suggestedCharacters.map((character, index) => (
-                  <Card key={index} className="hover:shadow-md transition-shadow group relative">
-                    <CardContent className="p-4">
+                {suggestedCharacters.map((character, index) => {
+                  const isSelected = selectedCharacters.some(item => item.index === index);
+                  return (
+                    <Card 
+                      key={index} 
+                      className={`hover:shadow-md transition-all group relative cursor-pointer ${
+                        isSelected ? 'ring-2 ring-blue-500 bg-blue-50 dark:bg-blue-900/20' : ''
+                      }`}
+                      onClick={() => handleToggleCharacterSelection(character, index)}
+                    >
+                      <CardContent className="p-4">
+                        {/* 체크박스 - 우상단 */}
+                        <div className="absolute top-3 right-3 z-10" onClick={(e) => e.stopPropagation()}>
+                          <Checkbox
+                            checked={isSelected}
+                            onCheckedChange={() => handleToggleCharacterSelection(character, index)}
+                            className="w-5 h-5"
+                            data-testid={`checkbox-character-${index}`}
+                          />
+                        </div>
                       {/* 바리에이션 표시 배지 */}
                       {character.isVariation && (
                         <div className="absolute top-2 left-2 bg-purple-100 text-purple-700 text-xs px-2 py-1 rounded-full border border-purple-200">
@@ -1832,14 +1850,14 @@ export default function GroupChat() {
                         </div>
                       )}
                       
-                      {/* 바리에이션 버튼 - 우상단 */}
+                      {/* 바리에이션 버튼 - 좌상단으로 이동 */}
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
                           handleCreateVariation(character);
                         }}
                         disabled={isLoadingVariations}
-                        className="absolute top-2 right-2 w-8 h-8 bg-gray-100 hover:bg-purple-100 text-gray-600 hover:text-purple-700 rounded-full flex items-center justify-center transition-all group-hover:opacity-100 opacity-60 disabled:opacity-30 disabled:cursor-not-allowed"
+                        className="absolute top-2 left-2 w-8 h-8 bg-gray-100 hover:bg-purple-100 text-gray-600 hover:text-purple-700 rounded-full flex items-center justify-center transition-all group-hover:opacity-100 opacity-60 disabled:opacity-30 disabled:cursor-not-allowed z-10"
                         title="바리에이션 생성"
                       >
                         {isLoadingVariations ? (
@@ -1914,17 +1932,10 @@ export default function GroupChat() {
                         </Select>
                       </div>
                       
-                      <Button 
-                        className="w-full mt-4" 
-                        size="sm"
-                        onClick={() => handleSelectCharacter(character, characterRelationships[index] || "친구")}
-                      >
-                        <Plus className="w-4 h-4 mr-2" />
-                        채팅방에 추가
-                      </Button>
                     </CardContent>
                   </Card>
-                ))}
+                  );
+                })}
               </div>
             )}
             
@@ -1981,6 +1992,88 @@ export default function GroupChat() {
                     <p className="text-xs text-gray-500 mt-3">잠시만 기다려 주세요</p>
                   </div>
                 )}
+                
+                {/* 복수 선택 관리 UI */}
+                <div className="w-full max-w-2xl">
+                  {/* 전체 선택/해제 버튼 */}
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-2">
+                      <Checkbox
+                        checked={selectedCharacters.length === suggestedCharacters.length && suggestedCharacters.length > 0}
+                        onCheckedChange={handleToggleAllCharacters}
+                        data-testid="checkbox-select-all"
+                      />
+                      <span className="text-sm text-gray-700">
+                        전체 선택 ({selectedCharacters.length}/{suggestedCharacters.length})
+                      </span>
+                    </div>
+                    
+                    {selectedCharacters.length > 0 && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setSelectedCharacters([])}
+                        className="text-gray-500 hover:text-gray-700"
+                        data-testid="button-clear-selection"
+                      >
+                        선택 해제
+                      </Button>
+                    )}
+                  </div>
+                  
+                  {/* 선택된 캐릭터들 표시 */}
+                  {selectedCharacters.length > 0 && (
+                    <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4 mb-4">
+                      <p className="text-sm font-medium text-blue-800 dark:text-blue-200 mb-2">
+                        선택된 캐릭터 ({selectedCharacters.length}명)
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {selectedCharacters.map(({ character, index }) => (
+                          <div 
+                            key={index}
+                            className="bg-white dark:bg-gray-800 px-3 py-1 rounded-full text-xs flex items-center gap-2 shadow-sm"
+                          >
+                            <div 
+                              className="w-3 h-3 rounded-full"
+                              style={{ backgroundColor: character.color }}
+                            />
+                            <span className="text-gray-700 dark:text-gray-300">{character.name}</span>
+                            <button
+                              onClick={() => handleToggleCharacterSelection(character, index)}
+                              className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 ml-1"
+                              data-testid={`button-remove-${index}`}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  
+                  {/* 일괄 추가 버튼 */}
+                  {selectedCharacters.length > 0 && (
+                    <Button
+                      className="w-full"
+                      size="lg"
+                      onClick={handleBulkAddCharacters}
+                      disabled={isAddingMultipleCharacters}
+                      data-testid="button-add-selected-characters"
+                    >
+                      {isAddingMultipleCharacters ? (
+                        <>
+                          <div className="w-4 h-4 border border-white border-t-transparent rounded-full animate-spin mr-2" />
+                          선택한 캐릭터들 추가 중...
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="w-4 h-4 mr-2" />
+                          선택한 {selectedCharacters.length}명의 캐릭터 채팅방에 추가
+                        </>
+                      )}
+                    </Button>
+                  )}
+                </div>
               </div>
             )}
           </div>
