@@ -3,8 +3,13 @@ import { useParams, useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, X, User, GraduationCap, Code, Bot, FlaskRound } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { ArrowLeft, X, User, GraduationCap, Code, Bot, FlaskRound, Edit, Upload } from "lucide-react";
 import type { GroupChatWithDetails } from "@/types/agent";
 import { RelationshipType, RELATIONSHIP_TYPES } from "@shared/schema";
 
@@ -22,10 +27,21 @@ export default function AgentManagement() {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { user } = useAuth();
   
   const [selectedAgentToAdd, setSelectedAgentToAdd] = useState("");
   const [agentRelationships, setAgentRelationships] = useState<Record<number, RelationshipType>>({});
   const [pendingRelationshipUpdates, setPendingRelationshipUpdates] = useState<Record<number, boolean>>({});
+  
+  // 편집 모달 상태
+  const [editingAgent, setEditingAgent] = useState<any>(null);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editForm, setEditForm] = useState({
+    name: "",
+    persona: "",
+    model: "",
+    files: [] as File[]
+  });
 
   // 그룹 채팅 정보 조회
   const { data: groupChat } = useQuery<GroupChatWithDetails>({
@@ -139,8 +155,71 @@ export default function AgentManagement() {
     }
   };
 
+  // 에이전트 편집 핸들러들
+  const handleEditAgent = (agent: any) => {
+    setEditingAgent(agent);
+    setEditForm({
+      name: agent.name || "",
+      persona: agent.persona || "",
+      model: agent.model || "gpt-4",
+      files: []
+    });
+    setShowEditModal(true);
+  };
+
+  const handleEditFormSubmit = async () => {
+    if (!editingAgent || !editForm.name.trim()) return;
+
+    try {
+      const formData = new FormData();
+      formData.append('name', editForm.name);
+      formData.append('persona', editForm.persona);
+      formData.append('model', editForm.model);
+      
+      editForm.files.forEach((file) => {
+        formData.append('files', file);
+      });
+
+      const response = await fetch(`/api/agents/${editingAgent.id}`, {
+        method: 'PATCH',
+        body: formData,
+      });
+
+      if (!response.ok) throw new Error('Failed to update agent');
+
+      toast({
+        title: "에이전트 수정 완료",
+        description: "에이전트 정보가 성공적으로 업데이트되었습니다.",
+      });
+
+      setShowEditModal(false);
+      setEditingAgent(null);
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
+    } catch (error) {
+      toast({
+        title: "에이전트 수정 실패",
+        description: "에이전트 수정 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      setEditForm(prev => ({
+        ...prev,
+        files: Array.from(e.target.files || [])
+      }));
+    }
+  };
+
   const handleGoBack = () => {
     setLocation(`/group-chat/${groupChatId}`);
+  };
+
+  // 사용자가 만든 에이전트인지 확인하는 함수
+  const isUserCreatedAgent = (agent: any) => {
+    return user && agent.creatorId === user.id;
   };
 
   if (!groupChat) {
@@ -220,15 +299,28 @@ export default function AgentManagement() {
                       </div>
                       <span className="font-medium text-gray-900 dark:text-gray-100">{groupAgent.agent?.name}</span>
                     </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => removeAgentMutation.mutate(groupAgent.agentId)}
-                      disabled={removeAgentMutation.isPending}
-                      data-testid={`button-remove-agent-${groupAgent.agentId}`}
-                    >
-                      <X className="w-4 h-4" />
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      {/* 사용자가 만든 에이전트인 경우에만 편집 버튼 표시 */}
+                      {isUserCreatedAgent(groupAgent.agent) && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleEditAgent(groupAgent.agent)}
+                          data-testid={`button-edit-agent-${groupAgent.agentId}`}
+                        >
+                          <Edit className="w-4 h-4" />
+                        </Button>
+                      )}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => removeAgentMutation.mutate(groupAgent.agentId)}
+                        disabled={removeAgentMutation.isPending}
+                        data-testid={`button-remove-agent-${groupAgent.agentId}`}
+                      >
+                        <X className="w-4 h-4" />
+                      </Button>
+                    </div>
                   </div>
                   
                   {/* 관계 설정 */}
@@ -300,6 +392,117 @@ export default function AgentManagement() {
           </div>
         </div>
       </div>
+
+      {/* 편집 모달 */}
+      <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>에이전트 편집</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-6">
+            {/* 이름 */}
+            <div>
+              <Label htmlFor="agent-name">이름</Label>
+              <Input
+                id="agent-name"
+                value={editForm.name}
+                onChange={(e) => setEditForm(prev => ({ ...prev, name: e.target.value }))}
+                placeholder="에이전트 이름을 입력하세요"
+                data-testid="input-agent-name"
+              />
+            </div>
+
+            {/* 페르소나 */}
+            <div>
+              <Label htmlFor="agent-persona">페르소나</Label>
+              <Textarea
+                id="agent-persona"
+                value={editForm.persona}
+                onChange={(e) => setEditForm(prev => ({ ...prev, persona: e.target.value }))}
+                placeholder="에이전트의 성격과 역할을 설명하세요"
+                rows={4}
+                data-testid="textarea-agent-persona"
+              />
+            </div>
+
+            {/* LLM 모델 */}
+            <div>
+              <Label htmlFor="agent-model">LLM 모델</Label>
+              <Select
+                value={editForm.model}
+                onValueChange={(value) => setEditForm(prev => ({ ...prev, model: value }))}
+              >
+                <SelectTrigger data-testid="select-agent-model">
+                  <SelectValue placeholder="모델을 선택하세요" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="gpt-4">GPT-4</SelectItem>
+                  <SelectItem value="gpt-4-turbo">GPT-4 Turbo</SelectItem>
+                  <SelectItem value="gpt-3.5-turbo">GPT-3.5 Turbo</SelectItem>
+                  <SelectItem value="claude-3-opus">Claude 3 Opus</SelectItem>
+                  <SelectItem value="claude-3-sonnet">Claude 3 Sonnet</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* 파일 업로드 */}
+            <div>
+              <Label htmlFor="agent-files">파일 업로드</Label>
+              <div className="flex items-center gap-3">
+                <input
+                  id="agent-files"
+                  type="file"
+                  multiple
+                  onChange={handleFileChange}
+                  className="hidden"
+                  accept=".txt,.doc,.docx,.pdf,.ppt,.pptx"
+                  data-testid="input-agent-files"
+                />
+                <Button
+                  variant="outline"
+                  onClick={() => document.getElementById('agent-files')?.click()}
+                  data-testid="button-file-upload"
+                >
+                  <Upload className="w-4 h-4 mr-2" />
+                  파일 선택
+                </Button>
+                {editForm.files.length > 0 && (
+                  <span className="text-sm text-gray-600">
+                    {editForm.files.length}개 파일 선택됨
+                  </span>
+                )}
+              </div>
+              {editForm.files.length > 0 && (
+                <div className="mt-2 space-y-1">
+                  {editForm.files.map((file, index) => (
+                    <div key={index} className="text-sm text-gray-600">
+                      {file.name} ({(file.size / 1024 / 1024).toFixed(2)} MB)
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* 버튼들 */}
+            <div className="flex justify-end gap-3">
+              <Button
+                variant="outline"
+                onClick={() => setShowEditModal(false)}
+                data-testid="button-cancel-edit"
+              >
+                취소
+              </Button>
+              <Button
+                onClick={handleEditFormSubmit}
+                disabled={!editForm.name.trim()}
+                data-testid="button-save-edit"
+              >
+                저장
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
