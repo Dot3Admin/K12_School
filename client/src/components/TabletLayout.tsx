@@ -6,7 +6,7 @@ import { ko } from "date-fns/locale";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import AgentList from "@/components/AgentList";
 import ChatInterface from "@/components/ChatInterface";
-import AgentManagement from "@/components/AgentManagement";
+import AgentManagement from "@/pages/AgentManagement";
 import GroupChat from "@/pages/GroupChat";
 import CreateGroupChat from "@/pages/CreateGroupChat";
 import { useToast } from "@/hooks/use-toast";
@@ -472,6 +472,9 @@ function TabletLayout() {
         <Panel defaultSize={65} minSize={55} maxSize={70}>
           <div className="h-full bg-white">
             {(() => {
+              if (location.includes("/agents")) {
+                return <AgentManagement />;
+              }
               if (location.startsWith("/group-chat/")) {
                 return <GroupChat />;
               }
