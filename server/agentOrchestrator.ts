@@ -401,7 +401,7 @@ export class AgentOrchestrator {
     conversationHistory: Array<{ role: 'user' | 'assistant'; content: string }>
   ): Promise<string> {
     
-    // 🔥 모든 참여 에이전트의 강화된 페르소나 생성
+    // 🔥 모든 참여 에이전트의 강화된 페르소나 생성 및 전문성 분석
     const agentPersonas = participatingAgents.map(agent => {
       const enhancedPersona = enhanceAgentPersona(
         agent.name,
@@ -413,6 +413,9 @@ export class AgentOrchestrator {
         agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
       );
 
+      // 질문과 에이전트 전문성의 연관성 평가
+      const expertiseRelevance = this.assessExpertiseRelevance(originalQuestion, agent);
+
       return {
         name: agent.name,
         description: agent.description || '',
@@ -421,7 +424,9 @@ export class AgentOrchestrator {
         personality: enhancedPersona?.personality || agent.personality || '친절한 성격',
         expertise: agent.lowerCategory || agent.category || '일반상담',
         responseApproach: enhancedPersona?.responseApproach || '정확하고 도움이 되는 정보 제공',
-        professionalKeywords: enhancedPersona?.professionalKeywords || ['전문성', '도움', '정확성']
+        professionalKeywords: enhancedPersona?.professionalKeywords || ['전문성', '도움', '정확성'],
+        expertiseLevel: expertiseRelevance.level, // 'expert' | 'related' | 'general'
+        relevanceReason: expertiseRelevance.reason
       };
     });
 
@@ -436,8 +441,9 @@ export class AgentOrchestrator {
 
 **참여 캐릭터들:**
 ${agentPersonas.map((persona, index) => `
-${index + 1}. **${persona.name}**
+${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥 전문가' : persona.expertiseLevel === 'related' ? '📚 관련분야' : '💭 일반관점'}]
    - 전문분야: ${persona.expertise}
+   - 질문 관련성: ${persona.relevanceReason}
    - 성격: ${persona.personality}
    - 말투: ${persona.speechStyle}
    - 접근 방식: ${persona.responseApproach}
@@ -446,10 +452,18 @@ ${index + 1}. **${persona.name}**
 
 **시나리오 작성 규칙:**
 1. 모든 캐릭터가 각각 정확히 1번씩만 발언 (발언 개수는 참여 캐릭터 수와 동일)
-2. 각 캐릭터는 자신의 고유한 관점과 전문성을 살려 발언
-3. 자연스러운 토론 흐름으로 서로의 의견에 반응하고 발전시킴  
-4. 캐릭터별 고유한 말투와 성격이 드러나도록 작성
-5. 빠뜨린 캐릭터가 없는지 확인 - 모든 참여자가 반드시 포함되어야 함
+2. **전문성 수준에 따른 차별화된 응답:**
+   - **🔥 전문가 (expert)**: 해당 분야의 깊이 있는 전문 지식과 실무 경험을 바탕으로 구체적이고 상세한 답변. 전문 용어와 실제 사례 활용
+   - **📚 관련분야 (related)**: 자신의 전문 분야와 연결지어 비교 분석하며 중간 수준의 통찰 제공. "제가 전공하는 ~분야에서는..." 식으로 접근
+   - **💭 일반관점 (general)**: 전문성보다는 개인적 경험이나 일반적 관찰을 바탕으로 소감 위주의 응답. "잘 모르지만 개인적으로는..." 또는 "~분야 관점에서 보면..." 식으로 시작
+3. **비전문가 응답 특성:**
+   - 질문에 대한 직접적 전문 지식 부족을 솔직히 인정
+   - 자신의 전문 분야 관점에서 유추하거나 비교하여 의견 제시
+   - "제가 전문가는 아니지만...", "~전공 입장에서 보면..." 등의 표현 활용
+   - 전문가보다 짧고 겸손한 톤의 응답
+4. 자연스러운 토론 흐름으로 서로의 의견에 반응하고 발전시킴  
+5. 캐릭터별 고유한 말투와 성격이 드러나도록 작성
+6. 빠뜨린 캐릭터가 없는지 확인 - 모든 참여자가 반드시 포함되어야 함
 
 **출력 형식:**
 반드시 다음과 같은 JSON 형식으로만 응답하세요:
@@ -826,6 +840,62 @@ ${index + 1}. **${persona.name}**
     
     const recentMessages = conversationHistory.slice(-5);
     return recentMessages.map(msg => `${msg.role}: ${msg.content.slice(0, 100)}`).join('\n');
+  }
+
+  // 질문과 에이전트 전문성의 연관성 평가
+  private assessExpertiseRelevance(question: string, agent: Agent): { level: 'expert' | 'related' | 'general', reason: string } {
+    const q = question.toLowerCase();
+    const expertise = (agent.lowerCategory || agent.category || '').toLowerCase();
+    const description = (agent.description || '').toLowerCase();
+    const name = agent.name.toLowerCase();
+
+    // 직접적인 전문 분야 매칭 체크
+    if (expertise && (q.includes(expertise) || description.includes(expertise))) {
+      return { level: 'expert', reason: `${expertise} 전문 분야와 직접 관련` };
+    }
+
+    // 이름에 전문 분야가 포함된 경우 (예: "창근한 바리스타" -> 스타벅스 질문)
+    if (name.includes('바리스타') && (q.includes('커피') || q.includes('스타벅스') || q.includes('카페'))) {
+      return { level: 'expert', reason: '바리스타 전문성과 직접 관련' };
+    }
+
+    // 학과별 전문성 체크
+    const specialtyKeywords = {
+      '컴퓨터': ['프로그래밍', '코딩', '개발', '소프트웨어', '앱', 'ai', '인공지능'],
+      '생명과학': ['생물', '실험', '연구', '바이오', '의학', '건강'],
+      '심리학': ['심리', '상담', '정신', '인지', '행동', '스트레스'],
+      '경영': ['비즈니스', '마케팅', '경영', '창업', '투자'],
+      '공학': ['기술', '설계', '엔지니어링', '기계', '전자']
+    };
+
+    for (const [field, keywords] of Object.entries(specialtyKeywords)) {
+      if (expertise.includes(field) || name.includes(field)) {
+        const hasRelatedKeyword = keywords.some(keyword => q.includes(keyword));
+        if (hasRelatedKeyword) {
+          return { level: 'expert', reason: `${field} 분야 전문성과 관련` };
+        }
+      }
+    }
+
+    // 관련 분야 체크 (간접적 연관성)
+    const relatedFields = {
+      '스타벅스': ['비즈니스', '마케팅', '서비스', '브랜드'],
+      '전공선택': ['학습', '진로', '상담', '교육'],
+      '인간관계': ['심리', '상담', '소통'],
+      '건강': ['생명과학', '의학', '운동']
+    };
+
+    for (const [topic, fields] of Object.entries(relatedFields)) {
+      if (q.includes(topic)) {
+        const hasRelatedField = fields.some(field => expertise.includes(field) || description.includes(field));
+        if (hasRelatedField) {
+          return { level: 'related', reason: `${topic} 주제와 간접적으로 관련된 ${expertise} 분야` };
+        }
+      }
+    }
+
+    // 일반적인 관점에서 참여
+    return { level: 'general', reason: `${expertise || '일반'} 분야 관점에서 의견 제시` };
   }
 }
 
