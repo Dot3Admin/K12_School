@@ -3796,7 +3796,7 @@ export async function setupDocumentFix(app: Express) {
       }
 
       // 관계 타입 검증 (RELATIONSHIP_TYPES와 동일하게 유지)
-      const validRelationships = ["어시스턴트", "멘토", "멘티", "친구", "동반자", "PM", "인터뷰어", "영감 제공자", "튜터", "전문가", "반대 토론자"];
+      const validRelationships = ["어시스턴트", "멘토", "멘티", "친구", "동반자", "PM", "인터뷰어", "영감 제공자", "튜터", "전문가", "반대 토론자", "역할극"];
       if (!validRelationships.includes(relationship)) {
         return res.status(400).json({ message: "Invalid relationship type" });
       }
@@ -3883,7 +3883,7 @@ export async function setupDocumentFix(app: Express) {
       console.log('[관계 업데이트] 요청 데이터:', { groupChatId, agentId, relationship, userId });
 
       // 관계 타입 검증 (RELATIONSHIP_TYPES와 동일하게 유지)
-      const validRelationships = ["어시스턴트", "멘토", "멘티", "친구", "동반자", "PM", "인터뷰어", "영감 제공자", "튜터", "전문가", "반대 토론자"];
+      const validRelationships = ["어시스턴트", "멘토", "멘티", "친구", "동반자", "PM", "인터뷰어", "영감 제공자", "튜터", "전문가", "반대 토론자", "역할극"];
       if (!validRelationships.includes(relationship)) {
         return res.status(400).json({ message: "Invalid relationship type" });
       }
