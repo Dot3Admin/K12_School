@@ -335,12 +335,16 @@ export class AgentOrchestrator {
       };
     });
 
+    // 🎯 대화 맥락 생성
+    const conversationContext = this.generateConversationContext(conversationHistory);
+    
     // 🎯 토론 시나리오 생성 프롬프트
     const scenarioPrompt = `당신은 세계 최고 수준의 대본 작가입니다. 다음 상황에서 각 캐릭터들이 한 자리에 모여 자연스럽게 토론하는 시나리오를 작성해주세요.
 
 **상황:**
 - 사용자 질문: "${originalQuestion}"
 - ${mainResponse.agentName}가 먼저 답변했음: "${mainResponse.content}"
+${conversationContext ? `\n**최근 대화 맥락:**\n${conversationContext}` : ''}
 
 **참여 캐릭터들:**
 ${agentPersonas.map((persona, index) => `
@@ -356,17 +360,34 @@ ${index + 1}. **${persona.name}**
 1. 각 캐릭터는 자신의 고유한 관점과 전문성을 살려 발언
 2. 자연스러운 토론 흐름으로 서로의 의견에 반응하고 발전시킴
 3. 캐릭터별 고유한 말투와 성격이 드러나도록 작성
-4. 다음 형식으로 정확히 작성:
+4. 최대 6개의 발언으로 제한 (너무 길면 안 됨)
+5. 각 참여 캐릭터가 최소 1번씩은 발언하도록 보장
 
-[캐릭터명]: "대사 내용"
-[캐릭터명]: "대사 내용"
-[캐릭터명]: "대사 내용"
+**출력 형식:**
+반드시 다음과 같은 JSON 형식으로만 응답하세요:
 
-**중요:** 
-- 반드시 위의 [캐릭터명]: "대사" 형식을 정확히 지켜주세요
-- 각 캐릭터가 최소 1번씩은 발언하도록 해주세요
-- 토론이 자연스럽게 발전하도록 2-4번의 발언 교환 포함
-- 캐릭터들이 서로의 의견을 참고하여 발전된 토론이 되도록 작성`;
+\`\`\`json
+{
+  "scenario": [
+    {
+      "speaker": "정확한 캐릭터명",
+      "text": "캐릭터의 발언 내용",
+      "reactionType": "supportive|questioning|complementary"
+    },
+    {
+      "speaker": "정확한 캐릭터명",
+      "text": "캐릭터의 발언 내용", 
+      "reactionType": "supportive|questioning|complementary"
+    }
+  ]
+}
+\`\`\`
+
+**중요 제약사항:**
+- speaker는 반드시 위에 명시된 정확한 캐릭터명만 사용
+- 각 참여 캐릭터가 최소 1번씩은 발언
+- 최대 6개 발언으로 제한
+- JSON 형식 외의 다른 텍스트는 절대 포함하지 말 것`;
 
     const response = await this.openai.chat.completions.create({
       model: "gpt-4o",
@@ -385,8 +406,137 @@ ${index + 1}. **${persona.name}**
     return scenario;
   }
 
-  // 🎭 시나리오 파싱 - 캐릭터별 대사 추출
+  // 🎭 JSON 기반 안정적 시나리오 파싱
   private parseDiscussionScenario(
+    scenario: string,
+    participatingAgents: Agent[]
+  ): Array<{
+    agentId: number;
+    agentName: string;
+    content: string;
+    reactionType: 'supportive' | 'questioning' | 'complementary';
+  }> {
+    
+    console.log(`[시나리오 파싱] JSON 파싱 시작 - 시나리오 길이: ${scenario.length}자`);
+
+    // 🎯 1차: JSON 파싱 시도
+    try {
+      const parsed = this.parseJSONScenario(scenario, participatingAgents);
+      if (parsed && parsed.length > 0) {
+        console.log(`[시나리오 파싱] JSON 파싱 성공 - ${parsed.length}개 응답`);
+        return this.validateAndLimitResponses(parsed, participatingAgents);
+      }
+    } catch (error) {
+      console.warn(`[시나리오 파싱] JSON 파싱 실패:`, error);
+    }
+
+    // 🎯 2차: 정규식 폴백 시도
+    try {
+      const regexParsed = this.parseRegexScenario(scenario, participatingAgents);
+      if (regexParsed && regexParsed.length > 0) {
+        console.log(`[시나리오 파싱] 정규식 폴백 성공 - ${regexParsed.length}개 응답`);
+        return this.validateAndLimitResponses(regexParsed, participatingAgents);
+      }
+    } catch (error) {
+      console.warn(`[시나리오 파싱] 정규식 폴백도 실패:`, error);
+    }
+
+    // 🚨 3차: 최종 폴백 - 기본 응답
+    console.warn(`[시나리오 파싱] 모든 파싱 실패, 기본 응답 제공`);
+    return this.createFallbackResponses(participatingAgents);
+  }
+
+  // 🔥 강화된 JSON 형식 파싱
+  private parseJSONScenario(
+    scenario: string, 
+    participatingAgents: Agent[]
+  ): Array<{
+    agentId: number;
+    agentName: string;
+    content: string;
+    reactionType: 'supportive' | 'questioning' | 'complementary';
+  }> | null {
+
+    let jsonStr: string;
+
+    // 🎯 1차: ```json ... ``` 블록 추출 시도
+    const fencedJsonMatch = scenario.match(/```json\s*([\s\S]*?)\s*```/);
+    if (fencedJsonMatch) {
+      jsonStr = fencedJsonMatch[1].trim();
+    } else {
+      // 🎯 2차: ``` ... ``` 블록 추출 시도 (json 태그 없음)
+      const genericFencedMatch = scenario.match(/```\s*([\s\S]*?)\s*```/);
+      if (genericFencedMatch) {
+        jsonStr = genericFencedMatch[1].trim();
+      } else {
+        // 🎯 3차: 균형잡힌 중괄호로 JSON 객체 추출 시도
+        const jsonObjectMatch = this.extractJSONObject(scenario);
+        if (jsonObjectMatch) {
+          jsonStr = jsonObjectMatch;
+        } else {
+          // 🎯 4차: 전체 문자열을 JSON으로 시도
+          jsonStr = scenario.trim();
+        }
+      }
+    }
+
+    console.log(`[JSON 파싱] 추출된 JSON 길이: ${jsonStr.length}자`);
+
+    const parsed = JSON.parse(jsonStr);
+    
+    if (!parsed.scenario || !Array.isArray(parsed.scenario)) {
+      throw new Error('시나리오 배열이 없음');
+    }
+
+    const responses = [];
+    
+    for (const item of parsed.scenario) {
+      if (!item.speaker || !item.text) continue;
+
+      // 정확한 에이전트 매칭 (대소문자 구분 없이, 부분 매칭도 허용)
+      const matchingAgent = participatingAgents.find(agent => {
+        const speakerName = item.speaker.trim().toLowerCase();
+        const agentName = agent.name.toLowerCase();
+        return agentName === speakerName || agentName.includes(speakerName) || speakerName.includes(agentName);
+      });
+
+      if (matchingAgent) {
+        responses.push({
+          agentId: matchingAgent.id,
+          agentName: matchingAgent.name,
+          content: item.text.trim(),
+          reactionType: this.validateReactionType(item.reactionType)
+        });
+      } else {
+        console.warn(`[JSON 파싱] 매칭되지 않은 스피커: "${item.speaker}"`);
+      }
+    }
+
+    return responses;
+  }
+
+  // 균형잡힌 중괄호로 JSON 객체 추출
+  private extractJSONObject(text: string): string | null {
+    let braceCount = 0;
+    let startIndex = -1;
+    
+    for (let i = 0; i < text.length; i++) {
+      if (text[i] === '{') {
+        if (braceCount === 0) startIndex = i;
+        braceCount++;
+      } else if (text[i] === '}') {
+        braceCount--;
+        if (braceCount === 0 && startIndex !== -1) {
+          return text.substring(startIndex, i + 1);
+        }
+      }
+    }
+    
+    return null;
+  }
+
+  // 정규식 폴백 파싱
+  private parseRegexScenario(
     scenario: string,
     participatingAgents: Agent[]
   ): Array<{
@@ -398,54 +548,148 @@ ${index + 1}. **${persona.name}**
     
     const responses = [];
     const lines = scenario.split('\n');
-    
-    console.log(`[시나리오 파싱] 총 ${lines.length}개 라인 분석 시작`);
 
     for (const line of lines) {
       const trimmedLine = line.trim();
       
-      // [캐릭터명]: "대사" 형식 매칭
-      const match = trimmedLine.match(/^\[([^\]]+)\]:\s*[""]?([^""]+)[""]?$/);
+      // [캐릭터명]: "대사" 또는 캐릭터명: "대사" 형식 매칭
+      const match = trimmedLine.match(/^(?:\[([^\]]+)\]|([^:]+)):\s*[""]?([^""]+)[""]?$/);
       
       if (match) {
-        const characterName = match[1].trim();
-        const dialogue = match[2].trim();
+        const characterName = (match[1] || match[2] || '').trim();
+        const dialogue = match[3].trim();
         
-        // 해당 캐릭터가 참여 에이전트 중에 있는지 확인
         const matchingAgent = participatingAgents.find(agent => 
           agent.name === characterName || agent.name.includes(characterName)
         );
 
         if (matchingAgent && dialogue.length > 0) {
-          // 간단한 리액션 타입 결정
-          const reactionType = this.determineReactionTypeFromContent(dialogue);
-
           responses.push({
             agentId: matchingAgent.id,
             agentName: matchingAgent.name,
             content: dialogue,
-            reactionType
+            reactionType: this.determineReactionTypeFromContent(dialogue)
           });
-
-          console.log(`[시나리오 파싱] 추출: ${matchingAgent.name} - "${dialogue.substring(0, 30)}..."`);
         }
       }
     }
 
-    console.log(`[시나리오 파싱] 완료 - ${responses.length}개 대사 추출됨`);
+    return responses;
+  }
 
-    // 파싱 결과가 없으면 기본 응답 제공
-    if (responses.length === 0) {
-      console.warn(`[시나리오 파싱] 파싱 실패, 기본 응답 제공`);
-      return [{
-        agentId: participatingAgents[0]?.id || 0,
-        agentName: participatingAgents[0]?.name || '어시스턴트',
-        content: '흥미로운 주제네요! 다각도로 살펴볼 만한 가치가 있는 것 같습니다.',
-        reactionType: 'supportive'
-      }];
+  // 응답 검증 및 제한 - 🔥 에이전트별 최소 1회 발언 우선 보장
+  private validateAndLimitResponses(
+    responses: Array<{
+      agentId: number;
+      agentName: string;
+      content: string;
+      reactionType: 'supportive' | 'questioning' | 'complementary';
+    }>,
+    participatingAgents: Agent[]
+  ): Array<{
+    agentId: number;
+    agentName: string;
+    content: string;
+    reactionType: 'supportive' | 'questioning' | 'complementary';
+  }> {
+
+    console.log(`[응답 검증] 원본 응답: ${responses.length}개, 참여 에이전트: ${participatingAgents.length}개`);
+
+    // 🎯 1단계: 각 에이전트별로 첫 번째 발언만 추출 (최소 1회 보장)
+    const guaranteedResponses: Array<{
+      agentId: number;
+      agentName: string;
+      content: string;
+      reactionType: 'supportive' | 'questioning' | 'complementary';
+    }> = [];
+    
+    const seenAgents = new Set<number>();
+    
+    // 각 에이전트의 첫 번째 발언 보장
+    for (const response of responses) {
+      if (!seenAgents.has(response.agentId)) {
+        guaranteedResponses.push(response);
+        seenAgents.add(response.agentId);
+      }
     }
 
-    return responses;
+    // 누락된 에이전트가 있으면 기본 응답 추가
+    const missingSpeakers = participatingAgents.filter(agent => !seenAgents.has(agent.id));
+    
+    for (const agent of missingSpeakers) {
+      guaranteedResponses.push({
+        agentId: agent.id,
+        agentName: agent.name,
+        content: '흥미로운 관점이네요! 제 전문 영역에서도 한번 생각해보겠습니다.',
+        reactionType: 'supportive'
+      });
+      seenAgents.add(agent.id);
+    }
+
+    console.log(`[응답 검증] 1단계 완료 - 보장된 응답: ${guaranteedResponses.length}개 (모든 에이전트 최소 1회)`);
+
+    // 🎯 2단계: 추가 발언으로 6개까지 채우기 (라운드 로빈 방식)
+    const finalResponses = [...guaranteedResponses];
+    const remainingResponses = responses.filter(r => 
+      !guaranteedResponses.some(gr => gr.agentId === r.agentId && gr.content === r.content)
+    );
+
+    // 6개까지 추가 발언 추가 (에이전트별 균형 유지)
+    const agentCounts = new Map<number, number>();
+    guaranteedResponses.forEach(r => {
+      agentCounts.set(r.agentId, (agentCounts.get(r.agentId) || 0) + 1);
+    });
+
+    for (const response of remainingResponses) {
+      if (finalResponses.length >= 6) break;
+
+      const currentCount = agentCounts.get(response.agentId) || 0;
+      const minCount = Math.min(...Array.from(agentCounts.values()));
+      
+      // 발언 수가 적은 에이전트 우선 추가
+      if (currentCount <= minCount + 1) {
+        finalResponses.push(response);
+        agentCounts.set(response.agentId, currentCount + 1);
+      }
+    }
+
+    // 🎯 3단계: 최종 6개 제한 (각 에이전트 최소 1회는 이미 보장됨)
+    const limitedResponses = finalResponses.slice(0, 6);
+    
+    const finalAgentCount = new Set(limitedResponses.map(r => r.agentId)).size;
+    console.log(`[응답 검증] 최종 완료 - 응답: ${limitedResponses.length}개, 참여 에이전트: ${finalAgentCount}/${participatingAgents.length}개`);
+    
+    return limitedResponses;
+  }
+
+  // 폴백 응답 생성
+  private createFallbackResponses(
+    participatingAgents: Agent[]
+  ): Array<{
+    agentId: number;
+    agentName: string;
+    content: string;
+    reactionType: 'supportive' | 'questioning' | 'complementary';
+  }> {
+    
+    const fallbackMessages = [
+      '흥미로운 주제네요! 다양한 관점에서 살펴볼 가치가 있습니다.',
+      '좋은 지적이에요. 저도 그런 생각을 해본 적이 있습니다.',
+      '그런 관점에서 보면 또 다른 접근법도 가능할 것 같아요.'
+    ];
+
+    return participatingAgents.slice(0, 2).map((agent, index) => ({
+      agentId: agent.id,
+      agentName: agent.name,
+      content: fallbackMessages[index] || fallbackMessages[0],
+      reactionType: 'supportive' as const
+    }));
+  }
+
+  // 리액션 타입 검증
+  private validateReactionType(type: string): 'supportive' | 'questioning' | 'complementary' {
+    const validTypes = ['supportive', 'questioning', 'complementary'] as const;
+    return validTypes.includes(type as any) ? type as any : 'supportive';
   }
 
   // 대사 내용으로 리액션 타입 결정
