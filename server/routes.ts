@@ -1020,7 +1020,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           enhancedPersona.speechStyle, // 🔥 강화된 페르소나 적용
           enhancedPersona.personality, // 🔥 강화된 페르소나 적용
           enhancedAdditionalPrompt, // 🔥 전문성 강화 프롬프트 포함
-          userLanguage
+          userLanguage,
+          conversationId, // conversationId
+          undefined // relationship (1:1 채팅에서는 기본 관계)
         );
       } else {
         // Generate AI response with chatbot type and persona
@@ -1034,7 +1036,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           enhancedPersona.speechStyle, // 🔥 강화된 페르소나 적용
           enhancedPersona.personality, // 🔥 강화된 페르소나 적용
           enhancedAdditionalPrompt, // 🔥 전문성 강화 프롬프트 포함
-          userLanguage
+          userLanguage,
+          conversationId, // conversationId
+          undefined // relationship (1:1 채팅에서는 기본 관계)
         );
       }
 
@@ -3027,6 +3031,18 @@ export async function setupDocumentFix(app: Express) {
               // 전문성 강화 프롬프트 생성
               const professionalPrompt = generateProfessionalPrompt(enhancedPersona);
               
+              // 🤝 사용자와 해당 에이전트의 관계 조회
+              let relationship = undefined; // 기본값
+              try {
+                const conversation = await storage.getOrCreateConversation(userId, agent.id);
+                if (conversation && conversation.relationshipType) {
+                  relationship = conversation.relationshipType;
+                  console.log(`[관계 확인] User ${userId}, Agent ${agent.name}: ${relationship}`);
+                }
+              } catch (error) {
+                console.log(`[관계 조회 실패] User ${userId}, Agent ${agent.id}:`, error);
+              }
+              
               // 🔥 에이전트의 문서들을 가져오기
               let agentDocuments: any[] = [];
               try {
@@ -3067,7 +3083,9 @@ export async function setupDocumentFix(app: Express) {
                 enhancedPersona.speechStyle, // 🔥 강화된 페르소나 적용
                 enhancedPersona.personality, // 🔥 강화된 페르소나 적용
                 professionalPrompt, // 🔥 전문성 강화 프롬프트
-                'ko'
+                'ko',
+                groupChatId, // conversationId로 그룹 채팅 ID 전달
+                relationship // 🎯 페르소나 OS: 관계별 맞춤 응답
               );
               
               const botMessage = await storage.createGroupChatMessage({
@@ -3208,6 +3226,18 @@ export async function setupDocumentFix(app: Express) {
           // 전문성 강화 프롬프트 생성
           const professionalPrompt = generateProfessionalPrompt(enhancedPersona);
           
+          // 🤝 사용자와 해당 에이전트의 관계 조회
+          let relationship = undefined;
+          try {
+            const conversation = await storage.getOrCreateConversation(userId, targetAgent.id);
+            if (conversation && conversation.relationshipType) {
+              relationship = conversation.relationshipType;
+              console.log(`[관계 확인] User ${userId}, Agent ${targetAgent.name}: ${relationship}`);
+            }
+          } catch (error) {
+            console.log(`[관계 조회 실패] User ${userId}, Agent ${targetAgent.id}:`, error);
+          }
+          
           // 🔥 에이전트의 문서들을 가져오기
           const agentDocuments = await storage.getAgentDocuments(targetAgent.id);
           console.log(`[문서 연동] ${targetAgent.name}에 연결된 문서 ${agentDocuments.length}개 발견`);
@@ -3239,7 +3269,9 @@ export async function setupDocumentFix(app: Express) {
             enhancedPersona.speechStyle, // 🔥 강화된 페르소나 적용
             enhancedPersona.personality, // 🔥 강화된 페르소나 적용
             professionalPrompt, // 🔥 전문성 강화 프롬프트
-            'ko'
+            'ko',
+            groupChatId,
+            relationship // 🎯 페르소나 OS: 관계별 맞춤 응답
           );
           
           const botMessage = await storage.createGroupChatMessage({
@@ -3375,7 +3407,9 @@ export async function setupDocumentFix(app: Express) {
                 enhancedPersona.speechStyle,
                 enhancedPersona.personality,
                 responsePrompt,
-                'ko'
+                'ko',
+                groupChatId,
+                undefined // 인사 메시지는 기본 관계
               );
               
               const greetingMessage = await storage.createGroupChatMessage({
@@ -3429,6 +3463,18 @@ export async function setupDocumentFix(app: Express) {
           // 전문성 강화 프롬프트 생성
           const professionalPrompt = generateProfessionalPrompt(enhancedPersona);
           
+          // 🤝 사용자와 해당 에이전트의 관계 조회
+          let relationship = undefined;
+          try {
+            const conversation = await storage.getOrCreateConversation(userId, primaryAgent.id);
+            if (conversation && conversation.relationshipType) {
+              relationship = conversation.relationshipType;
+              console.log(`[관계 확인] User ${userId}, Agent ${primaryAgent.name}: ${relationship}`);
+            }
+          } catch (error) {
+            console.log(`[관계 조회 실패] User ${userId}, Agent ${primaryAgent.id}:`, error);
+          }
+          
           // 🔥 에이전트의 문서들을 가져오기
           let agentDocuments: any[] = [];
           try {
@@ -3469,7 +3515,9 @@ export async function setupDocumentFix(app: Express) {
             enhancedPersona.speechStyle, // 🔥 강화된 페르소나 적용
             enhancedPersona.personality, // 🔥 강화된 페르소나 적용
             professionalPrompt, // 🔥 전문성 강화 프롬프트
-            'ko'
+            'ko',
+            groupChatId,
+            relationship // 🎯 페르소나 OS: 관계별 맞춤 응답
           );
           
           const botMessage = await storage.createGroupChatMessage({
@@ -3573,7 +3621,9 @@ export async function setupDocumentFix(app: Express) {
               enhancedPersona.speechStyle,
               enhancedPersona.personality,
               reactionPrompt, // 추임새 전용 프롬프트
-              'ko'
+              'ko',
+              groupChatId,
+              undefined // 추임새는 기본 관계
             );
             
             const reactionMessage = await storage.createGroupChatMessage({
@@ -3621,6 +3671,18 @@ export async function setupDocumentFix(app: Express) {
           // 전문성 강화 프롬프트 생성
           const professionalPrompt = generateProfessionalPrompt(enhancedPersona);
           
+          // 🤝 사용자와 해당 에이전트의 관계 조회
+          let relationship = undefined;
+          try {
+            const conversation = await storage.getOrCreateConversation(userId, selectedAgent.id);
+            if (conversation && conversation.relationshipType) {
+              relationship = conversation.relationshipType;
+              console.log(`[관계 확인] User ${userId}, Agent ${selectedAgent.name}: ${relationship}`);
+            }
+          } catch (error) {
+            console.log(`[관계 조회 실패] User ${userId}, Agent ${selectedAgent.id}:`, error);
+          }
+          
           // 그룹 채팅 메시지 히스토리 가져오기
           const recentMessages = await storage.getGroupChatMessages(groupChatId);
           
@@ -3640,7 +3702,9 @@ export async function setupDocumentFix(app: Express) {
             enhancedPersona.speechStyle, // 🔥 강화된 페르소나 적용
             enhancedPersona.personality, // 🔥 강화된 페르소나 적용
             professionalPrompt, // 🔥 전문성 강화 프롬프트
-            'ko'
+            'ko',
+            groupChatId,
+            relationship // 🎯 페르소나 OS: 관계별 맞춤 응답
           );
           
           const botMessage = await storage.createGroupChatMessage({

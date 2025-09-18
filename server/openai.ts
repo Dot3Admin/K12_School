@@ -33,6 +33,240 @@ function getAgentSeed(agentName: string): number {
   return agentName.charCodeAt(0) + agentName.length;
 }
 
+// 🎨 에이전트별 디코딩 프로필 인터페이스
+interface DecodingProfile {
+  temperature: number;
+  top_p: number;
+  presence_penalty: number;
+  frequency_penalty: number;
+  logit_bias?: Record<string, number>;
+}
+
+// 🎯 에이전트별 맞춤형 디코딩 파라미터 생성
+function generateDecodingProfile(agentName: string, chatbotType: string): DecodingProfile {
+  // 기본값 (범용적 설정)
+  let baseProfile: DecodingProfile = {
+    temperature: 0.7,
+    top_p: 0.9,
+    presence_penalty: 0.1,
+    frequency_penalty: 0.1
+  };
+
+  // 챗봇 타입별 기본 조정
+  if (chatbotType === "strict-doc") {
+    baseProfile.temperature = 0.3;
+    baseProfile.frequency_penalty = 0.2;
+  } else if (chatbotType === "doc-fallback-llm") {
+    baseProfile.temperature = 0.5;
+  }
+
+  // 워렌 버핏 전용 디코딩 (보수적이고 일관성 있는 투자 철학)
+  if (agentName.includes("워렌 버핏") || agentName.includes("버핏")) {
+    return {
+      temperature: 0.4, // 낮은 온도로 일관성 유지
+      top_p: 0.8, // 더 엄격한 토큰 선택
+      presence_penalty: 0.3, // 새로운 주제 반복 억제
+      frequency_penalty: 0.2, // 같은 표현 반복 억제
+      // logit_bias는 토큰 ID 매핑이 필요하므로 안전을 위해 비활성화
+      // logit_bias: { ... }
+    };
+  }
+
+  // 피타고라스 전용 디코딩 (수학적 정확성과 조화 강조)
+  if (agentName.includes("피타고라스")) {
+    return {
+      temperature: 0.5, // 중간 온도로 창의성과 정확성 균형
+      top_p: 0.85, // 적당한 다양성
+      presence_penalty: 0.2, // 수학적 개념 반복 허용
+      frequency_penalty: 0.1, // 수학 용어는 반복되어야 함
+      // logit_bias는 토큰 ID 매핑이 필요하므로 안전을 위해 비활성화  
+      // logit_bias: { ... }
+    };
+  }
+
+  // 범용 LLM 전용 디코딩 (기술적이고 체계적)
+  if (agentName.includes("범용 LLM") || agentName.includes("LLM")) {
+    return {
+      temperature: 0.3, // 낮은 온도로 일관성 유지
+      top_p: 0.9, // 넓은 토큰 풀 사용
+      presence_penalty: 0.1, // 기술 용어 반복 허용
+      frequency_penalty: 0.2, // 반복 억제로 다양한 표현
+      // logit_bias는 토큰 ID 매핑이 필요하므로 안전을 위해 비활성화
+      // logit_bias: { ... }
+    };
+  }
+
+  // 전문 분야별 세부 조정
+  if (agentName.includes("의사") || agentName.includes("교수")) {
+    baseProfile.temperature = 0.6; // 전문성과 창의성 균형
+    baseProfile.presence_penalty = 0.2; // 전문 용어 반복 허용
+  }
+
+  if (agentName.includes("상담") || agentName.includes("멘토")) {
+    baseProfile.temperature = 0.8; // 높은 창의성으로 다양한 조언
+    baseProfile.top_p = 0.95; // 넓은 표현 범위
+  }
+
+  return baseProfile;
+}
+
+// 🔍 Authenticity Critic: 캐릭터 인증성 평가 시스템
+interface AuthenticityScore {
+  authenticVoice: number; // 0-5: 고유한 말투와 표현 사용
+  expertiseSpecificity: number; // 0-5: 전문 분야 지식의 구체성
+  priorStanceConsistency: number; // 0-5: 기존 신념과의 일관성
+  relationshipAlignment: number; // 0-5: 사용자와의 관계에 맞는 태도
+  overallScore: number; // 평균 점수
+  issues: string[]; // 문제점 목록
+}
+
+interface CriticFeedback {
+  needsRevision: boolean;
+  score: AuthenticityScore;
+  revisionInstructions?: string;
+}
+
+// 🎭 캐릭터 인증성 검수
+async function authenticityCheck(
+  agentName: string,
+  response: string,
+  relationship?: string,
+  context?: string
+): Promise<CriticFeedback> {
+  try {
+    const voiceprint = generateVoiceprint(agentName, "");
+    const coreBeliefs = generateCoreBeliefs(agentName, "");
+    const relationshipOverlay = relationship ? generateRelationshipOverlay(relationship) : null;
+
+    const criticPrompt = `당신은 캐릭터 일관성을 평가하는 전문 평가자입니다.
+
+**평가 대상:**
+에이전트: ${agentName}
+사용자와의 관계: ${relationship || "기본"}
+응답 내용: "${response}"
+
+**${agentName}의 기준 정보:**
+핵심 신념: ${coreBeliefs.principles.join(", ")}
+고유 표현: ${voiceprint.signaturePhrases.join(", ")}
+금지 표현: ${voiceprint.bannedPhrases.join(", ")}
+${relationshipOverlay ? `관계별 행동: ${relationshipOverlay.behaviorRules.join(", ")}` : ""}
+
+**평가 기준 (각 0-5점):**
+1. Authentic Voice: 고유한 말투와 캐릭터 특색이 드러나는가?
+2. Expertise Specificity: 전문 분야에 대한 구체적이고 차별화된 지식을 보여주는가?
+3. Prior Stance Consistency: 기존 신념과 일관된 관점을 유지하는가?
+4. Relationship Alignment: 사용자와의 관계에 맞는 톤과 태도인가?
+
+**응답 형식:**
+{
+  "authenticVoice": [점수],
+  "expertiseSpecificity": [점수], 
+  "priorStanceConsistency": [점수],
+  "relationshipAlignment": [점수],
+  "issues": ["문제점1", "문제점2"],
+  "needsRevision": [true/false],
+  "revisionInstructions": "개선 방향"
+}
+
+점수가 4점 미만인 항목이 있다면 needsRevision을 true로 설정하고, 구체적인 개선 방향을 제시하세요.`;
+
+    const criticResponse = await callOpenAIWithRetry(() =>
+      openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [{ role: "user", content: criticPrompt }],
+        max_tokens: 500,
+        temperature: 0.1, // 낮은 온도로 일관성 있는 평가
+        response_format: { type: "json_object" }
+      })
+    );
+
+    const result = JSON.parse(criticResponse.choices[0].message.content || "{}");
+    
+    const score: AuthenticityScore = {
+      authenticVoice: result.authenticVoice || 0,
+      expertiseSpecificity: result.expertiseSpecificity || 0, 
+      priorStanceConsistency: result.priorStanceConsistency || 0,
+      relationshipAlignment: result.relationshipAlignment || 0,
+      overallScore: ((result.authenticVoice || 0) + (result.expertiseSpecificity || 0) + 
+                    (result.priorStanceConsistency || 0) + (result.relationshipAlignment || 0)) / 4,
+      issues: result.issues || []
+    };
+
+    return {
+      needsRevision: result.needsRevision || false,
+      score,
+      revisionInstructions: result.revisionInstructions
+    };
+
+  } catch (error) {
+    console.error("Authenticity check failed:", error);
+    // 평가 실패 시 통과 처리
+    return {
+      needsRevision: false,
+      score: {
+        authenticVoice: 3,
+        expertiseSpecificity: 3,
+        priorStanceConsistency: 3, 
+        relationshipAlignment: 3,
+        overallScore: 3,
+        issues: ["평가 시스템 오류"]
+      }
+    };
+  }
+}
+
+// ✨ Style Refiner: 캐릭터 목소리로 재작성
+async function refineResponse(
+  agentName: string,
+  originalResponse: string,
+  revisionInstructions: string,
+  relationship?: string
+): Promise<string> {
+  try {
+    const voiceprint = generateVoiceprint(agentName, "");
+    const coreBeliefs = generateCoreBeliefs(agentName, "");
+    
+    const refinerPrompt = `당신은 ${agentName}입니다. 아래 응답을 ${agentName}의 고유한 캐릭터에 맞게 재작성하세요.
+
+**당신의 정체성:**
+- 이름: ${agentName}
+- 핵심 신념: ${coreBeliefs.principles.slice(0, 3).join(", ")}
+- 고유 표현: ${voiceprint.signaturePhrases.join(", ")}
+- 절대 사용하지 않는 표현: ${voiceprint.bannedPhrases.join(", ")}
+- 사용자와의 관계: ${relationship || "기본"}
+
+**개선 지시사항:**
+${revisionInstructions}
+
+**원본 응답:**
+"${originalResponse}"
+
+**재작성 원칙:**
+1. 내용의 핵심은 유지하되, ${agentName}만의 독특한 관점과 표현으로 바꾸세요
+2. 고유 표현을 자연스럽게 포함하세요
+3. 금지 표현은 절대 사용하지 마세요  
+4. ${agentName}라면 어떻게 말할지 깊이 고민하여 작성하세요
+5. 일반적인 AI 답변이 아닌, ${agentName}의 개성이 드러나는 답변을 하세요
+
+**재작성된 응답만 출력하세요:**`;
+
+    const refinerResponse = await callOpenAIWithRetry(() =>
+      openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [{ role: "user", content: refinerPrompt }],
+        max_tokens: 800,
+        temperature: 0.6 // 적당한 창의성으로 재작성
+      })
+    );
+
+    return refinerResponse.choices[0].message.content || originalResponse;
+
+  } catch (error) {
+    console.error("Style refiner failed:", error);
+    return originalResponse; // 재작성 실패 시 원본 반환
+  }
+}
+
 // 🔄 공통 함수: 언어 변환
 function getResponseLanguage(userLanguage: string): string {
   return userLanguage === 'ko' ? '한국어로' : 
@@ -543,19 +777,21 @@ export async function generateChatResponse(
   personality: string = "친절하고 전문적인 성격으로 정확한 정보를 제공",
   additionalPrompt: string = "",
   userLanguage: string = "ko",
-  conversationId?: number
+  conversationId?: number,
+  relationship?: string
 ): Promise<ChatResponse> {
   try {
     const responseLanguage = getResponseLanguage(userLanguage);
     
-    // 🚀 스마트 시스템 프롬프트 구성
-    const systemPrompt = buildSmartSystemPrompt(
+    // 🎯 페르소나 OS: 관계별 맞춤형 시스템 프롬프트 구성
+    const systemPrompt = buildPersonaSystemPrompt(
       agentName,
       agentDescription,
       speechStyle,
       personality,
       additionalPrompt,
-      responseLanguage
+      responseLanguage,
+      relationship
     );
     
     // 📊 문서 컨텍스트 처리
@@ -582,11 +818,9 @@ export async function generateChatResponse(
       { role: "user", content: userMessage },
     ];
 
-    // 🚀 스마트 토큰 최적화 및 매개변수 설정
+    // 🎯 디코딩 다양화: 에이전트별 맞춤형 생성 파라미터
     const maxTokens = truncatedDocs.length > 0 ? 1000 : 800;
-    // GPT-4o에서는 adaptive temperature 사용 가능
-    const adaptiveTemperature = chatbotType === "strict-doc" ? 0.3 : 
-                               chatbotType === "doc-fallback-llm" ? 0.5 : 0.7;
+    const decodingProfile = generateDecodingProfile(agentName, chatbotType);
     const agentSeed = getAgentSeed(agentName);
     
     const response = await callOpenAIWithRetry(() =>
@@ -595,10 +829,11 @@ export async function generateChatResponse(
         model: "gpt-4o",
         messages,
         max_tokens: maxTokens,
-        temperature: adaptiveTemperature,
-        top_p: 0.9,
-        presence_penalty: 0.1,
-        frequency_penalty: 0.1,
+        temperature: decodingProfile.temperature,
+        top_p: decodingProfile.top_p,
+        presence_penalty: decodingProfile.presence_penalty,
+        frequency_penalty: decodingProfile.frequency_penalty,
+        // logit_bias: decodingProfile.logit_bias, // 토큰 ID 매핑 필요로 비활성화
         seed: agentSeed
       })
     );
@@ -607,10 +842,33 @@ export async function generateChatResponse(
     
     let assistantMessage = response.choices[0].message.content || errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
     
-    // 기관명 자동 교정만 적용 (유일한 후처리)
-    assistantMessage = correctInstitutionNames(assistantMessage);
+    // 🎭 2단계 Authenticity Critic 검수 시스템
+    console.log(`[${agentName}] 1차 응답 생성: ${assistantMessage.slice(0, 50)}...`);
     
-    console.log(`[${agentName}] 원본 응답 사용: ${assistantMessage.slice(0, 50)}...`);
+    try {
+      const criticFeedback = await authenticityCheck(agentName, assistantMessage, relationship, userMessage);
+      
+      console.log(`[${agentName}] 인증성 평가 - 전체: ${criticFeedback.score.overallScore.toFixed(1)}/5.0 (음성: ${criticFeedback.score.authenticVoice}, 전문성: ${criticFeedback.score.expertiseSpecificity}, 일관성: ${criticFeedback.score.priorStanceConsistency}, 관계: ${criticFeedback.score.relationshipAlignment})`);
+      
+      if (criticFeedback.needsRevision && criticFeedback.revisionInstructions) {
+        console.log(`[${agentName}] 🔄 재작성 필요: ${criticFeedback.score.issues.join(", ")}`);
+        
+        const refinedMessage = await refineResponse(agentName, assistantMessage, criticFeedback.revisionInstructions, relationship);
+        
+        if (refinedMessage && refinedMessage !== assistantMessage) {
+          assistantMessage = refinedMessage;
+          console.log(`[${agentName}] ✨ 재작성 완료: ${assistantMessage.slice(0, 50)}...`);
+        }
+      } else {
+        console.log(`[${agentName}] ✅ 인증성 검수 통과`);
+      }
+    } catch (error) {
+      console.error(`[${agentName}] Authenticity check error:`, error);
+      // 검수 실패 시 원본 사용
+    }
+    
+    // 기관명 자동 교정 적용 (최종 후처리)
+    assistantMessage = correctInstitutionNames(assistantMessage);
 
     return {
       message: assistantMessage,
@@ -639,19 +897,21 @@ export async function generateStreamingChatResponse(
   personality: string = "친절하고 전문적인 성격으로 정확한 정보를 제공",
   additionalPrompt: string = "",
   userLanguage: string = "ko",
-  onChunk: (chunk: string) => void
+  onChunk: (chunk: string) => void,
+  relationship?: string
 ): Promise<ChatResponse> {
   try {
     const responseLanguage = getResponseLanguage(userLanguage);
     
-    // 🚀 스마트 시스템 프롬프트 구성
-    const systemPrompt = buildSmartSystemPrompt(
+    // 🎯 페르소나 OS: 관계별 맞춤형 시스템 프롬프트 구성
+    const systemPrompt = buildPersonaSystemPrompt(
       agentName,
       agentDescription,
       speechStyle,
       personality,
       additionalPrompt,
-      responseLanguage
+      responseLanguage,
+      relationship
     );
     
     // 📊 문서 컨텍스트 처리
@@ -680,11 +940,9 @@ export async function generateStreamingChatResponse(
       { role: "user", content: userMessage },
     ];
 
-    // 🚀 스마트 토큰 최적화 및 매개변수 설정 - 스트리밍 모드
+    // 🎯 디코딩 다양화: 에이전트별 맞춤형 생성 파라미터 - 스트리밍 모드
     const maxTokens = truncatedDocs.length > 0 ? 1000 : 800;
-    // GPT-4o에서는 adaptive temperature 사용 가능
-    const adaptiveTemperature = chatbotType === "strict-doc" ? 0.3 : 
-                               chatbotType === "doc-fallback-llm" ? 0.5 : 0.7;
+    const decodingProfile = generateDecodingProfile(agentName, chatbotType);
     const agentSeed = getAgentSeed(agentName);
 
     const stream = await callOpenAIWithRetry(() =>
@@ -693,10 +951,11 @@ export async function generateStreamingChatResponse(
         model: "gpt-4o",
         messages,
         max_tokens: maxTokens,
-        temperature: adaptiveTemperature,
-        top_p: 0.9,
-        presence_penalty: 0.1,
-        frequency_penalty: 0.1,
+        temperature: decodingProfile.temperature,
+        top_p: decodingProfile.top_p,
+        presence_penalty: decodingProfile.presence_penalty,
+        frequency_penalty: decodingProfile.frequency_penalty,
+        // logit_bias: decodingProfile.logit_bias, // 토큰 ID 매핑 필요로 비활성화
         seed: agentSeed,
         stream: true
       })
@@ -716,10 +975,33 @@ export async function generateStreamingChatResponse(
     
     let assistantMessage = fullResponse || errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
     
-    // 기관명 자동 교정만 적용 (유일한 후처리)
-    assistantMessage = correctInstitutionNames(assistantMessage);
+    // 🎭 2단계 Authenticity Critic 검수 시스템 - 스트리밍 모드
+    console.log(`[${agentName}] 스트리밍 1차 응답 완료 (길이: ${assistantMessage.length}자)`);
     
-    console.log(`[${agentName}] 스트리밍 원본 사용 (길이: ${assistantMessage.length}자)`);
+    try {
+      const criticFeedback = await authenticityCheck(agentName, assistantMessage, relationship, userMessage);
+      
+      console.log(`[${agentName}] 스트리밍 인증성 평가 - 전체: ${criticFeedback.score.overallScore.toFixed(1)}/5.0 (음성: ${criticFeedback.score.authenticVoice}, 전문성: ${criticFeedback.score.expertiseSpecificity}, 일관성: ${criticFeedback.score.priorStanceConsistency}, 관계: ${criticFeedback.score.relationshipAlignment})`);
+      
+      if (criticFeedback.needsRevision && criticFeedback.revisionInstructions) {
+        console.log(`[${agentName}] 스트리밍 🔄 재작성 필요: ${criticFeedback.score.issues.join(", ")}`);
+        
+        const refinedMessage = await refineResponse(agentName, assistantMessage, criticFeedback.revisionInstructions, relationship);
+        
+        if (refinedMessage && refinedMessage !== assistantMessage) {
+          assistantMessage = refinedMessage;
+          console.log(`[${agentName}] 스트리밍 ✨ 재작성 완료: ${assistantMessage.slice(0, 50)}...`);
+        }
+      } else {
+        console.log(`[${agentName}] 스트리밍 ✅ 인증성 검수 통과`);
+      }
+    } catch (error) {
+      console.error(`[${agentName}] 스트리밍 Authenticity check error:`, error);
+      // 검수 실패 시 원본 사용
+    }
+    
+    // 기관명 자동 교정 적용 (최종 후처리)
+    assistantMessage = correctInstitutionNames(assistantMessage);
 
     return {
       message: assistantMessage,
