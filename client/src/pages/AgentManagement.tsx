@@ -6,13 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, X, User, GraduationCap, Code, Bot, FlaskRound } from "lucide-react";
 import type { GroupChatWithDetails } from "@/types/agent";
-
-type RelationshipType = "친구" | "연인" | "가족" | "동료" | "선배" | "후배" | "선생님" | "학생" | "상사" | "부하" | "어시스턴트";
-
-const RELATIONSHIP_TYPES: RelationshipType[] = [
-  "친구", "연인", "가족", "동료", "선배", "후배", 
-  "선생님", "학생", "상사", "부하", "어시스턴트"
-];
+import { RelationshipType, RELATIONSHIP_TYPES } from "@shared/schema";
 
 // Icon mapping for agent icons
 const iconMap: Record<string, any> = {

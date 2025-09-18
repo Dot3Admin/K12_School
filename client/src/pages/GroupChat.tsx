@@ -158,9 +158,6 @@ export default function GroupChat() {
   const [selectedCharacters, setSelectedCharacters] = useState<{character: any, index: number}[]>([]);
   const [isAddingMultipleCharacters, setIsAddingMultipleCharacters] = useState(false);
   
-  // 에이전트 관계 관리 상태
-  const [agentRelationships, setAgentRelationships] = useState<Record<number, RelationshipType>>({});
-  const [pendingRelationshipUpdates, setPendingRelationshipUpdates] = useState<Record<number, boolean>>({});
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -437,65 +434,6 @@ export default function GroupChat() {
     },
   });
 
-  // 에이전트 관계 업데이트 뮤테이션
-  const updateRelationshipMutation = useMutation({
-    mutationFn: async ({ agentId, relationship }: { agentId: number; relationship: RelationshipType }) => {
-      const response = await fetch(`/api/group-chats/${groupChatId}/agents/${agentId}/relationship`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ relationship })
-      });
-      if (!response.ok) {
-        throw new Error('Failed to update relationship');
-      }
-      return response.json();
-    },
-    onSuccess: (data, variables) => {
-      // 성공시 관련 상태 업데이트
-      setPendingRelationshipUpdates(prev => {
-        const updated = { ...prev };
-        delete updated[variables.agentId];
-        return updated;
-      });
-      
-      toast({
-        title: "성공",
-        description: "에이전트와의 관계가 업데이트되었습니다.",
-        variant: "default"
-      });
-    },
-    onError: (error) => {
-      console.error('Error updating agent relationship:', error);
-      toast({
-        title: "오류",
-        description: "관계 업데이트 중 오류가 발생했습니다.",
-        variant: "destructive"
-      });
-    }
-  });
-
-  // 관계 변경 처리 함수
-  const handleRelationshipChange = (agentId: number, relationship: RelationshipType) => {
-    setAgentRelationships(prev => ({
-      ...prev,
-      [agentId]: relationship
-    }));
-    
-    setPendingRelationshipUpdates(prev => ({
-      ...prev,
-      [agentId]: true
-    }));
-  };
-
-  // 관계 변경 저장 함수
-  const saveRelationshipChange = (agentId: number) => {
-    const relationship = agentRelationships[agentId];
-    if (!relationship) return;
-    
-    updateRelationshipMutation.mutate({ agentId, relationship });
-  };
 
   // SSE 연결 및 그룹 채팅 상태/삭제 감지
   useEffect(() => {
