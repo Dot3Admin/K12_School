@@ -251,7 +251,7 @@ export class AgentOrchestrator {
     return shouldActivate;
   }
 
-  // 리액션 응답 생성
+  // 리액션 응답 생성 - 🔥 순차적 누적 대화 맥락 적용
   private async generateReactionResponses(
     originalQuestion: string,
     mainResponse: { agentId: number; agentName: string; content: string },
@@ -268,8 +268,24 @@ export class AgentOrchestrator {
     const selectedReactionAgents = this.selectReactionAgents(availableAgents, 2);
     const reactionResponses = [];
 
-    for (const agent of selectedReactionAgents) {
+    // 🎯 누적 대화 맥락: 각 에이전트가 이전 에이전트들의 응답을 참고
+    let cumulativeContext = [...conversationHistory];
+    
+    // 메인 응답을 맥락에 추가
+    cumulativeContext.push({
+      role: 'assistant',
+      content: `[${mainResponse.agentName}] ${mainResponse.content}`
+    });
+
+    console.log(`[오케스트레이터] 순차적 리액션 생성 시작 - ${selectedReactionAgents.length}개 에이전트`);
+
+    // 🔄 순차적 처리: 각 에이전트가 이전 응답들을 참고하여 답변
+    for (let i = 0; i < selectedReactionAgents.length; i++) {
+      const agent = selectedReactionAgents[i];
+      
       try {
+        console.log(`[오케스트레이터] ${i + 1}번째 리액션: ${agent.name} (맥락: ${cumulativeContext.length}개 메시지)`);
+
         // 🔥 리액션 봇도 페르소나 강화 적용
         const enhancedPersona = enhanceAgentPersona(
           agent.name,
@@ -290,28 +306,47 @@ export class AgentOrchestrator {
           enhancedPersona // 강화된 페르소나 전달
         );
 
+        // 📝 누적 대화 맥락을 포함한 메시지 구성
+        const contextualMessage = this.buildContextualMessage(
+          originalQuestion,
+          mainResponse,
+          reactionResponses, // 이전 리액션들
+          cumulativeContext
+        );
+
         const response = await this.openai.chat.completions.create({
           model: "gpt-4o",
           messages: [
             { role: 'system', content: reactionPrompt },
-            { role: 'user', content: `원래 질문: "${originalQuestion}"\n\n${mainResponse.agentName}의 답변: "${mainResponse.content}"` }
+            { role: 'user', content: contextualMessage }
           ],
           max_tokens: 300,
           temperature: 0.8
         });
 
-        reactionResponses.push({
+        const agentResponse = {
           agentId: agent.id,
           agentName: agent.name,
           content: response.choices[0].message.content || '좋은 의견이네요!',
           reactionType
+        };
+
+        reactionResponses.push(agentResponse);
+
+        // 🎯 현재 에이전트의 응답을 다음 에이전트를 위해 맥락에 추가
+        cumulativeContext.push({
+          role: 'assistant',
+          content: `[${agent.name}] ${agentResponse.content}`
         });
+
+        console.log(`[오케스트레이터] ${agent.name} 응답 완료: ${agentResponse.content.slice(0, 50)}...`);
 
       } catch (error) {
         console.error(`[오케스트레이터] 리액션 생성 오류 (${agent.name}):`, error);
       }
     }
 
+    console.log(`[오케스트레이터] 순차적 리액션 생성 완료 - ${reactionResponses.length}개 응답`);
     return reactionResponses;
   }
 
@@ -335,6 +370,32 @@ export class AgentOrchestrator {
 
     const types: ('supportive' | 'questioning' | 'complementary')[] = ['supportive', 'questioning', 'complementary'];
     return types[Math.floor(Math.random() * types.length)];
+  }
+
+  // 📝 누적 대화 맥락을 포함한 메시지 구성
+  private buildContextualMessage(
+    originalQuestion: string,
+    mainResponse: { agentName: string; content: string },
+    previousReactions: Array<{ agentName: string; content: string }>,
+    cumulativeContext: Array<{ role: 'user' | 'assistant'; content: string }>
+  ): string {
+    let message = `**원래 질문:** "${originalQuestion}"\n\n`;
+    
+    // 메인 응답 추가
+    message += `**${mainResponse.agentName}의 답변:**\n"${mainResponse.content}"\n\n`;
+    
+    // 이전 리액션들 추가 (순차적 맥락)
+    if (previousReactions.length > 0) {
+      message += `**이전 참여자들의 의견:**\n`;
+      previousReactions.forEach((reaction, index) => {
+        message += `${index + 1}. ${reaction.agentName}: "${reaction.content}"\n`;
+      });
+      message += `\n`;
+    }
+    
+    message += `**지침:** 위의 대화 흐름을 참고하여 당신만의 고유한 관점으로 자연스럽게 참여해주세요.`;
+    
+    return message;
   }
 
   // 리액션 프롬프트 생성 (페르소나 강화)
