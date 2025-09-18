@@ -701,8 +701,8 @@ export default function GroupChat() {
       const result = await response.json();
       console.log('[바리에이션 생성] 성공:', result.variations.length, '개 바리에이션');
 
-      // 기존 캐릭터 목록에 바리에이션들을 추가
-      setSuggestedCharacters(prev => [...prev, ...result.variations]);
+      // 새 바리에이션들을 기존 캐릭터 목록 위에 추가
+      setSuggestedCharacters(prev => [...result.variations, ...prev]);
       
       setIsLoadingVariations(false);
       
