@@ -1844,28 +1844,30 @@ export default function GroupChat() {
                         </div>
                       {/* 바리에이션 표시 배지 */}
                       {character.isVariation && (
-                        <div className="absolute top-2 left-2 bg-purple-100 text-purple-700 text-xs px-2 py-1 rounded-full border border-purple-200">
+                        <div className="absolute top-2 left-2 bg-purple-100 text-purple-700 text-xs px-2 py-1 rounded-full border border-purple-200 z-20">
                           <span className="text-xs">V</span>
                           <span className="ml-1 text-xs">{character.baseCharacter}</span>
                         </div>
                       )}
                       
-                      {/* 바리에이션 버튼 - 좌상단으로 이동 */}
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleCreateVariation(character);
-                        }}
-                        disabled={isLoadingVariations}
-                        className="absolute top-2 left-2 w-8 h-8 bg-gray-100 hover:bg-purple-100 text-gray-600 hover:text-purple-700 rounded-full flex items-center justify-center transition-all group-hover:opacity-100 opacity-60 disabled:opacity-30 disabled:cursor-not-allowed z-10"
-                        title="바리에이션 생성"
-                      >
+                      {/* 바리에이션 버튼 - 원본 캐릭터에만 표시, 위치는 하단 좌측 */}
+                      {!character.isVariation && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleCreateVariation(character);
+                          }}
+                          disabled={isLoadingVariations}
+                          className="absolute bottom-2 left-2 w-8 h-8 bg-white hover:bg-purple-100 text-gray-600 hover:text-purple-700 rounded-full flex items-center justify-center transition-all shadow-lg border border-gray-200 hover:border-purple-300 z-10"
+                          title="바리에이션 생성"
+                        >
                         {isLoadingVariations ? (
                           <div className="w-3 h-3 border border-purple-500 border-t-transparent rounded-full animate-spin"></div>
                         ) : (
                           <span className="text-sm font-bold">V</span>
                         )}
-                      </button>
+                        </button>
+                      )}
                       
                       <div className="flex items-start gap-3 mb-3">
                         <div 
