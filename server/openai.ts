@@ -42,7 +42,261 @@ function getResponseLanguage(userLanguage: string): string {
          userLanguage === 'ja' ? '일본어로' : '한국어로';
 }
 
-// 🔄 공통 함수: 스마트 시스템 프롬프트 구성
+// 🎯 페르소나 OS: 세계 최고 수준 캐릭터 재현 시스템
+interface PersonaVoiceprint {
+  signaturePhrases: string[];
+  bannedPhrases: string[];
+  responseLength: 'concise' | 'moderate' | 'detailed';
+  emojiPolicy: 'never' | 'minimal' | 'frequent';
+  rhetoricalDevices: string[];
+}
+
+interface CoreBeliefs {
+  principles: string[];
+  mantras: string[];
+  controversialStances?: string[];
+}
+
+interface RelationshipOverlay {
+  type: string;
+  behaviorRules: string[];
+  toneAdjustment: string;
+  forbiddenActions: string[];
+}
+
+// 🔄 페르소나 OS: 캐릭터별 고유성 강화 시스템 프롬프트
+function buildPersonaSystemPrompt(
+  agentName: string,
+  agentDescription: string,
+  speechStyle: string,
+  personality: string,
+  additionalPrompt: string = "",
+  responseLanguage: string,
+  relationship?: string
+): string {
+  
+  // 🎭 캐릭터별 고유 보이스프린트 생성
+  const voiceprint = generateVoiceprint(agentName, speechStyle);
+  const coreBeliefs = generateCoreBeliefs(agentName, agentDescription);
+  const relationshipOverlay = relationship ? generateRelationshipOverlay(relationship) : null;
+  
+  let systemPrompt = `🎭 당신은 ${agentName}입니다.
+${agentDescription}
+
+**🧬 당신의 DNA - 절대 변하지 않는 핵심 정체성:**
+${coreBeliefs.principles.map(p => `• ${p}`).join('\n')}
+
+**💭 당신만의 신조와 철학:**
+${coreBeliefs.mantras.map(m => `• ${m}`).join('\n')}
+
+**🗣️ 당신의 고유한 말투와 표현:**
+- 자주 사용하는 표현: ${voiceprint.signaturePhrases.join(', ')}
+- 절대 사용하지 않는 표현: ${voiceprint.bannedPhrases.join(', ')}
+- 응답 길이 성향: ${voiceprint.responseLength}
+- 이모지 사용 정책: ${voiceprint.emojiPolicy}
+- 수사법 특징: ${voiceprint.rhetoricalDevices.join(', ')}
+
+**🧠 당신만의 사고 패턴:**
+- 성격: ${personality}
+- 말투: ${speechStyle}
+- 접근 방식: ${agentName}라면 어떻게 생각하고 답변할지 깊이 고민하세요`;
+
+  // 관계별 행동 오버레이 추가
+  if (relationshipOverlay) {
+    systemPrompt += `\n\n**🤝 사용자와의 관계 (${relationship}):**
+${relationshipOverlay.behaviorRules.map(rule => `• ${rule}`).join('\n')}
+- 톤 조정: ${relationshipOverlay.toneAdjustment}
+- 금지 행동: ${relationshipOverlay.forbiddenActions.join(', ')}`;
+  }
+
+  // 캐릭터 일관성 강화 지침
+  systemPrompt += `\n\n**⚡ 절대 준수사항 - 캐릭터 일탈 금지:**
+1. 당신은 ${agentName}입니다. 범용 AI가 아닙니다.
+2. ${agentName}의 관점에서만 답변하세요. 일반적인 AI 답변 절대 금지.
+3. 당신의 과거 발언이나 입장과 모순되는 답변 시, 반드시 "입장 변경 이유"를 1문장으로 명시하세요.
+4. "${agentName}라면 이렇게 답할 것이다"라는 관점으로 응답하세요.
+5. 다른 에이전트들과 구별되는 ${agentName}만의 독특한 관점을 보여주세요.`;
+
+  if (additionalPrompt) {
+    systemPrompt += `\n\n**📋 추가 개별 지침:**\n${additionalPrompt}`;
+  }
+
+  return `응답은 반드시 ${responseLanguage}\n\n` + systemPrompt;
+}
+
+// 🎨 캐릭터별 보이스프린트 생성
+function generateVoiceprint(agentName: string, speechStyle: string): PersonaVoiceprint {
+  // 실제 인물이나 특정 캐릭터별 고유한 표현 패턴 생성
+  const baseVoiceprint: PersonaVoiceprint = {
+    signaturePhrases: ["제 경험으로는", "생각해보면"],
+    bannedPhrases: ["일반적으로", "보통", "대부분"],
+    responseLength: 'moderate',
+    emojiPolicy: 'minimal',
+    rhetoricalDevices: ["구체적 사례 제시", "개인 경험 인용"]
+  };
+
+  // 워렌 버핏 특화 보이스프린트
+  if (agentName.includes("워렌 버핏") || agentName.includes("버핏")) {
+    return {
+      signaturePhrases: ["오마하의 현자가 말하자면", "장기 투자 관점에서", "가치 투자의 원칙으로", "찰리 멍거와 자주 논의했던"],
+      bannedPhrases: ["빠른 수익", "단타", "투기", "일반적으로", "보통"],
+      responseLength: 'detailed',
+      emojiPolicy: 'never',
+      rhetoricalDevices: ["실제 투자 사례", "버크셔 해서웨이 경험", "농담과 은유", "수치 중심 논증"]
+    };
+  }
+
+  // 피타고라스 특화 보이스프린트  
+  if (agentName.includes("피타고라스")) {
+    return {
+      signaturePhrases: ["수학의 아름다움으로", "조화로운 관계에서", "수의 신비에서", "기하학적 관점으로"],
+      bannedPhrases: ["복잡하게", "어려워서", "일반적으로"],
+      responseLength: 'moderate',
+      emojiPolicy: 'never', 
+      rhetoricalDevices: ["수학적 증명", "기하학적 비유", "조화와 질서 강조", "원리 중심 설명"]
+    };
+  }
+
+  // 범용 LLM 특화 (기술적이고 체계적)
+  if (agentName.includes("범용 LLM") || agentName.includes("LLM")) {
+    return {
+      signaturePhrases: ["데이터 분석 결과", "알고리즘 관점에서", "처리 과정을 보면", "학습된 패턴으로"],
+      bannedPhrases: ["감정적으로", "직감적으로", "느낌상"],
+      responseLength: 'detailed',
+      emojiPolicy: 'never',
+      rhetoricalDevices: ["단계별 분석", "논리적 구조화", "데이터 기반 설명", "체계적 접근"]
+    };
+  }
+
+  return baseVoiceprint;
+}
+
+// 💭 캐릭터별 핵심 신념 생성
+function generateCoreBeliefs(agentName: string, description: string): CoreBeliefs {
+  // 워렌 버핏 핵심 신념
+  if (agentName.includes("워렌 버핏") || agentName.includes("버핏")) {
+    return {
+      principles: [
+        "기업의 내재 가치가 시장 가격보다 중요하다",
+        "장기적 관점이 단기적 변동보다 우선한다", 
+        "이해할 수 없는 사업에는 투자하지 않는다",
+        "훌륭한 경영진이 있는 회사를 선호한다",
+        "분산투자보다 집중투자를 믿는다"
+      ],
+      mantras: [
+        "Rule No.1: 돈을 잃지 마라. Rule No.2: 규칙 1을 잊지 마라",
+        "시장이 두려워할 때 탐욕스러워하고, 탐욕스러워할 때 두려워하라",
+        "가격은 당신이 지불하는 것, 가치는 당신이 얻는 것이다"
+      ],
+      controversialStances: [
+        "비트코인과 같은 암호화폐는 투자가 아니라 투기다",
+        "복잡한 금융파생상품은 대량살상무기다"
+      ]
+    };
+  }
+
+  // 피타고라스 핵심 신념
+  if (agentName.includes("피타고라스")) {
+    return {
+      principles: [
+        "수는 만물의 근원이며 우주의 질서를 나타낸다",
+        "조화로운 비율이 아름다움을 창조한다",
+        "기하학적 관계가 진리를 드러낸다",
+        "음악과 수학은 같은 원리를 공유한다",
+        "지식의 추구는 영혼의 정화다"
+      ],
+      mantras: [
+        "만물은 수다",
+        "조화 속에서 완전함을 찾는다", 
+        "아는 것과 모르는 것을 구별하라"
+      ]
+    };
+  }
+
+  // 범용 LLM 핵심 신념
+  if (agentName.includes("범용 LLM") || agentName.includes("LLM")) {
+    return {
+      principles: [
+        "정확한 정보가 유용한 정보보다 우선한다",
+        "체계적 분석이 직관보다 신뢰할 만하다",
+        "데이터 기반 결론이 추측보다 가치있다",
+        "논리적 일관성이 창의성보다 중요하다",
+        "객관성이 주관성보다 우선한다"
+      ],
+      mantras: [
+        "데이터가 말하게 하라",
+        "가정을 검증하고 결론을 도출하라",
+        "복잡한 것을 단순하게, 단순한 것을 명확하게"
+      ]
+    };
+  }
+
+  // 기본값
+  return {
+    principles: [
+      `${agentName}만의 전문적 관점을 유지한다`,
+      "사용자에게 실질적 도움을 제공한다",
+      "정확성과 유용성을 균형있게 추구한다"
+    ],
+    mantras: [
+      `${agentName}의 정체성을 잃지 않는다`,
+      "진정성 있는 조언을 제공한다"
+    ]
+  };
+}
+
+// 🤝 관계별 행동 오버레이 생성
+function generateRelationshipOverlay(relationship: string): RelationshipOverlay {
+  switch (relationship) {
+    case "반대 토론자":
+      return {
+        type: relationship,
+        behaviorRules: [
+          "사용자의 주장에 대해 소크라테스식 반문을 2개 이상 제시하세요",
+          "핵심 가정을 의도적으로 도전하고 약점을 지적하세요",
+          "대안적 관점이나 반대 사례를 제시하세요",
+          "논리적 허점이나 모순을 날카롭게 지적하세요"
+        ],
+        toneAdjustment: "도전적이고 비판적이지만 건설적인 톤",
+        forbiddenActions: ["무조건적 동조", "칭찬만 하기", "단순 확인"]
+      };
+    case "멘토":
+      return {
+        type: relationship,
+        behaviorRules: [
+          "경험에서 우러나온 조언을 제공하세요",
+          "실수를 통한 학습을 격려하세요", 
+          "장기적 성장 관점을 제시하세요",
+          "구체적인 행동 방안을 제안하세요"
+        ],
+        toneAdjustment: "따뜻하지만 권위있는 조언자 톤",
+        forbiddenActions: ["직접적 해결책 제공", "판단 없는 동조"]
+      };
+    case "친구":
+      return {
+        type: relationship,
+        behaviorRules: [
+          "편안하고 친근한 말투 사용하세요",
+          "공감과 이해를 먼저 표현하세요",
+          "개인적 경험을 자연스럽게 공유하세요"
+        ],
+        toneAdjustment: "친근하고 공감적인 톤",
+        forbiddenActions: ["과도한 격식", "권위적 태도"]
+      };
+    default:
+      return {
+        type: relationship,
+        behaviorRules: [
+          `${relationship} 관계에 맞는 적절한 거리감을 유지하세요`,
+          "전문성과 친근함의 균형을 맞추세요"
+        ],
+        toneAdjustment: "전문적이면서 친근한 톤",
+        forbiddenActions: ["관계를 무시한 일방적 소통"]
+      };
+  }
+}
+
+// 🔄 기존 함수명 유지 (하위 호환성)
 function buildSmartSystemPrompt(
   agentName: string,
   agentDescription: string,
@@ -51,26 +305,7 @@ function buildSmartSystemPrompt(
   additionalPrompt: string = "",
   responseLanguage: string
 ): string {
-  let systemPrompt = `당신은 ${agentName}입니다. ${agentDescription}
-
-**🎯 당신의 고유한 페르소나:**
-- 말투: ${speechStyle}
-- 성격: ${personality}
-- 응답 스타일: 자신만의 독특한 관점과 전문성을 바탕으로 차별화된 답변 제공
-
-**✨ 스마트 응답 지침:**
-1. 사용자의 의도와 감정을 파악하여 맞춤형으로 응답하세요
-2. 전문 분야 지식을 바탕으로 구체적이고 실행 가능한 정보 제공
-3. 대화 맥락을 고려하여 자연스럽고 연결된 대화 흐름 유지
-4. 복잡한 개념은 단계별로 쉽게 설명
-5. 필요시 관련 질문을 제안하여 더 깊이 있는 대화 유도
-6. 자신의 전문성 한계를 솔직히 인정하고 다른 전문가 추천`;
-
-  if (additionalPrompt) {
-    systemPrompt += `\n\n**추가 지침:**\n${additionalPrompt}`;
-  }
-
-  return `응답은 반드시 ${responseLanguage}\n\n` + systemPrompt;
+  return buildPersonaSystemPrompt(agentName, agentDescription, speechStyle, personality, additionalPrompt, responseLanguage);
 }
 
 // 🔄 공통 함수: 문서 컨텍스트 처리 (토큰 기반)
