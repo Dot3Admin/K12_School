@@ -1597,24 +1597,24 @@ export default function GroupChat() {
                     </div>
                   )}
                   
-                  {/* 일괄 추가 버튼 */}
+                  {/* 일괄 추가 버튼 - 강조된 스타일 */}
                   {selectedCharacters.length > 0 && (
                     <Button
-                      className="w-full"
-                      size="sm"
+                      className="w-full bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white font-semibold shadow-lg hover:shadow-xl transform hover:scale-[1.02] transition-all duration-200 border-0"
+                      size="lg"
                       onClick={handleBulkAddCharacters}
                       disabled={isAddingMultipleCharacters}
                       data-testid="button-add-selected-characters"
                     >
                       {isAddingMultipleCharacters ? (
                         <>
-                          <div className="w-4 h-4 border border-white border-t-transparent rounded-full animate-spin mr-2" />
-                          선택한 캐릭터들 추가 중...
+                          <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin mr-3" />
+                          <span className="text-base">선택한 캐릭터들 추가 중...</span>
                         </>
                       ) : (
                         <>
-                          <Plus className="w-4 h-4 mr-2" />
-                          선택한 {selectedCharacters.length}명의 캐릭터 채팅방에 추가
+                          <Plus className="w-5 h-5 mr-3" />
+                          <span className="text-base font-bold">선택한 {selectedCharacters.length}명의 캐릭터 채팅방에 추가</span>
                         </>
                       )}
                     </Button>
