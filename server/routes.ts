@@ -2811,7 +2811,7 @@ export async function setupDocumentFix(app: Express) {
         if (targetAgentIds.includes(-1)) {
           console.log('[모든 에이전트 응답] @모두가 선택됨 - 여러 에이전트 대화 생성');
           
-          // 여러 에이전트 대화 시스템 사용
+          // 🎭 새로운 시나리오 기반 다중 에이전트 시스템 사용
           try {
             broadcastGroupChatStatus(groupChatId, 'typing_start', {
               name: '모든 에이전트',
@@ -2819,81 +2819,41 @@ export async function setupDocumentFix(app: Express) {
               backgroundColor: '#6366f1'
             });
 
-            // 에이전트 정보 준비
-            const { generateMultiAgentChatResponse } = await import('./openai');
-            const { enhanceAgentPersona, generateProfessionalPrompt } = await import('./personaEnhancer');
+            console.log('[시나리오 기반 시스템] @모두 메시지 처리 시작');
 
-            const agentData = [];
-            for (const agent of availableAgents) {
-              const enhancedPersona = enhanceAgentPersona(
-                agent.name,
-                agent.description || '',
-                agent.category || '',
-                agent.upperCategory || '',
-                agent.lowerCategory || '',
-                agent.speechStyle || '친근하고 도움이 되는 말투',
-                agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
-              );
+            // 🔥 새로운 시나리오 기반 시스템 사용
+            const { AgentOrchestrator } = await import('./agentOrchestrator');
+            const orchestrator = new AgentOrchestrator();
 
-              // 사용자와 해당 에이전트의 관계 조회
-              let relationship = '어시스턴트'; // 기본값
-              try {
-                const conversation = await storage.getOrCreateConversation(userId, agent.id);
-                if (conversation && conversation.relationshipType) {
-                  relationship = conversation.relationshipType;
-                }
-              } catch (error) {
-                console.log(`[관계 조회 실패] User ${userId}, Agent ${agent.id}:`, error);
-              }
-
-              agentData.push({
-                name: agent.name,
-                description: agent.description || '',
-                speechStyle: agent.speechStyle || '친근하고 도움이 되는 말투',
-                personality: agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공',
-                additionalPrompt: agent.additionalPrompt || '',
-                relationship: relationship // 관계 정보 추가
-              });
-            }
-
-            // 대화 히스토리 준비
-            const recentMessages = await storage.getGroupChatMessages(groupChatId);
-            const conversationHistory = recentMessages
-              .slice(-10)
-              .filter(msg => msg.senderId !== userId || !msg.content.startsWith('@'))
-              .map(msg => ({
-                role: msg.senderId === userId ? 'user' as const : 'assistant' as const,
-                content: msg.content,
-                agentName: msg.agentName || undefined
-              }));
-
-            // 여러 에이전트 응답 생성
-            const multiAgentResponse = await generateMultiAgentChatResponse(
+            // 시나리오 기반 응답 생성 (OpenAI API 단일 호출)
+            const scenarioResponses = await orchestrator.generateScenarioBasedResponse(
               content,
-              agentData,
-              conversationHistory,
-              [], // 문서는 개별 에이전트 응답에서만 사용
-              'ko'
+              availableAgents,
+              groupChatId
             );
 
-            // 각 에이전트의 응답을 개별 메시지로 생성
-            for (let i = 0; i < multiAgentResponse.responses.length; i++) {
-              const agentResponse = multiAgentResponse.responses[i];
-              const agent = availableAgents.find(a => a.name === agentResponse.agentName);
+            console.log(`[시나리오 기반 시스템] ${scenarioResponses.length}개 응답 생성됨`);
+
+            // 각 에이전트의 응답을 순차적으로 메시지로 생성 (시나리오 순서대로)
+            for (let i = 0; i < scenarioResponses.length; i++) {
+              const scenarioResponse = scenarioResponses[i];
+              const agent = availableAgents.find(a => a.id === scenarioResponse.agentId);
               
               if (agent && i > 0) {
-                // 에이전트 간 간격
-                await new Promise(resolve => setTimeout(resolve, 500));
+                // 에이전트 간 간격 (자연스러운 대화 흐름)
+                await new Promise(resolve => setTimeout(resolve, 1000));
               }
 
               if (agent) {
                 await storage.createGroupChatMessage({
                   groupChatId,
-                  content: agentResponse.content,
+                  content: scenarioResponse.content,
                   senderId: `agent_${agent.id}`,
                   agentName: agent.name,
                   agentId: agent.id
                 });
+                
+                console.log(`[시나리오 응답 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.substring(0, 100)}...`);
               }
             }
 
@@ -3312,117 +3272,74 @@ export async function setupDocumentFix(app: Express) {
         if (routerAnalysis.specialization === 'none' || shouldAllMajorsRespond) {
           console.log(shouldAllMajorsRespond ? '[전공 상담] 모든 전공 챗봇이 개인 경험으로 응답' : '[일반 소통] 모든 챗봇이 응답');
           
-          // 모든 챗봇이 순차적으로 응답
-          for (let i = 0; i < availableAgents.length; i++) {
-            const agent = availableAgents[i];
-            
-            try {
+          // 🎭 시나리오 기반 다중 에이전트 응답 시스템 사용
+          const { AgentOrchestrator } = await import('./agentOrchestrator');
+          const orchestrator = new AgentOrchestrator();
+
+          try {
+            console.log(`[시나리오 시스템] 다중 에이전트 토론 시작 - ${availableAgents.length}개 에이전트 참여`);
+
+            // 시나리오 기반 응답 생성
+            const scenarioResponses = await orchestrator.generateScenarioBasedResponse(
+              content,
+              availableAgents,
+              groupChatId
+            );
+
+            console.log(`[시나리오 시스템] ${scenarioResponses.length}개 응답 생성됨`);
+
+            // 🎭 시나리오 응답들을 순차적으로 저장 (자연스러운 대화 흐름)
+            for (let i = 0; i < scenarioResponses.length; i++) {
+              const scenarioResponse = scenarioResponses[i];
+              
               // 응답 간격 (첫 번째는 즉시, 나머지는 1-2초 간격)
               if (i > 0) {
                 await new Promise(resolve => setTimeout(resolve, 1000 + Math.random() * 1000));
               }
-              
-              broadcastGroupChatStatus(groupChatId, 'typing_start', {
-                name: agent.name,
-                icon: agent.icon || '🤖',
-                backgroundColor: agent.backgroundColor || '#6B7280'
-              });
 
-              const { generateChatResponse } = await import('./openai');
-              const { enhanceAgentPersona } = await import('./personaEnhancer');
-              
-              const enhancedPersona = enhanceAgentPersona(
-                agent.name,
-                agent.description || '',
-                agent.category || '',
-                agent.upperCategory || '',
-                agent.lowerCategory || '',
-                agent.speechStyle || '친근하고 도움이 되는 말투',
-                agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
-              );
-
-              // 최신 메시지 히스토리 (다른 챗봇들의 응답 고려)
-              const currentMessages = await storage.getGroupChatMessages(groupChatId);
-              const conversationHistory = currentMessages.slice(-10).map(msg => ({
-                role: msg.senderId ? 'user' as const : 'assistant' as const,
-                content: msg.content
-              }));
-              
-              let responsePrompt;
-              
-              if (shouldAllMajorsRespond) {
-                // 🔥 전공 선택 상담 프롬프트 - 개인 경험 강조
-                responsePrompt = `**전공 선택 상담 모드 - 개인 경험 중심:**
-                - 당신은 ${agent.name}입니다. 자신의 전공 경험을 바탕으로 조언하세요.
-                - 반드시 자신의 전공 분야(${agent.lowerCategory || agent.upperCategory || '전공'})에 대한 구체적인 개인 경험을 포함하세요.
-                - 일반론이 아닌, 당신이 실제로 겪은 경험과 느낀 점을 말하세요.
-                - 다른 전공들과 차별화되는 당신 전공만의 특별한 점을 강조하세요.
-                - 자신의 전공을 선택한 이유, 배운 점, 추천하는 이유를 개인적 경험으로 설명하세요.
-                - 2-3문장으로 구체적이고 개인적인 조언을 제공하세요.
-                
-                예시 형식:
-                "저는 ${agent.name}이고 ${agent.lowerCategory || agent.upperCategory || '이 분야'}를 전공했어요. 제가 실제로 [구체적 경험]을 해보니 [개인적 느낌/깨달음]이었어요. 특히 [전공 특징]이 정말 매력적이라고 생각해요!"
-                
-                당신의 정보:
-                - 이름: ${agent.name}
-                - 전공분야: ${agent.lowerCategory || agent.upperCategory || '종합상담'}
-                - 말투: ${enhancedPersona.speechStyle}
-                - 성격: ${enhancedPersona.personality}`;
-              } else {
-                // 일반 인사 프롬프트
-                const greetingStyles = [
-                  "따뜻하고 격려하는 스타일로 인사하되, 나만의 전문분야 특색을 살린 인사를 하세요.",
-                  "활기차고 에너지 넘치는 스타일로 인사하되, 나만의 개성을 드러내는 특별한 말을 덧붙이세요.",
-                  "차분하고 신뢰감 있는 스타일로 인사하되, 내 전문성을 자연스럽게 언급하며 인사하세요.",
-                  "친근하고 유머러스한 스타일로 인사하되, 재미있는 표현이나 이모티콘을 활용하세요.",
-                  "성실하고 든든한 스타일로 인사하되, 도움을 줄 수 있는 분야를 간단히 소개하세요.",
-                  "밝고 긍정적인 스타일로 인사하되, 자신만의 특별한 키워드를 활용하세요.",
-                  "전문적이면서도 친근한 스타일로 인사하되, 경험을 바탕으로 한 조언을 자연스럽게 포함하세요."
-                ];
-                
-                const randomStyle = greetingStyles[i % greetingStyles.length];
-                
-                responsePrompt = `**개성 있는 인사 응답:**
-                - 당신의 고유한 캐릭터와 전문성을 살린 자연스러운 인사를 하세요.
-                - ${randomStyle}
-                - 다른 챗봇들과 구별되는 당신만의 개성을 보여주세요.
-                - 1-2문장으로 간결하지만 인상깊게 인사하세요.
-                - 절대 다른 챗봇과 동일한 표현을 사용하지 마세요.
-                - 이전 메시지들을 확인하여 중복되지 않는 독창적인 인사를 하세요.
-                
-                당신의 정보:
-                - 이름: ${agent.name}
-                - 전문분야: ${agent.lowerCategory || agent.upperCategory || '종합상담'}
-                - 말투: ${enhancedPersona.speechStyle}
-                - 성격: ${enhancedPersona.personality}`;
+              // 타이핑 상태 표시
+              const agent = availableAgents.find(a => a.id === scenarioResponse.agentId);
+              if (agent) {
+                broadcastGroupChatStatus(groupChatId, 'typing_start', {
+                  name: agent.name,
+                  icon: agent.icon || '🤖',
+                  backgroundColor: agent.backgroundColor || '#6B7280'
+                });
               }
-              
-              const response = await generateChatResponse(
-                content,
-                agent.name,
-                agent.description || '',
-                conversationHistory,
-                [],
-                agent.type || 'general-llm',
-                enhancedPersona.speechStyle,
-                enhancedPersona.personality,
-                responsePrompt,
-                'ko',
+
+              // 메시지 저장
+              const botMessage = await storage.createGroupChatMessage({
                 groupChatId,
-                undefined // 인사 메시지는 기본 관계
-              );
-              
-              const greetingMessage = await storage.createGroupChatMessage({
-                groupChatId,
-                content: response.message,
-                agentId: agent.id,
+                content: scenarioResponse.content,
+                agentId: scenarioResponse.agentId,
                 replyOrder: replyOrder ? replyOrder + 1 + i : undefined
               });
-              
-              console.log(`[일반 인사] ${agent.name}: ${response.message.slice(0, 50)}...`);
-              
-            } catch (error) {
-              console.error(`[일반 인사 오류] ${agent.name}:`, error);
+
+              console.log(`[시나리오 토론] ${scenarioResponse.agentName}: ${scenarioResponse.content.slice(0, 50)}...`);
+            }
+
+          } catch (error) {
+            console.error('[시나리오 시스템 오류]:', error);
+            
+            // 폴백: 첫 번째 에이전트가 대표 응답
+            const fallbackAgent = availableAgents[0];
+            if (fallbackAgent) {
+              broadcastGroupChatStatus(groupChatId, 'typing_start', {
+                name: fallbackAgent.name,
+                icon: fallbackAgent.icon || '🤖',
+                backgroundColor: fallbackAgent.backgroundColor || '#6B7280'
+              });
+
+              const fallbackMessage = await storage.createGroupChatMessage({
+                groupChatId,
+                content: shouldAllMajorsRespond 
+                  ? `안녕하세요! 저희가 함께 ${content}에 대해 조언드리고 싶은데, 현재 시스템에 일시적인 문제가 있어 정상적인 토론을 진행하지 못하겠습니다. 조금 후에 다시 시도해주세요.`
+                  : `안녕하세요! 저희가 함께 인사드리고 싶은데, 현재 시스템에 일시적인 문제가 있네요. 조금 후에 다시 시도해주세요.`,
+                agentId: fallbackAgent.id,
+                replyOrder: replyOrder ? replyOrder + 1 : undefined
+              });
+
+              console.log(`[시나리오 폴백] ${fallbackAgent.name}: 시스템 오류로 폴백 메시지 전송`);
             }
           }
           

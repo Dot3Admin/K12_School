@@ -42,6 +42,91 @@ export class AgentOrchestrator {
     });
   }
 
+  // 🎭 시나리오 기반 다중 에이전트 응답 생성 (새로운 시스템)
+  async generateScenarioBasedResponse(
+    question: string,
+    availableAgents: Agent[],
+    groupChatId: number
+  ): Promise<Array<{
+    agentId: number;
+    agentName: string;
+    content: string;
+    reactionType: 'supportive' | 'questioning' | 'complementary';
+  }>> {
+    const log: string[] = [];
+    log.push(`[시나리오 기반 시스템] 시작: 질문="${question.slice(0, 50)}...", 에이전트=${availableAgents.length}개`);
+
+    try {
+      // 1. 그룹 채팅 대화 히스토리 가져오기
+      const recentMessages = await storage.getGroupChatMessages(groupChatId);
+      const conversationHistory = recentMessages
+        .slice(-10)
+        .map(msg => ({
+          role: (msg.agentId || (typeof msg.senderId === 'string' && msg.senderId.startsWith('agent_'))) 
+                ? 'assistant' as const : 'user' as const,
+          content: msg.content
+        }));
+
+      log.push(`[시나리오 기반 시스템] 대화 히스토리 ${conversationHistory.length}개 준비됨`);
+
+      // 2. 모든 에이전트 참여 (시나리오에 참여할 에이전트들)
+      const selectedAgents = availableAgents; // 모든 에이전트가 참여하도록 수정
+      log.push(`[시나리오 기반 시스템] 참여 에이전트: ${selectedAgents.map(a => a.name).join(', ')}`);
+
+      // 3. 🎭 시나리오 생성 및 파싱 (mainResponse 없이)
+      const discussionScenario = await this.generateDiscussionScenario(
+        question,
+        null, // mainResponse 없음 - 모든 에이전트가 동등하게 참여
+        selectedAgents,
+        conversationHistory
+      );
+
+      log.push(`[시나리오 기반 시스템] 시나리오 생성 완료, 파싱 시작...`);
+
+      // 4. 시나리오를 파싱하여 개별 에이전트 대사 추출
+      const parsedResponses = this.parseDiscussionScenario(
+        discussionScenario,
+        selectedAgents
+      );
+
+      log.push(`[시나리오 기반 시스템] 파싱 완료 - ${parsedResponses.length}개 초기 응답`);
+
+      // 5. 🔥 반드시 모든 에이전트 응답 보장 (검증 및 보완)
+      const scenarioResponses = this.validateAndLimitResponses(parsedResponses, selectedAgents);
+
+      log.push(`[시나리오 기반 시스템] 검증 완료 - ${scenarioResponses.length}개 최종 응답`);
+      scenarioResponses.forEach((resp, i) => 
+        log.push(`  ${i+1}. ${resp.agentName}: ${resp.content.substring(0, 50)}...`)
+      );
+
+      // 🎯 모든 에이전트 응답 확인
+      const responseAgentIds = new Set(scenarioResponses.map(r => r.agentId));
+      const expectedAgentIds = new Set(selectedAgents.map(a => a.id));
+      const allAgentsResponded = responseAgentIds.size === expectedAgentIds.size && 
+        [...expectedAgentIds].every(id => responseAgentIds.has(id));
+
+      if (allAgentsResponded) {
+        log.push(`[시나리오 기반 시스템] ✅ 성공: 모든 ${selectedAgents.length}개 에이전트가 응답함`);
+      } else {
+        log.push(`[시나리오 기반 시스템] ⚠️ 경고: ${selectedAgents.length}개 중 ${responseAgentIds.size}개만 응답함`);
+      }
+
+      console.log(log.join('\n'));
+      return scenarioResponses;
+
+    } catch (error) {
+      console.error('[시나리오 기반 시스템 오류]:', error);
+      
+      // 폴백: 기본 응답
+      return [{
+        agentId: availableAgents[0]?.id || 0,
+        agentName: availableAgents[0]?.name || '어시스턴트',
+        content: '죄송합니다. 현재 시스템에 일시적인 문제가 있어 정상적인 토론을 진행하지 못하겠습니다.',
+        reactionType: 'supportive'
+      }];
+    }
+  }
+
   // 메인 오케스트레이션 함수
   async orchestrateResponse(request: OrchestrationRequest): Promise<OrchestrationResponse> {
     const log: string[] = [];
@@ -286,9 +371,14 @@ export class AgentOrchestrator {
         selectedReactionAgents
       );
 
-      console.log(`[시나리오 오케스트레이터] 파싱 완료 - ${parsedResponses.length}개 대사 추출`);
+      console.log(`[시나리오 오케스트레이터] 파싱 완료 - ${parsedResponses.length}개 초기 대사`);
 
-      return parsedResponses;
+      // 🔥 반드시 모든 에이전트 응답 보장 (검증 및 보완)
+      const validatedResponses = this.validateAndLimitResponses(parsedResponses, selectedReactionAgents);
+      
+      console.log(`[시나리오 오케스트레이터] 검증 완료 - ${validatedResponses.length}개 최종 대사 (${selectedReactionAgents.length}개 에이전트 참여)`);
+
+      return validatedResponses;
 
     } catch (error) {
       console.error(`[시나리오 오케스트레이터] 토론 생성 오류:`, error);
@@ -306,7 +396,7 @@ export class AgentOrchestrator {
   // 🎭 토론 시나리오 생성 - 단일 OpenAI API 호출
   private async generateDiscussionScenario(
     originalQuestion: string,
-    mainResponse: { agentId: number; agentName: string; content: string },
+    mainResponse: { agentId: number; agentName: string; content: string } | null,
     participatingAgents: Agent[],
     conversationHistory: Array<{ role: 'user' | 'assistant'; content: string }>
   ): Promise<string> {
@@ -342,9 +432,7 @@ export class AgentOrchestrator {
     const scenarioPrompt = `당신은 세계 최고 수준의 대본 작가입니다. 다음 상황에서 각 캐릭터들이 한 자리에 모여 자연스럽게 토론하는 시나리오를 작성해주세요.
 
 **상황:**
-- 사용자 질문: "${originalQuestion}"
-- ${mainResponse.agentName}가 먼저 답변했음: "${mainResponse.content}"
-${conversationContext ? `\n**최근 대화 맥락:**\n${conversationContext}` : ''}
+- 사용자 질문: "${originalQuestion}"${mainResponse ? `\n- ${mainResponse.agentName}가 먼저 답변했음: "${mainResponse.content}"` : ''}${conversationContext ? `\n**최근 대화 맥락:**\n${conversationContext}` : ''}
 
 **참여 캐릭터들:**
 ${agentPersonas.map((persona, index) => `
@@ -357,11 +445,11 @@ ${index + 1}. **${persona.name}**
 `).join('')}
 
 **시나리오 작성 규칙:**
-1. 각 캐릭터는 자신의 고유한 관점과 전문성을 살려 발언
-2. 자연스러운 토론 흐름으로 서로의 의견에 반응하고 발전시킴
-3. 캐릭터별 고유한 말투와 성격이 드러나도록 작성
-4. 최대 6개의 발언으로 제한 (너무 길면 안 됨)
-5. 각 참여 캐릭터가 최소 1번씩은 발언하도록 보장
+1. 모든 캐릭터가 각각 정확히 1번씩만 발언 (발언 개수는 참여 캐릭터 수와 동일)
+2. 각 캐릭터는 자신의 고유한 관점과 전문성을 살려 발언
+3. 자연스러운 토론 흐름으로 서로의 의견에 반응하고 발전시킴  
+4. 캐릭터별 고유한 말투와 성격이 드러나도록 작성
+5. 빠뜨린 캐릭터가 없는지 확인 - 모든 참여자가 반드시 포함되어야 함
 
 **출력 형식:**
 반드시 다음과 같은 JSON 형식으로만 응답하세요:
@@ -385,8 +473,8 @@ ${index + 1}. **${persona.name}**
 
 **중요 제약사항:**
 - speaker는 반드시 위에 명시된 정확한 캐릭터명만 사용
-- 각 참여 캐릭터가 최소 1번씩은 발언
-- 최대 6개 발언으로 제한
+- 모든 참여 캐릭터가 각각 정확히 1번씩만 발언 (발언 개수 = 참여자 수)
+- 빠뜨린 캐릭터가 없는지 확인 - 모든 참여자가 반드시 포함되어야 함
 - JSON 형식 외의 다른 텍스트는 절대 포함하지 말 것`;
 
     const response = await this.openai.chat.completions.create({
@@ -424,7 +512,7 @@ ${index + 1}. **${persona.name}**
       const parsed = this.parseJSONScenario(scenario, participatingAgents);
       if (parsed && parsed.length > 0) {
         console.log(`[시나리오 파싱] JSON 파싱 성공 - ${parsed.length}개 응답`);
-        return this.validateAndLimitResponses(parsed, participatingAgents);
+        return parsed; // 검증은 호출하는 곳에서 수행
       }
     } catch (error) {
       console.warn(`[시나리오 파싱] JSON 파싱 실패:`, error);
@@ -435,7 +523,7 @@ ${index + 1}. **${persona.name}**
       const regexParsed = this.parseRegexScenario(scenario, participatingAgents);
       if (regexParsed && regexParsed.length > 0) {
         console.log(`[시나리오 파싱] 정규식 폴백 성공 - ${regexParsed.length}개 응답`);
-        return this.validateAndLimitResponses(regexParsed, participatingAgents);
+        return regexParsed; // 검증은 호출하는 곳에서 수행
       }
     } catch (error) {
       console.warn(`[시나리오 파싱] 정규식 폴백도 실패:`, error);
@@ -628,38 +716,38 @@ ${index + 1}. **${persona.name}**
 
     console.log(`[응답 검증] 1단계 완료 - 보장된 응답: ${guaranteedResponses.length}개 (모든 에이전트 최소 1회)`);
 
-    // 🎯 2단계: 추가 발언으로 6개까지 채우기 (라운드 로빈 방식)
+    // 🎯 2단계: 모든 에이전트 응답 완료 - 6개 제한 제거
     const finalResponses = [...guaranteedResponses];
-    const remainingResponses = responses.filter(r => 
-      !guaranteedResponses.some(gr => gr.agentId === r.agentId && gr.content === r.content)
-    );
-
-    // 6개까지 추가 발언 추가 (에이전트별 균형 유지)
-    const agentCounts = new Map<number, number>();
-    guaranteedResponses.forEach(r => {
-      agentCounts.set(r.agentId, (agentCounts.get(r.agentId) || 0) + 1);
-    });
-
-    for (const response of remainingResponses) {
-      if (finalResponses.length >= 6) break;
-
-      const currentCount = agentCounts.get(response.agentId) || 0;
-      const minCount = Math.min(...Array.from(agentCounts.values()));
-      
-      // 발언 수가 적은 에이전트 우선 추가
-      if (currentCount <= minCount + 1) {
-        finalResponses.push(response);
-        agentCounts.set(response.agentId, currentCount + 1);
+    
+    console.log(`[응답 검증] 2단계 시작 - 모든 에이전트(${participatingAgents.length}개)의 첫 번째 발언을 보장했습니다.`);
+    
+    // 추가 발언은 처리하지 않음 - 각 에이전트가 정확히 1번씩만 발언하도록 보장
+    for (const agent of participatingAgents) {
+      const hasResponse = finalResponses.some(r => r.agentId === agent.id);
+      if (!hasResponse) {
+        console.error(`[응답 검증] 에이전트 ${agent.name} (ID: ${agent.id})가 여전히 누락됨! 긴급 보완 중...`);
+        
+        // 긴급 보완: 누락된 에이전트를 위한 기본 응답 추가
+        finalResponses.push({
+          agentId: agent.id,
+          agentName: agent.name,
+          content: `안녕하세요! ${agent.name}입니다. 흥미로운 주제네요, 제 관점에서도 생각해보겠습니다.`,
+          reactionType: 'supportive'
+        });
       }
     }
 
-    // 🎯 3단계: 최종 6개 제한 (각 에이전트 최소 1회는 이미 보장됨)
-    const limitedResponses = finalResponses.slice(0, 6);
+    // 🎯 최종 완료: 모든 에이전트 응답 보장 완료 (6개 제한 제거됨)
+    const finalAgentCount = new Set(finalResponses.map(r => r.agentId)).size;
+    console.log(`[응답 검증] 최종 완료 - 응답: ${finalResponses.length}개, 참여 에이전트: ${finalAgentCount}/${participatingAgents.length}개`);
     
-    const finalAgentCount = new Set(limitedResponses.map(r => r.agentId)).size;
-    console.log(`[응답 검증] 최종 완료 - 응답: ${limitedResponses.length}개, 참여 에이전트: ${finalAgentCount}/${participatingAgents.length}개`);
+    if (finalAgentCount === participatingAgents.length) {
+      console.log(`[응답 검증] 성공! 모든 ${participatingAgents.length}개 에이전트가 응답했습니다.`);
+    } else {
+      console.warn(`[응답 검증] 경고! ${participatingAgents.length}개 중 ${finalAgentCount}개 에이전트만 응답했습니다.`);
+    }
     
-    return limitedResponses;
+    return finalResponses;
   }
 
   // 폴백 응답 생성
