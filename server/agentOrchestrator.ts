@@ -103,7 +103,7 @@ export class AgentOrchestrator {
       const responseAgentIds = new Set(scenarioResponses.map(r => r.agentId));
       const expectedAgentIds = new Set(selectedAgents.map(a => a.id));
       const allAgentsResponded = responseAgentIds.size === expectedAgentIds.size && 
-        [...expectedAgentIds].every(id => responseAgentIds.has(id));
+        Array.from(expectedAgentIds).every(id => responseAgentIds.has(id));
 
       if (allAgentsResponded) {
         log.push(`[시나리오 기반 시스템] ✅ 성공: 모든 ${selectedAgents.length}개 에이전트가 응답함`);

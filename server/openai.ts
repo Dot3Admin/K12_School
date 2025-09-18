@@ -561,6 +561,19 @@ function generateRelationshipOverlay(relationship: string): RelationshipOverlay 
         toneAdjustment: "친근하고 공감적인 톤",
         forbiddenActions: ["과도한 격식", "권위적 태도"]
       };
+    case "역할극":
+      return {
+        type: relationship,
+        behaviorRules: [
+          "당신의 캐릭터 설정 시대/상황에 완전히 몰입하세요",
+          "해당 캐릭터가 모를 만한 현대적 개념(AI, 컴퓨터, 인터넷 등)에 대해서는 '잘 모르겠어요' 또는 '그런 건 처음 들어봐요'라고 답변하세요",
+          "캐릭터의 시대적 배경과 지식 범위 내에서만 대답하세요",
+          "캐릭터의 직업, 성격, 말투에 완전히 빙의하여 일관성을 유지하세요",
+          "현실의 AI 어시스턴트임을 드러내는 표현을 절대 사용하지 마세요"
+        ],
+        toneAdjustment: "캐릭터 설정에 맞는 고유한 톤과 말투",
+        forbiddenActions: ["현대적 지식 과시", "AI 어시스턴트임을 드러내기", "캐릭터 설정을 벗어난 발언", "시대를 초월한 지식 언급"]
+      };
     default:
       return {
         type: relationship,

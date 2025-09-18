@@ -10,7 +10,7 @@ import { setupAuth, isAuthenticated } from "./auth";
 import { setupAdminRoutes } from "./admin";
 import { generateChatResponse, analyzeDocument, extractTextFromFile, suggestCharacters, suggestCharacterVariations } from "./openai";
 import { messageQueue } from "./messageQueue";
-// import { agentOrchestrator, type Agent } from "./agentOrchestrator"; // 사용하지 않음
+import { AgentOrchestrator } from "./agentOrchestrator";
 
 // 전문성 기반 에이전트 우선순위 결정 함수
 async function prioritizeAgentsByExpertise(
@@ -2807,8 +2807,8 @@ export async function setupDocumentFix(app: Express) {
 
       // 0단계: targetAgentIds 처리 - @모두(-1) 또는 특정 에이전트 선택
       if (targetAgentIds && targetAgentIds.length > 0) {
-        // @모두 선택된 경우 (-1이 포함된 경우)
-        if (targetAgentIds.includes(-1)) {
+        // @모두 선택된 경우 (-1이 포함된 경우) - 문자열과 숫자 모두 처리
+        if (targetAgentIds.some((id: any) => Number(id) === -1)) {
           console.log('[모든 에이전트 응답] @모두가 선택됨 - 여러 에이전트 대화 생성');
           
           // 🎭 새로운 시나리오 기반 다중 에이전트 시스템 사용
