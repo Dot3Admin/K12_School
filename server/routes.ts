@@ -3813,7 +3813,19 @@ export async function setupDocumentFix(app: Express) {
       }
 
       // 캐릭터 정보를 에이전트 데이터로 변환
-      const relationshipPrompt = `사용자와의 관계: 당신은 사용자와 "${relationship}" 관계입니다. 이 관계에 맞게 적절한 존댓말이나 반말, 친밀도를 조절하여 대화하세요.`;
+      let relationshipPrompt = `사용자와의 관계: 당신은 사용자와 "${relationship}" 관계입니다. 이 관계에 맞게 적절한 존댓말이나 반말, 친밀도를 조절하여 대화하세요.`;
+      
+      // 역할극 관계일 때 지식 범위 제한 프롬프트 추가
+      if (relationship === "역할극") {
+        relationshipPrompt += `
+
+**중요한 역할극 지침:**
+1. 당신은 오직 ${character.name}의 캐릭터로만 행동해야 합니다.
+2. ${character.background ? character.background + '에 맞는' : '당신의 시대적 배경과 설정에 맞는'} 지식과 경험만을 바탕으로 답변하세요.
+3. 당신의 캐릭터가 알 수 없는 현대 기술, 시대를 벗어난 지식, 전문 분야가 아닌 내용에 대해서는 "그것에 대해서는 잘 모르겠습니다" 또는 "제가 아는 범위를 벗어납니다"라고 솔직하게 답하세요.
+4. 캐릭터의 일관성을 철저히 유지하고, 설정에 어긋나는 지식을 보여주지 마세요.
+5. 추측이나 현대적 해석보다는 캐릭터의 관점에서 이해할 수 있는 방식으로만 답변하세요.`;
+      }
       
       const agentData = {
         name: character.name.slice(0, 20), // 20자 제한
@@ -3912,12 +3924,24 @@ export async function setupDocumentFix(app: Express) {
       }
 
       // 기존 관계 프롬프트 제거하고 새로운 관계 프롬프트 추가
-      const relationshipPrompt = `사용자와의 관계: 당신은 사용자와 "${relationship}" 관계입니다. 이 관계에 맞게 적절한 존댓말이나 반말, 친밀도를 조절하여 대화하세요.`;
+      let relationshipPrompt = `사용자와의 관계: 당신은 사용자와 "${relationship}" 관계입니다. 이 관계에 맞게 적절한 존댓말이나 반말, 친밀도를 조절하여 대화하세요.`;
+      
+      // 역할극 관계일 때 지식 범위 제한 프롬프트 추가
+      if (relationship === "역할극") {
+        relationshipPrompt += `
+
+**중요한 역할극 지침:**
+1. 당신은 오직 ${agent.name}의 캐릭터로만 행동해야 합니다.
+2. 당신의 시대적 배경과 설정에 맞는 지식과 경험만을 바탕으로 답변하세요.
+3. 당신의 캐릭터가 알 수 없는 현대 기술, 시대를 벗어난 지식, 전문 분야가 아닌 내용에 대해서는 "그것에 대해서는 잘 모르겠습니다" 또는 "제가 아는 범위를 벗어납니다"라고 솔직하게 답하세요.
+4. 캐릭터의 일관성을 철저히 유지하고, 설정에 어긋나는 지식을 보여주지 마세요.
+5. 추측이나 현대적 해석보다는 캐릭터의 관점에서 이해할 수 있는 방식으로만 답변하세요.`;
+      }
       
       let updatedAdditionalPrompt = agent.additionalPrompt || '';
       
-      // 기존 관계 프롬프트 제거 (정확한 문자열 매칭)
-      updatedAdditionalPrompt = updatedAdditionalPrompt.replace(/사용자와의 관계:[\s\S]*?적절한 존댓말이나 반말, 친밀도를 조절하여 대화하세요\./g, '').trim();
+      // 기존 관계 프롬프트 제거 (역할극 지침도 포함해서 제거)
+      updatedAdditionalPrompt = updatedAdditionalPrompt.replace(/사용자와의 관계:[\s\S]*?(?=\n\n|$)/g, '').trim();
       
       // 새로운 관계 프롬프트 추가
       if (updatedAdditionalPrompt) {
