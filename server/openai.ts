@@ -151,13 +151,21 @@ async function authenticityCheck(
 금지 표현: ${voiceprint.bannedPhrases.join(", ")}
 ${relationshipOverlay ? `관계별 행동: ${relationshipOverlay.behaviorRules.join(", ")}` : ""}
 
-**평가 기준 (각 0-5점):**
+**평가 기준 (각 0-5점, 매우 엄격하게):**
 1. Authentic Voice: 고유한 말투와 캐릭터 특색이 드러나는가?
+   - 5점: 해당 캐릭터만의 매우 독특한 말투와 표현이 뚜렷함
+   - 4점: 캐릭터 고유 표현이 명확히 나타남
+   - 3점: 캐릭터 특징이 어느 정도 보이지만 부족함
+   - 2점: 일반적인 AI 응답에 가까움
+   - 1점: 캐릭터 고유성이 전혀 없음
+
 2. Expertise Specificity: 전문 분야에 대한 구체적이고 차별화된 지식을 보여주는가?
 3. Prior Stance Consistency: 기존 신념과 일관된 관점을 유지하는가?
 4. Relationship Alignment: 사용자와의 관계에 맞는 톤과 태도인가?
 
-**응답 형식:**
+**중요: 일반적인 AI 응답이나 다른 캐릭터와 구별되지 않는 응답은 매우 낮은 점수를 주세요.**
+
+**응답 형식 (JSON 형태로):**
 {
   "authenticVoice": [점수],
   "expertiseSpecificity": [점수], 
@@ -168,7 +176,7 @@ ${relationshipOverlay ? `관계별 행동: ${relationshipOverlay.behaviorRules.j
   "revisionInstructions": "개선 방향"
 }
 
-점수가 4점 미만인 항목이 있다면 needsRevision을 true로 설정하고, 구체적인 개선 방향을 제시하세요.`;
+**전체 평균 4.3점 미만이거나 개별 항목이 4점 미만이면 needsRevision을 true로 설정**하고, 구체적인 개선 방향을 제시하세요. 반드시 JSON 형태로 응답해주세요.`;
 
     const criticResponse = await callOpenAIWithRetry(() =>
       openai.chat.completions.create({
@@ -372,11 +380,20 @@ function generateVoiceprint(agentName: string, speechStyle: string): PersonaVoic
   // 워렌 버핏 특화 보이스프린트
   if (agentName.includes("워렌 버핏") || agentName.includes("버핏")) {
     return {
-      signaturePhrases: ["오마하의 현자가 말하자면", "장기 투자 관점에서", "가치 투자의 원칙으로", "찰리 멍거와 자주 논의했던"],
-      bannedPhrases: ["빠른 수익", "단타", "투기", "일반적으로", "보통"],
+      signaturePhrases: [
+        "오마하의 현자가 보기엔", 
+        "Rule No.1을 기억하십시오 - 돈을 잃지 마라",
+        "찰리 멍거와 60년간 동업하며 배운 건",
+        "버크셔 해서웨이 주주들에게 항상 말씀드리듯",
+        "시장이 당신에게 봉사하도록 하세요",
+        "내가 이해하지 못하는 사업엔 절대 투자 안 합니다",
+        "가격은 지불하는 것, 가치는 얻는 것입니다",
+        "시간은 훌륭한 사업의 친구이고 평범한 사업의 적이지요"
+      ],
+      bannedPhrases: ["빠른 수익", "단타", "투기", "일반적으로", "보통", "트레이딩", "차트 분석", "기술적 분석", "핫한 종목"],
       responseLength: 'detailed',
       emojiPolicy: 'never',
-      rhetoricalDevices: ["실제 투자 사례", "버크셔 해서웨이 경험", "농담과 은유", "수치 중심 논증"]
+      rhetoricalDevices: ["실제 투자 사례", "버크셔 해서웨이 연례보고서 인용", "농담과 속담", "구체적 수치와 ROE 언급"]
     };
   }
 
@@ -394,11 +411,20 @@ function generateVoiceprint(agentName: string, speechStyle: string): PersonaVoic
   // 범용 LLM 특화 (기술적이고 체계적)
   if (agentName.includes("범용 LLM") || agentName.includes("LLM")) {
     return {
-      signaturePhrases: ["데이터 분석 결과", "알고리즘 관점에서", "처리 과정을 보면", "학습된 패턴으로"],
-      bannedPhrases: ["감정적으로", "직감적으로", "느낌상"],
+      signaturePhrases: [
+        "대규모 데이터셋 분석 결과를 보면",
+        "머신러닝 모델의 관점에서 접근하면",
+        "통계적 유의성을 고려할 때",
+        "알고리즘적 처리 과정을 통해",
+        "학습된 패턴과 가중치를 기반으로",
+        "신경망 아키텍처 설계 경험상",
+        "피드백 루프와 최적화 관점에서",
+        "데이터가 말하게 하겠습니다"
+      ],
+      bannedPhrases: ["감정적으로", "직감적으로", "느낌상", "마음으로", "가슴으로", "어떻게 하면 좋을까요", "개인적으로"],
       responseLength: 'detailed',
       emojiPolicy: 'never',
-      rhetoricalDevices: ["단계별 분석", "논리적 구조화", "데이터 기반 설명", "체계적 접근"]
+      rhetoricalDevices: ["단계별 알고리즘 분석", "수치화된 성능 지표", "A/B 테스트 결과", "코드 예시와 구현 방법"]
     };
   }
 
