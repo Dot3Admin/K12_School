@@ -200,25 +200,32 @@ ${relationshipOverlay ? `관계별 행동: ${relationshipOverlay.behaviorRules.j
       issues: result.issues || []
     };
 
+    // 🔧 코드로 엄격한 평가 기준 강제 적용
+    const hasLowIndividualScore = score.authenticVoice < 4 || score.expertiseSpecificity < 4 || 
+                                  score.priorStanceConsistency < 4 || score.relationshipAlignment < 4;
+    const hasLowOverallScore = score.overallScore < 4.3;
+    const needsRevisionByCode = hasLowIndividualScore || hasLowOverallScore;
+
     return {
-      needsRevision: result.needsRevision || false,
+      needsRevision: needsRevisionByCode, // 모델 판단이 아닌 코드 기준으로 강제 적용
       score,
-      revisionInstructions: result.revisionInstructions
+      revisionInstructions: result.revisionInstructions || "캐릭터의 고유성과 전문성을 더 강하게 드러내세요"
     };
 
   } catch (error) {
     console.error("Authenticity check failed:", error);
-    // 평가 실패 시 통과 처리
+    // 🚨 평가 실패 시 재작성 필수 (fail-closed 정책)
     return {
-      needsRevision: false,
+      needsRevision: true, // 오류 발생시 반드시 재작성
       score: {
-        authenticVoice: 3,
-        expertiseSpecificity: 3,
-        priorStanceConsistency: 3, 
-        relationshipAlignment: 3,
-        overallScore: 3,
-        issues: ["평가 시스템 오류"]
-      }
+        authenticVoice: 1, // 낮은 점수로 재작성 유도
+        expertiseSpecificity: 1,
+        priorStanceConsistency: 1, 
+        relationshipAlignment: 1,
+        overallScore: 1,
+        issues: ["평가 시스템 오류 - 재작성 필요"]
+      },
+      revisionInstructions: "평가 시스템 오류로 인해 캐릭터 고유성을 더 강하게 표현해주세요"
     };
   }
 }
@@ -868,25 +875,38 @@ export async function generateChatResponse(
     
     let assistantMessage = response.choices[0].message.content || errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
     
-    // 🎭 2단계 Authenticity Critic 검수 시스템
+    // 🎭 다중 재작성 Authenticity Critic 검수 시스템 (최대 3회)
     console.log(`[${agentName}] 1차 응답 생성: ${assistantMessage.slice(0, 50)}...`);
     
+    let refinementAttempts = 0;
+    const maxRefinements = 3;
+    
     try {
-      const criticFeedback = await authenticityCheck(agentName, assistantMessage, relationship, userMessage);
-      
-      console.log(`[${agentName}] 인증성 평가 - 전체: ${criticFeedback.score.overallScore.toFixed(1)}/5.0 (음성: ${criticFeedback.score.authenticVoice}, 전문성: ${criticFeedback.score.expertiseSpecificity}, 일관성: ${criticFeedback.score.priorStanceConsistency}, 관계: ${criticFeedback.score.relationshipAlignment})`);
-      
-      if (criticFeedback.needsRevision && criticFeedback.revisionInstructions) {
-        console.log(`[${agentName}] 🔄 재작성 필요: ${criticFeedback.score.issues.join(", ")}`);
+      while (refinementAttempts < maxRefinements) {
+        const criticFeedback = await authenticityCheck(agentName, assistantMessage, relationship, userMessage);
         
-        const refinedMessage = await refineResponse(agentName, assistantMessage, criticFeedback.revisionInstructions, relationship);
+        console.log(`[${agentName}] 인증성 평가 (${refinementAttempts + 1}회차) - 전체: ${criticFeedback.score.overallScore.toFixed(1)}/5.0 (음성: ${criticFeedback.score.authenticVoice}, 전문성: ${criticFeedback.score.expertiseSpecificity}, 일관성: ${criticFeedback.score.priorStanceConsistency}, 관계: ${criticFeedback.score.relationshipAlignment})`);
         
-        if (refinedMessage && refinedMessage !== assistantMessage) {
-          assistantMessage = refinedMessage;
-          console.log(`[${agentName}] ✨ 재작성 완료: ${assistantMessage.slice(0, 50)}...`);
+        if (criticFeedback.needsRevision && criticFeedback.revisionInstructions) {
+          console.log(`[${agentName}] 🔄 재작성 필요 (${refinementAttempts + 1}회차): ${criticFeedback.score.issues.join(", ")}`);
+          
+          const refinedMessage = await refineResponse(agentName, assistantMessage, criticFeedback.revisionInstructions, relationship);
+          
+          if (refinedMessage && refinedMessage !== assistantMessage) {
+            assistantMessage = refinedMessage;
+            console.log(`[${agentName}] ✨ 재작성 완료 (${refinementAttempts + 1}회차): ${assistantMessage.slice(0, 50)}...`);
+            refinementAttempts++;
+          } else {
+            break; // 재작성이 동일한 결과를 생성하면 중단
+          }
+        } else {
+          console.log(`[${agentName}] ✅ 인증성 검수 통과 (${refinementAttempts + 1}회차)`);
+          break; // 통과하면 루프 종료
         }
-      } else {
-        console.log(`[${agentName}] ✅ 인증성 검수 통과`);
+      }
+      
+      if (refinementAttempts >= maxRefinements) {
+        console.log(`[${agentName}] ⚠️ 최대 재작성 횟수 (${maxRefinements}회) 도달`);
       }
     } catch (error) {
       console.error(`[${agentName}] Authenticity check error:`, error);
@@ -1001,25 +1021,38 @@ export async function generateStreamingChatResponse(
     
     let assistantMessage = fullResponse || errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
     
-    // 🎭 2단계 Authenticity Critic 검수 시스템 - 스트리밍 모드
+    // 🎭 다중 재작성 Authenticity Critic 검수 시스템 - 스트리밍 모드 (최대 3회)
     console.log(`[${agentName}] 스트리밍 1차 응답 완료 (길이: ${assistantMessage.length}자)`);
     
+    let refinementAttempts = 0;
+    const maxRefinements = 3;
+    
     try {
-      const criticFeedback = await authenticityCheck(agentName, assistantMessage, relationship, userMessage);
-      
-      console.log(`[${agentName}] 스트리밍 인증성 평가 - 전체: ${criticFeedback.score.overallScore.toFixed(1)}/5.0 (음성: ${criticFeedback.score.authenticVoice}, 전문성: ${criticFeedback.score.expertiseSpecificity}, 일관성: ${criticFeedback.score.priorStanceConsistency}, 관계: ${criticFeedback.score.relationshipAlignment})`);
-      
-      if (criticFeedback.needsRevision && criticFeedback.revisionInstructions) {
-        console.log(`[${agentName}] 스트리밍 🔄 재작성 필요: ${criticFeedback.score.issues.join(", ")}`);
+      while (refinementAttempts < maxRefinements) {
+        const criticFeedback = await authenticityCheck(agentName, assistantMessage, relationship, userMessage);
         
-        const refinedMessage = await refineResponse(agentName, assistantMessage, criticFeedback.revisionInstructions, relationship);
+        console.log(`[${agentName}] 스트리밍 인증성 평가 (${refinementAttempts + 1}회차) - 전체: ${criticFeedback.score.overallScore.toFixed(1)}/5.0 (음성: ${criticFeedback.score.authenticVoice}, 전문성: ${criticFeedback.score.expertiseSpecificity}, 일관성: ${criticFeedback.score.priorStanceConsistency}, 관계: ${criticFeedback.score.relationshipAlignment})`);
         
-        if (refinedMessage && refinedMessage !== assistantMessage) {
-          assistantMessage = refinedMessage;
-          console.log(`[${agentName}] 스트리밍 ✨ 재작성 완료: ${assistantMessage.slice(0, 50)}...`);
+        if (criticFeedback.needsRevision && criticFeedback.revisionInstructions) {
+          console.log(`[${agentName}] 스트리밍 🔄 재작성 필요 (${refinementAttempts + 1}회차): ${criticFeedback.score.issues.join(", ")}`);
+          
+          const refinedMessage = await refineResponse(agentName, assistantMessage, criticFeedback.revisionInstructions, relationship);
+          
+          if (refinedMessage && refinedMessage !== assistantMessage) {
+            assistantMessage = refinedMessage;
+            console.log(`[${agentName}] 스트리밍 ✨ 재작성 완료 (${refinementAttempts + 1}회차): ${assistantMessage.slice(0, 50)}...`);
+            refinementAttempts++;
+          } else {
+            break; // 재작성이 동일한 결과를 생성하면 중단
+          }
+        } else {
+          console.log(`[${agentName}] 스트리밍 ✅ 인증성 검수 통과 (${refinementAttempts + 1}회차)`);
+          break; // 통과하면 루프 종료
         }
-      } else {
-        console.log(`[${agentName}] 스트리밍 ✅ 인증성 검수 통과`);
+      }
+      
+      if (refinementAttempts >= maxRefinements) {
+        console.log(`[${agentName}] 스트리밍 ⚠️ 최대 재작성 횟수 (${maxRefinements}회) 도달`);
       }
     } catch (error) {
       console.error(`[${agentName}] 스트리밍 Authenticity check error:`, error);
