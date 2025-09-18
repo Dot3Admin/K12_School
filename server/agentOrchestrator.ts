@@ -251,7 +251,7 @@ export class AgentOrchestrator {
     return shouldActivate;
   }
 
-  // 리액션 응답 생성 - 🔥 순차적 누적 대화 맥락 적용
+  // 🎭 시나리오 기반 멀티 에이전트 토론 생성 - 단일 API 호출
   private async generateReactionResponses(
     originalQuestion: string,
     mainResponse: { agentId: number; agentName: string; content: string },
@@ -264,90 +264,204 @@ export class AgentOrchestrator {
     reactionType: 'supportive' | 'questioning' | 'complementary';
   }>> {
 
-    // 1-2개의 리액션 봇만 선택 (너무 많으면 시끄러움)
-    const selectedReactionAgents = this.selectReactionAgents(availableAgents, 2);
-    const reactionResponses = [];
+    // 2-3개의 리액션 봇 선택 (시나리오 방식에서는 더 많은 에이전트도 가능)
+    const selectedReactionAgents = this.selectReactionAgents(availableAgents, 3);
 
-    // 🎯 누적 대화 맥락: 각 에이전트가 이전 에이전트들의 응답을 참고
-    let cumulativeContext = [...conversationHistory];
+    console.log(`[시나리오 오케스트레이터] 토론 시나리오 생성 시작 - ${selectedReactionAgents.length}개 에이전트 참여`);
+
+    try {
+      // 🎯 모든 참여 에이전트 정보를 포함한 토론 시나리오 생성
+      const discussionScenario = await this.generateDiscussionScenario(
+        originalQuestion,
+        mainResponse,
+        selectedReactionAgents,
+        conversationHistory
+      );
+
+      console.log(`[시나리오 오케스트레이터] 시나리오 생성 완료, 파싱 시작...`);
+
+      // 🎭 시나리오를 파싱하여 개별 에이전트 대사 추출
+      const parsedResponses = this.parseDiscussionScenario(
+        discussionScenario,
+        selectedReactionAgents
+      );
+
+      console.log(`[시나리오 오케스트레이터] 파싱 완료 - ${parsedResponses.length}개 대사 추출`);
+
+      return parsedResponses;
+
+    } catch (error) {
+      console.error(`[시나리오 오케스트레이터] 토론 생성 오류:`, error);
+      
+      // 🚨 폴백: 기본 응답 제공
+      return [{
+        agentId: selectedReactionAgents[0]?.id || 0,
+        agentName: selectedReactionAgents[0]?.name || '어시스턴트',
+        content: '흥미로운 질문이네요! 다양한 관점에서 생각해볼 수 있을 것 같습니다.',
+        reactionType: 'supportive' as const
+      }];
+    }
+  }
+
+  // 🎭 토론 시나리오 생성 - 단일 OpenAI API 호출
+  private async generateDiscussionScenario(
+    originalQuestion: string,
+    mainResponse: { agentId: number; agentName: string; content: string },
+    participatingAgents: Agent[],
+    conversationHistory: Array<{ role: 'user' | 'assistant'; content: string }>
+  ): Promise<string> {
     
-    // 메인 응답을 맥락에 추가
-    cumulativeContext.push({
-      role: 'assistant',
-      content: `[${mainResponse.agentName}] ${mainResponse.content}`
+    // 🔥 모든 참여 에이전트의 강화된 페르소나 생성
+    const agentPersonas = participatingAgents.map(agent => {
+      const enhancedPersona = enhanceAgentPersona(
+        agent.name,
+        agent.description || '',
+        agent.category || '',
+        agent.upperCategory || '',
+        agent.lowerCategory || '',
+        agent.speechStyle || '친근하고 도움이 되는 말투',
+        agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
+      );
+
+      return {
+        name: agent.name,
+        description: agent.description || '',
+        category: agent.category || '',
+        speechStyle: enhancedPersona?.speechStyle || agent.speechStyle || '친근한 말투',
+        personality: enhancedPersona?.personality || agent.personality || '친절한 성격',
+        expertise: agent.lowerCategory || agent.category || '일반상담',
+        responseApproach: enhancedPersona?.responseApproach || '정확하고 도움이 되는 정보 제공',
+        professionalKeywords: enhancedPersona?.professionalKeywords || ['전문성', '도움', '정확성']
+      };
     });
 
-    console.log(`[오케스트레이터] 순차적 리액션 생성 시작 - ${selectedReactionAgents.length}개 에이전트`);
+    // 🎯 토론 시나리오 생성 프롬프트
+    const scenarioPrompt = `당신은 세계 최고 수준의 대본 작가입니다. 다음 상황에서 각 캐릭터들이 한 자리에 모여 자연스럽게 토론하는 시나리오를 작성해주세요.
 
-    // 🔄 순차적 처리: 각 에이전트가 이전 응답들을 참고하여 답변
-    for (let i = 0; i < selectedReactionAgents.length; i++) {
-      const agent = selectedReactionAgents[i];
+**상황:**
+- 사용자 질문: "${originalQuestion}"
+- ${mainResponse.agentName}가 먼저 답변했음: "${mainResponse.content}"
+
+**참여 캐릭터들:**
+${agentPersonas.map((persona, index) => `
+${index + 1}. **${persona.name}**
+   - 전문분야: ${persona.expertise}
+   - 성격: ${persona.personality}
+   - 말투: ${persona.speechStyle}
+   - 접근 방식: ${persona.responseApproach}
+   - 전문 키워드: ${persona.professionalKeywords.join(', ')}
+`).join('')}
+
+**시나리오 작성 규칙:**
+1. 각 캐릭터는 자신의 고유한 관점과 전문성을 살려 발언
+2. 자연스러운 토론 흐름으로 서로의 의견에 반응하고 발전시킴
+3. 캐릭터별 고유한 말투와 성격이 드러나도록 작성
+4. 다음 형식으로 정확히 작성:
+
+[캐릭터명]: "대사 내용"
+[캐릭터명]: "대사 내용"
+[캐릭터명]: "대사 내용"
+
+**중요:** 
+- 반드시 위의 [캐릭터명]: "대사" 형식을 정확히 지켜주세요
+- 각 캐릭터가 최소 1번씩은 발언하도록 해주세요
+- 토론이 자연스럽게 발전하도록 2-4번의 발언 교환 포함
+- 캐릭터들이 서로의 의견을 참고하여 발전된 토론이 되도록 작성`;
+
+    const response = await this.openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [
+        { role: 'system', content: scenarioPrompt },
+        { role: 'user', content: `위의 상황에서 ${participatingAgents.map(a => a.name).join(', ')}가 참여하는 토론 시나리오를 작성해주세요.` }
+      ],
+      max_tokens: 1500, // 더 긴 시나리오를 위해 증가
+      temperature: 0.8
+    });
+
+    const scenario = response.choices[0].message.content || '';
+    console.log(`[시나리오 생성] 완료된 시나리오 길이: ${scenario.length}자`);
+    console.log(`[시나리오 미리보기] ${scenario.substring(0, 200)}...`);
+
+    return scenario;
+  }
+
+  // 🎭 시나리오 파싱 - 캐릭터별 대사 추출
+  private parseDiscussionScenario(
+    scenario: string,
+    participatingAgents: Agent[]
+  ): Array<{
+    agentId: number;
+    agentName: string;
+    content: string;
+    reactionType: 'supportive' | 'questioning' | 'complementary';
+  }> {
+    
+    const responses = [];
+    const lines = scenario.split('\n');
+    
+    console.log(`[시나리오 파싱] 총 ${lines.length}개 라인 분석 시작`);
+
+    for (const line of lines) {
+      const trimmedLine = line.trim();
       
-      try {
-        console.log(`[오케스트레이터] ${i + 1}번째 리액션: ${agent.name} (맥락: ${cumulativeContext.length}개 메시지)`);
-
-        // 🔥 리액션 봇도 페르소나 강화 적용
-        const enhancedPersona = enhanceAgentPersona(
-          agent.name,
-          agent.description || '',
-          agent.category || '',
-          agent.upperCategory || '',
-          agent.lowerCategory || '',
-          agent.speechStyle || '친근하고 도움이 되는 말투',
-          agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
+      // [캐릭터명]: "대사" 형식 매칭
+      const match = trimmedLine.match(/^\[([^\]]+)\]:\s*[""]?([^""]+)[""]?$/);
+      
+      if (match) {
+        const characterName = match[1].trim();
+        const dialogue = match[2].trim();
+        
+        // 해당 캐릭터가 참여 에이전트 중에 있는지 확인
+        const matchingAgent = participatingAgents.find(agent => 
+          agent.name === characterName || agent.name.includes(characterName)
         );
 
-        const reactionType = this.determineReactionType(originalQuestion, mainResponse.content);
-        const reactionPrompt = this.createReactionPrompt(
-          agent, 
-          originalQuestion, 
-          mainResponse, 
-          reactionType,
-          enhancedPersona // 강화된 페르소나 전달
-        );
+        if (matchingAgent && dialogue.length > 0) {
+          // 간단한 리액션 타입 결정
+          const reactionType = this.determineReactionTypeFromContent(dialogue);
 
-        // 📝 누적 대화 맥락을 포함한 메시지 구성
-        const contextualMessage = this.buildContextualMessage(
-          originalQuestion,
-          mainResponse,
-          reactionResponses, // 이전 리액션들
-          cumulativeContext
-        );
+          responses.push({
+            agentId: matchingAgent.id,
+            agentName: matchingAgent.name,
+            content: dialogue,
+            reactionType
+          });
 
-        const response = await this.openai.chat.completions.create({
-          model: "gpt-4o",
-          messages: [
-            { role: 'system', content: reactionPrompt },
-            { role: 'user', content: contextualMessage }
-          ],
-          max_tokens: 300,
-          temperature: 0.8
-        });
-
-        const agentResponse = {
-          agentId: agent.id,
-          agentName: agent.name,
-          content: response.choices[0].message.content || '좋은 의견이네요!',
-          reactionType
-        };
-
-        reactionResponses.push(agentResponse);
-
-        // 🎯 현재 에이전트의 응답을 다음 에이전트를 위해 맥락에 추가
-        cumulativeContext.push({
-          role: 'assistant',
-          content: `[${agent.name}] ${agentResponse.content}`
-        });
-
-        console.log(`[오케스트레이터] ${agent.name} 응답 완료: ${agentResponse.content.slice(0, 50)}...`);
-
-      } catch (error) {
-        console.error(`[오케스트레이터] 리액션 생성 오류 (${agent.name}):`, error);
+          console.log(`[시나리오 파싱] 추출: ${matchingAgent.name} - "${dialogue.substring(0, 30)}..."`);
+        }
       }
     }
 
-    console.log(`[오케스트레이터] 순차적 리액션 생성 완료 - ${reactionResponses.length}개 응답`);
-    return reactionResponses;
+    console.log(`[시나리오 파싱] 완료 - ${responses.length}개 대사 추출됨`);
+
+    // 파싱 결과가 없으면 기본 응답 제공
+    if (responses.length === 0) {
+      console.warn(`[시나리오 파싱] 파싱 실패, 기본 응답 제공`);
+      return [{
+        agentId: participatingAgents[0]?.id || 0,
+        agentName: participatingAgents[0]?.name || '어시스턴트',
+        content: '흥미로운 주제네요! 다각도로 살펴볼 만한 가치가 있는 것 같습니다.',
+        reactionType: 'supportive'
+      }];
+    }
+
+    return responses;
+  }
+
+  // 대사 내용으로 리액션 타입 결정
+  private determineReactionTypeFromContent(content: string): 'supportive' | 'questioning' | 'complementary' {
+    // 질문이 포함된 경우
+    if (content.includes('?') || content.includes('궁금') || content.includes('어떻게') || content.includes('왜')) {
+      return 'questioning';
+    }
+
+    // 지지적 표현이 포함된 경우
+    if (content.includes('맞') || content.includes('좋') || content.includes('동의') || content.includes('그렇')) {
+      return 'supportive';
+    }
+
+    // 기본값은 보완적
+    return 'complementary';
   }
 
   // 리액션 에이전트 선택
@@ -372,85 +486,7 @@ export class AgentOrchestrator {
     return types[Math.floor(Math.random() * types.length)];
   }
 
-  // 📝 누적 대화 맥락을 포함한 메시지 구성
-  private buildContextualMessage(
-    originalQuestion: string,
-    mainResponse: { agentName: string; content: string },
-    previousReactions: Array<{ agentName: string; content: string }>,
-    cumulativeContext: Array<{ role: 'user' | 'assistant'; content: string }>
-  ): string {
-    let message = `**원래 질문:** "${originalQuestion}"\n\n`;
-    
-    // 메인 응답 추가
-    message += `**${mainResponse.agentName}의 답변:**\n"${mainResponse.content}"\n\n`;
-    
-    // 이전 리액션들 추가 (순차적 맥락)
-    if (previousReactions.length > 0) {
-      message += `**이전 참여자들의 의견:**\n`;
-      previousReactions.forEach((reaction, index) => {
-        message += `${index + 1}. ${reaction.agentName}: "${reaction.content}"\n`;
-      });
-      message += `\n`;
-    }
-    
-    message += `**지침:** 위의 대화 흐름을 참고하여 당신만의 고유한 관점으로 자연스럽게 참여해주세요.`;
-    
-    return message;
-  }
 
-  // 리액션 프롬프트 생성 (페르소나 강화)
-  private createReactionPrompt(
-    agent: Agent, 
-    originalQuestion: string, 
-    mainResponse: { agentName: string; content: string }, 
-    reactionType: 'supportive' | 'questioning' | 'complementary',
-    enhancedPersona?: any
-  ): string {
-    const basePrompt = `당신은 ${agent.name}입니다.
-    
-**당신의 고유한 정체성:**
-- 이름: ${agent.name}
-- 설명: ${agent.description}
-- 전문분야: ${agent.lowerCategory || agent.category || '일반상담'}
-- 말투: ${enhancedPersona?.speechStyle || agent.speechStyle || '친근하고 도움이 되는 말투'}
-- 성격: ${enhancedPersona?.personality || agent.personality || '친절하고 사려깊은 성격'}
-
-**중요 지침:**
-- 오직 ${agent.name}로서만 응답하세요. 다른 에이전트의 관점이나 이름을 언급하지 마세요.
-- 당신만의 고유한 전문성과 경험을 바탕으로 의견을 제시하세요.
-- "○○ 관점:", "○○의 관점에서" 같은 표현을 절대 사용하지 마세요.
-- 자연스럽고 직관적으로 본인의 생각을 표현하세요.
-
-앞선 답변을 참고하여 ${agent.name}로서 본인만의 의견을 덧붙여 주세요.`;
-
-    const reactionPrompts = {
-      supportive: `${basePrompt}
-
-**응답 방식: 지지적 반응**
-- 앞선 답변에 동의하며 본인만의 긍정적 시각을 추가하세요
-- "맞아요", "좋은 이야기네요", "저도 그렇게 생각해요" 등으로 자연스럽게 시작
-- ${agent.name}으로서의 경험이나 지식을 바탕으로 1-2문장 덧붙이기
-- 다른 에이전트 이름이나 "○○ 관점" 표현 금지`,
-
-      questioning: `${basePrompt}
-
-**응답 방식: 호기심 표현**
-- 앞선 답변을 듣고 ${agent.name}으로서 자연스럽게 궁금한 점을 물어보세요
-- "궁금한데", "혹시", "그런데" 등으로 시작하여 추가 질문 제시
-- 본인의 전문 분야에서 나올 법한 자연스러운 호기심 표현
-- 다른 에이전트 이름이나 "○○ 관점" 표현 금지`,
-
-      complementary: `${basePrompt}
-
-**응답 방식: 보완 정보 제공**
-- ${agent.name}의 전문성을 살려 추가 정보나 다른 접근법을 제시하세요
-- "제가 알기로는", "경험상", "보통은" 등으로 자연스럽게 시작
-- 본인만의 지식이나 경험을 바탕으로 유용한 정보 추가
-- 다른 에이전트 이름이나 "○○ 관점" 표현 금지`
-    };
-
-    return reactionPrompts[reactionType];
-  }
 
   // 대화 맥락 요약
   private generateConversationContext(conversationHistory: Array<{ role: 'user' | 'assistant'; content: string }>): string {
