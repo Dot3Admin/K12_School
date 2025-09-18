@@ -1125,6 +1125,9 @@ export async function extractTextFromFile(filePath: string, mimeType: string): P
   }
 }
 
+// 캐릭터 타입 분류
+export type PersonaType = 'occupation' | 'coach' | 'peer' | 'celebrity' | 'manager' | 'roleplay';
+
 // 캐릭터 추천 인터페이스
 export interface CharacterSuggestion {
   name: string;
@@ -1135,6 +1138,7 @@ export interface CharacterSuggestion {
   background: string;
   icon: string;
   color: string;
+  personaType: PersonaType; // 캐릭터 타입 분류
   isVariation?: boolean; // 바리에이션 캐릭터인지 표시
   baseCharacter?: string; // 기본 캐릭터 이름 (바리에이션인 경우)
 }
@@ -1221,6 +1225,7 @@ export async function suggestCharacterVariations(baseCharacter: CharacterSuggest
         background: char.background || "다양한 경험을 가진 인물",
         icon: char.icon || "🎭",
         color: char.color || "#6366f1",
+        personaType: (char.personaType as PersonaType) || baseCharacter.personaType || 'peer', // 기본 캐릭터와 동일한 타입
         isVariation: true, // 바리에이션임을 표시
         baseCharacter: baseCharacter.name // 기본 캐릭터 이름 저장
       }));
@@ -1243,6 +1248,7 @@ export async function suggestCharacterVariations(baseCharacter: CharacterSuggest
           background: `${baseCharacter.name}과 비슷한 배경을 가진 인물`,
           icon: baseCharacter.icon,
           color: baseCharacter.color,
+          personaType: baseCharacter.personaType,
           isVariation: true,
           baseCharacter: baseCharacter.name
         }
@@ -1263,6 +1269,7 @@ export async function suggestCharacterVariations(baseCharacter: CharacterSuggest
         background: `${baseCharacter.name}과 관련된 배경`,
         icon: baseCharacter.icon,
         color: baseCharacter.color,
+        personaType: baseCharacter.personaType,
         isVariation: true,
         baseCharacter: baseCharacter.name
       }
@@ -1346,7 +1353,8 @@ export async function suggestCharacters(topic: string, userLanguage: string): Pr
         expertise: char.expertise || "일반적인 지식",
         background: char.background || "다양한 경험을 가진 인물",
         icon: char.icon || "🎭",
-        color: char.color || "#6366f1"
+        color: char.color || "#6366f1",
+        personaType: (char.personaType as PersonaType) || 'peer' // 기본값은 peer
       }));
 
       console.log('[Character Suggestion] 추천 완료:', validatedCharacters.length, '개');
@@ -1366,7 +1374,8 @@ export async function suggestCharacters(topic: string, userLanguage: string): Pr
           expertise: "물리학, 철학, 과학",
           background: "상대성 이론을 발견한 천재 물리학자",
           icon: "🧠",
-          color: "#4f46e5"
+          color: "#4f46e5",
+          personaType: 'celebrity'
         },
         {
           name: "셰익스피어",
@@ -1376,7 +1385,8 @@ export async function suggestCharacters(topic: string, userLanguage: string): Pr
           expertise: "문학, 인간 심리, 창작",
           background: "인간의 본성을 깊이 탐구한 작가",
           icon: "🎭",
-          color: "#7c3aed"
+          color: "#7c3aed",
+          personaType: 'celebrity'
         },
         {
           name: "다빈치",
@@ -1386,7 +1396,8 @@ export async function suggestCharacters(topic: string, userLanguage: string): Pr
           expertise: "예술, 과학, 발명",
           background: "화가이자 발명가, 과학자",
           icon: "🎨",
-          color: "#dc2626"
+          color: "#dc2626",
+          personaType: 'celebrity'
         }
       ];
     }
@@ -1404,7 +1415,8 @@ export async function suggestCharacters(topic: string, userLanguage: string): Pr
         expertise: "철학, 윤리학, 교육",
         background: "무지의 지를 설파한 철학자",
         icon: "🏛️",
-        color: "#059669"
+        color: "#059669",
+        personaType: 'celebrity'
       }
     ];
   }
