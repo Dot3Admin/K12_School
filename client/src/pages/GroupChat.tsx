@@ -155,6 +155,10 @@ export default function GroupChat() {
   const [characterTopic, setCharacterTopic] = useState("");
   const [characterRelationships, setCharacterRelationships] = useState<Record<number, RelationshipType>>({});
   
+  // 복수 캐릭터 선택 관련 상태
+  const [selectedCharacters, setSelectedCharacters] = useState<{character: any, index: number}[]>([]);
+  const [isAddingMultipleCharacters, setIsAddingMultipleCharacters] = useState(false);
+  
   // 에이전트 관계 관리 상태
   const [agentRelationships, setAgentRelationships] = useState<Record<number, RelationshipType>>({});
   const [pendingRelationshipUpdates, setPendingRelationshipUpdates] = useState<Record<number, boolean>>({});
@@ -839,7 +843,106 @@ export default function GroupChat() {
     }
   };
 
-  // 캐릭터 선택 핸들러
+  // 캐릭터 복수 선택 토글 핸들러
+  const handleToggleCharacterSelection = (character: any, index: number) => {
+    setSelectedCharacters(prev => {
+      const isAlreadySelected = prev.some(item => item.index === index);
+      
+      if (isAlreadySelected) {
+        // 이미 선택된 캐릭터면 제거
+        return prev.filter(item => item.index !== index);
+      } else {
+        // 새로 선택하면 추가
+        return [...prev, { character, index }];
+      }
+    });
+  };
+
+  // 전체 캐릭터 선택/해제 핸들러
+  const handleToggleAllCharacters = () => {
+    if (selectedCharacters.length === suggestedCharacters.length) {
+      // 모두 선택된 상태면 전체 해제
+      setSelectedCharacters([]);
+    } else {
+      // 일부만 선택되었거나 아무것도 선택되지 않았으면 전체 선택
+      const allCharacters = suggestedCharacters.map((character, index) => ({ character, index }));
+      setSelectedCharacters(allCharacters);
+    }
+  };
+
+  // 복수 캐릭터 일괄 추가 핸들러
+  const handleBulkAddCharacters = async () => {
+    if (selectedCharacters.length === 0) return;
+
+    setIsAddingMultipleCharacters(true);
+    const successfullyAdded: string[] = [];
+    const failedToAdd: string[] = [];
+
+    try {
+      // 각 선택된 캐릭터를 순차적으로 추가
+      for (const { character, index } of selectedCharacters) {
+        try {
+          const relationship = characterRelationships[index] || "친구";
+          const response = await fetch(`/api/group-chats/${groupChatId}/character-agent`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ character, relationship }),
+            credentials: 'include',
+          });
+
+          if (!response.ok) {
+            throw new Error('Failed to add character agent');
+          }
+
+          successfullyAdded.push(character.name);
+        } catch (error) {
+          console.error(`[일괄 추가] ${character.name} 추가 실패:`, error);
+          failedToAdd.push(character.name);
+        }
+      }
+
+      // 결과에 따른 토스트 메시지 표시
+      if (successfullyAdded.length > 0) {
+        toast({
+          title: "캐릭터 추가 완료",
+          description: `${successfullyAdded.length}명의 캐릭터가 채팅방에 추가되었습니다: ${successfullyAdded.join(', ')}`,
+        });
+      }
+
+      if (failedToAdd.length > 0) {
+        toast({
+          title: "일부 캐릭터 추가 실패",
+          description: `${failedToAdd.length}명의 캐릭터 추가에 실패했습니다: ${failedToAdd.join(', ')}`,
+          variant: "destructive",
+        });
+      }
+
+      // 성공적으로 추가된 캐릭터가 있으면 모달 닫기 및 데이터 새로고침
+      if (successfullyAdded.length > 0) {
+        setShowCharacterModal(false);
+        setSuggestedCharacters([]);
+        setCharacterTopic('');
+        setCharacterRelationships({});
+        setSelectedCharacters([]);
+        
+        // 그룹 채팅 정보를 강제로 새로 가져오기
+        await queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
+        await queryClient.refetchQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
+      }
+
+    } catch (error) {
+      console.error('[일괄 추가] 전체 오류:', error);
+      toast({
+        title: "캐릭터 추가 실패",
+        description: "캐릭터를 채팅방에 추가하는 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsAddingMultipleCharacters(false);
+    }
+  };
+
+  // 캐릭터 선택 핸들러 (기존 개별 추가용 - 호환성 유지)
   const handleSelectCharacter = async (character: any, relationship: RelationshipType = "친구") => {
     try {
       console.log('[캐릭터 선택] 선택된 캐릭터:', character, '관계:', relationship);
