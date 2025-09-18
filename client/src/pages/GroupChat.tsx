@@ -1756,6 +1756,120 @@ export default function GroupChat() {
             </p>
           </DialogHeader>
           
+          {/* 상단 고정 프레임 - 선택 관리 및 More Characters */}
+          <div className="sticky top-0 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 p-4 -mx-6 mx-6 z-30">
+            <div className="flex flex-col space-y-4">
+              {/* More Characters 버튼 */}
+              {!isLoadingCharacters && suggestedCharacters.length > 0 && (
+                <div className="flex justify-center">
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => suggestMoreCharactersMutation.mutate(characterTopic)}
+                    disabled={isLoadingMoreCharacters || isLoadingVariations}
+                    className="px-6 py-2 border-dashed border-gray-300 hover:border-primary hover:bg-primary/5 transition-all"
+                  >
+                    {isLoadingMoreCharacters ? (
+                      <>
+                        <div className="w-4 h-4 border border-primary border-t-transparent rounded-full animate-spin mr-2" />
+                        추가 캐릭터 생성 중...
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="w-4 h-4 mr-2" />
+                        <span className="font-medium">More Characters</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+              )}
+              
+              {/* 복수 선택 관리 UI */}
+              {!isLoadingCharacters && suggestedCharacters.length > 0 && (
+                <div className="w-full">
+                  {/* 전체 선택/해제 버튼 */}
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                      <Checkbox
+                        checked={selectedCharacters.length === suggestedCharacters.length && suggestedCharacters.length > 0}
+                        onCheckedChange={handleToggleAllCharacters}
+                        data-testid="checkbox-select-all"
+                      />
+                      <span className="text-sm text-gray-700">
+                        전체 선택 ({selectedCharacters.length}/{suggestedCharacters.length})
+                      </span>
+                    </div>
+                    
+                    {selectedCharacters.length > 0 && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setSelectedCharacters([])}
+                        className="text-gray-500 hover:text-gray-700"
+                        data-testid="button-clear-selection"
+                      >
+                        선택 해제
+                      </Button>
+                    )}
+                  </div>
+                  
+                  {/* 선택된 캐릭터들 표시 */}
+                  {selectedCharacters.length > 0 && (
+                    <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-3 mb-3">
+                      <p className="text-sm font-medium text-blue-800 dark:text-blue-200 mb-2">
+                        선택된 캐릭터 ({selectedCharacters.length}명)
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {selectedCharacters.map(({ character, index }) => (
+                          <div 
+                            key={index}
+                            className="bg-white dark:bg-gray-800 px-3 py-1 rounded-full text-xs flex items-center gap-2 shadow-sm"
+                          >
+                            <div 
+                              className="w-3 h-3 rounded-full"
+                              style={{ backgroundColor: character.color }}
+                            />
+                            <span className="text-gray-700 dark:text-gray-300">{character.name}</span>
+                            <button
+                              onClick={() => handleToggleCharacterSelection(character, index)}
+                              className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 ml-1"
+                              data-testid={`button-remove-${index}`}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  
+                  {/* 일괄 추가 버튼 */}
+                  {selectedCharacters.length > 0 && (
+                    <Button
+                      className="w-full"
+                      size="sm"
+                      onClick={handleBulkAddCharacters}
+                      disabled={isAddingMultipleCharacters}
+                      data-testid="button-add-selected-characters"
+                    >
+                      {isAddingMultipleCharacters ? (
+                        <>
+                          <div className="w-4 h-4 border border-white border-t-transparent rounded-full animate-spin mr-2" />
+                          선택한 캐릭터들 추가 중...
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="w-4 h-4 mr-2" />
+                          선택한 {selectedCharacters.length}명의 캐릭터 채팅방에 추가
+                        </>
+                      )}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+          
           <div className="mt-6">
             {isLoadingCharacters ? (
               <div className="flex items-center justify-center py-16">
@@ -1850,25 +1964,6 @@ export default function GroupChat() {
                         </div>
                       )}
                       
-                      {/* 바리에이션 버튼 - 원본 캐릭터에만 표시, 위치는 하단 좌측 */}
-                      {!character.isVariation && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleCreateVariation(character);
-                          }}
-                          disabled={isLoadingVariations}
-                          className="absolute bottom-2 left-2 w-8 h-8 bg-white hover:bg-purple-100 text-gray-600 hover:text-purple-700 rounded-full flex items-center justify-center transition-all shadow-lg border border-gray-200 hover:border-purple-300 z-10"
-                          title="바리에이션 생성"
-                        >
-                        {isLoadingVariations ? (
-                          <div className="w-3 h-3 border border-purple-500 border-t-transparent rounded-full animate-spin"></div>
-                        ) : (
-                          <span className="text-sm font-bold">V</span>
-                        )}
-                        </button>
-                      )}
-                      
                       <div className="flex items-start gap-3 mb-3">
                         <div 
                           className="w-12 h-12 rounded-full flex items-center justify-center text-2xl flex-shrink-0"
@@ -1877,9 +1972,29 @@ export default function GroupChat() {
                           {character.icon}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <h3 className="font-semibold text-gray-900 group-hover:text-primary transition-colors">
-                            {character.name}
-                          </h3>
+                          <div className="flex items-center justify-between mb-1">
+                            <h3 className="font-semibold text-gray-900 group-hover:text-primary transition-colors">
+                              {character.name}
+                            </h3>
+                            {/* 바리에이션 버튼 - 원본 캐릭터에만 표시, 이름 오른쪽에 위치 */}
+                            {!character.isVariation && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleCreateVariation(character);
+                                }}
+                                disabled={isLoadingVariations}
+                                className="w-6 h-6 bg-white hover:bg-purple-100 text-gray-600 hover:text-purple-700 rounded-full flex items-center justify-center transition-all shadow-sm border border-gray-200 hover:border-purple-300 flex-shrink-0"
+                                title="바리에이션 생성"
+                              >
+                              {isLoadingVariations ? (
+                                <div className="w-3 h-3 border border-purple-500 border-t-transparent rounded-full animate-spin"></div>
+                              ) : (
+                                <span className="text-xs font-bold">V</span>
+                              )}
+                              </button>
+                            )}
+                          </div>
                           <p className="text-sm text-gray-600 line-clamp-2">
                             {character.description}
                           </p>
@@ -1949,133 +2064,18 @@ export default function GroupChat() {
               </div>
             )}
             
-            {/* More 버튼 - 캐릭터가 있고 로딩 중이 아닐 때만 표시 */}
-            {!isLoadingCharacters && suggestedCharacters.length > 0 && (
-              <div className="flex flex-col items-center mt-6 space-y-3">
-                <Button 
-                  variant="outline" 
-                  size="lg"
-                  onClick={() => suggestMoreCharactersMutation.mutate(characterTopic)}
-                  disabled={isLoadingMoreCharacters || isLoadingVariations}
-                  className="px-8 py-3 border-2 border-dashed border-gray-300 hover:border-primary hover:bg-primary/5 transition-all duration-200"
-                >
-                  {isLoadingMoreCharacters ? (
-                    <>
-                      <div className="flex items-center space-x-3">
-                        <div className="relative">
-                          <div className="w-6 h-6 border-2 border-blue-100 rounded-full"></div>
-                          <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin absolute top-0"></div>
-                          <div className="absolute inset-0 flex items-center justify-center">
-                            <span className="text-sm">🎭</span>
-                          </div>
-                        </div>
-                        <span className="font-semibold text-gray-800">추가 캐릭터 생성 중...</span>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <Plus className="w-5 h-5 mr-2" />
-                      <span className="font-medium">More Characters</span>
-                    </>
-                  )}
-                </Button>
-                
-                {/* 로딩 중일 때 하단 메시지 */}
-                {isLoadingMoreCharacters && (
-                  <div className="text-center">
-                    <p className="text-sm text-gray-600 animate-pulse">
-                      "{characterTopic}" 주제의 새로운 관점을 찾고 있습니다...
-                    </p>
-                    <div className="flex justify-center space-x-2 mt-3">
-                      <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce"></div>
-                      <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
-                      <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
-                    </div>
-                    <p className="text-xs text-gray-500 mt-3">잠시만 기다려 주세요</p>
-                  </div>
-                )}
-                
-                {/* 복수 선택 관리 UI */}
-                <div className="w-full max-w-2xl">
-                  {/* 전체 선택/해제 버튼 */}
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-2">
-                      <Checkbox
-                        checked={selectedCharacters.length === suggestedCharacters.length && suggestedCharacters.length > 0}
-                        onCheckedChange={handleToggleAllCharacters}
-                        data-testid="checkbox-select-all"
-                      />
-                      <span className="text-sm text-gray-700">
-                        전체 선택 ({selectedCharacters.length}/{suggestedCharacters.length})
-                      </span>
-                    </div>
-                    
-                    {selectedCharacters.length > 0 && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setSelectedCharacters([])}
-                        className="text-gray-500 hover:text-gray-700"
-                        data-testid="button-clear-selection"
-                      >
-                        선택 해제
-                      </Button>
-                    )}
-                  </div>
-                  
-                  {/* 선택된 캐릭터들 표시 */}
-                  {selectedCharacters.length > 0 && (
-                    <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4 mb-4">
-                      <p className="text-sm font-medium text-blue-800 dark:text-blue-200 mb-2">
-                        선택된 캐릭터 ({selectedCharacters.length}명)
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {selectedCharacters.map(({ character, index }) => (
-                          <div 
-                            key={index}
-                            className="bg-white dark:bg-gray-800 px-3 py-1 rounded-full text-xs flex items-center gap-2 shadow-sm"
-                          >
-                            <div 
-                              className="w-3 h-3 rounded-full"
-                              style={{ backgroundColor: character.color }}
-                            />
-                            <span className="text-gray-700 dark:text-gray-300">{character.name}</span>
-                            <button
-                              onClick={() => handleToggleCharacterSelection(character, index)}
-                              className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 ml-1"
-                              data-testid={`button-remove-${index}`}
-                            >
-                              ×
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  
-                  {/* 일괄 추가 버튼 */}
-                  {selectedCharacters.length > 0 && (
-                    <Button
-                      className="w-full"
-                      size="lg"
-                      onClick={handleBulkAddCharacters}
-                      disabled={isAddingMultipleCharacters}
-                      data-testid="button-add-selected-characters"
-                    >
-                      {isAddingMultipleCharacters ? (
-                        <>
-                          <div className="w-4 h-4 border border-white border-t-transparent rounded-full animate-spin mr-2" />
-                          선택한 캐릭터들 추가 중...
-                        </>
-                      ) : (
-                        <>
-                          <Plus className="w-4 h-4 mr-2" />
-                          선택한 {selectedCharacters.length}명의 캐릭터 채팅방에 추가
-                        </>
-                      )}
-                    </Button>
-                  )}
+            {/* 로딩 중일 때 하단 메시지 (상단에서 More Characters를 눌렀을 때만) */}
+            {isLoadingMoreCharacters && !isLoadingCharacters && (
+              <div className="text-center mt-6">
+                <p className="text-sm text-gray-600 animate-pulse">
+                  "{characterTopic}" 주제의 새로운 관점을 찾고 있습니다...
+                </p>
+                <div className="flex justify-center space-x-2 mt-3">
+                  <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce"></div>
+                  <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
+                  <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
                 </div>
+                <p className="text-xs text-gray-500 mt-3">잠시만 기다려 주세요</p>
               </div>
             )}
           </div>
