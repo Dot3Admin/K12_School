@@ -327,15 +327,16 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
     return false;
   };
 
-  // 메시지 내용 포맷팅 (@멘션과 **볼드** 처리)
+  // 메시지 내용 포맷팅 (@멘션, **볼드**, URL 링크 처리)
   const formatMessageContent = (content: string) => {
-    // @멘션과 **볼드** 패턴을 모두 찾아서 교체
+    // @멘션, **볼드**, URL 패턴을 모두 찾아서 교체
     const replacements: Array<{ 
       start: number; 
       end: number; 
-      type: 'mention' | 'bold'; 
+      type: 'mention' | 'bold' | 'url'; 
       agentName?: string;
       text?: string;
+      url?: string;
     }> = [];
     
     // @멘션 찾기 (에이전트 이름 사용)
@@ -368,12 +369,44 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
       });
     }
     
-    // 중복 제거 및 정렬 (겹치는 항목 제거)
-    const uniqueReplacements = replacements
-      .sort((a, b) => a.start - b.start)
-      .filter((item, index, arr) => 
-        index === 0 || item.start >= arr[index - 1].end
-      );
+    // URL 패턴 찾기 (http://, https://, www. 또는 domain.com 형태)
+    const urlRegex = /(https?:\/\/[^\s]+|www\.[^\s]+|[a-zA-Z0-9][a-zA-Z0-9-]*[a-zA-Z0-9]*\.[a-zA-Z]{2,}(?:\/[^\s]*)?)/g;
+    let urlMatch;
+    while ((urlMatch = urlRegex.exec(content)) !== null) {
+      const originalUrl = urlMatch[0];
+      
+      // URL 끝의 문장부호 제거 (마침표, 쉼표, 느낌표, 물음표, 콜론, 세미콜론, 괄호, 따옴표, 마크다운 기호)
+      const trailingPunctuationRegex = /[.,!?:;)}\]"'*`>]+$/;
+      const cleanUrl = originalUrl.replace(trailingPunctuationRegex, '');
+      const removedLength = originalUrl.length - cleanUrl.length;
+      
+      // URL이 http:// 또는 https://로 시작하지 않으면 https:// 추가
+      const fullUrl = cleanUrl.startsWith('http://') || cleanUrl.startsWith('https://') ? cleanUrl : `https://${cleanUrl}`;
+      
+      replacements.push({
+        start: urlMatch.index,
+        end: urlMatch.index + originalUrl.length - removedLength, // 원본 길이에서 제거된 문장부호 길이 빼기
+        type: 'url',
+        text: cleanUrl, // 화면에 표시될 텍스트 (문장부호 제거됨)
+        url: fullUrl // 실제 링크 URL
+      });
+    }
+    
+    // URL 우선 겹침 해소: URL과 겹치는 모든 다른 타입 제거
+    const urlReplacements = replacements.filter(r => r.type === 'url');
+    const nonUrlReplacements = replacements.filter(r => r.type !== 'url');
+    
+    // URL과 겹치지 않는 다른 타입들만 유지
+    const filteredNonUrls = nonUrlReplacements.filter(nonUrl => {
+      return !urlReplacements.some(url => {
+        // 겹침 조건: URL과 다른 타입이 겹치는 경우
+        return !(nonUrl.end <= url.start || nonUrl.start >= url.end);
+      });
+    });
+    
+    // URL + 겹치지 않는 다른 타입들을 결합하고 시작점으로 정렬
+    const uniqueReplacements = [...urlReplacements, ...filteredNonUrls]
+      .sort((a, b) => a.start - b.start);
     
     if (uniqueReplacements.length === 0) return content;
     
@@ -400,6 +433,19 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
           <strong key={`bold-${index}`}>
             {replacement.text}
           </strong>
+        );
+      } else if (replacement.type === 'url') {
+        // URL 링크 추가 (새 탭에서 열기)
+        parts.push(
+          <a 
+            key={`url-${index}`}
+            href={replacement.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline"
+          >
+            {replacement.text}
+          </a>
         );
       }
       
