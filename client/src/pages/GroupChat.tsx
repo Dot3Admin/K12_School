@@ -1733,13 +1733,32 @@ export default function GroupChat() {
                             {/* 바리에이션 버튼 - 원본 캐릭터에만 표시, 이름 오른쪽에 위치 */}
                             {!character.isVariation && (
                               <button
+                                type="button"
                                 onClick={(e) => {
+                                  e.preventDefault();
                                   e.stopPropagation();
-                                  handleCreateVariation(character);
+                                  if (!isLoadingVariations) {
+                                    console.log('[V 버튼] 바리에이션 생성 시작:', character.name);
+                                    handleCreateVariation(character);
+                                  }
+                                }}
+                                onMouseDown={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                }}
+                                onTouchStart={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                }}
+                                onPointerDown={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
                                 }}
                                 disabled={isLoadingVariations}
                                 className="w-6 h-6 bg-white hover:bg-purple-100 text-gray-600 hover:text-purple-700 rounded-full flex items-center justify-center transition-all shadow-sm border border-gray-200 hover:border-purple-300 flex-shrink-0"
                                 title="바리에이션 생성"
+                                aria-label={`${character.name} 캐릭터의 바리에이션 생성`}
+                                data-testid={`button-variation-${index}`}
                               >
                               {isLoadingVariations ? (
                                 <div className="w-3 h-3 border border-purple-500 border-t-transparent rounded-full animate-spin"></div>
