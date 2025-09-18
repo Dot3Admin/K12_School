@@ -1303,6 +1303,93 @@ function getTopicArchetypes(topic: string): CharacterArchetype[] {
   return allArchetypes;
 }
 
+// 다양성 보장 알고리즘 - 타입별 쿼터 시스템
+function ensureCharacterDiversity(
+  candidates: CharacterSuggestion[], 
+  targetCount: number = 6
+): CharacterSuggestion[] {
+  
+  // 타입별 쿼터 정의
+  const quotas = {
+    occupation: Math.ceil(targetCount * 0.5), // 최소 50% 직업군
+    celebrity: Math.floor(targetCount * 0.2), // 최대 20% 유명인
+    coach: Math.ceil(targetCount * 0.15), // 15% 코치
+    peer: Math.ceil(targetCount * 0.15), // 15% 동료
+    manager: Math.floor(targetCount * 0.1), // 10% 매니저
+    roleplay: Math.floor(targetCount * 0.1) // 10% 역할극
+  };
+  
+  // 타입별로 캐릭터 분류
+  const byType = candidates.reduce((acc, char) => {
+    if (!acc[char.personaType]) acc[char.personaType] = [];
+    acc[char.personaType].push(char);
+    return acc;
+  }, {} as Record<PersonaType, CharacterSuggestion[]>);
+  
+  const selected: CharacterSuggestion[] = [];
+  
+  // 1단계: 직업군 우선 선택 (최소 50% 보장)
+  if (byType.occupation) {
+    const occupationChars = byType.occupation.slice(0, quotas.occupation);
+    selected.push(...occupationChars);
+  }
+  
+  // 2단계: 코치, 동료, 매니저 균형있게 선택
+  ['coach', 'peer', 'manager'].forEach(type => {
+    if (byType[type as PersonaType] && selected.length < targetCount) {
+      const quota = quotas[type as PersonaType];
+      const chars = byType[type as PersonaType].slice(0, quota);
+      selected.push(...chars);
+    }
+  });
+  
+  // 3단계: 유명인은 제한적으로 추가 (최대 20%)
+  if (byType.celebrity && selected.length < targetCount) {
+    const remainingSlots = Math.min(
+      targetCount - selected.length,
+      quotas.celebrity
+    );
+    if (remainingSlots > 0) {
+      const celebrityChars = byType.celebrity.slice(0, remainingSlots);
+      selected.push(...celebrityChars);
+    }
+  }
+  
+  // 4단계: 남은 자리를 다른 타입으로 채우기
+  if (selected.length < targetCount) {
+    const remaining = candidates.filter(char => !selected.includes(char));
+    const needed = targetCount - selected.length;
+    selected.push(...remaining.slice(0, needed));
+  }
+  
+  return selected.slice(0, targetCount);
+}
+
+// 주제 기반 캐릭터 풀 생성
+function buildCharacterPool(
+  topic: string,
+  aiGeneratedChars: CharacterSuggestion[]
+): CharacterSuggestion[] {
+  // 주제별 아키타입 가져오기
+  const archetypes = getTopicArchetypes(topic);
+  
+  // 아키타입을 CharacterSuggestion 형태로 변환
+  const archetypeChars: CharacterSuggestion[] = archetypes.map(archetype => ({
+    ...archetype,
+    isVariation: false
+  }));
+  
+  // AI 생성 캐릭터와 아키타입 결합
+  const allCandidates = [...archetypeChars, ...aiGeneratedChars];
+  
+  // 중복 제거 (이름 기준)
+  const uniqueCandidates = allCandidates.filter((char, index, arr) => 
+    arr.findIndex(c => c.name.toLowerCase() === char.name.toLowerCase()) === index
+  );
+  
+  return uniqueCandidates;
+}
+
 // 캐릭터 추천 인터페이스
 export interface CharacterSuggestion {
   name: string;
@@ -1454,37 +1541,80 @@ export async function suggestCharacterVariations(baseCharacter: CharacterSuggest
 
 export async function suggestCharacters(topic: string, userLanguage: string): Promise<CharacterSuggestion[]> {
   try {
+    console.log('[Diverse Character Suggestion] 시작:', topic);
+    
+    // 1단계: 주제별 아키타입 가져오기
+    const archetypes = getTopicArchetypes(topic);
+    console.log('[Diverse Character Suggestion] 아키타입:', archetypes.length, '개');
+    
+    // 2단계: AI로 추가 캐릭터 생성 (다양성 중심 프롬프트)
+    const aiCharacters = await generateAICharacters(topic, userLanguage);
+    console.log('[Diverse Character Suggestion] AI 생성:', aiCharacters.length, '개');
+    
+    // 3단계: 캐릭터 풀 구성
+    const candidatePool = buildCharacterPool(topic, aiCharacters);
+    console.log('[Diverse Character Suggestion] 후보 풀:', candidatePool.length, '개');
+    
+    // 4단계: 다양성 보장 알고리즘 적용
+    const finalSelection = ensureCharacterDiversity(candidatePool, 6);
+    console.log('[Diverse Character Suggestion] 최종 선택:', finalSelection.length, '개');
+    
+    // 5단계: 타입별 분포 로깅
+    const typeDistribution = finalSelection.reduce((acc, char) => {
+      acc[char.personaType] = (acc[char.personaType] || 0) + 1;
+      return acc;
+    }, {} as Record<PersonaType, number>);
+    console.log('[Diverse Character Suggestion] 타입 분포:', typeDistribution);
+    
+    return finalSelection.length > 0 ? finalSelection : getFallbackCharacters();
+
+  } catch (error) {
+    console.error('[Diverse Character Suggestion] 오류:', error);
+    return getFallbackCharacters();
+  }
+}
+
+// AI 캐릭터 생성 (개선된 프롬프트)
+async function generateAICharacters(topic: string, userLanguage: string): Promise<CharacterSuggestion[]> {
+  try {
     const responseLanguage = getResponseLanguage(userLanguage);
     
-    const systemPrompt = `당신은 캐릭터 추천 전문가입니다. 사용자가 제시한 주제와 관련하여 다양한 관점에서 대화할 수 있는 역사적 인물, 문학 캐릭터, 유명인, 전문가 등을 추천해주세요.
+    const systemPrompt = `당신은 다양성 중심 캐릭터 추천 전문가입니다. 주제에 맞는 캐릭터를 추천하되, 반드시 다음 타입별 균형을 맞춰주세요:
 
-추천 기준:
-1. 해당 주제와 관련된 전문성이나 경험을 가진 캐릭터
-2. 다양한 관점과 시각을 제공할 수 있는 캐릭터
-3. 흥미롭고 교육적인 대화를 이끌어낼 수 있는 캐릭터
-4. 실존했거나 잘 알려진 캐릭터 (OpenAI 학습 데이터에 충분한 정보가 있는)
+**캐릭터 타입 비율:**
+- occupation (직업군): 최소 50% - 실제 직업을 가진 실용적 캐릭터
+- coach (코치): 15% - 교육/지도 전문가 
+- peer (동료): 15% - 일반인/동료 수준
+- manager (매니저): 10% - 관리직/리더
+- celebrity (유명인): 최대 20% - 역사적 인물/유명인
+- roleplay (역할극): 10% - 특수 상황 캐릭터
 
-응답 형식은 반드시 다음 JSON 배열 형태로만 제공하세요:
+**중요:** 실용적이고 현실적인 캐릭터를 우선하고, 유명인은 제한적으로만 포함하세요.
+
+응답 형식:
 [
   {
     "name": "캐릭터 이름",
     "description": "한 줄 소개",
-    "personality": "성격 특징",
+    "personality": "성격 특징", 
     "speechStyle": "말투와 대화 스타일",
     "expertise": "전문 분야",
     "background": "배경과 경력",
     "icon": "적절한 이모지",
-    "color": "캐릭터를 나타내는 색상 (hex code)"
+    "color": "색상 (hex code)",
+    "personaType": "occupation|coach|peer|celebrity|manager|roleplay"
   }
 ]
 
-5-7개의 다양한 캐릭터를 추천해주세요. 응답은 반드시 ${responseLanguage}`;
+4-5개의 다양한 캐릭터를 추천해주세요. 응답은 반드시 ${responseLanguage}`;
 
     const userPrompt = `주제: "${topic}"
 
-이 주제와 관련하여 다양한 관점에서 대화할 수 있는 캐릭터들을 추천해주세요. 역사적 인물, 문학 캐릭터, 전문가, 유명인 등 다양한 배경의 캐릭터를 포함해주세요.`;
-
-    console.log('[Character Suggestion] API 호출 시작:', topic);
+이 주제와 관련하여 실용적이고 다양한 캐릭터들을 추천해주세요. 
+- 실제 직업을 가진 사람들 (바리스타, 점원, 요리사 등)
+- 교육 전문가들 (튜터, 코치 등)
+- 일반인/동료들
+- 소수의 관련 유명인만 포함`;
 
     const completion = await callOpenAIWithRetry(async () => {
       return openai.chat.completions.create({
@@ -1493,108 +1623,86 @@ export async function suggestCharacters(topic: string, userLanguage: string): Pr
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt }
         ],
-        temperature: 0.8,
-        max_tokens: 2000,
-        top_p: 0.9
+        temperature: 0.7,
+        max_tokens: 2000
       });
     });
 
     const response = completion.choices[0]?.message?.content;
+    if (!response) return [];
+
+    const jsonMatch = response.match(/```json\s*([\s\S]*?)\s*```/) || response.match(/\[[\s\S]*\]/);
+    const jsonString = jsonMatch ? (jsonMatch[1] || jsonMatch[0]) : response;
     
-    if (!response) {
-      throw new Error("OpenAI API에서 응답을 받지 못했습니다.");
-    }
+    const characters = JSON.parse(jsonString);
+    if (!Array.isArray(characters)) return [];
 
-    console.log('[Character Suggestion] OpenAI 원본 응답:', response);
-
-    // JSON 파싱 시도
-    try {
-      // JSON 코드 블록이 있는 경우 추출
-      const jsonMatch = response.match(/```json\s*([\s\S]*?)\s*```/) || response.match(/\[[\s\S]*\]/);
-      const jsonString = jsonMatch ? (jsonMatch[1] || jsonMatch[0]) : response;
-      
-      const characters = JSON.parse(jsonString);
-      
-      if (!Array.isArray(characters)) {
-        throw new Error("응답이 배열 형태가 아닙니다.");
-      }
-
-      // 각 캐릭터 객체 검증 및 기본값 설정
-      const validatedCharacters = characters.map((char: any, index: number) => ({
-        name: char.name || `캐릭터 ${index + 1}`,
-        description: char.description || "흥미로운 대화 상대",
-        personality: char.personality || "친근하고 지적인",
-        speechStyle: char.speechStyle || "친근하지만 품격있는 말투",
-        expertise: char.expertise || "일반적인 지식",
-        background: char.background || "다양한 경험을 가진 인물",
-        icon: char.icon || "🎭",
-        color: char.color || "#6366f1",
-        personaType: (char.personaType as PersonaType) || 'peer' // 기본값은 peer
-      }));
-
-      console.log('[Character Suggestion] 추천 완료:', validatedCharacters.length, '개');
-      return validatedCharacters;
-
-    } catch (parseError) {
-      console.error('[Character Suggestion] JSON 파싱 오류:', parseError);
-      console.error('[Character Suggestion] 원본 응답:', response);
-      
-      // 파싱 실패 시 기본 캐릭터 반환
-      return [
-        {
-          name: "아인슈타인",
-          description: "20세기 최고의 물리학자",
-          personality: "호기심 많고 철학적인",
-          speechStyle: "깊이 있고 사려깊은 말투",
-          expertise: "물리학, 철학, 과학",
-          background: "상대성 이론을 발견한 천재 물리학자",
-          icon: "🧠",
-          color: "#4f46e5",
-          personaType: 'celebrity'
-        },
-        {
-          name: "셰익스피어",
-          description: "영국 최고의 극작가",
-          personality: "창의적이고 감성적인",
-          speechStyle: "시적이고 우아한 표현",
-          expertise: "문학, 인간 심리, 창작",
-          background: "인간의 본성을 깊이 탐구한 작가",
-          icon: "🎭",
-          color: "#7c3aed",
-          personaType: 'celebrity'
-        },
-        {
-          name: "다빈치",
-          description: "르네상스의 만능 천재",
-          personality: "다재다능하고 탐구적인",
-          speechStyle: "예술가적 감성과 과학적 논리",
-          expertise: "예술, 과학, 발명",
-          background: "화가이자 발명가, 과학자",
-          icon: "🎨",
-          color: "#dc2626",
-          personaType: 'celebrity'
-        }
-      ];
-    }
+    return characters.map((char: any, index: number) => ({
+      name: char.name || `캐릭터 ${index + 1}`,
+      description: char.description || "흥미로운 대화 상대",
+      personality: char.personality || "친근하고 도움이 되는",
+      speechStyle: char.speechStyle || "자연스럽고 친근한",
+      expertise: char.expertise || "관련 분야 경험",
+      background: char.background || "실무 경험이 풍부한",
+      icon: char.icon || "🎭",
+      color: char.color || "#6366f1",
+      personaType: (char.personaType as PersonaType) || 'occupation'
+    }));
 
   } catch (error) {
-    console.error('[Character Suggestion] API 오류:', error);
-    
-    // 에러 시 기본 캐릭터 반환
-    return [
-      {
-        name: "소크라테스",
-        description: "고대 그리스의 철학자",
-        personality: "지혜롭고 질문을 좋아하는",
-        speechStyle: "대화를 통해 진리를 찾는 방식",
-        expertise: "철학, 윤리학, 교육",
-        background: "무지의 지를 설파한 철학자",
-        icon: "🏛️",
-        color: "#059669",
-        personaType: 'celebrity'
-      }
-    ];
+    console.error('[AI Character Generation] 오류:', error);
+    return [];
   }
+}
+
+// 폴백 캐릭터 (다양성 보장)
+function getFallbackCharacters(): CharacterSuggestion[] {
+  return [
+    {
+      name: "친근한 점원",
+      description: "매장에서 고객을 도우는 경험 많은 점원",
+      personality: "도움이 되고 친근한",
+      speechStyle: "자연스럽고 서비스 지향적인",
+      expertise: "고객 서비스, 상품 안내",
+      background: "다양한 고객을 상대한 서비스 경험",
+      icon: "🛍️",
+      color: "#4A90E2",
+      personaType: 'occupation'
+    },
+    {
+      name: "실용 영어 튜터",
+      description: "일상 영어를 가르치는 전문 튜터",
+      personality: "인내심 많고 격려하는",
+      speechStyle: "명확하고 교육적인",
+      expertise: "실용 영어, 회화 교육",
+      background: "영어 교육 전문가",
+      icon: "📚",
+      color: "#FF6B6B",
+      personaType: 'coach'
+    },
+    {
+      name: "일반 고객",
+      description: "서비스를 이용하는 일반적인 고객",
+      personality: "친근하고 현실적인",
+      speechStyle: "일상적이고 자연스러운",
+      expertise: "일반 소비자 경험",
+      background: "평범한 일상을 사는 일반인",
+      icon: "😊",
+      color: "#2E8B57",
+      personaType: 'peer'
+    },
+    {
+      name: "소크라테스",
+      description: "고대 그리스의 철학자",
+      personality: "지혜롭고 질문을 좋아하는",
+      speechStyle: "사려 깊고 철학적인",
+      expertise: "철학, 윤리학, 교육",
+      background: "대화를 통해 진리를 탐구하는 철학자",
+      icon: "🏛️",
+      color: "#9370DB",
+      personaType: 'celebrity'
+    }
+  ];
 }
 
 // 여러 에이전트가 함께 대화하는 응답 생성
