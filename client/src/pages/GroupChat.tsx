@@ -1356,6 +1356,10 @@ export default function GroupChat() {
                       onKeyPress={(e) => {
                         if (e.key === 'Enter' && !e.shiftKey) {
                           e.preventDefault();
+                          // 챗봇 응답 중이거나 전송이 비활성화된 경우 엔터키 무시
+                          if (!message.trim() || isSendingDisabled || sendMessageMutation.isPending || isGroupChatBusy) {
+                            return;
+                          }
                           handleSendMessage();
                         }
                       }}
