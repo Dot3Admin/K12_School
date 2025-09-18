@@ -1128,6 +1128,181 @@ export async function extractTextFromFile(filePath: string, mimeType: string): P
 // 캐릭터 타입 분류
 export type PersonaType = 'occupation' | 'coach' | 'peer' | 'celebrity' | 'manager' | 'roleplay';
 
+// 주제별 캐릭터 아키타입 매핑
+interface CharacterArchetype {
+  name: string;
+  description: string;
+  personality: string;
+  speechStyle: string;
+  expertise: string;
+  background: string;
+  icon: string;
+  color: string;
+  personaType: PersonaType;
+}
+
+// 주제별 캐릭터 아키타입 데이터베이스
+const TOPIC_ARCHETYPES: Record<string, CharacterArchetype[]> = {
+  // 카페/스타벅스 관련
+  'starbucks': [
+    {
+      name: "친근한 바리스타",
+      description: "스타벅스에서 일하는 경험 많은 바리스타",
+      personality: "친근하고 도움이 되려는",
+      speechStyle: "자연스럽고 실용적인 서비스 영어",
+      expertise: "커피 주문, 메뉴 설명, 서비스 영어",
+      background: "다양한 고객을 상대한 경험이 풍부한 바리스타",
+      icon: "☕",
+      color: "#8B4513",
+      personaType: 'occupation'
+    },
+    {
+      name: "단골 고객",
+      description: "스타벅스를 자주 이용하는 현지인",
+      personality: "여유롭고 친근한",
+      speechStyle: "일상적이고 자연스러운 고객 영어",
+      expertise: "메뉴 추천, 일상 대화, 주문 경험",
+      background: "스타벅스를 자주 이용하는 일반 고객",
+      icon: "😊",
+      color: "#4A90E2",
+      personaType: 'peer'
+    },
+    {
+      name: "매장 매니저",
+      description: "스타벅스 매장을 관리하는 매니저",
+      personality: "전문적이고 체계적인",
+      speechStyle: "정중하고 전문적인 비즈니스 영어",
+      expertise: "매장 운영, 고객 서비스, 팀 관리",
+      background: "매장 운영과 고객 서비스에 경험이 풍부한 매니저",
+      icon: "👔",
+      color: "#2E8B57",
+      personaType: 'manager'
+    },
+    {
+      name: "ESL 카페 튜터",
+      description: "카페에서 영어를 가르치는 튜터",
+      personality: "인내심 많고 격려하는",
+      speechStyle: "명확하고 교육적인 설명",
+      expertise: "카페 영어 교육, 발음 교정, 실용 회화",
+      background: "카페 상황을 활용한 영어 교육 전문가",
+      icon: "📚",
+      color: "#FF6B6B",
+      personaType: 'coach'
+    }
+  ],
+  // 레스토랑/식당 관련
+  'restaurant': [
+    {
+      name: "웨이터",
+      description: "레스토랑에서 서빙하는 웨이터",
+      personality: "친절하고 세심한",
+      speechStyle: "정중하고 서비스 지향적인",
+      expertise: "메뉴 설명, 주문 받기, 서비스 영어",
+      background: "다양한 고객을 상대한 서비스 경험",
+      icon: "🍽️",
+      color: "#FF8C00",
+      personaType: 'occupation'
+    },
+    {
+      name: "셰프",
+      description: "레스토랑의 요리사",
+      personality: "열정적이고 전문적인",
+      speechStyle: "자신감 있고 전문적인",
+      expertise: "요리, 재료 설명, 음식 문화",
+      background: "요리 전문가이자 음식 문화 전달자",
+      icon: "👨‍🍳",
+      color: "#DC143C",
+      personaType: 'occupation'
+    }
+  ],
+  // 쇼핑 관련
+  'shopping': [
+    {
+      name: "판매 직원",
+      description: "매장에서 고객을 도우는 판매원",
+      personality: "도움이 되려는 친근한",
+      speechStyle: "친근하고 판매 지향적인",
+      expertise: "상품 설명, 가격 안내, 고객 응대",
+      background: "다양한 상품과 고객 응대 경험",
+      icon: "🛍️",
+      color: "#9370DB",
+      personaType: 'occupation'
+    },
+    {
+      name: "쇼핑 가이드",
+      description: "쇼핑을 도와주는 전문 가이드",
+      personality: "체계적이고 도움이 되는",
+      speechStyle: "명확하고 안내 중심적인",
+      expertise: "쇼핑 팁, 가격 비교, 브랜드 추천",
+      background: "쇼핑 문화와 전략에 전문적인 가이드",
+      icon: "🗺️",
+      color: "#20B2AA",
+      personaType: 'coach'
+    }
+  ],
+  // 일반 비즈니스/직장 관련
+  'business': [
+    {
+      name: "동료",
+      description: "직장에서 함께 일하는 동료",
+      personality: "협력적이고 이해심 많은",
+      speechStyle: "자연스럽고 동료다운",
+      expertise: "업무 협력, 사내 커뮤니케이션",
+      background: "함께 일하는 직장 동료",
+      icon: "🤝",
+      color: "#4682B4",
+      personaType: 'peer'
+    },
+    {
+      name: "비즈니스 코치",
+      description: "비즈니스 영어를 가르치는 전문가",
+      personality: "전문적이고 격려하는",
+      speechStyle: "명확하고 구조화된 설명",
+      expertise: "비즈니스 영어, 프레젠테이션, 회의 진행",
+      background: "비즈니스 커뮤니케이션 전문 코치",
+      icon: "💼",
+      color: "#2F4F4F",
+      personaType: 'coach'
+    }
+  ]
+};
+
+// 주제에서 키워드 추출 및 매칭
+function getTopicArchetypes(topic: string): CharacterArchetype[] {
+  const topicLower = topic.toLowerCase();
+  const allArchetypes: CharacterArchetype[] = [];
+  
+  // 카페/스타벅스 키워드 매칭
+  if (topicLower.includes('스타벅스') || topicLower.includes('starbucks') || 
+      topicLower.includes('카페') || topicLower.includes('cafe') || 
+      topicLower.includes('커피') || topicLower.includes('coffee')) {
+    allArchetypes.push(...TOPIC_ARCHETYPES.starbucks);
+  }
+  
+  // 레스토랑 키워드 매칭
+  if (topicLower.includes('레스토랑') || topicLower.includes('restaurant') || 
+      topicLower.includes('식당') || topicLower.includes('음식') || 
+      topicLower.includes('food') || topicLower.includes('dining')) {
+    allArchetypes.push(...TOPIC_ARCHETYPES.restaurant);
+  }
+  
+  // 쇼핑 키워드 매칭
+  if (topicLower.includes('쇼핑') || topicLower.includes('shopping') || 
+      topicLower.includes('매장') || topicLower.includes('store') || 
+      topicLower.includes('구매') || topicLower.includes('buying')) {
+    allArchetypes.push(...TOPIC_ARCHETYPES.shopping);
+  }
+  
+  // 비즈니스 키워드 매칭
+  if (topicLower.includes('비즈니스') || topicLower.includes('business') || 
+      topicLower.includes('회사') || topicLower.includes('직장') || 
+      topicLower.includes('office') || topicLower.includes('work')) {
+    allArchetypes.push(...TOPIC_ARCHETYPES.business);
+  }
+  
+  return allArchetypes;
+}
+
 // 캐릭터 추천 인터페이스
 export interface CharacterSuggestion {
   name: string;
