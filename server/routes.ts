@@ -5109,6 +5109,7 @@ export async function setupDocumentFix(app: Express) {
       const characters = await suggestCharacters(topic.trim(), userLanguage);
 
       console.log(`[Character Suggestion] 추천 완료: ${characters.length}개 캐릭터`);
+      console.log(`[DEBUG] 반환되는 캐릭터들:`, JSON.stringify(characters, null, 2));
 
       res.json({
         topic: topic.trim(),
