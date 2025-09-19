@@ -80,9 +80,8 @@ export class AgentOrchestrator {
       const agentRelationships = new Map<number, string>();
       for (const agent of selectedAgents) {
         try {
-          // 사용자ID와 에이전트ID로 conversation 찾기
-          const conversations = await storage.getAllConversations();
-          const conversation = conversations.find(c => c.userId === userId && c.agentId === agent.id);
+          // 사용자ID와 에이전트ID로 conversation 직접 조회
+          const conversation = await storage.getOrCreateConversation(userId, agent.id, "general");
           const relationship = conversation?.relationshipType || '친구';
           agentRelationships.set(agent.id, relationship);
           log.push(`[관계 정보] ${agent.name}: ${relationship}`);
