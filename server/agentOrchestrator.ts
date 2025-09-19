@@ -172,12 +172,38 @@ export class AgentOrchestrator {
       const selectedAgentName = selectedAgent.name;
       log.push(`[오케스트레이터] 라우터 선택: ${selectedAgentName} (신뢰도: ${routerAnalysis.confidence})`);
 
+      // 🌍 1:1 채팅에서도 관계 기반 언어 제약 적용
+      let languageConstraint = '';
+      if (request.senderId) {
+        try {
+          const conversations = await storage.getAllConversations();
+          const conversation = conversations.find(c => c.userId === request.senderId && c.agentId === selectedAgent.id);
+          const relationship = conversation?.relationshipType || '친구';
+          
+          console.log(`[🔍 1:1 관계 분석] ${selectedAgent.name}: 관계="${relationship}", 사용자=${request.senderId}`);
+          
+          const languageAnalysis = analyzeAgentLanguage(
+            selectedAgent.name,
+            selectedAgent.description || '',
+            relationship
+          );
+          
+          if (languageAnalysis.shouldUseNativeLanguage) {
+            languageConstraint = languageAnalysis.languageInstruction;
+            console.log(`[1:1 언어 감지] ${selectedAgent.name}: ${languageAnalysis.detectedLanguage} (관계: ${relationship})`);
+          }
+        } catch (error) {
+          console.error('[1:1 관계 조회 실패]:', error);
+        }
+      }
+
       const mainResponse = await this.generateMainResponse(
         request.question,
         selectedAgent,
         request.conversationHistory,
         routerAnalysis,
-        request.senderId
+        request.senderId,
+        languageConstraint
       );
       
       log.push(`[오케스트레이터] 메인 응답 생성 완료: ${mainResponse.content.slice(0, 50)}...`);
@@ -249,7 +275,8 @@ export class AgentOrchestrator {
     agent: Agent,
     conversationHistory: Array<{ role: 'user' | 'assistant'; content: string }>,
     routerAnalysis: RouteAnalysis,
-    userId: string
+    userId: string,
+    languageConstraint: string = ''
   ): Promise<{ content: string }> {
     
     console.log(`### 함수 시작 - generateMainResponse for ${agent.name} ###`);
@@ -281,33 +308,9 @@ export class AgentOrchestrator {
       // 전문성 강화 프롬프트 생성
       const professionalPrompt = generateProfessionalPrompt(enhancedPersona);
 
-      // 🔥 사용자-에이전트 관계 확인 및 언어 강제 적용
-      let userLanguage = 'ko'; // 기본값
-      let additionalLanguageInstruction = '';
-      
-      try {
-        const conversations = await storage.getAllConversations();
-        const conversation = conversations.find(c => c.userId === userId && c.agentId === agent.id);
-        const relationship = conversation?.relationshipType || '친구';
-        
-        if (relationship === '외국어 사용자') {
-          const { detectAgentLanguage, generateLanguageInstruction } = require('./languageDetector');
-          const detectedLang = detectAgentLanguage(agent.name, agent.description || '');
-          const languageInstruction = generateLanguageInstruction(detectedLang);
-          
-          additionalLanguageInstruction = languageInstruction;
-          // 감지된 언어에 따라 userLanguage 설정
-          const languageMap: Record<string, string> = {
-            'english': 'en',
-            'japanese': 'ja',
-            'chinese': 'zh',
-            'korean': 'ko'
-          };
-          userLanguage = languageMap[detectedLang] || 'ko';
-        }
-      } catch (error) {
-        console.log(`[언어 관계 조회 실패] ${agent.name}: 기본값 사용`);
-      }
+      // 🌍 전달받은 언어 제약 사용
+      const additionalLanguageInstruction = languageConstraint;
+      const userLanguage = 'ko'; // 기본값
 
       // 🔥 문서 지원이 포함된 generateChatResponse 사용
       const chatResponse = await generateChatResponse(
@@ -469,6 +472,9 @@ export class AgentOrchestrator {
         relationship
       );
       agentLanguageInfo.set(agent.id, languageAnalysis);
+      
+      // 🔍 항상 관계와 언어 분석 결과를 로깅
+      console.log(`[🔍 관계 분석] ${agent.name}: 관계="${relationship}", 외국어사용자=${languageAnalysis.shouldUseNativeLanguage}, 감지언어="${languageAnalysis.detectedLanguage}"`);
       
       if (languageAnalysis.shouldUseNativeLanguage) {
         console.log(`[언어 감지] ${agent.name}: ${languageAnalysis.detectedLanguage} (관계: ${relationship})`);
