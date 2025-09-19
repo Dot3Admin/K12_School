@@ -98,10 +98,10 @@ ${languageInfo.instruction}
 }
 
 /**
- * "외국어 사용자" 관계인지 확인합니다.
+ * "모국어 사용" 관계인지 확인합니다.
  */
 export function isForeignLanguageRelationship(relationshipType: string): boolean {
-  return relationshipType === "외국어 사용자";
+  return relationshipType === "모국어 사용";
 }
 
 /**

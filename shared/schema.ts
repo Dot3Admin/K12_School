@@ -28,7 +28,7 @@ export const RELATIONSHIP_TYPES = [
   "전문가",
   "반대 토론자",
   "역할극",
-  "외국어 사용자"
+  "모국어 사용"
 ] as const;
 
 export type RelationshipType = typeof RELATIONSHIP_TYPES[number];
