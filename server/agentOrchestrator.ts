@@ -87,12 +87,6 @@ export class AgentOrchestrator {
           agentRelationships.set(agent.id, relationship);
           log.push(`[관계 정보] ${agent.name}: ${relationship}`);
           
-          // 🔍 외국어 사용자 관계 디버깅
-          if (relationship === '외국어 사용자') {
-            console.log(`[디버깅] 외국어 사용자 관계 감지됨: ${agent.name}`);
-            const detectedLang = require('./languageDetector').detectAgentLanguage(agent.name, agent.description || '');
-            console.log(`[디버깅] ${agent.name} 언어 감지 결과: ${detectedLang}`);
-          }
         } catch (error) {
           log.push(`[관계 조회 실패] ${agent.name}: 기본값(친구) 사용`);
           agentRelationships.set(agent.id, '친구');
@@ -182,7 +176,8 @@ export class AgentOrchestrator {
         request.question,
         selectedAgent,
         request.conversationHistory,
-        routerAnalysis
+        routerAnalysis,
+        request.senderId
       );
       
       log.push(`[오케스트레이터] 메인 응답 생성 완료: ${mainResponse.content.slice(0, 50)}...`);
@@ -253,7 +248,8 @@ export class AgentOrchestrator {
     question: string,
     agent: Agent,
     conversationHistory: Array<{ role: 'user' | 'assistant'; content: string }>,
-    routerAnalysis: RouteAnalysis
+    routerAnalysis: RouteAnalysis,
+    userId: string
   ): Promise<{ content: string }> {
     
     console.log(`### 함수 시작 - generateMainResponse for ${agent.name} ###`);
@@ -285,6 +281,34 @@ export class AgentOrchestrator {
       // 전문성 강화 프롬프트 생성
       const professionalPrompt = generateProfessionalPrompt(enhancedPersona);
 
+      // 🔥 사용자-에이전트 관계 확인 및 언어 강제 적용
+      let userLanguage = 'ko'; // 기본값
+      let additionalLanguageInstruction = '';
+      
+      try {
+        const conversations = await storage.getAllConversations();
+        const conversation = conversations.find(c => c.userId === userId && c.agentId === agent.id);
+        const relationship = conversation?.relationshipType || '친구';
+        
+        if (relationship === '외국어 사용자') {
+          const { detectAgentLanguage, generateLanguageInstruction } = require('./languageDetector');
+          const detectedLang = detectAgentLanguage(agent.name, agent.description || '');
+          const languageInstruction = generateLanguageInstruction(detectedLang);
+          
+          additionalLanguageInstruction = languageInstruction;
+          // 감지된 언어에 따라 userLanguage 설정
+          const languageMap: Record<string, string> = {
+            'english': 'en',
+            'japanese': 'ja',
+            'chinese': 'zh',
+            'korean': 'ko'
+          };
+          userLanguage = languageMap[detectedLang] || 'ko';
+        }
+      } catch (error) {
+        console.log(`[언어 관계 조회 실패] ${agent.name}: 기본값 사용`);
+      }
+
       // 🔥 문서 지원이 포함된 generateChatResponse 사용
       const chatResponse = await generateChatResponse(
         question,
@@ -295,8 +319,8 @@ export class AgentOrchestrator {
         'general-llm', // 기본값
         enhancedPersona.speechStyle,
         enhancedPersona.personality,
-        professionalPrompt, // 강화된 전문성 프롬프트
-        'ko' // userLanguage
+        professionalPrompt + '\n' + additionalLanguageInstruction, // 강화된 전문성 프롬프트 + 언어 제약
+        userLanguage // 관계에 따른 언어
       );
 
       console.log(`[오케스트레이터] ${agent.name} 문서 기반 응답 생성 완료:`, {
