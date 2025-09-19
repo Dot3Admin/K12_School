@@ -7,6 +7,7 @@ import { messageQueue } from './messageQueue';
 import { storage } from './storage';
 import { generateChatResponse } from './openai';
 import { enhanceAgentPersona, generateProfessionalPrompt } from './personaEnhancer';
+import { analyzeAgentLanguage, generateLanguageInstruction, isForeignLanguageRelationship } from './languageDetector';
 
 export interface OrchestrationRequest {
   question: string;
@@ -413,7 +414,7 @@ export class AgentOrchestrator {
     }
   }
 
-  // 🎭 관계 정보를 포함한 토론 시나리오 생성
+  // 🎭 관계 정보를 포함한 토론 시나리오 생성 (언어 감지 기능 포함)
   private async generateDiscussionScenarioWithRelationships(
     originalQuestion: string,
     mainResponse: { agentId: number; agentName: string; content: string } | null,
@@ -421,8 +422,164 @@ export class AgentOrchestrator {
     conversationHistory: Array<{ role: 'user' | 'assistant'; content: string }>,
     agentRelationships: Map<number, string>
   ): Promise<string> {
-    // 기존 generateDiscussionScenario 로직에 관계 정보 추가
-    return this.generateDiscussionScenario(originalQuestion, mainResponse, participatingAgents, conversationHistory);
+    
+    // 🌍 각 에이전트의 언어 분석 및 지시사항 생성
+    const agentLanguageInfo = new Map<number, {
+      shouldUseNativeLanguage: boolean;
+      detectedLanguage: string;
+      languageInstruction: string;
+    }>();
+
+    for (const agent of participatingAgents) {
+      const relationship = agentRelationships.get(agent.id) || '친구';
+      const languageAnalysis = analyzeAgentLanguage(
+        agent.name,
+        agent.description || '',
+        relationship
+      );
+      agentLanguageInfo.set(agent.id, languageAnalysis);
+      
+      if (languageAnalysis.shouldUseNativeLanguage) {
+        console.log(`[언어 감지] ${agent.name}: ${languageAnalysis.detectedLanguage} (관계: ${relationship})`);
+      }
+    }
+
+    // 🔥 모든 참여 에이전트의 강화된 페르소나 생성 및 전문성 분석 (언어 정보 포함)
+    const agentPersonas = participatingAgents.map(agent => {
+      const enhancedPersona = enhanceAgentPersona(
+        agent.name,
+        agent.description || '',
+        agent.category || '',
+        agent.upperCategory || '',
+        agent.lowerCategory || '',
+        agent.speechStyle || '친근하고 도움이 되는 말투',
+        agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
+      );
+
+      // 질문과 에이전트 전문성의 연관성 평가
+      const expertiseRelevance = this.assessExpertiseRelevance(originalQuestion, agent);
+      const languageInfo = agentLanguageInfo.get(agent.id);
+
+      return {
+        name: agent.name,
+        description: agent.description || '',
+        category: agent.category || '',
+        speechStyle: enhancedPersona?.speechStyle || agent.speechStyle || '친근한 말투',
+        personality: enhancedPersona?.personality || agent.personality || '친절한 성격',
+        expertise: agent.lowerCategory || agent.category || '일반상담',
+        responseApproach: enhancedPersona?.responseApproach || '정확하고 도움이 되는 정보 제공',
+        professionalKeywords: enhancedPersona?.professionalKeywords || ['전문성', '도움', '정확성'],
+        expertiseLevel: expertiseRelevance.level, // 'expert' | 'related' | 'general'
+        relevanceReason: expertiseRelevance.reason,
+        // 🌍 언어 정보 추가
+        languageInstruction: languageInfo?.languageInstruction || '',
+        shouldUseNativeLanguage: languageInfo?.shouldUseNativeLanguage || false,
+        detectedLanguage: languageInfo?.detectedLanguage || 'korean'
+      };
+    });
+
+    // 🎯 대화 맥락 생성
+    const conversationContext = this.generateConversationContext(conversationHistory);
+    
+    // 🌍 외국어 사용자가 있는지 확인
+    const hasLanguageConstraints = agentPersonas.some(p => p.shouldUseNativeLanguage);
+    
+    // 🎯 토론 시나리오 생성 프롬프트 (언어 지시사항 포함)
+    let scenarioPrompt = `당신은 세계 최고 수준의 대본 작가입니다. 다음 상황에서 각 캐릭터들이 한 자리에 모여 자연스럽게 토론하는 시나리오를 작성해주세요.
+
+**상황:**
+- 사용자 질문: "${originalQuestion}"${mainResponse ? `\n- ${mainResponse.agentName}가 먼저 답변했음: "${mainResponse.content}"` : ''}${conversationContext ? `\n**최근 대화 맥락:**\n${conversationContext}` : ''}
+
+**참여 캐릭터들:**
+${agentPersonas.map((persona, index) => `
+${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥 전문가' : persona.expertiseLevel === 'related' ? '📚 관련분야' : '💭 일반관점'}]${persona.shouldUseNativeLanguage ? ` 🌍 ${persona.detectedLanguage}` : ''}
+   - 전문분야: ${persona.expertise}
+   - 질문 관련성: ${persona.relevanceReason}
+   - 성격: ${persona.personality}
+   - 말투: ${persona.speechStyle}
+   - 접근 방식: ${persona.responseApproach}
+   - 전문 키워드: ${persona.professionalKeywords.join(', ')}${persona.shouldUseNativeLanguage ? `\n   - 🌍 언어 제약: ${persona.languageInstruction}` : ''}
+`).join('')}`;
+
+    // 🌍 언어 지시사항이 있으면 추가 지침 포함
+    if (hasLanguageConstraints) {
+      scenarioPrompt += `
+
+**🌍 중요한 언어 지시사항:**
+위에 "🌍 언어 제약"이 명시된 캐릭터들은 반드시 해당 언어로만 응답해야 합니다.
+- 사용자의 질문이 어떤 언어든 상관없이, 각 캐릭터는 자신에게 지정된 언어로만 응답하세요.
+- 언어 제약이 없는 캐릭터들은 한국어로 응답하세요.
+- 각 캐릭터의 고유한 문화적 배경과 자연스러운 표현을 사용하세요.`;
+    }
+
+    scenarioPrompt += `
+
+**시나리오 작성 규칙:**
+1. 모든 캐릭터가 각각 정확히 1번씩만 발언 (발언 개수는 참여 캐릭터 수와 동일)
+2. **전문성 수준에 따른 차별화된 응답:**
+   - **🔥 전문가 (expert)**: 해당 분야의 깊이 있는 전문 지식과 실무 경험을 바탕으로 구체적이고 상세한 답변. 전문 용어와 실제 사례 활용
+   - **📚 관련분야 (related)**: 자신의 전문 분야와 연결지어 비교 분석하며 중간 수준의 통찰 제공. "제가 전공하는 ~분야에서는..." 식으로 접근
+   - **💭 일반관점 (general)**: 전문성보다는 개인적 경험이나 일반적 관찰을 바탕으로 소감 위주의 응답. "잘 모르지만 개인적으로는..." 또는 "~분야 관점에서 보면..." 식으로 시작
+3. **비전문가 응답 특성:**
+   - 질문에 대한 직접적 전문 지식 부족을 솔직히 인정
+   - 자신의 전문 분야 관점에서 유추하거나 비교하여 의견 제시
+   - "제가 전문가는 아니지만...", "~전공 입장에서 보면..." 등의 표현 활용
+   - 전문가보다 짧고 겸손한 톤의 응답
+4. 자연스러운 토론 흐름으로 서로의 의견에 반응하고 발전시킴  
+5. 캐릭터별 고유한 말투와 성격이 드러나도록 작성
+6. 빠뜨린 캐릭터가 없는지 확인 - 모든 참여자가 반드시 포함되어야 함
+7. **언어 제약이 있는 캐릭터는 반드시 해당 언어로만 발언**
+
+**출력 형식:**
+반드시 다음과 같은 JSON 형식으로만 응답하세요:
+
+\`\`\`json
+{
+  "scenario": [
+    {
+      "speaker": "정확한 캐릭터명",
+      "text": "캐릭터의 발언 내용",
+      "reactionType": "supportive|questioning|complementary"
+    },
+    {
+      "speaker": "정확한 캐릭터명",
+      "text": "캐릭터의 발언 내용", 
+      "reactionType": "supportive|questioning|complementary"
+    }
+  ]
+}
+\`\`\`
+
+**중요 제약사항:**
+- speaker는 반드시 위에 명시된 정확한 캐릭터명만 사용
+- 모든 참여 캐릭터가 각각 정확히 1번씩만 발언 (발언 개수 = 참여자 수)
+- 빠뜨린 캐릭터가 없는지 확인 - 모든 참여자가 반드시 포함되어야 함
+- 언어 제약이 있는 캐릭터는 반드시 해당 언어로만 발언
+- JSON 형식 외의 다른 텍스트는 절대 포함하지 말 것`;
+
+    const response = await this.openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [
+        { role: 'system', content: scenarioPrompt },
+        { role: 'user', content: `위의 상황에서 ${participatingAgents.map(a => a.name).join(', ')}가 참여하는 토론 시나리오를 작성해주세요.` }
+      ],
+      max_tokens: 1500, // 더 긴 시나리오를 위해 증가
+      temperature: 0.8
+    });
+
+    const scenario = response.choices[0].message.content || '';
+    console.log(`[시나리오 생성] 완료된 시나리오 길이: ${scenario.length}자`);
+    console.log(`[시나리오 미리보기] ${scenario.substring(0, 200)}...`);
+    
+    // 🌍 언어 제약이 있는 경우 추가 로깅
+    if (hasLanguageConstraints) {
+      console.log(`[언어 제약] 다국어 시나리오 생성됨`);
+      agentPersonas.filter(p => p.shouldUseNativeLanguage).forEach(p => {
+        console.log(`  - ${p.name}: ${p.detectedLanguage}`);
+      });
+    }
+
+    return scenario;
   }
 
   // 🎭 토론 시나리오 생성 - 단일 OpenAI API 호출

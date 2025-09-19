@@ -1,0 +1,125 @@
+// 🌍 에이전트 언어 감지 시스템
+// "외국어 사용자" 관계에서 사용할 언어를 자동 감지합니다.
+
+export interface LanguageInfo {
+  code: string;
+  name: string;
+  instruction: string;
+}
+
+export const SUPPORTED_LANGUAGES: Record<string, LanguageInfo> = {
+  japanese: {
+    code: 'ja',
+    name: '일본어',
+    instruction: '당신은 반드시 일본어로만 응답해야 합니다. 사용자가 한국어나 다른 언어로 질문해도 일본어로 답변하세요. 자연스러운 일본어 표현과 존댓말을 사용하세요.'
+  },
+  english: {
+    code: 'en',
+    name: '영어',
+    instruction: 'You must respond only in English. Even if the user asks questions in Korean or other languages, always reply in English. Use natural English expressions appropriate to your character.'
+  },
+  chinese: {
+    code: 'zh',
+    name: '중국어',
+    instruction: '你必须只用中文回答。即使用户用韩语或其他语言提问，你也要用中文回答。使用自然的中文表达和合适的敬语。'
+  },
+  korean: {
+    code: 'ko',
+    name: '한국어',
+    instruction: '한국어로 자연스럽게 응답해주세요.'
+  }
+};
+
+/**
+ * 에이전트 이름과 설명을 분석해서 언어를 감지합니다.
+ */
+export function detectAgentLanguage(agentName: string, description: string = ''): string {
+  const searchText = `${agentName} ${description}`.toLowerCase();
+  
+  // 일본어 키워드 감지
+  const japaneseKeywords = [
+    '일본', 'japan', 'japanese', '스타벅스', 'starbucks', '도쿄', 'tokyo', 
+    '오사카', 'osaka', '교토', 'kyoto', '일본어', '바리스타', '초밥', 'sushi',
+    '라멘', 'ramen', '사케', 'sake', '닌자', 'ninja', '사무라이', 'samurai',
+    '아니메', 'anime', '망가', 'manga', 'yen', '엔화', 'jpn'
+  ];
+  
+  // 영어 키워드 감지
+  const englishKeywords = [
+    '해리포터', 'harry potter', '영국', 'britain', 'uk', 'england', 'london',
+    '미국', 'america', 'usa', 'united states', '영어', 'english', 'shakespeare',
+    '셜록홈즈', 'sherlock holmes', '스타벅스', 'starbucks', '맥도날드', 'mcdonald',
+    'disney', '디즈니', 'marvel', '마블', 'netflix', '넷플릭스'
+  ];
+  
+  // 중국어 키워드 감지
+  const chineseKeywords = [
+    '중국', 'china', 'chinese', '베이징', 'beijing', '상하이', 'shanghai',
+    '홍콩', 'hong kong', '대만', 'taiwan', '중국어', '만다린', 'mandarin',
+    '광둥', 'canton', '위안화', 'yuan', 'rmb', 'chn', '공자', 'confucius'
+  ];
+
+  // 키워드 매칭으로 언어 감지
+  if (japaneseKeywords.some(keyword => searchText.includes(keyword))) {
+    return 'japanese';
+  }
+  
+  if (englishKeywords.some(keyword => searchText.includes(keyword))) {
+    return 'english';
+  }
+  
+  if (chineseKeywords.some(keyword => searchText.includes(keyword))) {
+    return 'chinese';
+  }
+  
+  // 기본값은 한국어
+  return 'korean';
+}
+
+/**
+ * 특정 언어에 대한 OpenAI 지시문을 생성합니다.
+ */
+export function generateLanguageInstruction(language: string): string {
+  const languageInfo = SUPPORTED_LANGUAGES[language];
+  if (!languageInfo) {
+    return SUPPORTED_LANGUAGES.korean.instruction;
+  }
+  
+  return `**🌍 언어 지시사항:**
+${languageInfo.instruction}
+
+**주의사항:**
+- 캐릭터의 고유한 특성은 유지하되, 언어만 ${languageInfo.name}로 고정하세요.
+- 문화적 배경에 맞는 자연스러운 표현을 사용하세요.
+- 사용자의 질문 언어와 상관없이 항상 ${languageInfo.name}로만 응답하세요.`;
+}
+
+/**
+ * "외국어 사용자" 관계인지 확인합니다.
+ */
+export function isForeignLanguageRelationship(relationshipType: string): boolean {
+  return relationshipType === "외국어 사용자";
+}
+
+/**
+ * 에이전트의 언어 정보를 종합적으로 분석합니다.
+ */
+export function analyzeAgentLanguage(
+  agentName: string, 
+  description: string = '', 
+  relationshipType: string = '친구'
+): {
+  shouldUseNativeLanguage: boolean;
+  detectedLanguage: string;
+  languageInstruction: string;
+} {
+  const shouldUse = isForeignLanguageRelationship(relationshipType);
+  const language = shouldUse ? detectAgentLanguage(agentName, description) : 'korean';
+  const instruction = shouldUse ? generateLanguageInstruction(language) : '';
+  
+  return {
+    shouldUseNativeLanguage: shouldUse,
+    detectedLanguage: language,
+    languageInstruction: instruction
+  };
+}
