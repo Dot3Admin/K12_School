@@ -833,28 +833,47 @@ export function generateSmartFallbackResponse(
 ): string {
   const q = question.toLowerCase();
   
+  // 🔍 디버그 로그 추가
+  console.log(`[스마트 폴백 디버그] 에이전트: ${agentName}`);
+  console.log(`[스마트 폴백 디버그] 설명: ${agentDescription}`);
+  console.log(`[스마트 폴백 디버그] 카테고리: ${agentCategory}`);
+  
   // 질문 유형 분석
   const questionType = analyzeQuestionType(q);
+  console.log(`[스마트 폴백 디버그] 질문 유형: ${questionType}`);
+  
+  // 에이전트 전문성 추출
   const expertise = extractAgentExpertise(agentDescription, agentCategory);
+  console.log(`[스마트 폴백 디버그] 추출된 전문성: ${expertise}`);
   
   // 언어별 응답 템플릿
   const templates = getSmartFallbackTemplates(userLanguage);
   
   // 질문 유형별 맞춤 응답 생성
+  let finalResponse: string;
   switch (questionType) {
     case 'greeting':
-      return templates.greeting.replace('{agent}', agentName).replace('{expertise}', expertise);
+      finalResponse = templates.greeting.replace('{agent}', agentName).replace('{expertise}', expertise);
+      break;
     case 'major_advice':
-      return templates.majorAdvice.replace('{agent}', agentName).replace('{expertise}', expertise);
+      finalResponse = templates.majorAdvice.replace('{agent}', agentName).replace('{expertise}', expertise);
+      break;
     case 'academic':
-      return templates.academic.replace('{agent}', agentName).replace('{expertise}', expertise);
+      finalResponse = templates.academic.replace('{agent}', agentName).replace('{expertise}', expertise);
+      break;
     case 'career':
-      return templates.career.replace('{agent}', agentName).replace('{expertise}', expertise);
+      finalResponse = templates.career.replace('{agent}', agentName).replace('{expertise}', expertise);
+      break;
     case 'technical':
-      return templates.technical.replace('{agent}', agentName).replace('{expertise}', expertise);
+      finalResponse = templates.technical.replace('{agent}', agentName).replace('{expertise}', expertise);
+      break;
     default:
-      return templates.general.replace('{agent}', agentName).replace('{expertise}', expertise);
+      finalResponse = templates.general.replace('{agent}', agentName).replace('{expertise}', expertise);
+      break;
   }
+  
+  console.log(`[스마트 폴백 디버그] 최종 응답: ${finalResponse}`);
+  return finalResponse;
 }
 
 // 질문 유형 분석
