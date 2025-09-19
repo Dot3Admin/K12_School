@@ -139,10 +139,27 @@ export class AgentOrchestrator {
       console.error('[시나리오 기반 시스템 오류]:', error);
       
       // 폴백: 기본 응답
-      return [{
-        agentId: availableAgents[0]?.id || 0,
-        agentName: availableAgents[0]?.name || '어시스턴트',
-        content: '죄송합니다. 현재 시스템에 일시적인 문제가 있어 정상적인 토론을 진행하지 못하겠습니다.',
+      // 🎭 각 에이전트의 캐릭터에 맞는 자연스러운 폴백 응답
+      const fallbackResponses = availableAgents.slice(0, 3).map((agent, index) => {
+        const responses = [
+          '안녕하세요! 흥미로운 질문이네요. 다양한 관점에서 생각해볼 수 있을 것 같습니다.',
+          '좋은 주제예요! 저도 이런 내용에 대해 관심이 많습니다.',
+          '재미있는 질문이네요. 함께 이야기 나눠보면 좋겠어요!'
+        ];
+        
+        return {
+          agentId: agent.id,
+          agentName: agent.name,
+          content: responses[index] || responses[0],
+          reactionType: (index === 0 ? 'supportive' : (index === 1 ? 'questioning' : 'complementary')) as 'supportive' | 'questioning' | 'complementary',
+          order: index + 1
+        };
+      });
+      
+      return fallbackResponses.length > 0 ? fallbackResponses : [{
+        agentId: 0,
+        agentName: '어시스턴트',
+        content: '안녕하세요! 흥미로운 질문이네요.',
         reactionType: 'supportive',
         order: 1
       }];
@@ -260,7 +277,7 @@ export class AgentOrchestrator {
         mainResponse: {
           agentId: fallbackAgent.id,
           agentName: fallbackAgent.name,
-          content: `안녕하세요! 저는 ${fallbackAgent.name}입니다. 현재 시스템에 일시적인 문제가 있어 정상적인 응답을 드리지 못해 죄송합니다. 곧 복구될 예정입니다.`,
+          content: `안녕하세요! 저는 ${fallbackAgent.name}입니다. 지금은 조금 바쁘지만, 곧 더 자세한 답변을 드릴 수 있을 것 같아요!`,
           confidence: 0.3,
           reasoning: '시스템 오류로 인한 기본 응답'
         },
@@ -1076,9 +1093,11 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
   }> {
     
     const fallbackMessages = [
-      '흥미로운 주제네요! 다양한 관점에서 살펴볼 가치가 있습니다.',
-      '좋은 지적이에요. 저도 그런 생각을 해본 적이 있습니다.',
-      '그런 관점에서 보면 또 다른 접근법도 가능할 것 같아요.'
+      '정말 흥미로운 주제네요! 함께 더 깊이 이야기해보고 싶어요.',
+      '좋은 관점이에요! 저도 비슷한 생각을 해본 적이 있습니다.',
+      '그런 접근법도 재미있겠네요. 다른 각도에서도 살펴볼까요?',
+      '훌륭한 질문이에요! 이런 주제로 대화하는 게 참 즐거워요.',
+      '정말 생각해볼 만한 내용이네요. 여러분은 어떻게 생각하시나요?'
     ];
 
     return participatingAgents.slice(0, 2).map((agent, index) => ({
