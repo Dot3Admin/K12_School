@@ -46,7 +46,7 @@ export function detectAgentLanguage(agentName: string, description: string = '')
   
   // 영어 키워드 감지
   const englishKeywords = [
-    '해리포터', '해리 포터', 'harry potter', 'harry', 'potter', '영국', 'britain', 'uk', 'england', 'london',
+    '해리포터', '해리 포터', '헤리포터', '헤리 포터', 'harry potter', 'harry', 'potter', '영국', 'britain', 'uk', 'england', 'london',
     '미국', 'america', 'usa', 'united states', '영어', 'english', 'shakespeare',
     '셜록홈즈', '셜록 홈즈', 'sherlock holmes', '스타벅스', 'starbucks', '맥도날드', 'mcdonald',
     'disney', '디즈니', 'marvel', '마블', 'netflix', '넷플릭스', 'hogwarts', '호그와트',
