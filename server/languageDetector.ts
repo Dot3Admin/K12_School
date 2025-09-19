@@ -50,7 +50,9 @@ export function detectAgentLanguage(agentName: string, description: string = '')
     '미국', 'america', 'usa', 'united states', '영어', 'english', 'shakespeare',
     '셜록홈즈', '셜록 홈즈', 'sherlock holmes', '스타벅스', 'starbucks', '맥도날드', 'mcdonald',
     'disney', '디즈니', 'marvel', '마블', 'netflix', '넷플릭스', 'hogwarts', '호그와트',
-    'wizard', '마법사', 'magic', '마법', 'dumbledore', '덤블도어', 'hermione', '헤르미온느'
+    'wizard', '마법사', 'magic', '마법', 'dumbledore', '덤블도어', 'hermione', '헤르미온느',
+    '워런', '버핏', 'warren', 'buffett', 'berkshire', '버크셔', 'wall street', '월스트리트',
+    'omaha', '오마하', 'investment', '투자', 'oracle', '오라클'
   ];
   
   // 중국어 키워드 감지
@@ -123,4 +125,18 @@ export function analyzeAgentLanguage(
     detectedLanguage: language,
     languageInstruction: instruction
   };
+}
+
+/**
+ * 🌍 언어명을 BCP-47 코드로 변환하는 헬퍼 함수
+ * generateSmartFallbackResponse와 generateChatResponse가 기대하는 형식으로 변환
+ */
+export function getLangCode(languageKey: string): string {
+  switch (languageKey) {
+    case 'english': return 'en';
+    case 'japanese': return 'ja';
+    case 'chinese': return 'zh';
+    case 'korean': return 'ko';
+    default: return 'ko'; // 기본값
+  }
 }

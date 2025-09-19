@@ -7,7 +7,7 @@ import { messageQueue } from './messageQueue';
 import { storage } from './storage';
 import { generateChatResponse, generateSmartFallbackResponse } from './openai';
 import { enhanceAgentPersona, generateProfessionalPrompt } from './personaEnhancer';
-import { analyzeAgentLanguage, generateLanguageInstruction, isForeignLanguageRelationship } from './languageDetector';
+import { analyzeAgentLanguage, generateLanguageInstruction, isForeignLanguageRelationship, getLangCode } from './languageDetector';
 
 export interface OrchestrationRequest {
   question: string;
@@ -141,12 +141,16 @@ export class AgentOrchestrator {
       // 폴백: 스마트 폴백 응답
       // 🎭 각 에이전트별 맞춤형 스마트 폴백 응답
       const fallbackResponses = availableAgents.slice(0, 3).map((agent, index) => {
+        // 🌍 에이전트별 언어 감지 (관계 정보 없이도 언어 감지)
+        const agentLanguage = analyzeAgentLanguage(agent.name, agent.description || '', '외국어 사용자').detectedLanguage;
+        const langCode = getLangCode(agentLanguage);
+        
         const smartFallback = generateSmartFallbackResponse(
           question,
           agent.name,
           agent.description || '',
           agent.category || '',
-          'ko'
+          langCode
         );
         
         return {
@@ -275,13 +279,25 @@ export class AgentOrchestrator {
       
       // 오류 시 기본 응답 반환
       const fallbackAgent = request.availableAgents[0];
+      
+      // 🌍 폴백 에이전트 언어 감지 및 스마트 폴백 응답
+      const agentLanguage = analyzeAgentLanguage(fallbackAgent.name, fallbackAgent.description || '', '외국어 사용자').detectedLanguage;
+      const langCode = getLangCode(agentLanguage);
+      const smartContent = generateSmartFallbackResponse(
+        request.question,
+        fallbackAgent.name,
+        fallbackAgent.description || '',
+        fallbackAgent.category || '',
+        langCode
+      );
+      
       return {
         mainResponse: {
           agentId: fallbackAgent.id,
           agentName: fallbackAgent.name,
-          content: `안녕하세요! 저는 ${fallbackAgent.name}입니다. 지금은 조금 바쁘지만, 곧 더 자세한 답변을 드릴 수 있을 것 같아요!`,
+          content: smartContent,
           confidence: 0.3,
-          reasoning: '시스템 오류로 인한 기본 응답'
+          reasoning: '시스템 오류로 인한 스마트 폴백 응답'
         },
         orchestrationLog: log
       };
@@ -337,9 +353,13 @@ export class AgentOrchestrator {
         console.error('[generateMainResponse 관계 조회 실패]:', error);
       }
 
-      // 🌍 전달받은 언어 제약 사용
+      // 🌍 전달받은 언어 제약 사용 및 동적 언어 감지
       const additionalLanguageInstruction = languageConstraint;
-      const userLanguage = 'ko'; // 기본값
+      
+      // 에이전트별 언어 감지 (관계 정보 없이도 기본 감지)
+      const agentLanguage = analyzeAgentLanguage(selectedAgent.name, selectedAgent.description || '', '외국어 사용자').detectedLanguage;
+      const langCode = getLangCode(agentLanguage);
+      const userLanguage = languageConstraint ? langCode : 'ko'; // 언어 제약이 있으면 에이전트 언어 코드, 없으면 기본 한국어
 
       // 🔥 문서 지원이 포함된 generateChatResponse 사용 (관계 전달)
       const chatResponse = await generateChatResponse(
@@ -490,12 +510,16 @@ export class AgentOrchestrator {
       // 🚨 폴백: 스마트 폴백 응답 제공
       const firstAgent = selectedReactionAgents[0];
       if (firstAgent) {
+        // 🌍 에이전트별 언어 감지
+        const agentLanguage = analyzeAgentLanguage(firstAgent.name, firstAgent.description || '', '외국어 사용자').detectedLanguage;
+        const langCode = getLangCode(agentLanguage);
+        
         const smartFallback = generateSmartFallbackResponse(
           originalQuestion,
           firstAgent.name,
           firstAgent.description || '',
           firstAgent.category || '',
-          'ko'
+          langCode
         );
         return [{
           agentId: firstAgent.id,
