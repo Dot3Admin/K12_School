@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import * as React from "react";
 import { useParams, useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -52,6 +53,42 @@ export default function AgentManagement() {
   const { data: availableAgents = [] } = useQuery({
     queryKey: ['/api/agents/public'],
   });
+
+  // 그룹 채팅의 각 에이전트와의 현재 관계 조회
+  React.useEffect(() => {
+    if (!groupChat?.agents || !user) return;
+
+    const loadRelationships = async () => {
+      const relationships: Record<number, RelationshipType> = {};
+      
+      for (const groupAgent of groupChat.agents) {
+        try {
+          // 각 에이전트와의 대화를 조회해서 관계 정보 가져오기
+          const response = await fetch('/api/conversations', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ agentId: groupAgent.agentId }),
+          });
+          
+          if (response.ok) {
+            const conversation = await response.json();
+            if (conversation.relationshipType) {
+              relationships[groupAgent.agentId] = conversation.relationshipType as RelationshipType;
+            } else {
+              relationships[groupAgent.agentId] = "어시스턴트"; // 기본값
+            }
+          }
+        } catch (error) {
+          console.error(`Failed to load relationship for agent ${groupAgent.agentId}:`, error);
+          relationships[groupAgent.agentId] = "어시스턴트"; // 기본값
+        }
+      }
+      
+      setAgentRelationships(relationships);
+    };
+
+    loadRelationships();
+  }, [groupChat?.agents, user]);
 
   // 에이전트 제거 뮤테이션
   const removeAgentMutation = useMutation({
@@ -125,6 +162,11 @@ export default function AgentManagement() {
       setPendingRelationshipUpdates(prev => ({
         ...prev,
         [variables.agentId]: false
+      }));
+      // 관계 정보도 업데이트된 값으로 설정
+      setAgentRelationships(prev => ({
+        ...prev,
+        [variables.agentId]: variables.relationship
       }));
       queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
     },
