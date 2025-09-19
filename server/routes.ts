@@ -2897,7 +2897,8 @@ export async function setupDocumentFix(app: Express) {
             const scenarioResponses = await orchestrator.generateScenarioBasedResponse(
               content,
               availableAgents,
-              groupChatId
+              groupChatId,
+              userId
             );
 
             console.log(`[시나리오 기반 시스템] ${scenarioResponses.length}개 응답 생성됨`);
@@ -3351,7 +3352,8 @@ export async function setupDocumentFix(app: Express) {
             const scenarioResponses = await orchestrator.generateScenarioBasedResponse(
               content,
               availableAgents,
-              groupChatId
+              groupChatId,
+              userId
             );
 
             console.log(`[시나리오 시스템] ${scenarioResponses.length}개 응답 생성됨`);
