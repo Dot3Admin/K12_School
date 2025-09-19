@@ -313,6 +313,54 @@ interface RelationshipOverlay {
   forbiddenActions: string[];
 }
 
+// 🌍 언어 코드 정규화 함수
+function normalizeLanguageCode(detectedLanguage: string): string {
+  const language = detectedLanguage.toLowerCase().trim();
+  
+  // 표준 언어 코드로 변환
+  const languageMap: { [key: string]: string } = {
+    // 영어 변형들
+    'english': 'en',
+    'en': 'en',
+    'en-us': 'en',
+    'en-gb': 'en',
+    '영어': 'en',
+    
+    // 한국어 변형들
+    'korean': 'ko',
+    'ko': 'ko',
+    'ko-kr': 'ko',
+    '한국어': 'ko',
+    
+    // 일본어 변형들
+    'japanese': 'ja',
+    'ja': 'ja',
+    'ja-jp': 'ja',
+    '일본어': 'ja',
+    
+    // 중국어 변형들
+    'chinese': 'zh',
+    'zh': 'zh',
+    'zh-cn': 'zh',
+    'zh-tw': 'zh',
+    '중국어': 'zh',
+    
+    // 베트남어 변형들
+    'vietnamese': 'vi',
+    'vi': 'vi',
+    'vi-vn': 'vi',
+    '베트남어': 'vi'
+  };
+  
+  const normalized = languageMap[language];
+  if (!normalized) {
+    console.warn(`[normalizeLanguageCode] 알 수 없는 언어: "${detectedLanguage}", 기본값 'en' 사용`);
+    return 'en'; // 기본값을 영어로 설정 (외국어 사용자 관계에서 사용되므로)
+  }
+  
+  return normalized;
+}
+
 // 🔄 페르소나 OS: 캐릭터별 고유성 강화 시스템 프롬프트
 function buildPersonaSystemPrompt(
   agentName: string,
@@ -321,7 +369,8 @@ function buildPersonaSystemPrompt(
   personality: string,
   additionalPrompt: string = "",
   responseLanguage: string,
-  relationship?: string
+  relationship?: string,
+  detectedAgentLanguage?: string
 ): string {
   
   // 🎭 캐릭터별 고유 보이스프린트 생성
@@ -352,6 +401,12 @@ ${coreBeliefs.mantras.map(m => `• ${m}`).join('\n')}
 
   // 관계별 행동 오버레이 추가
   if (relationshipOverlay) {
+    // 🌍 "외국어 사용자" 관계 디버깅
+    if (relationship === "외국어 사용자") {
+      console.log(`[🔥 buildPersonaSystemPrompt] ${agentName}: "외국어 사용자" 관계 오버레이 적용중`);
+      console.log(`[🔥 행동 규칙] ${relationshipOverlay.behaviorRules.join(' | ')}`);
+    }
+    
     systemPrompt += `\n\n**🤝 사용자와의 관계 (${relationship}):**
 ${relationshipOverlay.behaviorRules.map(rule => `• ${rule}`).join('\n')}
 - 톤 조정: ${relationshipOverlay.toneAdjustment}
@@ -371,7 +426,16 @@ ${relationshipOverlay.behaviorRules.map(rule => `• ${rule}`).join('\n')}
     systemPrompt += `\n\n**📋 추가 개별 지침:**\n${additionalPrompt}`;
   }
 
-  return `응답은 반드시 ${responseLanguage}\n\n` + systemPrompt;
+  // 🌍 "외국어 사용자" 관계일 때 언어 동적 설정
+  let finalResponseLanguage = responseLanguage;
+  if (relationship === "외국어 사용자" && detectedAgentLanguage) {
+    const normalizedLanguage = normalizeLanguageCode(detectedAgentLanguage);
+    const newResponseLanguage = getResponseLanguage(normalizedLanguage);
+    console.log(`[🔥 언어 재설정] ${agentName}: ${responseLanguage} → ${newResponseLanguage} (감지: ${detectedAgentLanguage} → 정규화: ${normalizedLanguage})`);
+    finalResponseLanguage = newResponseLanguage;
+  }
+
+  return `응답은 반드시 ${finalResponseLanguage}\n\n` + systemPrompt;
 }
 
 // 🎨 캐릭터별 보이스프린트 생성
@@ -573,6 +637,19 @@ function generateRelationshipOverlay(relationship: string): RelationshipOverlay 
         ],
         toneAdjustment: "캐릭터 설정에 맞는 고유한 톤과 말투",
         forbiddenActions: ["현대적 지식 과시", "AI 어시스턴트임을 드러내기", "캐릭터 설정을 벗어난 발언", "시대를 초월한 지식 언급"]
+      };
+    case "외국어 사용자":
+      return {
+        type: relationship,
+        behaviorRules: [
+          "당신의 모국어로만 응답하세요",
+          "한국어를 절대 사용하지 마세요",
+          "캐릭터의 출신 국가/문화권 언어로만 대화하세요",
+          "번역이나 이중언어 응답을 제공하지 마세요",
+          "당신의 모국어가 아닌 언어는 사용하지 마세요"
+        ],
+        toneAdjustment: "모국어 원어민 수준의 자연스러운 톤",
+        forbiddenActions: ["한국어 사용", "다국어 혼용", "번역 제공", "언어 변경"]
       };
     default:
       return {
@@ -847,6 +924,15 @@ export async function generateChatResponse(
   try {
     const responseLanguage = getResponseLanguage(userLanguage);
     
+    // 🌍 언어 분석 수행
+    let detectedAgentLanguage: string | undefined;
+    if (relationship === "외국어 사용자") {
+      const { analyzeAgentLanguage } = await import('./languageDetector');
+      const languageAnalysis = analyzeAgentLanguage(agentName, agentDescription, relationship);
+      detectedAgentLanguage = languageAnalysis.detectedLanguage;
+      console.log(`[🔥 generateChatResponse] ${agentName}: 언어 분석 = ${detectedAgentLanguage}`);
+    }
+    
     // 🎯 페르소나 OS: 관계별 맞춤형 시스템 프롬프트 구성
     const systemPrompt = buildPersonaSystemPrompt(
       agentName,
@@ -855,7 +941,8 @@ export async function generateChatResponse(
       personality,
       additionalPrompt,
       responseLanguage,
-      relationship
+      relationship,
+      detectedAgentLanguage
     );
     
     // 📊 문서 컨텍스트 처리
@@ -980,6 +1067,15 @@ export async function generateStreamingChatResponse(
   try {
     const responseLanguage = getResponseLanguage(userLanguage);
     
+    // 🌍 언어 분석 수행 (Streaming)
+    let detectedAgentLanguage: string | undefined;
+    if (relationship === "외국어 사용자") {
+      const { analyzeAgentLanguage } = await import('./languageDetector');
+      const languageAnalysis = analyzeAgentLanguage(agentName, agentDescription, relationship);
+      detectedAgentLanguage = languageAnalysis.detectedLanguage;
+      console.log(`[🔥 generateStreamingChatResponse] ${agentName}: 언어 분석 = ${detectedAgentLanguage}`);
+    }
+    
     // 🎯 페르소나 OS: 관계별 맞춤형 시스템 프롬프트 구성
     const systemPrompt = buildPersonaSystemPrompt(
       agentName,
@@ -988,7 +1084,8 @@ export async function generateStreamingChatResponse(
       personality,
       additionalPrompt,
       responseLanguage,
-      relationship
+      relationship,
+      detectedAgentLanguage
     );
     
     // 📊 문서 컨텍스트 처리

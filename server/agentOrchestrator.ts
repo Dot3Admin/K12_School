@@ -308,11 +308,22 @@ export class AgentOrchestrator {
       // 전문성 강화 프롬프트 생성
       const professionalPrompt = generateProfessionalPrompt(enhancedPersona);
 
+      // 🌍 사용자-에이전트 관계 조회
+      let relationship = '친구'; // 기본값
+      try {
+        const conversations = await storage.getAllConversations();
+        const conversation = conversations.find(c => c.userId === userId && c.agentId === agent.id);
+        relationship = conversation?.relationshipType || '친구';
+        console.log(`[generateMainResponse] ${agent.name}: 관계="${relationship}", 사용자=${userId}`);
+      } catch (error) {
+        console.error('[generateMainResponse 관계 조회 실패]:', error);
+      }
+
       // 🌍 전달받은 언어 제약 사용
       const additionalLanguageInstruction = languageConstraint;
       const userLanguage = 'ko'; // 기본값
 
-      // 🔥 문서 지원이 포함된 generateChatResponse 사용
+      // 🔥 문서 지원이 포함된 generateChatResponse 사용 (관계 전달)
       const chatResponse = await generateChatResponse(
         question,
         agent.name,
@@ -323,7 +334,9 @@ export class AgentOrchestrator {
         enhancedPersona.speechStyle,
         enhancedPersona.personality,
         professionalPrompt + '\n' + additionalLanguageInstruction, // 강화된 전문성 프롬프트 + 언어 제약
-        userLanguage // 관계에 따른 언어
+        userLanguage, // 관계에 따른 언어
+        undefined, // conversationId
+        relationship // 🌍 관계 전달 - 핵심!
       );
 
       console.log(`[오케스트레이터] ${agent.name} 문서 기반 응답 생성 완료:`, {
