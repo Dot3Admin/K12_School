@@ -192,8 +192,7 @@ export class AgentOrchestrator {
       let languageConstraint = '';
       if (request.senderId) {
         try {
-          const conversations = await storage.getAllConversations();
-          const conversation = conversations.find(c => c.userId === request.senderId && c.agentId === selectedAgent.id);
+          const conversation = await storage.getOrCreateConversation(request.senderId, selectedAgent.id, "general");
           const relationship = conversation?.relationshipType || '친구';
           
           console.log(`[🔍 1:1 관계 분석] ${selectedAgent.name}: 관계="${relationship}", 사용자=${request.senderId}`);
@@ -243,7 +242,8 @@ export class AgentOrchestrator {
             content: mainResponse.content
           },
           request.availableAgents.filter(a => a.id !== selectedAgent.id), // 메인 응답자 제외
-          request.conversationHistory
+          request.conversationHistory,
+          request.senderId // userId 추가
         );
         log.push(`[오케스트레이터] 리액션 응답 ${reactionResponses?.length || 0}개 생성`);
       } else {
@@ -327,8 +327,7 @@ export class AgentOrchestrator {
       // 🌍 사용자-에이전트 관계 조회
       let relationship = '친구'; // 기본값
       try {
-        const conversations = await storage.getAllConversations();
-        const conversation = conversations.find(c => c.userId === userId && c.agentId === agent.id);
+        const conversation = await storage.getOrCreateConversation(userId, agent.id, "general");
         relationship = conversation?.relationshipType || '친구';
         console.log(`[generateMainResponse] ${agent.name}: 관계="${relationship}", 사용자=${userId}`);
       } catch (error) {
@@ -425,7 +424,8 @@ export class AgentOrchestrator {
     originalQuestion: string,
     mainResponse: { agentId: number; agentName: string; content: string },
     availableAgents: Agent[],
-    conversationHistory: Array<{ role: 'user' | 'assistant'; content: string }>
+    conversationHistory: Array<{ role: 'user' | 'assistant'; content: string }>,
+    userId?: string
   ): Promise<Array<{
     agentId: number;
     agentName: string;
@@ -438,13 +438,30 @@ export class AgentOrchestrator {
 
     console.log(`[시나리오 오케스트레이터] 토론 시나리오 생성 시작 - ${selectedReactionAgents.length}개 에이전트 참여`);
 
+    // 🔥 사용자와 각 에이전트의 관계 정보 수집
+    const agentRelationships = new Map<number, string>();
+    if (userId) {
+      for (const agent of selectedReactionAgents) {
+        try {
+          const conversation = await storage.getOrCreateConversation(userId, agent.id, "general");
+          const relationship = conversation?.relationshipType || '친구';
+          agentRelationships.set(agent.id, relationship);
+          console.log(`[리액션 관계 정보] ${agent.name}: ${relationship}`);
+        } catch (error) {
+          console.log(`[리액션 관계 조회 실패] ${agent.name}: 기본값(친구) 사용`);
+          agentRelationships.set(agent.id, '친구');
+        }
+      }
+    }
+
     try {
-      // 🎯 모든 참여 에이전트 정보를 포함한 토론 시나리오 생성
-      const discussionScenario = await this.generateDiscussionScenario(
+      // 🎯 관계 정보를 포함한 토론 시나리오 생성
+      const discussionScenario = await this.generateDiscussionScenarioWithRelationships(
         originalQuestion,
         mainResponse,
         selectedReactionAgents,
-        conversationHistory
+        conversationHistory,
+        agentRelationships
       );
 
       console.log(`[시나리오 오케스트레이터] 시나리오 생성 완료, 파싱 시작...`);
