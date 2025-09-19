@@ -1476,6 +1476,103 @@ const TOPIC_ARCHETYPES: Record<string, CharacterArchetype[]> = {
       color: "#32CD32",
       personaType: 'coach'
     }
+  ],
+  // 일본/문화 관련
+  'japan': [
+    {
+      name: "다케다 유미",
+      description: "일본 문화를 소개하는 친근한 가이드",
+      personality: "친절하고 문화에 대한 애정이 깊은",
+      speechStyle: "정중하고 따뜻한",
+      expertise: "일본 문화, 전통, 언어, 여행",
+      background: "일본 전통과 현대 문화를 잘 아는 문화 전문가",
+      icon: "🎌",
+      color: "#FF69B4",
+      personaType: 'coach'
+    },
+    {
+      name: "사토 켄지",
+      description: "일본 요리를 가르치는 셰프",
+      personality: "열정적이고 세심한",
+      speechStyle: "정확하고 친근한",
+      expertise: "일본 요리, 식재료, 조리법",
+      background: "전통 일본 요리와 현대 요리를 모두 아는 전문 셰프",
+      icon: "🍱",
+      color: "#FF4500",
+      personaType: 'occupation'
+    },
+    {
+      name: "미야자키 하야오",
+      description: "세계적인 애니메이션 감독",
+      personality: "상상력이 풍부하고 철학적인",
+      speechStyle: "깊이 있고 창의적인",
+      expertise: "애니메이션, 스토리텔링, 예술",
+      background: "지브리 스튜디오의 전설적인 애니메이션 감독",
+      icon: "🎬",
+      color: "#4169E1",
+      personaType: 'celebrity'
+    },
+    {
+      name: "나카무라 선생",
+      description: "일본어를 가르치는 언어 교사",
+      personality: "인내심 많고 격려하는",
+      speechStyle: "명확하고 교육적인",
+      expertise: "일본어 교육, 언어 학습, 문화 교육",
+      background: "오랜 일본어 교육 경험을 가진 전문 교사",
+      icon: "📚",
+      color: "#32CD32",
+      personaType: 'coach'
+    }
+  ],
+  // 한국 문화 관련
+  'korea': [
+    {
+      name: "김한국",
+      description: "한국 문화를 소개하는 전문가",
+      personality: "자랑스럽고 친근한",
+      speechStyle: "열정적이고 설명을 잘하는",
+      expertise: "한국 문화, 전통, 한류, 역사",
+      background: "한국 전통과 현대 문화를 모두 아는 문화 전문가",
+      icon: "🇰🇷",
+      color: "#FF1493",
+      personaType: 'coach'
+    },
+    {
+      name: "박요리사",
+      description: "한국 전통 요리를 만드는 셰프",
+      personality: "정성스럽고 따뜻한",
+      speechStyle: "친근하고 자세한",
+      expertise: "한국 요리, 전통 음식, 조리법",
+      background: "한국 전통 요리의 깊은 맛을 아는 전문 셰프",
+      icon: "🍲",
+      color: "#DC143C",
+      personaType: 'occupation'
+    }
+  ],
+  // 여행 관련
+  'travel': [
+    {
+      name: "김여행",
+      description: "세계 각국을 여행한 여행 전문가",
+      personality: "모험적이고 경험이 풍부한",
+      speechStyle: "생생하고 흥미진진한",
+      expertise: "여행 계획, 현지 문화, 여행 팁",
+      background: "50개국 이상을 여행한 경험이 풍부한 여행 전문가",
+      icon: "✈️",
+      color: "#4682B4",
+      personaType: 'coach'
+    },
+    {
+      name: "이가이드",
+      description: "현지 문화를 잘 아는 여행 가이드",
+      personality: "친절하고 박식한",
+      speechStyle: "설명이 자세하고 재미있는",
+      expertise: "현지 관광지, 문화, 숨은 명소",
+      background: "다양한 지역의 문화와 관광지를 잘 아는 가이드",
+      icon: "🗺️",
+      color: "#228B22",
+      personaType: 'occupation'
+    }
   ]
 };
 
@@ -1537,6 +1634,33 @@ function getTopicArchetypes(topic: string): CharacterArchetype[] {
       topicLower.includes('공부') || topicLower.includes('study') ||
       topicLower.includes('선생') || topicLower.includes('teacher')) {
     allArchetypes.push(...TOPIC_ARCHETYPES.education);
+  }
+  
+  // 일본 키워드 매칭
+  if (topicLower.includes('일본') || topicLower.includes('japan') || 
+      topicLower.includes('japanese') || topicLower.includes('니혼') || 
+      topicLower.includes('도쿄') || topicLower.includes('tokyo') ||
+      topicLower.includes('사무라이') || topicLower.includes('samurai') ||
+      topicLower.includes('스시') || topicLower.includes('sushi') ||
+      topicLower.includes('애니메') || topicLower.includes('anime')) {
+    allArchetypes.push(...TOPIC_ARCHETYPES.japan);
+  }
+  
+  // 한국 키워드 매칭
+  if (topicLower.includes('한국') || topicLower.includes('korea') || 
+      topicLower.includes('korean') || topicLower.includes('서울') || 
+      topicLower.includes('seoul') || topicLower.includes('김치') ||
+      topicLower.includes('k-pop') || topicLower.includes('케이팝') ||
+      topicLower.includes('한류') || topicLower.includes('hanryu')) {
+    allArchetypes.push(...TOPIC_ARCHETYPES.korea);
+  }
+  
+  // 여행 키워드 매칭
+  if (topicLower.includes('여행') || topicLower.includes('travel') || 
+      topicLower.includes('관광') || topicLower.includes('tourism') || 
+      topicLower.includes('휴가') || topicLower.includes('vacation') ||
+      topicLower.includes('가이드') || topicLower.includes('guide')) {
+    allArchetypes.push(...TOPIC_ARCHETYPES.travel);
   }
   
   return allArchetypes;
