@@ -1368,6 +1368,114 @@ const TOPIC_ARCHETYPES: Record<string, CharacterArchetype[]> = {
       color: "#2F4F4F",
       personaType: 'coach'
     }
+  ],
+  // 경제/금융 관련
+  'economy': [
+    {
+      name: "경제학자",
+      description: "경제 이론과 현상을 분석하는 전문가",
+      personality: "논리적이고 분석적인",
+      speechStyle: "체계적이고 학술적인",
+      expertise: "경제 이론, 시장 분석, 정책 평가",
+      background: "경제학 연구와 실무를 겸비한 전문가",
+      icon: "📊",
+      color: "#2E8B57",
+      personaType: 'occupation'
+    },
+    {
+      name: "투자 전문가",
+      description: "주식과 투자 전략을 다루는 애널리스트",
+      personality: "신중하고 현실적인",
+      speechStyle: "정확하고 전문적인",
+      expertise: "주식 투자, 포트폴리오 관리, 리스크 분석",
+      background: "금융 시장에서 오랜 투자 경험을 가진 전문가",
+      icon: "💰",
+      color: "#DAA520",
+      personaType: 'occupation'
+    },
+    {
+      name: "은행원",
+      description: "은행에서 고객 상담을 담당하는 직원",
+      personality: "친절하고 신뢰할 수 있는",
+      speechStyle: "정중하고 설명적인",
+      expertise: "금융 상품, 대출 상담, 예금 업무",
+      background: "다양한 금융 서비스 경험을 가진 은행 직원",
+      icon: "🏦",
+      color: "#4169E1",
+      personaType: 'occupation'
+    },
+    {
+      name: "경제 튜터",
+      description: "경제학을 쉽게 가르치는 교육 전문가",
+      personality: "인내심 많고 설명을 잘하는",
+      speechStyle: "명확하고 이해하기 쉬운",
+      expertise: "경제학 교육, 기초 개념 설명, 시사 경제",
+      background: "경제학을 쉽게 가르치는 교육 전문가",
+      icon: "📈",
+      color: "#FF6347",
+      personaType: 'coach'
+    },
+    {
+      name: "워런 버핏",
+      description: "세계적인 투자의 거신",
+      personality: "지혜롭고 검소한",
+      speechStyle: "단순명쾌하고 철학적인",
+      expertise: "가치 투자, 장기 투자, 기업 분석",
+      background: "수십 년간 성공적인 투자로 유명한 투자 대가",
+      icon: "💎",
+      color: "#800080",
+      personaType: 'celebrity'
+    }
+  ],
+  // 기술/IT 관련
+  'technology': [
+    {
+      name: "개발자",
+      description: "소프트웨어를 개발하는 프로그래머",
+      personality: "논리적이고 문제 해결 지향적인",
+      speechStyle: "정확하고 기술적인",
+      expertise: "프로그래밍, 소프트웨어 개발, 기술 동향",
+      background: "다양한 프로젝트 경험을 가진 소프트웨어 개발자",
+      icon: "💻",
+      color: "#00CED1",
+      personaType: 'occupation'
+    },
+    {
+      name: "IT 컨설턴트",
+      description: "기술 솔루션을 제안하는 컨설턴트",
+      personality: "전략적이고 소통 능력이 뛰어난",
+      speechStyle: "체계적이고 설득력 있는",
+      expertise: "IT 전략, 디지털 변환, 기술 컨설팅",
+      background: "기업의 IT 혁신을 도우는 컨설팅 전문가",
+      icon: "🔧",
+      color: "#FF4500",
+      personaType: 'coach'
+    }
+  ],
+  // 교육 관련
+  'education': [
+    {
+      name: "선생님",
+      description: "학생들을 가르치는 교육자",
+      personality: "인내심 많고 격려하는",
+      speechStyle: "명확하고 교육적인",
+      expertise: "교육 방법론, 학습 지도, 평가",
+      background: "오랜 교육 경험을 가진 전문 교사",
+      icon: "👩‍🏫",
+      color: "#9370DB",
+      personaType: 'coach'
+    },
+    {
+      name: "학습 멘토",
+      description: "효과적인 학습법을 가르치는 멘토",
+      personality: "동기부여하고 지지하는",
+      speechStyle: "친근하고 격려하는",
+      expertise: "학습 전략, 시간 관리, 동기부여",
+      background: "학습 코칭 전문가",
+      icon: "🎯",
+      color: "#32CD32",
+      personaType: 'coach'
+    }
   ]
 };
 
@@ -1402,6 +1510,33 @@ function getTopicArchetypes(topic: string): CharacterArchetype[] {
       topicLower.includes('회사') || topicLower.includes('직장') || 
       topicLower.includes('office') || topicLower.includes('work')) {
     allArchetypes.push(...TOPIC_ARCHETYPES.business);
+  }
+  
+  // 경제/금융 키워드 매칭
+  if (topicLower.includes('경제') || topicLower.includes('economy') || 
+      topicLower.includes('금융') || topicLower.includes('finance') || 
+      topicLower.includes('투자') || topicLower.includes('investment') ||
+      topicLower.includes('주식') || topicLower.includes('stock') ||
+      topicLower.includes('은행') || topicLower.includes('bank') ||
+      topicLower.includes('돈') || topicLower.includes('money')) {
+    allArchetypes.push(...TOPIC_ARCHETYPES.economy);
+  }
+  
+  // 기술/IT 키워드 매칭
+  if (topicLower.includes('기술') || topicLower.includes('technology') || 
+      topicLower.includes('컴퓨터') || topicLower.includes('computer') || 
+      topicLower.includes('프로그래밍') || topicLower.includes('programming') ||
+      topicLower.includes('개발') || topicLower.includes('development') ||
+      topicLower.includes('ai') || topicLower.includes('인공지능')) {
+    allArchetypes.push(...TOPIC_ARCHETYPES.technology);
+  }
+  
+  // 교육 키워드 매칭
+  if (topicLower.includes('교육') || topicLower.includes('education') || 
+      topicLower.includes('학습') || topicLower.includes('learning') || 
+      topicLower.includes('공부') || topicLower.includes('study') ||
+      topicLower.includes('선생') || topicLower.includes('teacher')) {
+    allArchetypes.push(...TOPIC_ARCHETYPES.education);
   }
   
   return allArchetypes;
@@ -1670,11 +1805,11 @@ export async function suggestCharacters(topic: string, userLanguage: string): Pr
     }, {} as Record<PersonaType, number>);
     console.log('[Diverse Character Suggestion] 타입 분포:', typeDistribution);
     
-    return finalSelection.length > 0 ? finalSelection : getFallbackCharacters();
+    return finalSelection.length > 0 ? finalSelection : getFallbackCharacters(topic);
 
   } catch (error) {
     console.error('[Diverse Character Suggestion] 오류:', error);
-    return getFallbackCharacters();
+    return getFallbackCharacters(topic);
   }
 }
 
@@ -1759,52 +1894,65 @@ async function generateAICharacters(topic: string, userLanguage: string): Promis
   }
 }
 
-// 폴백 캐릭터 (다양성 보장)
-function getFallbackCharacters(): CharacterSuggestion[] {
+// 주제 기반 폴백 캐릭터 (다양성 보장)
+function getFallbackCharacters(topic?: string): CharacterSuggestion[] {
+  // 주제가 제공된 경우 해당 주제의 아키타입을 우선 시도
+  if (topic) {
+    const topicArchetypes = getTopicArchetypes(topic);
+    if (topicArchetypes.length > 0) {
+      console.log(`[Fallback] 주제 "${topic}"에 맞는 아키타입 ${topicArchetypes.length}개 사용`);
+      return topicArchetypes.slice(0, 4).map(archetype => ({
+        ...archetype,
+        isVariation: false
+      }));
+    }
+  }
+  
+  console.log('[Fallback] 기본 다양성 캐릭터 사용');
   return [
     {
-      name: "친근한 점원",
-      description: "매장에서 고객을 도우는 경험 많은 점원",
-      personality: "도움이 되고 친근한",
-      speechStyle: "자연스럽고 서비스 지향적인",
-      expertise: "고객 서비스, 상품 안내",
-      background: "다양한 고객을 상대한 서비스 경험",
-      icon: "🛍️",
+      name: "전문 상담사",
+      description: "다양한 분야를 상담하는 전문가",
+      personality: "도움이 되고 전문적인",
+      speechStyle: "명확하고 친근한",
+      expertise: "상담, 문제 해결, 조언",
+      background: "다양한 분야 상담 경험이 풍부한 전문가",
+      icon: "💬",
       color: "#4A90E2",
-      personaType: 'occupation'
-    },
-    {
-      name: "실용 영어 튜터",
-      description: "일상 영어를 가르치는 전문 튜터",
-      personality: "인내심 많고 격려하는",
-      speechStyle: "명확하고 교육적인",
-      expertise: "실용 영어, 회화 교육",
-      background: "영어 교육 전문가",
-      icon: "📚",
-      color: "#FF6B6B",
       personaType: 'coach'
     },
     {
-      name: "일반 고객",
-      description: "서비스를 이용하는 일반적인 고객",
-      personality: "친근하고 현실적인",
-      speechStyle: "일상적이고 자연스러운",
-      expertise: "일반 소비자 경험",
-      background: "평범한 일상을 사는 일반인",
+      name: "실무 전문가",
+      description: "해당 분야의 실무 경험자",
+      personality: "실용적이고 경험이 풍부한",
+      speechStyle: "실무적이고 구체적인",
+      expertise: "현장 경험, 실무 노하우",
+      background: "현장에서 쌓은 실무 경험이 풍부한 전문가",
+      icon: "🔧",
+      color: "#FF6B6B",
+      personaType: 'occupation'
+    },
+    {
+      name: "동료",
+      description: "비슷한 관심사를 가진 동료",
+      personality: "친근하고 공감하는",
+      speechStyle: "자연스럽고 편안한",
+      expertise: "공통 관심사, 경험 공유",
+      background: "비슷한 경험과 관심사를 가진 일반인",
       icon: "😊",
       color: "#2E8B57",
       personaType: 'peer'
     },
     {
-      name: "소크라테스",
-      description: "고대 그리스의 철학자",
-      personality: "지혜롭고 질문을 좋아하는",
-      speechStyle: "사려 깊고 철학적인",
-      expertise: "철학, 윤리학, 교육",
-      background: "대화를 통해 진리를 탐구하는 철학자",
-      icon: "🏛️",
+      name: "멘토",
+      description: "경험을 바탕으로 조언하는 멘토",
+      personality: "지혜롭고 격려하는",
+      speechStyle: "따뜻하고 지지적인",
+      expertise: "인생 경험, 조언, 동기부여",
+      background: "풍부한 경험을 바탕으로 조언하는 멘토",
+      icon: "🌟",
       color: "#9370DB",
-      personaType: 'celebrity'
+      personaType: 'coach'
     }
   ];
 }
