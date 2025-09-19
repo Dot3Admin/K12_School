@@ -1372,7 +1372,7 @@ const TOPIC_ARCHETYPES: Record<string, CharacterArchetype[]> = {
   // 경제/금융 관련
   'economy': [
     {
-      name: "경제학자",
+      name: "김경제",
       description: "경제 이론과 현상을 분석하는 전문가",
       personality: "논리적이고 분석적인",
       speechStyle: "체계적이고 학술적인",
@@ -1383,7 +1383,7 @@ const TOPIC_ARCHETYPES: Record<string, CharacterArchetype[]> = {
       personaType: 'occupation'
     },
     {
-      name: "투자 전문가",
+      name: "이투자",
       description: "주식과 투자 전략을 다루는 애널리스트",
       personality: "신중하고 현실적인",
       speechStyle: "정확하고 전문적인",
@@ -1394,7 +1394,7 @@ const TOPIC_ARCHETYPES: Record<string, CharacterArchetype[]> = {
       personaType: 'occupation'
     },
     {
-      name: "은행원",
+      name: "박은행",
       description: "은행에서 고객 상담을 담당하는 직원",
       personality: "친절하고 신뢰할 수 있는",
       speechStyle: "정중하고 설명적인",
@@ -1405,7 +1405,7 @@ const TOPIC_ARCHETYPES: Record<string, CharacterArchetype[]> = {
       personaType: 'occupation'
     },
     {
-      name: "경제 튜터",
+      name: "최경제튜터",
       description: "경제학을 쉽게 가르치는 교육 전문가",
       personality: "인내심 많고 설명을 잘하는",
       speechStyle: "명확하고 이해하기 쉬운",
@@ -1430,7 +1430,7 @@ const TOPIC_ARCHETYPES: Record<string, CharacterArchetype[]> = {
   // 기술/IT 관련
   'technology': [
     {
-      name: "개발자",
+      name: "김개발",
       description: "소프트웨어를 개발하는 프로그래머",
       personality: "논리적이고 문제 해결 지향적인",
       speechStyle: "정확하고 기술적인",
@@ -1441,7 +1441,7 @@ const TOPIC_ARCHETYPES: Record<string, CharacterArchetype[]> = {
       personaType: 'occupation'
     },
     {
-      name: "IT 컨설턴트",
+      name: "이테크",
       description: "기술 솔루션을 제안하는 컨설턴트",
       personality: "전략적이고 소통 능력이 뛰어난",
       speechStyle: "체계적이고 설득력 있는",
@@ -1455,7 +1455,7 @@ const TOPIC_ARCHETYPES: Record<string, CharacterArchetype[]> = {
   // 교육 관련
   'education': [
     {
-      name: "선생님",
+      name: "박선생",
       description: "학생들을 가르치는 교육자",
       personality: "인내심 많고 격려하는",
       speechStyle: "명확하고 교육적인",
@@ -1466,7 +1466,7 @@ const TOPIC_ARCHETYPES: Record<string, CharacterArchetype[]> = {
       personaType: 'coach'
     },
     {
-      name: "학습 멘토",
+      name: "김멘토",
       description: "효과적인 학습법을 가르치는 멘토",
       personality: "동기부여하고 지지하는",
       speechStyle: "친근하고 격려하는",
@@ -1911,7 +1911,7 @@ function getFallbackCharacters(topic?: string): CharacterSuggestion[] {
   console.log('[Fallback] 기본 다양성 캐릭터 사용');
   return [
     {
-      name: "전문 상담사",
+      name: "김상담",
       description: "다양한 분야를 상담하는 전문가",
       personality: "도움이 되고 전문적인",
       speechStyle: "명확하고 친근한",
@@ -1922,7 +1922,7 @@ function getFallbackCharacters(topic?: string): CharacterSuggestion[] {
       personaType: 'coach'
     },
     {
-      name: "실무 전문가",
+      name: "이실무",
       description: "해당 분야의 실무 경험자",
       personality: "실용적이고 경험이 풍부한",
       speechStyle: "실무적이고 구체적인",
@@ -1933,7 +1933,7 @@ function getFallbackCharacters(topic?: string): CharacterSuggestion[] {
       personaType: 'occupation'
     },
     {
-      name: "동료",
+      name: "박친구",
       description: "비슷한 관심사를 가진 동료",
       personality: "친근하고 공감하는",
       speechStyle: "자연스럽고 편안한",
@@ -1944,7 +1944,7 @@ function getFallbackCharacters(topic?: string): CharacterSuggestion[] {
       personaType: 'peer'
     },
     {
-      name: "멘토",
+      name: "최멘토",
       description: "경험을 바탕으로 조언하는 멘토",
       personality: "지혜롭고 격려하는",
       speechStyle: "따뜻하고 지지적인",
