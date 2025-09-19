@@ -80,14 +80,19 @@ export class AgentOrchestrator {
       const agentRelationships = new Map<number, string>();
       for (const agent of selectedAgents) {
         try {
+          console.log(`[🔍 관계 조회 시작] 사용자=${userId}, 에이전트=${agent.name}(${agent.id})`);
+          
           // 사용자ID와 에이전트ID로 conversation 직접 조회
           const conversation = await storage.getOrCreateConversation(userId, agent.id, "general");
+          console.log(`[🔍 conversation 조회 결과] ${agent.name}: 존재=${!!conversation}, relationshipType=${conversation?.relationshipType}`);
+          
           const relationship = conversation?.relationshipType || '친구';
           agentRelationships.set(agent.id, relationship);
-          console.log(`[관계 정보] ${agent.name}: ${relationship}`); // 실제 로그 출력
+          console.log(`[✅ 관계 정보 최종] ${agent.name}: ${relationship}`); // 실제 로그 출력
           log.push(`[관계 정보] ${agent.name}: ${relationship}`);
           
         } catch (error) {
+          console.error(`[❌ 관계 조회 에러] ${agent.name}:`, error);
           log.push(`[관계 조회 실패] ${agent.name}: 기본값(친구) 사용`);
           agentRelationships.set(agent.id, '친구');
         }
