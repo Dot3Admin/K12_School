@@ -5,7 +5,7 @@ import OpenAI from 'openai';
 import { routeQuestion, type Agent, type RouteAnalysis } from './chatbotRouter';
 import { messageQueue } from './messageQueue';
 import { storage } from './storage';
-import { generateChatResponse } from './openai';
+import { generateChatResponse, generateSmartFallbackResponse } from './openai';
 import { enhanceAgentPersona, generateProfessionalPrompt } from './personaEnhancer';
 import { analyzeAgentLanguage, generateLanguageInstruction, isForeignLanguageRelationship } from './languageDetector';
 
@@ -84,6 +84,7 @@ export class AgentOrchestrator {
           const conversation = await storage.getOrCreateConversation(userId, agent.id, "general");
           const relationship = conversation?.relationshipType || '친구';
           agentRelationships.set(agent.id, relationship);
+          console.log(`[관계 정보] ${agent.name}: ${relationship}`); // 실제 로그 출력
           log.push(`[관계 정보] ${agent.name}: ${relationship}`);
           
         } catch (error) {
@@ -137,19 +138,21 @@ export class AgentOrchestrator {
     } catch (error) {
       console.error('[시나리오 기반 시스템 오류]:', error);
       
-      // 폴백: 기본 응답
-      // 🎭 각 에이전트의 캐릭터에 맞는 자연스러운 폴백 응답
+      // 폴백: 스마트 폴백 응답
+      // 🎭 각 에이전트별 맞춤형 스마트 폴백 응답
       const fallbackResponses = availableAgents.slice(0, 3).map((agent, index) => {
-        const responses = [
-          '안녕하세요! 흥미로운 질문이네요. 다양한 관점에서 생각해볼 수 있을 것 같습니다.',
-          '좋은 주제예요! 저도 이런 내용에 대해 관심이 많습니다.',
-          '재미있는 질문이네요. 함께 이야기 나눠보면 좋겠어요!'
-        ];
+        const smartFallback = generateSmartFallbackResponse(
+          question,
+          agent.name,
+          agent.description || '',
+          agent.category || '',
+          'ko'
+        );
         
         return {
           agentId: agent.id,
           agentName: agent.name,
-          content: responses[index] || responses[0],
+          content: smartFallback,
           reactionType: (index === 0 ? 'supportive' : (index === 1 ? 'questioning' : 'complementary')) as 'supportive' | 'questioning' | 'complementary',
           order: index + 1
         };
@@ -158,7 +161,7 @@ export class AgentOrchestrator {
       return fallbackResponses.length > 0 ? fallbackResponses : [{
         agentId: 0,
         agentName: '어시스턴트',
-        content: '안녕하세요! 흥미로운 질문이네요.',
+        content: '현재 시스템에 일시적인 문제가 있어 정상적인 답변을 드리지 못해 죄송합니다. 잠시 후에 다시 시도해 주세요.',
         reactionType: 'supportive',
         order: 1
       }];
@@ -484,11 +487,28 @@ export class AgentOrchestrator {
     } catch (error) {
       console.error(`[시나리오 오케스트레이터] 토론 생성 오류:`, error);
       
-      // 🚨 폴백: 기본 응답 제공
+      // 🚨 폴백: 스마트 폴백 응답 제공
+      const firstAgent = selectedReactionAgents[0];
+      if (firstAgent) {
+        const smartFallback = generateSmartFallbackResponse(
+          originalQuestion,
+          firstAgent.name,
+          firstAgent.description || '',
+          firstAgent.category || '',
+          'ko'
+        );
+        return [{
+          agentId: firstAgent.id,
+          agentName: firstAgent.name,
+          content: smartFallback,
+          reactionType: 'supportive' as const
+        }];
+      }
+      
       return [{
-        agentId: selectedReactionAgents[0]?.id || 0,
-        agentName: selectedReactionAgents[0]?.name || '어시스턴트',
-        content: '흥미로운 질문이네요! 다양한 관점에서 생각해볼 수 있을 것 같습니다.',
+        agentId: 0,
+        agentName: '어시스턴트',
+        content: '현재 시스템에 일시적인 문제가 있어 정상적인 답변을 드리지 못해 죄송합니다. 잠시 후에 다시 시도해 주세요.',
         reactionType: 'supportive' as const
       }];
     }
@@ -1053,10 +1073,18 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
     const missingSpeakers = participatingAgents.filter(agent => !seenAgents.has(agent.id));
     
     for (const agent of missingSpeakers) {
+      const smartFallback = generateSmartFallbackResponse(
+        '', // 질문 정보가 없으므로 빈 문자열
+        agent.name,
+        agent.description || '',
+        agent.category || '',
+        'ko'
+      );
+      
       guaranteedResponses.push({
         agentId: agent.id,
         agentName: agent.name,
-        content: '흥미로운 관점이네요! 제 전문 영역에서도 한번 생각해보겠습니다.',
+        content: smartFallback,
         reactionType: 'supportive'
       });
       seenAgents.add(agent.id);
