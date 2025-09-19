@@ -86,6 +86,13 @@ export class AgentOrchestrator {
           const relationship = conversation?.relationshipType || '친구';
           agentRelationships.set(agent.id, relationship);
           log.push(`[관계 정보] ${agent.name}: ${relationship}`);
+          
+          // 🔍 외국어 사용자 관계 디버깅
+          if (relationship === '외국어 사용자') {
+            console.log(`[디버깅] 외국어 사용자 관계 감지됨: ${agent.name}`);
+            const detectedLang = require('./languageDetector').detectAgentLanguage(agent.name, agent.description || '');
+            console.log(`[디버깅] ${agent.name} 언어 감지 결과: ${detectedLang}`);
+          }
         } catch (error) {
           log.push(`[관계 조회 실패] ${agent.name}: 기본값(친구) 사용`);
           agentRelationships.set(agent.id, '친구');
