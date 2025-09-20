@@ -28,6 +28,11 @@ export const SUPPORTED_LANGUAGES: Record<string, LanguageInfo> = {
     name: '프랑스어',
     instruction: 'Vous devez répondre uniquement en français. Même si l\'utilisateur pose des questions en coréen ou dans d\'autres langues, répondez toujours en français. Utilisez des expressions françaises naturelles et appropriées à votre personnage.'
   },
+  spanish: {
+    code: 'es',
+    name: '스페인어',
+    instruction: 'Debes responder únicamente en español. Aunque el usuario haga preguntas en coreano u otros idiomas, siempre responde en español. Usa expresiones españolas naturales y apropiadas para tu personaje.'
+  },
   korean: {
     code: 'ko',
     name: '한국어',
@@ -40,6 +45,8 @@ export const SUPPORTED_LANGUAGES: Record<string, LanguageInfo> = {
  */
 export function detectAgentLanguage(agentName: string, description: string = ''): string {
   const searchText = `${agentName} ${description}`.toLowerCase();
+  
+  console.log(`[언어 감지 디버그] 에이전트="${agentName}", 설명="${description}", 검색텍스트="${searchText}"`);
   
   // 일본어 키워드 감지
   const japaneseKeywords = [
@@ -77,6 +84,16 @@ export function detectAgentLanguage(agentName: string, description: string = '')
     'bonjour', '봉주르', 'merci', '메르시', 'château', '샤토'
   ];
 
+  // 스페인어 키워드 감지
+  const spanishKeywords = [
+    '스페인', 'spain', 'spanish', 'español', '마드리드', 'madrid', '스페인어',
+    '파블로', 'pablo', '피카소', 'picasso', '스페인인', '바르셀로나', 'barcelona',
+    '세비야', 'seville', '발렌시아', 'valencia', '빌바오', 'bilbao',
+    '그라나다', 'granada', '말라가', 'malaga', '플라멩코', 'flamenco',
+    'hola', '올라', 'gracias', '그라시아스', 'tapas', '타파스',
+    'paella', '파에야', 'siesta', '시에스타', 'fiesta', '피에스타'
+  ];
+
   // 키워드 매칭으로 언어 감지
   if (japaneseKeywords.some(keyword => searchText.includes(keyword))) {
     return 'japanese';
@@ -94,6 +111,12 @@ export function detectAgentLanguage(agentName: string, description: string = '')
     return 'french';
   }
   
+  if (spanishKeywords.some(keyword => searchText.includes(keyword))) {
+    console.log(`[언어 감지 디버그] 스페인어 키워드 매칭됨: ${spanishKeywords.filter(k => searchText.includes(k)).join(', ')}`);
+    return 'spanish';
+  }
+  
+  console.log(`[언어 감지 디버그] 매칭된 키워드 없음, 기본값 'korean' 반환`);
   // 기본값은 한국어
   return 'korean';
 }
