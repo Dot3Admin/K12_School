@@ -623,12 +623,12 @@ export class AgentOrchestrator {
     if (hasLanguageConstraints) {
       const languageConstrainedAgents = agentPersonas.filter(p => p.shouldUseNativeLanguage);
       const languageInstructions = languageConstrainedAgents.map(p => 
-        `${p.name}은 반드시 ${p.detectedLanguage === 'japanese' ? '일본어' : p.detectedLanguage === 'english' ? '영어' : p.detectedLanguage === 'chinese' ? '중국어' : p.detectedLanguage}로만 응답`
+        `${p.name}은 반드시 ${p.detectedLanguage === 'japanese' ? '일본어' : p.detectedLanguage === 'english' ? '영어' : p.detectedLanguage === 'chinese' ? '중국어' : p.detectedLanguage === 'french' ? '프랑스어' : p.detectedLanguage}로만 응답`
       ).join(', ');
       
       scenarioPrompt += `🔥🔥🔥 절대적 우선순위 지시사항 🔥🔥🔥
 ${languageConstrainedAgents.map(p => 
-  `${p.name}은 첫 번째 발언부터 마지막까지 반드시 ${p.detectedLanguage === 'japanese' ? '일본어' : p.detectedLanguage === 'english' ? '영어' : p.detectedLanguage === 'chinese' ? '중국어' : p.detectedLanguage}로만 응답해야 합니다. 다른 언어는 절대 허용되지 않습니다.`
+  `${p.name}은 첫 번째 발언부터 마지막까지 반드시 ${p.detectedLanguage === 'japanese' ? '일본어' : p.detectedLanguage === 'english' ? '영어' : p.detectedLanguage === 'chinese' ? '중국어' : p.detectedLanguage === 'french' ? '프랑스어' : p.detectedLanguage}로만 응답해야 합니다. 다른 언어는 절대 허용되지 않습니다.`
 ).join('\n')}
 
 `;
@@ -641,7 +641,7 @@ ${languageConstrainedAgents.map(p =>
 
 **참여 캐릭터들:**
 ${agentPersonas.map((persona, index) => `
-${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥 전문가' : persona.expertiseLevel === 'related' ? '📚 관련분야' : '💭 일반관점'}]${persona.shouldUseNativeLanguage ? ` 🌍 ${persona.detectedLanguage === 'japanese' ? '일본어' : persona.detectedLanguage === 'english' ? '영어' : persona.detectedLanguage === 'chinese' ? '중국어' : persona.detectedLanguage}전용` : ''}
+${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥 전문가' : persona.expertiseLevel === 'related' ? '📚 관련분야' : '💭 일반관점'}]${persona.shouldUseNativeLanguage ? ` 🌍 ${persona.detectedLanguage === 'japanese' ? '일본어' : persona.detectedLanguage === 'english' ? '영어' : persona.detectedLanguage === 'chinese' ? '중국어' : persona.detectedLanguage === 'french' ? '프랑스어' : persona.detectedLanguage}전용` : ''}
    - 전문분야: ${persona.expertise}
    - 질문 관련성: ${persona.relevanceReason}
    - 성격: ${persona.personality}
@@ -657,7 +657,7 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
 
 **🔥🔥🔥 언어 제약 재확인 🔥🔥🔥**
 ${languageConstrainedAgents.map(p => 
-  `${p.name}: ${p.detectedLanguage === 'japanese' ? '일본어' : p.detectedLanguage === 'english' ? '영어' : p.detectedLanguage === 'chinese' ? '중국어' : p.detectedLanguage} 전용 (다른 언어 절대 금지)`
+  `${p.name}: ${p.detectedLanguage === 'japanese' ? '일본어' : p.detectedLanguage === 'english' ? '영어' : p.detectedLanguage === 'chinese' ? '중국어' : p.detectedLanguage === 'french' ? '프랑스어' : p.detectedLanguage} 전용 (다른 언어 절대 금지)`
 ).join('\n')}
 `;
     }

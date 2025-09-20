@@ -23,6 +23,11 @@ export const SUPPORTED_LANGUAGES: Record<string, LanguageInfo> = {
     name: '중국어',
     instruction: '你必须只用中文回答。即使用户用韩语或其他语言提问，你也要用中文回答。使用自然的中文表达和合适的敬语。'
   },
+  french: {
+    code: 'fr',
+    name: '프랑스어',
+    instruction: 'Vous devez répondre uniquement en français. Même si l\'utilisateur pose des questions en coréen ou dans d\'autres langues, répondez toujours en français. Utilisez des expressions françaises naturelles et appropriées à votre personnage.'
+  },
   korean: {
     code: 'ko',
     name: '한국어',
@@ -62,6 +67,16 @@ export function detectAgentLanguage(agentName: string, description: string = '')
     '광둥', 'canton', '위안화', 'yuan', 'rmb', 'chn', '공자', 'confucius'
   ];
 
+  // 프랑스어 키워드 감지
+  const frenchKeywords = [
+    '프랑스', 'france', 'french', 'français', '파리', 'paris', '프랑스어',
+    '자크', 'jacques', '르블랑', 'leblanc', 'le blanc', '프랑스인',
+    '리옹', 'lyon', '마르세유', 'marseille', '니스', 'nice', '칸', 'cannes',
+    '보르도', 'bordeaux', '프랑', 'franc', 'baguette', '바게트', 
+    'croissant', '크루아상', 'fromage', '치즈', 'vin', '와인',
+    'bonjour', '봉주르', 'merci', '메르시', 'château', '샤토'
+  ];
+
   // 키워드 매칭으로 언어 감지
   if (japaneseKeywords.some(keyword => searchText.includes(keyword))) {
     return 'japanese';
@@ -73,6 +88,10 @@ export function detectAgentLanguage(agentName: string, description: string = '')
   
   if (chineseKeywords.some(keyword => searchText.includes(keyword))) {
     return 'chinese';
+  }
+  
+  if (frenchKeywords.some(keyword => searchText.includes(keyword))) {
+    return 'french';
   }
   
   // 기본값은 한국어
@@ -136,6 +155,7 @@ export function getLangCode(languageKey: string): string {
     case 'english': return 'en';
     case 'japanese': return 'ja';
     case 'chinese': return 'zh';
+    case 'french': return 'fr';
     case 'korean': return 'ko';
     default: return 'ko'; // 기본값
   }
