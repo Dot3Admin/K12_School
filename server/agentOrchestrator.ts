@@ -7,7 +7,7 @@ import { messageQueue } from './messageQueue';
 import { storage } from './storage';
 import { generateChatResponse, generateSmartFallbackResponse } from './openai';
 import { enhanceAgentPersona, generateProfessionalPrompt } from './personaEnhancer';
-import { analyzeAgentLanguage, generateLanguageInstruction, isForeignLanguageRelationship, getLangCode } from './languageDetector';
+import { analyzeAgentLanguage, generateLanguageInstruction, isForeignLanguageRelationship, getLangCode, getLanguageName } from './languageDetector';
 
 export interface OrchestrationRequest {
   question: string;
@@ -144,11 +144,21 @@ export class AgentOrchestrator {
       console.error('[시나리오 기반 시스템 오류]:', error);
       
       // 폴백: 스마트 폴백 응답
-      // 🎭 각 에이전트별 맞춤형 스마트 폴백 응답
-      const fallbackResponses = availableAgents.slice(0, 3).map((agent, index) => {
-        // 🌍 에이전트별 언어 감지 (관계 정보 없이도 언어 감지)
-        const agentLanguage = analyzeAgentLanguage(agent.name, agent.description || '', '외국어 사용자').detectedLanguage;
-        const langCode = getLangCode(agentLanguage);
+      // 🎭 각 에이전트별 맞춤형 스마트 폴백 응답 (관계 정보 포함)
+      const fallbackResponses = await Promise.all(availableAgents.slice(0, 3).map(async (agent, index) => {
+        // 🌍 에이전트별 언어 감지 (에이전트별 관계 정보 사용)
+        let relationship = '친구'; // 기본값
+        try {
+          const conversation = await storage.getOrCreateConversation(userId, agent.id, "general");
+          relationship = conversation?.relationshipType || '친구';
+        } catch (error) {
+          console.error(`[폴백 관계 조회 실패] ${agent.name}:`, error);
+        }
+        
+        const languageAnalysis = analyzeAgentLanguage(agent.name, agent.description || '', relationship);
+        const langCode = getLangCode(languageAnalysis.detectedLanguage);
+        
+        console.log(`[폴백 언어 감지] ${agent.name}: ${languageAnalysis.detectedLanguage} (관계: ${relationship})`);
         
         const smartFallback = generateSmartFallbackResponse(
           question,
@@ -165,7 +175,7 @@ export class AgentOrchestrator {
           reactionType: (index === 0 ? 'supportive' : (index === 1 ? 'questioning' : 'complementary')) as 'supportive' | 'questioning' | 'complementary',
           order: index + 1
         };
-      });
+      }));
       
       return fallbackResponses.length > 0 ? fallbackResponses : [{
         agentId: 0,
@@ -361,8 +371,8 @@ export class AgentOrchestrator {
       // 🌍 전달받은 언어 제약 사용 및 동적 언어 감지
       const additionalLanguageInstruction = languageConstraint;
       
-      // 에이전트별 언어 감지 (관계 정보 없이도 기본 감지)
-      const agentLanguage = analyzeAgentLanguage(selectedAgent.name, selectedAgent.description || '', '외국어 사용자').detectedLanguage;
+      // 에이전트별 언어 감지 (실제 관계 사용)
+      const agentLanguage = analyzeAgentLanguage(agent.name, agent.description || '', relationship).detectedLanguage;
       const langCode = getLangCode(agentLanguage);
       const userLanguage = languageConstraint ? langCode : 'ko'; // 언어 제약이 있으면 에이전트 언어 코드, 없으면 기본 한국어
 
@@ -622,14 +632,12 @@ export class AgentOrchestrator {
     // 🌍 언어 지시사항을 맨 앞에 배치하여 최우선 준수
     if (hasLanguageConstraints) {
       const languageConstrainedAgents = agentPersonas.filter(p => p.shouldUseNativeLanguage);
-      const languageInstructions = languageConstrainedAgents.map(p => 
-        `${p.name}은 반드시 ${p.detectedLanguage === 'japanese' ? '일본어' : p.detectedLanguage === 'english' ? '영어' : p.detectedLanguage === 'chinese' ? '중국어' : p.detectedLanguage === 'french' ? '프랑스어' : p.detectedLanguage}로만 응답`
-      ).join(', ');
       
       scenarioPrompt += `🔥🔥🔥 절대적 우선순위 지시사항 🔥🔥🔥
-${languageConstrainedAgents.map(p => 
-  `${p.name}은 첫 번째 발언부터 마지막까지 반드시 ${p.detectedLanguage === 'japanese' ? '일본어' : p.detectedLanguage === 'english' ? '영어' : p.detectedLanguage === 'chinese' ? '중국어' : p.detectedLanguage === 'french' ? '프랑스어' : p.detectedLanguage}로만 응답해야 합니다. 다른 언어는 절대 허용되지 않습니다.`
-).join('\n')}
+${languageConstrainedAgents.map(p => {
+  const languageInfo = agentLanguageInfo.get(participatingAgents.find(a => a.name === p.name)?.id || 0);
+  return `${p.name}은 첫 번째 발언부터 마지막까지 반드시 ${languageInfo?.detectedLanguage || p.detectedLanguage} 언어로만 응답해야 합니다. 다른 언어는 절대 허용되지 않습니다.`;
+}).join('\n')}
 
 `;
     }
@@ -641,7 +649,7 @@ ${languageConstrainedAgents.map(p =>
 
 **참여 캐릭터들:**
 ${agentPersonas.map((persona, index) => `
-${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥 전문가' : persona.expertiseLevel === 'related' ? '📚 관련분야' : '💭 일반관점'}]${persona.shouldUseNativeLanguage ? ` 🌍 ${persona.detectedLanguage === 'japanese' ? '일본어' : persona.detectedLanguage === 'english' ? '영어' : persona.detectedLanguage === 'chinese' ? '중국어' : persona.detectedLanguage === 'french' ? '프랑스어' : persona.detectedLanguage}전용` : ''}
+${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥 전문가' : persona.expertiseLevel === 'related' ? '📚 관련분야' : '💭 일반관점'}]${persona.shouldUseNativeLanguage ? ` 🌍 ${getLanguageName(persona.detectedLanguage)}전용` : ''}
    - 전문분야: ${persona.expertise}
    - 질문 관련성: ${persona.relevanceReason}
    - 성격: ${persona.personality}
@@ -657,7 +665,7 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
 
 **🔥🔥🔥 언어 제약 재확인 🔥🔥🔥**
 ${languageConstrainedAgents.map(p => 
-  `${p.name}: ${p.detectedLanguage === 'japanese' ? '일본어' : p.detectedLanguage === 'english' ? '영어' : p.detectedLanguage === 'chinese' ? '중국어' : p.detectedLanguage === 'french' ? '프랑스어' : p.detectedLanguage} 전용 (다른 언어 절대 금지)`
+  `${p.name}: ${getLanguageName(p.detectedLanguage)} 전용 (다른 언어 절대 금지)`
 ).join('\n')}
 `;
     }
@@ -706,7 +714,7 @@ ${languageConstrainedAgents.map(p =>
     if (hasLanguageConstraints) {
       const languageConstrainedAgents = agentPersonas.filter(p => p.shouldUseNativeLanguage);
       scenarioPrompt += `
-- 🔥🔥🔥 언어 제약 절대 준수: ${languageConstrainedAgents.map(p => `${p.name}은 ${p.detectedLanguage === 'japanese' ? '일본어' : p.detectedLanguage === 'english' ? '영어' : p.detectedLanguage === 'chinese' ? '중국어' : p.detectedLanguage} 전용`).join(', ')}`;
+- 🔥🔥🔥 언어 제약 절대 준수: ${languageConstrainedAgents.map(p => `${p.name}은 ${getLanguageName(p.detectedLanguage)} 전용`).join(', ')}`;
     }
 
     scenarioPrompt += `

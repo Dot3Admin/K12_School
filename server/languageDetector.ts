@@ -760,6 +760,14 @@ export function analyzeAgentLanguage(
 }
 
 /**
+ * 🌍 언어 키를 한국어 이름으로 변환하는 헬퍼 함수
+ */
+export function getLanguageName(languageKey: string): string {
+  const languageInfo = SUPPORTED_LANGUAGES[languageKey];
+  return languageInfo ? languageInfo.name : languageKey;
+}
+
+/**
  * 🌍 언어명을 BCP-47 코드로 변환하는 헬퍼 함수
  * generateSmartFallbackResponse와 generateChatResponse가 기대하는 형식으로 변환
  */
