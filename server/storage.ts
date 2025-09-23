@@ -701,7 +701,15 @@ export class DatabaseStorage implements IStorage {
         }
       }));
       
-      return enrichedResults;
+      // Sort by lastMessageAt in descending order (most recent first)
+      const sortedResults = enrichedResults.sort((a, b) => {
+        if (!a.lastMessageAt && !b.lastMessageAt) return 0;
+        if (!a.lastMessageAt) return 1; // No messages go to bottom
+        if (!b.lastMessageAt) return -1; // No messages go to bottom
+        return new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime();
+      });
+      
+      return sortedResults;
     } catch (error) {
       console.error('Error getting user group chats:', error);
       return [];
