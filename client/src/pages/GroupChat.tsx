@@ -131,6 +131,7 @@ export default function GroupChat() {
   const [showMentionList, setShowMentionList] = useState(false);
   const [mentionQuery, setMentionQuery] = useState("");
   const [selectedAgents, setSelectedAgents] = useState<MentionSuggestion[]>([]);
+  const [mentionSelectedIndex, setMentionSelectedIndex] = useState(0); // 키보드 내비게이션용
   const [isTyping, setIsTyping] = useState(false);
   const [isSendingDisabled, setIsSendingDisabled] = useState(false);
   const [isGroupChatBusy, setIsGroupChatBusy] = useState(false);
@@ -518,7 +519,9 @@ export default function GroupChat() {
 
   // 초기 스크롤: 컨테이너가 마운트되자마자 동기적으로 맨 아래로 스크롤
   const setContainerRef = useCallback((node: HTMLDivElement | null) => {
-    messagesContainerRef.current = node;
+    if (messagesContainerRef.current !== node) {
+      messagesContainerRef.current = node;
+    }
     
     if (node && !hasInitialScroll.current && groupChat && messages.length > 0) {
       // 동기적으로 즉시 맨 아래로 스크롤 (페인트 전)
@@ -548,11 +551,13 @@ export default function GroupChat() {
     if (lastAtIndex !== -1 && lastAtIndex === message.length - 1) {
       setShowMentionList(true);
       setMentionQuery("");
+      setMentionSelectedIndex(0); // '모두'로 초기화
     } else if (lastAtIndex !== -1) {
       const query = message.slice(lastAtIndex + 1);
       if (!query.includes(' ')) {
         setShowMentionList(true);
         setMentionQuery(query);
+        setMentionSelectedIndex(0); // 검색 시에도 첫 번째 항목으로 초기화
       } else {
         setShowMentionList(false);
       }
@@ -661,6 +666,68 @@ export default function GroupChat() {
       </div>
     );
   }
+
+  // 키보드 내비게이션 핸들러 
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (showMentionList) {
+      const availableOptions = getFilteredMentionOptions();
+      
+      switch (e.key) {
+        case 'ArrowDown':
+          e.preventDefault();
+          setMentionSelectedIndex(prev => 
+            prev < availableOptions.length - 1 ? prev + 1 : 0
+          );
+          break;
+        
+        case 'ArrowUp':
+          e.preventDefault();
+          setMentionSelectedIndex(prev => 
+            prev > 0 ? prev - 1 : availableOptions.length - 1
+          );
+          break;
+        
+        case 'Enter':
+          e.preventDefault();
+          const selectedOption = availableOptions[mentionSelectedIndex];
+          if (selectedOption) {
+            handleMentionSelect(selectedOption);
+            // 선택 후 입력창으로 포커스 복귀
+            setTimeout(() => {
+              inputRef.current?.focus();
+            }, 0);
+          }
+          break;
+        
+        case 'Escape':
+          e.preventDefault();
+          setShowMentionList(false);
+          break;
+      }
+      return;
+    }
+
+    // @ 멘션이 아닐 때는 기존 Enter 처리
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSendMessage();
+    }
+  };
+
+  // 필터링된 멘션 옵션 가져오기
+  const getFilteredMentionOptions = (): (GroupChatAgent | 'all')[] => {
+    const options: (GroupChatAgent | 'all')[] = ['all']; // '모두'를 맨 처음에
+    
+    if (groupChat?.agents) {
+      const filteredAgents = groupChat.agents.filter(a => 
+        a.agent?.name && 
+        a.agent.name.toLowerCase().includes(mentionQuery.toLowerCase())
+      );
+      options.push(...filteredAgents);
+    }
+    
+    return options;
+  };
 
   const handleMentionSelect = (agent: GroupChatAgent | 'all') => {
     if (agent === 'all') {
