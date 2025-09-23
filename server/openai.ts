@@ -1764,7 +1764,7 @@ function getTopicArchetypes(topic: string): CharacterArchetype[] {
       topicLower.includes('office') || topicLower.includes('work')) {
     allArchetypes.push(...TOPIC_ARCHETYPES.business);
   }
-  
+
   // 경제/금융 키워드 매칭
   if (topicLower.includes('경제') || topicLower.includes('economy') || 
       topicLower.includes('금융') || topicLower.includes('finance') || 
@@ -2093,9 +2093,24 @@ export async function suggestCharacters(topic: string, userLanguage: string): Pr
 }
 
 // AI 캐릭터 생성 (개선된 프롬프트)
+// 요청별로 다른 캐릭터를 생성하기 위한 캐시
+const characterGenerationCache = new Map<string, { characters: CharacterSuggestion[], timestamp: number }>();
+
 async function generateAICharacters(topic: string, userLanguage: string): Promise<CharacterSuggestion[]> {
   try {
+    console.log(`[AI Character Generation] 시작: ${topic}`);
     const responseLanguage = getResponseLanguage(userLanguage);
+    
+    // 캐시 확인 및 다양성 보장을 위한 랜덤 시드
+    const cacheKey = `${topic}-${userLanguage}`;
+    const now = Date.now();
+    const cachedData = characterGenerationCache.get(cacheKey);
+    
+    // 5분 이내의 캐시된 요청이면 다른 변형 생성을 위한 추가 프롬프트 사용
+    const isRecentRequest = cachedData && (now - cachedData.timestamp) < 300000; // 5분
+    const variationPrompt = isRecentRequest 
+      ? `\n\n**중요: 다양성 보장** - 이전에 생성된 캐릭터와 다른 새로운 캐릭터들을 만들어주세요. 다른 관점, 다른 전문 분야, 다른 배경을 가진 인물들로 구성하세요.` 
+      : '';
     
     const systemPrompt = `당신은 다양성 중심 캐릭터 추천 전문가입니다. 주제에 맞는 캐릭터를 추천하되, 반드시 다음 타입별 균형을 맞춰주세요:
 
@@ -2107,7 +2122,7 @@ async function generateAICharacters(topic: string, userLanguage: string): Promis
 - celebrity (유명인): 최대 20% - 역사적 인물/유명인
 - roleplay (역할극): 10% - 특수 상황 캐릭터
 
-**중요:** 실용적이고 현실적인 캐릭터를 우선하고, 유명인은 제한적으로만 포함하세요.
+**중요:** 실용적이고 현실적인 캐릭터를 우선하고, 유명인은 제한적으로만 포함하세요.${variationPrompt}
 
 응답 형식:
 [
@@ -2134,6 +2149,8 @@ async function generateAICharacters(topic: string, userLanguage: string): Promis
 - 일반인/동료들
 - 소수의 관련 유명인만 포함`;
 
+    console.log(`[AI Character Generation] OpenAI API 호출: ${topic}`);
+    
     const completion = await callOpenAIWithRetry(async () => {
       return openai.chat.completions.create({
         model: "gpt-5",
@@ -2146,15 +2163,34 @@ async function generateAICharacters(topic: string, userLanguage: string): Promis
     });
 
     const response = completion.choices[0]?.message?.content;
-    if (!response) return [];
+    console.log(`[AI Character Generation] OpenAI 원본 응답 길이: ${response?.length || 0}`);
+    
+    if (!response) {
+      console.log('[AI Character Generation] 빈 응답 받음');
+      return [];
+    }
 
+    // JSON 파싱 시도
+    let jsonString = '';
     const jsonMatch = response.match(/```json\s*([\s\S]*?)\s*```/) || response.match(/\[[\s\S]*\]/);
-    const jsonString = jsonMatch ? (jsonMatch[1] || jsonMatch[0]) : response;
+    
+    if (jsonMatch) {
+      jsonString = jsonMatch[1] || jsonMatch[0];
+      console.log(`[AI Character Generation] JSON 매치 성공, 길이: ${jsonString.length}`);
+    } else {
+      jsonString = response;
+      console.log(`[AI Character Generation] JSON 매치 실패, 전체 응답 사용`);
+    }
     
     const characters = JSON.parse(jsonString);
-    if (!Array.isArray(characters)) return [];
+    if (!Array.isArray(characters)) {
+      console.log('[AI Character Generation] 파싱된 결과가 배열이 아님:', typeof characters);
+      return [];
+    }
 
-    return characters.map((char: any, index: number) => ({
+    console.log(`[AI Character Generation] ${characters.length}개 캐릭터 파싱 성공`);
+
+    const validatedCharacters = characters.map((char: any, index: number) => ({
       name: char.name || `캐릭터 ${index + 1}`,
       description: char.description || "흥미로운 대화 상대",
       personality: char.personality || "친근하고 도움이 되는",
@@ -2165,9 +2201,22 @@ async function generateAICharacters(topic: string, userLanguage: string): Promis
       color: char.color || "#6366f1",
       personaType: (char.personaType as PersonaType) || 'occupation'
     }));
+    
+    // 캐시에 저장
+    characterGenerationCache.set(cacheKey, {
+      characters: validatedCharacters,
+      timestamp: now
+    });
+    
+    console.log(`[AI Character Generation] 완료: ${validatedCharacters.length}개 캐릭터 생성`);
+    return validatedCharacters;
 
   } catch (error) {
     console.error('[AI Character Generation] 오류:', error);
+    console.error('[AI Character Generation] 오류 상세:', {
+      message: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined
+    });
     return [];
   }
 }
