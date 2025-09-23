@@ -128,6 +128,8 @@ export default function GroupChat() {
   const isTablet = useIsTablet();
 
   const [message, setMessage] = useState("");
+  const [isComposing, setIsComposing] = useState(false);
+  const messageRef = useRef("");
   const [showMentionList, setShowMentionList] = useState(false);
   const [mentionQuery, setMentionQuery] = useState("");
   const [selectedAgents, setSelectedAgents] = useState<MentionSuggestion[]>([]);
@@ -164,6 +166,11 @@ export default function GroupChat() {
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const hasInitialScroll = useRef(false);
+
+  // messageRef와 message state 동기화
+  useEffect(() => {
+    messageRef.current = message;
+  }, [message]);
   
   
 
@@ -666,6 +673,15 @@ export default function GroupChat() {
     );
   }
 
+  // IME composition 핸들러들
+  const handleCompositionStart = () => {
+    setIsComposing(true);
+  };
+
+  const handleCompositionEnd = () => {
+    setIsComposing(false);
+  };
+
   // 키보드 내비게이션 핸들러 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (showMentionList) {
@@ -708,6 +724,10 @@ export default function GroupChat() {
 
     // @ 멘션이 아닐 때는 기존 Enter 처리
     if (e.key === 'Enter' && !e.shiftKey) {
+      // IME 조합 중이면 전송하지 않음
+      if (isComposing || e.nativeEvent.isComposing) {
+        return;
+      }
       e.preventDefault();
       handleSendMessage();
     }
@@ -955,9 +975,9 @@ export default function GroupChat() {
   };
 
   const handleSendMessage = () => {
-    if ((!message.trim() && selectedAgents.length === 0) || isSendingDisabled) return;
+    if ((!messageRef.current.trim() && selectedAgents.length === 0) || isSendingDisabled) return;
 
-    const messageContent = message.trim();
+    const messageContent = messageRef.current.trim();
 
     // # 접두사 감지 - 캐릭터 추천 시스템
     if (messageContent.startsWith('#')) {
@@ -972,12 +992,12 @@ export default function GroupChat() {
       }
 
       console.log('[캐릭터 추천] 주제:', topic);
-      setCharacterTopic(topic);
-      setMessage("");  // 입력창 클리어
       
-      // 모달을 먼저 열어서 로딩 UI를 보여줌
+      // 모달을 먼저 열고 상태를 설정
       setShowCharacterModal(true);
-      setSuggestedCharacters([]); // 이전 캐릭터 목록 클리어
+      setCharacterTopic(topic);
+      setSuggestedCharacters([]);
+      setMessage("");  // 입력창 클리어
       
       // 캐릭터 추천 API 호출
       suggestCharactersMutation.mutate(topic);
@@ -986,7 +1006,7 @@ export default function GroupChat() {
 
     let targetAgentIds: number[] = [];
     let replyOrder: number | undefined;
-    let messageToSend = message;
+    let messageToSend = messageRef.current;
 
     // @ 멘션 처리
     if (selectedAgents.length > 0) {
@@ -1001,12 +1021,12 @@ export default function GroupChat() {
       
       // 메시지 앞에 @멘션 추가
       const mentionPrefix = selectedAgents.map(agent => `@${agent.name}`).join(' ');
-      messageToSend = mentionPrefix + (message.trim() ? ` ${message}` : '');
+      messageToSend = mentionPrefix + (messageRef.current.trim() ? ` ${messageRef.current}` : '');
       
       if (selectedAgents.some(agent => agent.order)) {
         replyOrder = Math.min(...selectedAgents.map(agent => agent.order || 999));
       }
-    } else if (message.trim().startsWith('@')) {
+    } else if (messageRef.current.trim().startsWith('@')) {
       // @로 시작하지만 특정 챗봇이 선택되지 않은 경우 모든 챗봇이 응답하도록 함
       targetAgentIds = [];
       console.log('[클라이언트] @멘션이지만 에이전트 미선택 - 모든 에이전트 응답');
@@ -1439,6 +1459,8 @@ export default function GroupChat() {
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
                       onKeyDown={handleKeyDown}
+                      onCompositionStart={handleCompositionStart}
+                      onCompositionEnd={handleCompositionEnd}
                       className="w-full border-none outline-none resize-none bg-transparent"
                       rows={1}
                       style={{
