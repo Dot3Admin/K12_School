@@ -2071,48 +2071,242 @@ export async function suggestCharacterVariations(baseCharacter: CharacterSuggest
 
 export async function suggestCharacters(topic: string, userLanguage: string): Promise<CharacterSuggestion[]> {
   try {
-    console.log('[Diverse Character Suggestion] 시작:', topic);
+    console.log('[Direct OpenAI Character Suggestion] 시작:', topic);
     
-    // 1단계: 주제별 아키타입 가져오기
-    const archetypes = getTopicArchetypes(topic);
-    console.log('[Diverse Character Suggestion] 아키타입:', archetypes.length, '개');
+    // OpenAI API 직접 호출 - 캐시와 아키타입 없이 순수 AI 생성만
+    const aiCharacters = await generateAICharactersDirectly(topic, userLanguage);
+    console.log('[Direct OpenAI Character Suggestion] AI 직접 생성:', aiCharacters.length, '개');
     
-    // 2단계: AI로 추가 캐릭터 생성 (다양성 중심 프롬프트)
-    const aiCharacters = await generateAICharacters(topic, userLanguage);
-    console.log('[Diverse Character Suggestion] AI 생성:', aiCharacters.length, '개');
+    if (aiCharacters.length === 0) {
+      // AI 생성 실패 시 에러 정보 반환
+      return [{
+        name: "⚠️ AI 생성 실패",
+        description: "OpenAI API 응답을 받지 못했습니다",
+        personality: "시스템 오류",
+        speechStyle: "오류 메시지",
+        expertise: "오류 진단",
+        background: `주제 "${topic}"에 대한 AI 캐릭터 생성에 실패했습니다. 로그를 확인해주세요.`,
+        icon: "⚠️",
+        color: "#FF0000",
+        personaType: 'occupation'
+      }];
+    }
     
-    // 3단계: 캐릭터 풀 구성
-    const candidatePool = buildCharacterPool(topic, aiCharacters);
-    console.log('[Diverse Character Suggestion] 후보 풀:', candidatePool.length, '개');
-    
-    // 4단계: 다양성 보장 알고리즘 적용
-    const finalSelection = ensureCharacterDiversity(candidatePool, 6);
-    console.log('[Diverse Character Suggestion] 최종 선택:', finalSelection.length, '개');
-    
-    // 5단계: 타입별 분포 로깅
-    const typeDistribution = finalSelection.reduce((acc, char) => {
+    // 타입별 분포 로깅
+    const typeDistribution = aiCharacters.reduce((acc, char) => {
       acc[char.personaType] = (acc[char.personaType] || 0) + 1;
       return acc;
     }, {} as Record<PersonaType, number>);
-    console.log('[Diverse Character Suggestion] 타입 분포:', typeDistribution);
+    console.log('[Direct OpenAI Character Suggestion] 타입 분포:', typeDistribution);
     
-    return finalSelection.length > 0 ? finalSelection : getFallbackCharacters(topic);
+    return aiCharacters;
 
   } catch (error) {
-    console.error('[Diverse Character Suggestion] 오류:', error);
-    return getFallbackCharacters(topic);
+    console.error('[Direct OpenAI Character Suggestion] 오류:', error);
+    
+    // 에러 발생 시 에러 정보를 캐릭터로 반환
+    return [{
+      name: "🚨 시스템 오류",
+      description: "캐릭터 생성 중 오류가 발생했습니다",
+      personality: "문제 해결사",
+      speechStyle: "기술적인 설명",
+      expertise: "시스템 디버깅",
+      background: `오류: ${error instanceof Error ? error.message : String(error)}`,
+      icon: "🚨",
+      color: "#FF4444",
+      personaType: 'occupation'
+    }];
   }
 }
 
 // AI 캐릭터 생성 (개선된 프롬프트)
-// 세션별 캐릭터 생성 관리를 위한 캐시
+// 세션별 캐릭터 생성 관리를 위한 캐시 (기존 시스템용)
 const characterGenerationCache = new Map<string, { 
   characters: CharacterSuggestion[], 
   timestamp: number, 
   requestCount: number 
 }>();
 
-// 메타 프롬프트 기반 캐릭터 추천 시스템 (토큰 효율성 최적화)
+// 캐시 없는 직접 AI 캐릭터 생성 (실시간 다양성 보장)
+async function generateAICharactersDirectly(topic: string, userLanguage: string): Promise<CharacterSuggestion[]> {
+  try {
+    console.log(`[Direct AI Character Generation] 시작: ${topic}`);
+    const responseLanguage = getResponseLanguage(userLanguage);
+    
+    // 매번 새로운 랜덤 시드로 다양성 보장
+    const randomSeed = Math.floor(Math.random() * 1000);
+    const timeStamp = Date.now();
+    
+    const systemPrompt = `Based on the user's topic, situation, goal, interests, or preferred character/person, recommend the most appropriate conversation characters.
+
+**Rules:**
+
+1. **Prioritize Token Efficiency**
+   • Recommend characters that OpenAI API has already learned well (famous people, well-known fictional characters, cultural icons).
+   • Reason: These characters require fewer tokens to introduce, since the model already has context.
+   • Examples: Harry Potter, Iron Man, Albert Einstein, Warren Buffett, BTS.
+
+2. **For ordinary people or unnamed characters**
+   • Suggest a statistically well-known type of person or substitute with a famous counterpart.
+   • Example: "I want to get better at math" → Recommend Einstein, Pythagoras, or a math teacher archetype.
+   • Example: "I want to learn investing" → Recommend Warren Buffett.
+
+3. **Recommendation Style**
+   • Suggest 4-6 characters that best fit the request.
+   • Add a short explanation for why each was chosen.
+   • Avoid overly obscure characters.
+
+4. **Context Matching**
+   • For academic topics → scholars/teachers.
+   • For entertainment/fantasy → fictional characters.
+   • For practical advice → experts or real-world figures.
+
+5. **Character Types Distribution**
+   • celebrity (유명인): 60% - Famous real/fictional characters that AI knows well
+   • occupation (직업): 25% - Well-known professional archetypes  
+   • coach (코치): 15% - Famous mentors/teachers
+
+**Diversity Instruction:** Generate completely different characters each time. Use random seed ${randomSeed} and timestamp ${timeStamp} to ensure variety. Avoid repetition.
+
+**Output Format (JSON):**
+[
+  {
+    "name": "Character Name",
+    "description": "One-line description",
+    "personality": "Key personality traits",
+    "speechStyle": "How they speak/communicate",
+    "expertise": "Their area of expertise",
+    "background": "Brief background",
+    "icon": "Appropriate emoji",
+    "color": "Hex color code",
+    "personaType": "celebrity|occupation|coach",
+    "reason": "Why this character was chosen for this topic"
+  }
+]
+
+Respond in ${responseLanguage} and ensure all characters are well-known to maximize token efficiency.`;
+
+    const userPrompt = `Topic: "${topic}"
+
+Please recommend 4-6 completely different, well-known characters (real people, fictional characters, or cultural icons) that would be most helpful for discussing this topic. 
+
+**IMPORTANT: Generate DIFFERENT characters each time - avoid repeating the same suggestions.**
+
+Focus on:
+- Famous experts in this field
+- Well-known fictional characters related to this topic  
+- Cultural icons or celebrities associated with this area
+- Historical figures relevant to this subject
+
+Make sure each character brings a different perspective or expertise level.`;
+
+    console.log(`[Direct AI Character Generation] OpenAI API 호출 (시드: ${randomSeed}): ${topic}`);
+    console.log(`[Direct AI Character Generation] 시스템 프롬프트 길이: ${systemPrompt.length}`);
+    console.log(`[Direct AI Character Generation] 사용자 프롬프트 길이: ${userPrompt.length}`);
+    
+    let completion;
+    try {
+      completion = await callOpenAIWithRetry(async () => {
+        return openai.chat.completions.create({
+          model: "gpt-4o",
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt }
+          ],
+          max_completion_tokens: 1500,
+          temperature: 0.9, // 높은 temperature로 다양성 극대화
+          top_p: 0.95, // 높은 top_p로 창의성 증가
+          presence_penalty: 0.6, // 반복 방지 강화
+          frequency_penalty: 0.3 // 동일한 용어 반복 방지
+        });
+      });
+      console.log(`[Direct AI Character Generation] OpenAI API 호출 성공`);
+    } catch (error) {
+      console.error(`[Direct AI Character Generation] OpenAI API 호출 실패:`, error);
+      console.error(`[Direct AI Character Generation] 에러 상세:`, {
+        name: error instanceof Error ? error.name : 'Unknown',
+        message: error instanceof Error ? error.message : String(error)
+      });
+      return [];
+    }
+
+    const response = completion.choices[0]?.message?.content;
+    console.log(`[Direct AI Character Generation] OpenAI 원본 응답 길이: ${response?.length || 0}`);
+    console.log(`[Direct AI Character Generation] OpenAI 응답 미리보기:`, response?.substring(0, 300) || 'null/empty');
+    
+    if (!response) {
+      console.log('[Direct AI Character Generation] 빈 응답 받음');
+      return [];
+    }
+
+    // JSON 파싱 시도 (더 강력한 파싱)
+    let jsonString = '';
+    const jsonCodeBlockMatch = response.match(/```json\s*([\s\S]*?)\s*```/);
+    const jsonArrayMatch = response.match(/\[[\s\S]*\]/);
+    
+    if (jsonCodeBlockMatch) {
+      jsonString = jsonCodeBlockMatch[1];
+      console.log(`[Direct AI Character Generation] JSON 코드블록 매치 성공`);
+    } else if (jsonArrayMatch) {
+      jsonString = jsonArrayMatch[0];
+      console.log(`[Direct AI Character Generation] JSON 배열 매치 성공`);
+    } else {
+      // 백업: 첫 번째 [ 부터 마지막 ] 까지 추출 시도
+      const firstBracket = response.indexOf('[');
+      const lastBracket = response.lastIndexOf(']');
+      if (firstBracket !== -1 && lastBracket !== -1 && lastBracket > firstBracket) {
+        jsonString = response.substring(firstBracket, lastBracket + 1);
+        console.log(`[Direct AI Character Generation] 백업 JSON 추출 성공`);
+      } else {
+        console.log(`[Direct AI Character Generation] JSON 매치 완전 실패`);
+        console.log(`[Direct AI Character Generation] 전체 원본 응답:`, response);
+        return [];
+      }
+    }
+    
+    let characters;
+    try {
+      characters = JSON.parse(jsonString);
+      console.log(`[Direct AI Character Generation] JSON 파싱 성공: ${characters?.length || 0}개`);
+    } catch (parseError) {
+      console.error(`[Direct AI Character Generation] JSON 파싱 오류:`, parseError);
+      console.error(`[Direct AI Character Generation] 파싱 시도한 JSON:`, jsonString);
+      console.error(`[Direct AI Character Generation] 전체 원본 응답:`, response);
+      return [];
+    }
+    
+    if (!Array.isArray(characters)) {
+      console.log('[Direct AI Character Generation] 파싱된 결과가 배열이 아님:', typeof characters);
+      return [];
+    }
+
+    const validatedCharacters = characters.map((char: any, index: number) => ({
+      name: char.name || `캐릭터 ${index + 1}`,
+      description: char.description || "흥미로운 대화 상대",
+      personality: char.personality || "친근하고 도움이 되는",
+      speechStyle: char.speechStyle || "자연스럽고 친근한",
+      expertise: char.expertise || "관련 분야 경험",
+      background: char.background || "실무 경험이 풍부한",
+      icon: char.icon || "🎭",
+      color: char.color || "#6366f1",
+      personaType: (char.personaType as PersonaType) || 'celebrity',
+      reason: char.reason || "해당 주제와 관련된 인물"
+    }));
+    
+    console.log(`[Direct AI Character Generation] 완료: ${validatedCharacters.length}개 캐릭터 생성`);
+    validatedCharacters.forEach((char, idx) => {
+      console.log(`  ${idx + 1}. ${char.name} (${char.personaType}) - ${char.description}`);
+    });
+    
+    return validatedCharacters;
+
+  } catch (error) {
+    console.error('[Direct AI Character Generation] 전체 오류:', error);
+    return [];
+  }
+}
+
+// 메타 프롬프트 기반 캐릭터 추천 시스템 (토큰 효율성 최적화) - 기존 시스템용
 async function generateAICharacters(topic: string, userLanguage: string): Promise<CharacterSuggestion[]> {
   try {
     console.log(`[Meta-Prompt Character Generation] 시작: ${topic}`);
