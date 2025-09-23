@@ -59,11 +59,17 @@ function Router() {
           ? `/api/group-chats/${chat.id}/messages`
           : `/api/conversations/${chat.id}/messages`;
         
-        // 기존 캐시가 없는 경우에만 저장 (더 최신 데이터가 있을 수 있음)
-        const existingData = queryClient.getQueryData([queryKey]);
-        if (!existingData) {
+        // 기존 캐시 확인 (더 나은 데이터가 있으면 저장)
+        const existingData = queryClient.getQueryData([queryKey]) as any[] | undefined;
+        const existingCount = existingData?.length || 0;
+        const preloadedCount = chat.messages?.length || 0;
+        
+        // 프리로딩된 데이터가 더 많거나, 기존 캐시가 없으면 저장
+        if (!existingData || preloadedCount > existingCount) {
           queryClient.setQueryData([queryKey], chat.messages);
-          console.log(`🚀 [APP PRELOAD] ${chat.type}:${chat.id}(${chat.title}) 캐시 저장 완료 - ${chat.messages.length}개 메시지`);
+          console.log(`🚀 [APP PRELOAD] ${chat.type}:${chat.id}(${chat.title}) 캐시 저장 완료 - ${preloadedCount}개 메시지 (기존: ${existingCount}개)`);
+        } else {
+          console.log(`🚀 [APP PRELOAD] ${chat.type}:${chat.id}(${chat.title}) 캐시 스킵 - 기존 데이터가 더 좋음 (기존: ${existingCount}개, 프리로딩: ${preloadedCount}개)`);
         }
       });
     }

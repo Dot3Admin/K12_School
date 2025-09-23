@@ -543,21 +543,29 @@ export default function GroupChat() {
       const scrollToBottom = () => {
         if (messagesEndRef.current && messagesContainerRef.current) {
           // 즉시 스크롤 (애니메이션 없이)
-          const originalScrollBehavior = messagesContainerRef.current.style.scrollBehavior;
           messagesContainerRef.current.style.scrollBehavior = 'auto';
           
-          // 최신 메시지로 강제 스크롤
-          messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+          // 확실한 스크롤을 위해 여러 방법 시도
+          const container = messagesContainerRef.current;
+          const maxScrollTop = container.scrollHeight - container.clientHeight;
           
-          // 부드러운 스크롤 복원
-          setTimeout(() => {
-            if (messagesContainerRef.current) {
-              messagesContainerRef.current.style.scrollBehavior = originalScrollBehavior;
-            }
-          }, 50);
+          // 방법 1: scrollTop 직접 설정
+          container.scrollTop = maxScrollTop;
+          
+          // 방법 2: scrollIntoView 사용
+          messagesEndRef.current.scrollIntoView({ 
+            behavior: "auto",
+            block: "end",
+            inline: "nearest"
+          });
+          
+          // 방법 3: 한 번 더 확실히
+          requestAnimationFrame(() => {
+            container.scrollTop = container.scrollHeight;
+          });
           
           setHasInitialScrolled(true);
-          console.log(`🚀 [SCROLL DEBUG] GroupChat ${groupChatId} 스크롤 완료 (캐시: ${hasCachedData})`);
+          console.log(`🚀 [SCROLL DEBUG] GroupChat ${groupChatId} 스크롤 완료 (캐시: ${hasCachedData}, scrollTop: ${container.scrollTop}/${maxScrollTop})`);
         }
       };
       
