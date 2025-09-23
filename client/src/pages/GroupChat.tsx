@@ -163,8 +163,8 @@ export default function GroupChat() {
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   
-  // 스크롤 위치가 설정될 때까지 메시지 영역 숨김
-  const [isMessagesVisible, setIsMessagesVisible] = useState(false);
+  // 스크롤 위치가 설정될 때까지 메시지 영역 숨김  
+  const [isMessagesVisible, setIsMessagesVisible] = useState(true);
   
 
   // 그룹 채팅 정보 조회
@@ -517,13 +517,16 @@ export default function GroupChat() {
     };
   }, [groupChatId, setLocation, toast]);
 
+  // 그룹 채팅 변경 시 스크롤 위치 설정
+  useEffect(() => {
+    // 그룹 채팅이 바뀔 때만 숨김/표시 과정 진행
+    setIsMessagesVisible(false);
+  }, [groupChatId]);
+
   // 메시지 로딩 시 스크롤 위치 설정 후 표시
   useEffect(() => {
     if (messages.length > 0 && messagesContainerRef.current) {
       const container = messagesContainerRef.current;
-      
-      // 먼저 숨김
-      setIsMessagesVisible(false);
       
       // DOM 렌더링 완료 후 스크롤 설정
       requestAnimationFrame(() => {
