@@ -530,7 +530,7 @@ export default function GroupChat() {
     }
   }, [messages]);
 
-  // 페이지 진입 시 최신 메시지로 스크롤 - 캐시 상태에 따라 처리
+  // 페이지 진입 시 최신 메시지로 스크롤 - 강화된 DOM 체크
   useEffect(() => {
     if (messages.length > 0 && !hasInitialScrolled) {
       console.log(`🚀 [SCROLL DEBUG] GroupChat ${groupChatId} 스크롤 시도:`, {
@@ -541,37 +541,60 @@ export default function GroupChat() {
       });
       
       const scrollToBottom = () => {
-        if (messagesEndRef.current && messagesContainerRef.current) {
-          // 즉시 스크롤 (애니메이션 없이)
-          messagesContainerRef.current.style.scrollBehavior = 'auto';
-          
-          // 확실한 스크롤을 위해 여러 방법 시도
-          const container = messagesContainerRef.current;
-          const maxScrollTop = container.scrollHeight - container.clientHeight;
-          
-          // 방법 1: scrollTop 직접 설정
-          container.scrollTop = maxScrollTop;
-          
-          // 방법 2: scrollIntoView 사용
-          messagesEndRef.current.scrollIntoView({ 
-            behavior: "auto",
-            block: "end",
-            inline: "nearest"
-          });
-          
-          // 방법 3: 한 번 더 확실히
-          requestAnimationFrame(() => {
-            container.scrollTop = container.scrollHeight;
-          });
-          
-          setHasInitialScrolled(true);
-          console.log(`🚀 [SCROLL DEBUG] GroupChat ${groupChatId} 스크롤 완료 (캐시: ${hasCachedData}, scrollTop: ${container.scrollTop}/${maxScrollTop})`);
+        // DOM 요소 존재 확인
+        if (!messagesEndRef.current || !messagesContainerRef.current) {
+          console.log(`🚀 [SCROLL DEBUG] GroupChat ${groupChatId} DOM 요소 없음, 재시도 예약`);
+          return false;
+        }
+        
+        const container = messagesContainerRef.current;
+        
+        // 컨테이너 크기 확인 (DOM이 완전히 렌더링되었는지)
+        if (container.scrollHeight <= container.clientHeight) {
+          console.log(`🚀 [SCROLL DEBUG] GroupChat ${groupChatId} 컨테이너 크기 부족, 재시도 예약`);
+          return false;
+        }
+        
+        // 즉시 스크롤 (애니메이션 없이)
+        container.style.scrollBehavior = 'auto';
+        
+        // 확실한 스크롤을 위해 여러 방법 시도
+        const maxScrollTop = container.scrollHeight - container.clientHeight;
+        
+        // 방법 1: scrollTop 직접 설정
+        container.scrollTop = maxScrollTop;
+        
+        // 방법 2: scrollIntoView 사용
+        messagesEndRef.current.scrollIntoView({ 
+          behavior: "auto",
+          block: "end",
+          inline: "nearest"
+        });
+        
+        // 방법 3: 한 번 더 확실히
+        requestAnimationFrame(() => {
+          container.scrollTop = container.scrollHeight;
+        });
+        
+        setHasInitialScrolled(true);
+        console.log(`🚀 [SCROLL DEBUG] GroupChat ${groupChatId} 스크롤 완료 (캐시: ${hasCachedData}, scrollTop: ${container.scrollTop}/${maxScrollTop})`);
+        return true;
+      };
+      
+      // 재시도 로직 추가
+      const attemptScroll = (attempt = 1, maxAttempts = 5) => {
+        const success = scrollToBottom();
+        if (!success && attempt < maxAttempts) {
+          console.log(`🚀 [SCROLL DEBUG] GroupChat ${groupChatId} 스크롤 실패, ${attempt + 1}번째 시도 예약`);
+          setTimeout(() => attemptScroll(attempt + 1, maxAttempts), 50);
+        } else if (!success) {
+          console.log(`🚀 [SCROLL DEBUG] GroupChat ${groupChatId} 스크롤 최종 실패`);
         }
       };
       
       // 캐시된 데이터는 즉시 스크롤, 새로 로딩된 데이터는 약간의 지연
       const delay = hasCachedData ? 0 : 100;
-      setTimeout(scrollToBottom, delay);
+      setTimeout(() => attemptScroll(), delay);
     }
   }, [groupChatId, messages.length, hasInitialScrolled, hasCachedData]);
   
