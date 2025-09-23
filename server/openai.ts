@@ -47,7 +47,7 @@ interface DecodingProfile {
 function generateDecodingProfile(agentName: string, chatbotType: string): DecodingProfile {
   // 기본값 (범용적 설정)
   let baseProfile: DecodingProfile = {
-    temperature: 0.7,
+    temperature: 1, // GPT-5는 기본값 1만 지원
     top_p: 0.9,
     presence_penalty: 0.1,
     frequency_penalty: 0.1
@@ -55,16 +55,16 @@ function generateDecodingProfile(agentName: string, chatbotType: string): Decodi
 
   // 챗봇 타입별 기본 조정
   if (chatbotType === "strict-doc") {
-    baseProfile.temperature = 0.3;
+    baseProfile.temperature = 1; // GPT-5는 기본값 1만 지원
     baseProfile.frequency_penalty = 0.2;
   } else if (chatbotType === "doc-fallback-llm") {
-    baseProfile.temperature = 0.5;
+    baseProfile.temperature = 1; // GPT-5는 기본값 1만 지원
   }
 
   // 워렌 버핏 전용 디코딩 (보수적이고 일관성 있는 투자 철학)
   if (agentName.includes("워렌 버핏") || agentName.includes("버핏")) {
     return {
-      temperature: 0.4, // 낮은 온도로 일관성 유지
+      temperature: 1, // GPT-5는 기본값 1만 지원
       top_p: 0.8, // 더 엄격한 토큰 선택
       presence_penalty: 0.3, // 새로운 주제 반복 억제
       frequency_penalty: 0.2, // 같은 표현 반복 억제
@@ -76,7 +76,7 @@ function generateDecodingProfile(agentName: string, chatbotType: string): Decodi
   // 피타고라스 전용 디코딩 (수학적 정확성과 조화 강조)
   if (agentName.includes("피타고라스")) {
     return {
-      temperature: 0.5, // 중간 온도로 창의성과 정확성 균형
+      temperature: 1, // GPT-5는 기본값 1만 지원
       top_p: 0.85, // 적당한 다양성
       presence_penalty: 0.2, // 수학적 개념 반복 허용
       frequency_penalty: 0.1, // 수학 용어는 반복되어야 함
@@ -88,7 +88,7 @@ function generateDecodingProfile(agentName: string, chatbotType: string): Decodi
   // 범용 LLM 전용 디코딩 (기술적이고 체계적)
   if (agentName.includes("범용 LLM") || agentName.includes("LLM")) {
     return {
-      temperature: 0.3, // 낮은 온도로 일관성 유지
+      temperature: 1, // GPT-5는 기본값 1만 지원
       top_p: 0.9, // 넓은 토큰 풀 사용
       presence_penalty: 0.1, // 기술 용어 반복 허용
       frequency_penalty: 0.2, // 반복 억제로 다양한 표현
@@ -99,12 +99,12 @@ function generateDecodingProfile(agentName: string, chatbotType: string): Decodi
 
   // 전문 분야별 세부 조정
   if (agentName.includes("의사") || agentName.includes("교수")) {
-    baseProfile.temperature = 0.6; // 전문성과 창의성 균형
+    baseProfile.temperature = 1; // GPT-5는 기본값 1만 지원
     baseProfile.presence_penalty = 0.2; // 전문 용어 반복 허용
   }
 
   if (agentName.includes("상담") || agentName.includes("멘토")) {
-    baseProfile.temperature = 0.8; // 높은 창의성으로 다양한 조언
+    baseProfile.temperature = 1; // GPT-5는 기본값 1만 지원
     baseProfile.top_p = 0.95; // 넓은 표현 범위
   }
 
@@ -184,7 +184,6 @@ ${relationshipOverlay ? `관계별 행동: ${relationshipOverlay.behaviorRules.j
         model: "gpt-5",
         messages: [{ role: "user", content: criticPrompt }],
         max_completion_tokens: 500,
-        temperature: 0.1, // 낮은 온도로 일관성 있는 평가
         response_format: { type: "json_object" }
       })
     );
@@ -270,8 +269,7 @@ ${revisionInstructions}
       openai.chat.completions.create({
         model: "gpt-5",
         messages: [{ role: "user", content: refinerPrompt }],
-        max_completion_tokens: 800,
-        temperature: 0.6 // 적당한 창의성으로 재작성
+        max_completion_tokens: 800
       })
     );
 
@@ -1973,7 +1971,6 @@ export async function suggestCharacterVariations(baseCharacter: CharacterSuggest
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt }
         ],
-        temperature: 0.8, // 창의성을 위해 조금 높게 설정
         max_completion_tokens: 2000
       });
     });
@@ -2144,7 +2141,6 @@ async function generateAICharacters(topic: string, userLanguage: string): Promis
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt }
         ],
-        temperature: 0.7,
         max_completion_tokens: 2000
       });
     });
@@ -2317,7 +2313,6 @@ ${documentContext ? `\n**참고 문서:**\n${documentContext}` : ''}
         model: "gpt-5",
         messages,
         max_completion_tokens: 2000, // 더 긴 대화를 위해 증가
-        temperature: 0.9, // 더 창의적이고 다양한 반응을 위해 증가
         top_p: 0.95, // 더 다양한 표현을 위해 증가
         presence_penalty: 0.4, // 반복을 줄이고 새로운 주제 유도
         frequency_penalty: 0.2, // 같은 표현 반복 방지
@@ -2382,7 +2377,6 @@ ${documentContext ? `\n**참고 문서:**\n${documentContext}` : ''}
                   { role: "user", content: additionalPrompt }
                 ],
                 max_completion_tokens: 1000,
-                temperature: 0.9,
                 top_p: 0.95,
                 presence_penalty: 0.4,
                 frequency_penalty: 0.2,
