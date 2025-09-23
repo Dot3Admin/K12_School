@@ -160,7 +160,11 @@ export default function GroupChat() {
   
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  
+  // Only scroll to bottom when initially entering a group chat (one time only)
+  const [hasInitialScrolled, setHasInitialScrolled] = useState(false);
 
   // 그룹 채팅 정보 조회
   const { data: groupChat, isLoading } = useQuery<GroupChatWithDetails>({
@@ -512,18 +516,35 @@ export default function GroupChat() {
     }
   }, [messages]);
 
-  // 페이지 진입 시 최신 메시지로 스크롤 (더 여유있게)
+  // 페이지 진입 시 최신 메시지로 스크롤 - instant positioning without animation
   useEffect(() => {
-    if (messages.length > 0) {
-      // 더 긴 지연으로 완전한 렌더링 대기
+    if (messages.length > 0 && !hasInitialScrolled) {
+      // Only scroll once when first entering a group chat - instant positioning without animation
       setTimeout(() => {
-        messagesEndRef.current?.scrollIntoView({ 
-          behavior: "auto", // 페이지 진입 시에는 즉시 이동
-          block: "end", // 메시지가 화면 하단에 완전히 보이도록
-          inline: "nearest"
-        });
+        if (messagesEndRef.current && messagesContainerRef.current) {
+          // Temporarily disable smooth scrolling for instant positioning
+          const originalScrollBehavior = messagesContainerRef.current.style.scrollBehavior;
+          messagesContainerRef.current.style.scrollBehavior = 'auto';
+          
+          // Use scrollTop for instant positioning to the bottom
+          messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+          
+          // Restore original scroll behavior for future scrolls
+          setTimeout(() => {
+            if (messagesContainerRef.current) {
+              messagesContainerRef.current.style.scrollBehavior = originalScrollBehavior;
+            }
+          }, 50);
+          
+          setHasInitialScrolled(true);
+        }
       }, 200);
     }
+  }, [groupChatId, messages, hasInitialScrolled]);
+  
+  // Reset scroll flag when group chat changes
+  useEffect(() => {
+    setHasInitialScrolled(false);
   }, [groupChatId]);
 
   // @ 멘션 처리
@@ -1135,7 +1156,7 @@ export default function GroupChat() {
       </div>
 
       {/* 메시지 영역 - 입력 영역 위까지만 스크롤 */}
-      <div className={`flex-1 overflow-y-auto p-4 space-y-2 ${!isTablet ? 'pt-20 pb-32' : 'pb-8'} max-w-4xl mx-auto w-full`} style={{ minHeight: 0 }}>
+      <div ref={messagesContainerRef} className={`flex-1 overflow-y-auto p-4 space-y-2 ${!isTablet ? 'pt-20 pb-32' : 'pb-8'} max-w-4xl mx-auto w-full`} style={{ minHeight: 0 }}>
         {messages.map((msg) => {
           // 시스템 메시지 확인 (senderId와 agentId가 모두 null)
           const isSystemMessage = !msg.senderId && !msg.agentId;
