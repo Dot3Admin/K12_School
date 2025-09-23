@@ -516,10 +516,10 @@ export default function GroupChat() {
     };
   }, [groupChatId, setLocation, toast]);
 
-  // 스크롤을 맨 아래로 (더 여유있게 완전히 보이도록)
+  // 스크롤을 맨 아래로 (초기 진입이 아닐 때만 애니메이션)
   useEffect(() => {
-    if (messages.length > 0) {
-      // DOM 렌더링 완료를 위해 약간의 지연
+    if (messages.length > 0 && hasInitialScrolled) {
+      // 초기 진입이 아닐 때만 부드러운 스크롤 (새 메시지 등)
       setTimeout(() => {
         messagesEndRef.current?.scrollIntoView({ 
           behavior: "smooth",
@@ -528,7 +528,7 @@ export default function GroupChat() {
         });
       }, 150);
     }
-  }, [messages]);
+  }, [messages, hasInitialScrolled]);
 
   // 페이지 진입 시 최신 메시지로 스크롤 - 강화된 DOM 체크
   useEffect(() => {
