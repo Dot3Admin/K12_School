@@ -2093,63 +2093,104 @@ export async function suggestCharacters(topic: string, userLanguage: string): Pr
 }
 
 // AI 캐릭터 생성 (개선된 프롬프트)
-// 요청별로 다른 캐릭터를 생성하기 위한 캐시
-const characterGenerationCache = new Map<string, { characters: CharacterSuggestion[], timestamp: number }>();
+// 세션별 캐릭터 생성 관리를 위한 캐시
+const characterGenerationCache = new Map<string, { 
+  characters: CharacterSuggestion[], 
+  timestamp: number, 
+  requestCount: number 
+}>();
 
+// 메타 프롬프트 기반 캐릭터 추천 시스템 (토큰 효율성 최적화)
 async function generateAICharacters(topic: string, userLanguage: string): Promise<CharacterSuggestion[]> {
   try {
-    console.log(`[AI Character Generation] 시작: ${topic}`);
+    console.log(`[Meta-Prompt Character Generation] 시작: ${topic}`);
     const responseLanguage = getResponseLanguage(userLanguage);
     
-    // 캐시 확인 및 다양성 보장을 위한 랜덤 시드
+    // 캐시 확인 및 다양성 보장을 위한 세션 관리
     const cacheKey = `${topic}-${userLanguage}`;
     const now = Date.now();
-    const cachedData = characterGenerationCache.get(cacheKey);
+    let sessionData = characterGenerationCache.get(cacheKey);
     
-    // 5분 이내의 캐시된 요청이면 다른 변형 생성을 위한 추가 프롬프트 사용
-    const isRecentRequest = cachedData && (now - cachedData.timestamp) < 300000; // 5분
-    const variationPrompt = isRecentRequest 
-      ? `\n\n**중요: 다양성 보장** - 이전에 생성된 캐릭터와 다른 새로운 캐릭터들을 만들어주세요. 다른 관점, 다른 전문 분야, 다른 배경을 가진 인물들로 구성하세요.` 
-      : '';
+    if (!sessionData) {
+      sessionData = { characters: [], timestamp: now, requestCount: 0 };
+      characterGenerationCache.set(cacheKey, sessionData);
+    }
     
-    const systemPrompt = `당신은 다양성 중심 캐릭터 추천 전문가입니다. 주제에 맞는 캐릭터를 추천하되, 반드시 다음 타입별 균형을 맞춰주세요:
+    sessionData.requestCount += 1;
+    const requestNumber = sessionData.requestCount;
+    
+    // 다양성 지시사항 - 요청 횟수에 따라 다르게 처리
+    let diversityInstruction = '';
+    if (requestNumber === 1) {
+      diversityInstruction = '첫 번째 추천이므로 가장 대표적이고 잘 알려진 인물들을 우선 추천하세요.';
+    } else if (requestNumber === 2) {
+      diversityInstruction = '두 번째 추천이므로 다른 관점이나 다른 전문 분야의 인물들을 추천하세요. 실무진, 교육자, 다른 문화권 인물을 포함하세요.';
+    } else {
+      diversityInstruction = `${requestNumber}번째 추천이므로 이전과 완전히 다른 새로운 관점의 인물들을 추천하세요. 젊은 세대, 여성, 소수 그룹, 혁신가들을 포함하세요.`;
+    }
+    
+    const systemPrompt = `Based on the user's topic, situation, goal, interests, or preferred character/person, recommend the most appropriate conversation characters.
 
-**캐릭터 타입 비율:**
-- occupation (직업군): 최소 50% - 실제 직업을 가진 실용적 캐릭터
-- coach (코치): 15% - 교육/지도 전문가 
-- peer (동료): 15% - 일반인/동료 수준
-- manager (매니저): 10% - 관리직/리더
-- celebrity (유명인): 최대 20% - 역사적 인물/유명인
-- roleplay (역할극): 10% - 특수 상황 캐릭터
+**Rules:**
 
-**중요:** 실용적이고 현실적인 캐릭터를 우선하고, 유명인은 제한적으로만 포함하세요.${variationPrompt}
+1. **Prioritize Token Efficiency**
+   • Recommend characters that OpenAI API has already learned well (famous people, well-known fictional characters, cultural icons).
+   • Reason: These characters require fewer tokens to introduce, since the model already has context.
+   • Examples: Harry Potter, Iron Man, Albert Einstein, Warren Buffett, BTS.
 
-응답 형식:
+2. **For ordinary people or unnamed characters**
+   • Suggest a statistically well-known type of person or substitute with a famous counterpart.
+   • Example: "I want to get better at math" → Recommend Einstein, Pythagoras, or a math teacher archetype.
+   • Example: "I want to learn investing" → Recommend Warren Buffett.
+
+3. **Recommendation Style**
+   • Suggest 4-5 characters that best fit the request.
+   • Add a short explanation for why each was chosen.
+   • Avoid overly obscure characters.
+
+4. **Context Matching**
+   • For academic topics → scholars/teachers.
+   • For entertainment/fantasy → fictional characters.
+   • For practical advice → experts or real-world figures.
+
+5. **Character Types Distribution**
+   • celebrity (유명인): 60% - Famous real/fictional characters that AI knows well
+   • occupation (직업): 25% - Well-known professional archetypes  
+   • coach (코치): 15% - Famous mentors/teachers
+
+**Diversity Instruction:** ${diversityInstruction}
+
+**Output Format (JSON):**
 [
   {
-    "name": "캐릭터 이름",
-    "description": "한 줄 소개",
-    "personality": "성격 특징", 
-    "speechStyle": "말투와 대화 스타일",
-    "expertise": "전문 분야",
-    "background": "배경과 경력",
-    "icon": "적절한 이모지",
-    "color": "색상 (hex code)",
-    "personaType": "occupation|coach|peer|celebrity|manager|roleplay"
+    "name": "Character Name",
+    "description": "One-line description",
+    "personality": "Key personality traits",
+    "speechStyle": "How they speak/communicate",
+    "expertise": "Their area of expertise",
+    "background": "Brief background",
+    "icon": "Appropriate emoji",
+    "color": "Hex color code",
+    "personaType": "celebrity|occupation|coach",
+    "reason": "Why this character was chosen for this topic"
   }
 ]
 
-4-5개의 다양한 캐릭터를 추천해주세요. 응답은 반드시 ${responseLanguage}`;
+Respond in ${responseLanguage} and ensure all characters are well-known to maximize token efficiency.`;
 
-    const userPrompt = `주제: "${topic}"
+    const userPrompt = `Topic: "${topic}"
 
-이 주제와 관련하여 실용적이고 다양한 캐릭터들을 추천해주세요. 
-- 실제 직업을 가진 사람들 (바리스타, 점원, 요리사 등)
-- 교육 전문가들 (튜터, 코치 등)
-- 일반인/동료들
-- 소수의 관련 유명인만 포함`;
+Please recommend 4-5 well-known characters (real people, fictional characters, or cultural icons) that would be most helpful for discussing this topic. Prioritize famous figures that AI models are trained on extensively.
 
-    console.log(`[AI Character Generation] OpenAI API 호출: ${topic}`);
+Focus on:
+- Famous experts in this field
+- Well-known fictional characters related to this topic  
+- Cultural icons or celebrities associated with this area
+- Historical figures relevant to this subject
+
+Make sure each character brings a different perspective or expertise level.`;
+
+    console.log(`[Meta-Prompt Character Generation] OpenAI API 호출 (요청 #${requestNumber}): ${topic}`);
     
     const completion = await callOpenAIWithRetry(async () => {
       return openai.chat.completions.create({
@@ -2158,37 +2199,58 @@ async function generateAICharacters(topic: string, userLanguage: string): Promis
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt }
         ],
-        max_completion_tokens: 2000
+        max_completion_tokens: 1500 // 토큰 효율성을 위해 줄임
       });
     });
 
     const response = completion.choices[0]?.message?.content;
-    console.log(`[AI Character Generation] OpenAI 원본 응답 길이: ${response?.length || 0}`);
+    console.log(`[Meta-Prompt Character Generation] OpenAI 원본 응답 길이: ${response?.length || 0}`);
     
     if (!response) {
-      console.log('[AI Character Generation] 빈 응답 받음');
+      console.log('[Meta-Prompt Character Generation] 빈 응답 받음');
       return [];
     }
 
-    // JSON 파싱 시도
+    // JSON 파싱 시도 (더 강력한 파싱)
     let jsonString = '';
-    const jsonMatch = response.match(/```json\s*([\s\S]*?)\s*```/) || response.match(/\[[\s\S]*\]/);
+    const jsonCodeBlockMatch = response.match(/```json\s*([\s\S]*?)\s*```/);
+    const jsonArrayMatch = response.match(/\[[\s\S]*\]/);
     
-    if (jsonMatch) {
-      jsonString = jsonMatch[1] || jsonMatch[0];
-      console.log(`[AI Character Generation] JSON 매치 성공, 길이: ${jsonString.length}`);
+    if (jsonCodeBlockMatch) {
+      jsonString = jsonCodeBlockMatch[1];
+      console.log(`[Meta-Prompt Character Generation] JSON 코드블록 매치 성공`);
+    } else if (jsonArrayMatch) {
+      jsonString = jsonArrayMatch[0];
+      console.log(`[Meta-Prompt Character Generation] JSON 배열 매치 성공`);
     } else {
-      jsonString = response;
-      console.log(`[AI Character Generation] JSON 매치 실패, 전체 응답 사용`);
+      // 백업: 첫 번째 [ 부터 마지막 ] 까지 추출 시도
+      const firstBracket = response.indexOf('[');
+      const lastBracket = response.lastIndexOf(']');
+      if (firstBracket !== -1 && lastBracket !== -1 && lastBracket > firstBracket) {
+        jsonString = response.substring(firstBracket, lastBracket + 1);
+        console.log(`[Meta-Prompt Character Generation] 백업 JSON 추출 성공`);
+      } else {
+        console.log(`[Meta-Prompt Character Generation] JSON 매치 완전 실패`);
+        console.log(`[Meta-Prompt Character Generation] 원본 응답:`, response.substring(0, 500));
+        return [];
+      }
     }
     
-    const characters = JSON.parse(jsonString);
+    let characters;
+    try {
+      characters = JSON.parse(jsonString);
+    } catch (parseError) {
+      console.error(`[Meta-Prompt Character Generation] JSON 파싱 오류:`, parseError);
+      console.error(`[Meta-Prompt Character Generation] 파싱 시도한 JSON:`, jsonString.substring(0, 500));
+      return [];
+    }
+    
     if (!Array.isArray(characters)) {
-      console.log('[AI Character Generation] 파싱된 결과가 배열이 아님:', typeof characters);
+      console.log('[Meta-Prompt Character Generation] 파싱된 결과가 배열이 아님:', typeof characters);
       return [];
     }
 
-    console.log(`[AI Character Generation] ${characters.length}개 캐릭터 파싱 성공`);
+    console.log(`[Meta-Prompt Character Generation] ${characters.length}개 캐릭터 파싱 성공`);
 
     const validatedCharacters = characters.map((char: any, index: number) => ({
       name: char.name || `캐릭터 ${index + 1}`,
@@ -2199,21 +2261,20 @@ async function generateAICharacters(topic: string, userLanguage: string): Promis
       background: char.background || "실무 경험이 풍부한",
       icon: char.icon || "🎭",
       color: char.color || "#6366f1",
-      personaType: (char.personaType as PersonaType) || 'occupation'
+      personaType: (char.personaType as PersonaType) || 'celebrity', // 기본값을 celebrity로 변경
+      reason: char.reason || "해당 주제와 관련된 인물"
     }));
     
-    // 캐시에 저장
-    characterGenerationCache.set(cacheKey, {
-      characters: validatedCharacters,
-      timestamp: now
-    });
+    // 세션 데이터 업데이트
+    sessionData.characters.push(...validatedCharacters);
+    sessionData.timestamp = now;
     
-    console.log(`[AI Character Generation] 완료: ${validatedCharacters.length}개 캐릭터 생성`);
+    console.log(`[Meta-Prompt Character Generation] 완료: ${validatedCharacters.length}개 캐릭터 생성 (총 요청 수: ${requestNumber})`);
     return validatedCharacters;
 
   } catch (error) {
-    console.error('[AI Character Generation] 오류:', error);
-    console.error('[AI Character Generation] 오류 상세:', {
+    console.error('[Meta-Prompt Character Generation] 오류:', error);
+    console.error('[Meta-Prompt Character Generation] 오류 상세:', {
       message: error instanceof Error ? error.message : String(error),
       stack: error instanceof Error ? error.stack : undefined
     });
