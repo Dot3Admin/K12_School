@@ -2191,20 +2191,42 @@ Focus on:
 Make sure each character brings a different perspective or expertise level.`;
 
     console.log(`[Meta-Prompt Character Generation] OpenAI API 호출 (요청 #${requestNumber}): ${topic}`);
+    console.log(`[Meta-Prompt Character Generation] 시스템 프롬프트 길이: ${systemPrompt.length}`);
+    console.log(`[Meta-Prompt Character Generation] 사용자 프롬프트 길이: ${userPrompt.length}`);
     
-    const completion = await callOpenAIWithRetry(async () => {
-      return openai.chat.completions.create({
-        model: "gpt-5",
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt }
-        ],
-        max_completion_tokens: 1500 // 토큰 효율성을 위해 줄임
+    let completion;
+    try {
+      completion = await callOpenAIWithRetry(async () => {
+        return openai.chat.completions.create({
+          model: "gpt-4o", // GPT-5는 존재하지 않음 -> GPT-4o로 수정
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt }
+          ],
+          max_completion_tokens: 1500,
+          temperature: 0.7 // 다양성을 위해 temperature 추가
+        });
       });
-    });
+      console.log(`[Meta-Prompt Character Generation] OpenAI API 호출 성공`);
+    } catch (error) {
+      console.error(`[Meta-Prompt Character Generation] OpenAI API 호출 실패:`, error);
+      console.error(`[Meta-Prompt Character Generation] 에러 상세:`, {
+        name: error instanceof Error ? error.name : 'Unknown',
+        message: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack?.substring(0, 500) : undefined
+      });
+      return [];
+    }
 
     const response = completion.choices[0]?.message?.content;
     console.log(`[Meta-Prompt Character Generation] OpenAI 원본 응답 길이: ${response?.length || 0}`);
+    console.log(`[Meta-Prompt Character Generation] OpenAI 전체 응답 구조:`, {
+      choices_length: completion.choices?.length || 0,
+      first_choice_exists: !!completion.choices?.[0],
+      message_exists: !!completion.choices?.[0]?.message,
+      content_exists: !!completion.choices?.[0]?.message?.content,
+      content_preview: response?.substring(0, 200) || 'null/empty'
+    });
     
     if (!response) {
       console.log('[Meta-Prompt Character Generation] 빈 응답 받음');
