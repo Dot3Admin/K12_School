@@ -181,7 +181,7 @@ ${relationshipOverlay ? `관계별 행동: ${relationshipOverlay.behaviorRules.j
 
     const criticResponse = await callOpenAIWithRetry(() =>
       openai.chat.completions.create({
-        model: "gpt-5",
+        model: "gpt-4o",
         messages: [{ role: "user", content: criticPrompt }],
         max_completion_tokens: 500,
         response_format: { type: "json_object" }
@@ -267,7 +267,7 @@ ${revisionInstructions}
 
     const refinerResponse = await callOpenAIWithRetry(() =>
       openai.chat.completions.create({
-        model: "gpt-5",
+        model: "gpt-4o",
         messages: [{ role: "user", content: refinerPrompt }],
         max_completion_tokens: 800
       })
@@ -1117,7 +1117,7 @@ export async function generateChatResponse(
     const response = await callOpenAIWithRetry(() =>
       openai.chat.completions.create({
         // Using stable GPT-4o model for reliable performance
-        model: "gpt-5",
+        model: "gpt-4o",
         messages,
         max_completion_tokens: maxTokens,
         temperature: decodingProfile.temperature,
@@ -1270,7 +1270,7 @@ export async function generateStreamingChatResponse(
     const stream = await callOpenAIWithRetry(() =>
       openai.chat.completions.create({
         // Using stable GPT-4o model for reliable performance
-        model: "gpt-5",
+        model: "gpt-4o",
         messages,
         max_completion_tokens: maxTokens,
         temperature: decodingProfile.temperature,
@@ -1950,19 +1950,22 @@ export async function suggestCharacterVariations(baseCharacter: CharacterSuggest
 3. 시대, 지역, 관점이 다른 유사 인물들 포함
 4. 실존 인물과 가상 인물을 적절히 혼합
 
-반드시 JSON 배열 형태로 응답하세요:
-[
-  {
-    "name": "캐릭터 이름",
-    "description": "한 줄 설명 (20자 이내)", 
-    "personality": "성격 특성",
-    "speechStyle": "말하는 방식",
-    "expertise": "전문 분야",
-    "background": "배경 설명",
-    "icon": "이모지 하나",
-    "color": "HEX 색상 코드"
-  }
-]`;
+반드시 다음 JSON 형태로 응답하세요:
+{
+  "characters": [
+    {
+      "name": "캐릭터 이름",
+      "description": "한 줄 설명 (20자 이내)", 
+      "personality": "성격 특성",
+      "speechStyle": "말하는 방식",
+      "expertise": "전문 분야",
+      "background": "배경 설명",
+      "icon": "이모지 하나",
+      "color": "HEX 색상 코드 (#RRGGBB)",
+      "personaType": "celebrity|occupation|coach"
+    }
+  ]
+}`;
 
     const userPrompt = `기본 캐릭터:
 이름: ${baseCharacter.name}
@@ -1978,12 +1981,47 @@ export async function suggestCharacterVariations(baseCharacter: CharacterSuggest
 
     const completion = await callOpenAIWithRetry(async () => {
       return openai.chat.completions.create({
-        model: "gpt-5",
+        model: "gpt-4o",
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt }
         ],
-        max_completion_tokens: 2000
+        max_completion_tokens: 2000,
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: "character_variations",
+            schema: {
+              type: "object",
+              properties: {
+                characters: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      name: { type: "string" },
+                      description: { type: "string" },
+                      personality: { type: "string" },
+                      speechStyle: { type: "string" },
+                      expertise: { type: "string" },
+                      background: { type: "string" },
+                      icon: { type: "string" },
+                      color: { type: "string" },
+                      personaType: {
+                        type: "string",
+                        enum: ["celebrity", "occupation", "coach"]
+                      }
+                    },
+                    required: ["name", "description", "personality", "speechStyle", "expertise", "background", "icon", "color", "personaType"],
+                    additionalProperties: false
+                  }
+                }
+              },
+              required: ["characters"],
+              additionalProperties: false
+            }
+          }
+        }
       });
     });
 
@@ -1995,16 +2033,13 @@ export async function suggestCharacterVariations(baseCharacter: CharacterSuggest
 
     console.log('[Character Variation] OpenAI 원본 응답:', response);
 
-    // JSON 파싱 시도
+    // Structured Output JSON 파싱
     try {
-      // JSON 코드 블록이 있는 경우 추출
-      const jsonMatch = response.match(/```json\s*([\s\S]*?)\s*```/) || response.match(/\[[\s\S]*\]/);
-      const jsonString = jsonMatch ? jsonMatch[jsonMatch.length - 1] : response;
-      
-      const characters = JSON.parse(jsonString);
+      const data = JSON.parse(response);
+      const characters = data.characters;
       
       if (!Array.isArray(characters)) {
-        throw new Error("응답이 배열 형태가 아닙니다.");
+        throw new Error("characters가 배열 형태가 아닙니다.");
       }
 
       // 데이터 검증 및 정리
@@ -2168,23 +2203,30 @@ async function generateAICharactersDirectly(topic: string, userLanguage: string)
 
 **Diversity Instruction:** Generate completely different characters each time. Use random seed ${randomSeed} and timestamp ${timeStamp} to ensure variety. Avoid repetition.
 
-**Output Format (JSON):**
-[
-  {
-    "name": "Character Name",
-    "description": "One-line description",
-    "personality": "Key personality traits",
-    "speechStyle": "How they speak/communicate",
-    "expertise": "Their area of expertise",
-    "background": "Brief background",
-    "icon": "Appropriate emoji",
-    "color": "Hex color code",
-    "personaType": "celebrity|occupation|coach",
-    "reason": "Why this character was chosen for this topic"
-  }
-]
+**Output Format (Structured JSON):**
+{
+  "characters": [
+    {
+      "name": "Character Name",
+      "description": "One-line description",
+      "personality": "Key personality traits", 
+      "speechStyle": "How they speak/communicate",
+      "expertise": "Their area of expertise",
+      "background": "Brief background",
+      "icon": "Appropriate emoji",
+      "color": "Hex color code (#RRGGBB)",
+      "personaType": "celebrity|occupation|coach",
+      "reason": "Why this character was chosen"
+    }
+  ]
+}
 
-Respond in ${responseLanguage} and ensure all characters are well-known to maximize token efficiency.`;
+**RULES:**
+- personaType must be exactly: celebrity, occupation, or coach
+- color must be valid hex code (#RRGGBB format)
+- icon should be a single appropriate emoji
+
+Respond in ${responseLanguage} with well-known characters only.`;
 
     const userPrompt = `Topic: "${topic}"
 
@@ -2201,9 +2243,39 @@ Focus on:
 Make sure each character brings a different perspective or expertise level.`;
 
     console.log(`[Direct AI Character Generation] OpenAI API 호출 (시드: ${randomSeed}): ${topic}`);
-    console.log(`[Direct AI Character Generation] 시스템 프롬프트 길이: ${systemPrompt.length}`);
-    console.log(`[Direct AI Character Generation] 사용자 프롬프트 길이: ${userPrompt.length}`);
     
+    // Structured Output으로 올바른 JSON 보장
+    const characterSchema = {
+      type: "object",
+      properties: {
+        characters: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              name: { type: "string" },
+              description: { type: "string" },
+              personality: { type: "string" },
+              speechStyle: { type: "string" },
+              expertise: { type: "string" },
+              background: { type: "string" },
+              icon: { type: "string" },
+              color: { type: "string" },
+              personaType: { 
+                type: "string",
+                enum: ["celebrity", "occupation", "coach"]
+              },
+              reason: { type: "string" }
+            },
+            required: ["name", "description", "personality", "speechStyle", "expertise", "background", "icon", "color", "personaType", "reason"],
+            additionalProperties: false
+          }
+        }
+      },
+      required: ["characters"],
+      additionalProperties: false
+    };
+
     let completion;
     try {
       completion = await callOpenAIWithRetry(async () => {
@@ -2217,66 +2289,45 @@ Make sure each character brings a different perspective or expertise level.`;
           temperature: 0.9, // 높은 temperature로 다양성 극대화
           top_p: 0.95, // 높은 top_p로 창의성 증가
           presence_penalty: 0.6, // 반복 방지 강화
-          frequency_penalty: 0.3 // 동일한 용어 반복 방지
+          frequency_penalty: 0.3, // 동일한 용어 반복 방지
+          response_format: {
+            type: "json_schema", 
+            json_schema: {
+              name: "character_suggestions",
+              schema: characterSchema
+            }
+          }
         });
       });
-      console.log(`[Direct AI Character Generation] OpenAI API 호출 성공`);
+      console.log(`[Direct AI Character Generation] OpenAI Structured Output 호출 성공`);
     } catch (error) {
       console.error(`[Direct AI Character Generation] OpenAI API 호출 실패:`, error);
-      console.error(`[Direct AI Character Generation] 에러 상세:`, {
-        name: error instanceof Error ? error.name : 'Unknown',
-        message: error instanceof Error ? error.message : String(error)
-      });
       return [];
     }
 
     const response = completion.choices[0]?.message?.content;
-    console.log(`[Direct AI Character Generation] OpenAI 원본 응답 길이: ${response?.length || 0}`);
-    console.log(`[Direct AI Character Generation] OpenAI 응답 미리보기:`, response?.substring(0, 300) || 'null/empty');
+    console.log(`[Direct AI Character Generation] 응답 길이: ${response?.length || 0}자`);
     
     if (!response) {
-      console.log('[Direct AI Character Generation] 빈 응답 받음');
+      console.log('[Direct AI Character Generation] 빈 응답');
       return [];
     }
 
-    // JSON 파싱 시도 (더 강력한 파싱)
-    let jsonString = '';
-    const jsonCodeBlockMatch = response.match(/```json\s*([\s\S]*?)\s*```/);
-    const jsonArrayMatch = response.match(/\[[\s\S]*\]/);
-    
-    if (jsonCodeBlockMatch) {
-      jsonString = jsonCodeBlockMatch[1];
-      console.log(`[Direct AI Character Generation] JSON 코드블록 매치 성공`);
-    } else if (jsonArrayMatch) {
-      jsonString = jsonArrayMatch[0];
-      console.log(`[Direct AI Character Generation] JSON 배열 매치 성공`);
-    } else {
-      // 백업: 첫 번째 [ 부터 마지막 ] 까지 추출 시도
-      const firstBracket = response.indexOf('[');
-      const lastBracket = response.lastIndexOf(']');
-      if (firstBracket !== -1 && lastBracket !== -1 && lastBracket > firstBracket) {
-        jsonString = response.substring(firstBracket, lastBracket + 1);
-        console.log(`[Direct AI Character Generation] 백업 JSON 추출 성공`);
-      } else {
-        console.log(`[Direct AI Character Generation] JSON 매치 완전 실패`);
-        console.log(`[Direct AI Character Generation] 전체 원본 응답:`, response);
-        return [];
-      }
-    }
-    
-    let characters;
+    // Structured Output으로부터 올바른 JSON 파싱
+    let data;
     try {
-      characters = JSON.parse(jsonString);
-      console.log(`[Direct AI Character Generation] JSON 파싱 성공: ${characters?.length || 0}개`);
+      data = JSON.parse(response);
+      console.log(`[Direct AI Character Generation] JSON 파싱 성공`);
     } catch (parseError) {
-      console.error(`[Direct AI Character Generation] JSON 파싱 오류:`, parseError);
-      console.error(`[Direct AI Character Generation] 파싱 시도한 JSON:`, jsonString);
-      console.error(`[Direct AI Character Generation] 전체 원본 응답:`, response);
+      console.error(`[Direct AI Character Generation] JSON 파싱 실패:`, parseError);
+      console.log(`[Direct AI Character Generation] 응답 샘플:`, response.substring(0, 200));
       return [];
     }
     
+    // Structured Output 형태에서 characters 배열 추출
+    const characters = data.characters;
     if (!Array.isArray(characters)) {
-      console.log('[Direct AI Character Generation] 파싱된 결과가 배열이 아님:', typeof characters);
+      console.log('[Direct AI Character Generation] characters가 배열이 아님');
       return [];
     }
 
@@ -2366,21 +2417,23 @@ async function generateAICharacters(topic: string, userLanguage: string): Promis
 
 **Diversity Instruction:** ${diversityInstruction}
 
-**Output Format (JSON):**
-[
-  {
-    "name": "Character Name",
-    "description": "One-line description",
-    "personality": "Key personality traits",
-    "speechStyle": "How they speak/communicate",
-    "expertise": "Their area of expertise",
-    "background": "Brief background",
-    "icon": "Appropriate emoji",
-    "color": "Hex color code",
-    "personaType": "celebrity|occupation|coach",
-    "reason": "Why this character was chosen for this topic"
-  }
-]
+**Output Format (Structured JSON):**
+{
+  "characters": [
+    {
+      "name": "Character Name",
+      "description": "One-line description",
+      "personality": "Key personality traits",
+      "speechStyle": "How they speak/communicate",
+      "expertise": "Their area of expertise",
+      "background": "Brief background",
+      "icon": "Appropriate emoji",
+      "color": "Hex color code (#RRGGBB)",
+      "personaType": "celebrity|occupation|coach",
+      "reason": "Why this character was chosen for this topic"
+    }
+  ]
+}
 
 Respond in ${responseLanguage} and ensure all characters are well-known to maximize token efficiency.`;
 
@@ -2404,13 +2457,49 @@ Make sure each character brings a different perspective or expertise level.`;
     try {
       completion = await callOpenAIWithRetry(async () => {
         return openai.chat.completions.create({
-          model: "gpt-4o", // GPT-5는 존재하지 않음 -> GPT-4o로 수정
+          model: "gpt-4o",
           messages: [
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt }
           ],
           max_completion_tokens: 1500,
-          temperature: 0.7 // 다양성을 위해 temperature 추가
+          temperature: 0.7,
+          response_format: {
+            type: "json_schema",
+            json_schema: {
+              name: "meta_character_suggestions",
+              schema: {
+                type: "object",
+                properties: {
+                  characters: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      properties: {
+                        name: { type: "string" },
+                        description: { type: "string" },
+                        personality: { type: "string" },
+                        speechStyle: { type: "string" },
+                        expertise: { type: "string" },
+                        background: { type: "string" },
+                        icon: { type: "string" },
+                        color: { type: "string" },
+                        personaType: {
+                          type: "string",
+                          enum: ["celebrity", "occupation", "coach"]
+                        },
+                        reason: { type: "string" }
+                      },
+                      required: ["name", "description", "personality", "speechStyle", "expertise", "background", "icon", "color", "personaType", "reason"],
+                      additionalProperties: false
+                    }
+                  }
+                },
+                required: ["characters"],
+                additionalProperties: false
+              }
+            }
+          }
         });
       });
       console.log(`[Meta-Prompt Character Generation] OpenAI API 호출 성공`);
@@ -2648,7 +2737,7 @@ ${documentContext ? `\n**참고 문서:**\n${documentContext}` : ''}
 
     const response = await callOpenAIWithRetry(() =>
       openai.chat.completions.create({
-        model: "gpt-5",
+        model: "gpt-4o",
         messages,
         max_completion_tokens: 2000, // 더 긴 대화를 위해 증가
         top_p: 0.95, // 더 다양한 표현을 위해 증가
@@ -2708,7 +2797,7 @@ ${documentContext ? `\n**참고 문서:**\n${documentContext}` : ''}
           try {
             const followUpResponse = await callOpenAIWithRetry(() =>
               openai.chat.completions.create({
-                model: "gpt-5",
+                model: "gpt-4o",
                 messages: [
                   ...messages,
                   { role: "assistant", content: responseText },
