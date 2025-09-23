@@ -162,6 +162,7 @@ export default function GroupChat() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const hasInitialScroll = useRef(false);
   
   
 
@@ -515,25 +516,27 @@ export default function GroupChat() {
     };
   }, [groupChatId, setLocation, toast]);
 
-  // 메시지 로딩 시 즉시 맨 아래로 스크롤  
-  useEffect(() => {
-    console.log(`🔍 [DEBUG] 메시지 상태:`, {
-      messageCount: messages.length,
-      hasContainer: !!messagesContainerRef.current,
-      groupChatId
-    });
+  // 초기 스크롤: 컨테이너가 마운트되자마자 동기적으로 맨 아래로 스크롤
+  const setContainerRef = useCallback((node: HTMLDivElement | null) => {
+    messagesContainerRef.current = node;
     
-    if (messages.length > 0 && messagesContainerRef.current) {
+    if (node && !hasInitialScroll.current && groupChat && messages.length > 0) {
+      // 동기적으로 즉시 맨 아래로 스크롤 (페인트 전)
+      node.scrollTop = node.scrollHeight;
+      hasInitialScroll.current = true;
+    }
+  }, [groupChat, messages.length]);
+
+  // 그룹 채팅이 변경될 때 초기 스크롤 플래그 리셋
+  useEffect(() => {
+    hasInitialScroll.current = false;
+  }, [groupChatId]);
+
+  // 새 메시지 추가 시 스크롤 (초기 스크롤 완료 후에만)
+  useEffect(() => {
+    if (hasInitialScroll.current && messagesContainerRef.current && messages.length > 0) {
       const container = messagesContainerRef.current;
-      
-      console.log(`🔍 [DEBUG] 스크롤 설정 시작 - 컨테이너 높이: ${container.scrollHeight}`);
-      
-      // 즉시 맨 아래로 스크롤 (애니메이션 없이)
       container.scrollTop = container.scrollHeight;
-      
-      console.log(`🔍 [DEBUG] 스크롤 완료: ${container.scrollTop}/${container.scrollHeight}`);
-    } else {
-      console.log(`🔍 [DEBUG] 스크롤 설정 스킵 - 메시지 없음 또는 컨테이너 없음`);
     }
   }, [messages]);
 
@@ -1149,7 +1152,7 @@ export default function GroupChat() {
 
       {/* 메시지 영역 - 입력 영역 위까지만 스크롤 */}
       <div 
-        ref={messagesContainerRef} 
+        ref={setContainerRef} 
         className={`flex-1 overflow-y-auto p-4 space-y-2 ${!isTablet ? 'pt-20 pb-32' : 'pb-8'} max-w-4xl mx-auto w-full`} 
         style={{ minHeight: 0 }}
       >
