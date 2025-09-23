@@ -724,7 +724,7 @@ ${languageConstrainedAgents.map(p =>
 - JSON 형식 외의 다른 텍스트는 절대 포함하지 말 것`;
 
     const response = await this.openai.chat.completions.create({
-      model: "gpt-4o",
+      model: "gpt-5",
       messages: [
         { role: 'system', content: scenarioPrompt },
         { role: 'user', content: `위의 상황에서 ${participatingAgents.map(a => a.name).join(', ')}가 참여하는 토론 시나리오를 작성해주세요.` }
@@ -847,7 +847,7 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
 - JSON 형식 외의 다른 텍스트는 절대 포함하지 말 것`;
 
     const response = await this.openai.chat.completions.create({
-      model: "gpt-4o",
+      model: "gpt-5",
       messages: [
         { role: 'system', content: scenarioPrompt },
         { role: 'user', content: `위의 상황에서 ${participatingAgents.map(a => a.name).join(', ')}가 참여하는 토론 시나리오를 작성해주세요.` }

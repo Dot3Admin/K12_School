@@ -788,7 +788,7 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
     setTimeout(() => {
       if (messagesEndRef.current) {
         messagesEndRef.current.scrollIntoView({ 
-          behavior: "auto",
+          behavior: "smooth",
           block: "end", // 메시지가 화면 하단에 완전히 보이도록
           inline: "nearest"
         });
@@ -1070,14 +1070,23 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
   
   useEffect(() => {
     if (conversation?.id && messages && messages.length > 0 && !hasInitialScrolled) {
-      // Only scroll once when first entering a conversation - with more generous spacing
+      // Only scroll once when first entering a conversation - instant positioning without animation
       setTimeout(() => {
-        if (messagesEndRef.current) {
-          messagesEndRef.current.scrollIntoView({ 
-            behavior: "auto",
-            block: "end", // 메시지가 화면 하단에 완전히 보이도록
-            inline: "nearest"
-          });
+        if (messagesEndRef.current && messagesContainerRef.current) {
+          // Temporarily disable smooth scrolling for instant positioning
+          const originalScrollBehavior = messagesContainerRef.current.style.scrollBehavior;
+          messagesContainerRef.current.style.scrollBehavior = 'auto';
+          
+          // Use scrollTop for instant positioning to the bottom
+          messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+          
+          // Restore original scroll behavior for future scrolls
+          setTimeout(() => {
+            if (messagesContainerRef.current) {
+              messagesContainerRef.current.style.scrollBehavior = originalScrollBehavior;
+            }
+          }, 50);
+          
           setHasInitialScrolled(true);
         }
       }, 200);

@@ -9,6 +9,17 @@ import { cache } from "./cache";
 import { setupAuth, isAuthenticated } from "./auth";
 import { setupAdminRoutes } from "./admin";
 import { generateChatResponse, analyzeDocument, extractTextFromFile, suggestCharacters, suggestCharacterVariations } from "./openai";
+import { 
+  summarizeText, 
+  analyzeSentiment, 
+  extractKeywords, 
+  analyzeImage, 
+  generateImage, 
+  transcribeAudio, 
+  analyzeDocumentSmart, 
+  detectLanguage, 
+  translateText 
+} from "./ai-services";
 import { messageQueue } from "./messageQueue";
 import { AgentOrchestrator } from "./agentOrchestrator";
 
@@ -5190,5 +5201,229 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
+  // ==================== 새로운 스마트 AI 서비스 API ====================
+
+  // 텍스트 요약 API
+  app.post('/api/ai/summarize', isAuthenticated, async (req: any, res) => {
+    try {
+      const { text } = req.body;
+      
+      if (!text || typeof text !== 'string') {
+        return res.status(400).json({ message: "텍스트가 필요합니다." });
+      }
+
+      const summary = await summarizeText(text);
+      
+      res.json({
+        success: true,
+        summary,
+        originalLength: text.length,
+        summaryLength: summary.length
+      });
+    } catch (error) {
+      console.error("텍스트 요약 오류:", error);
+      res.status(500).json({ 
+        message: "텍스트 요약 중 오류가 발생했습니다.",
+        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      });
+    }
+  });
+
+  // 감정 분석 API
+  app.post('/api/ai/sentiment', isAuthenticated, async (req: any, res) => {
+    try {
+      const { text } = req.body;
+      
+      if (!text || typeof text !== 'string') {
+        return res.status(400).json({ message: "텍스트가 필요합니다." });
+      }
+
+      const sentiment = await analyzeSentiment(text);
+      
+      res.json({
+        success: true,
+        sentiment
+      });
+    } catch (error) {
+      console.error("감정 분석 오류:", error);
+      res.status(500).json({ 
+        message: "감정 분석 중 오류가 발생했습니다.",
+        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      });
+    }
+  });
+
+  // 키워드 추출 API
+  app.post('/api/ai/keywords', isAuthenticated, async (req: any, res) => {
+    try {
+      const { text } = req.body;
+      
+      if (!text || typeof text !== 'string') {
+        return res.status(400).json({ message: "텍스트가 필요합니다." });
+      }
+
+      const keywords = await extractKeywords(text);
+      
+      res.json({
+        success: true,
+        keywords
+      });
+    } catch (error) {
+      console.error("키워드 추출 오류:", error);
+      res.status(500).json({ 
+        message: "키워드 추출 중 오류가 발생했습니다.",
+        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      });
+    }
+  });
+
+  // 스마트 문서 분석 API (종합 분석)
+  app.post('/api/ai/analyze-document', isAuthenticated, async (req: any, res) => {
+    try {
+      const { text } = req.body;
+      
+      if (!text || typeof text !== 'string') {
+        return res.status(400).json({ message: "텍스트가 필요합니다." });
+      }
+
+      const analysis = await analyzeDocumentSmart(text);
+      
+      res.json({
+        success: true,
+        analysis
+      });
+    } catch (error) {
+      console.error("스마트 문서 분석 오류:", error);
+      res.status(500).json({ 
+        message: "문서 분석 중 오류가 발생했습니다.",
+        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      });
+    }
+  });
+
+  // 이미지 분석 API
+  app.post('/api/ai/analyze-image', isAuthenticated, async (req: any, res) => {
+    try {
+      const { image } = req.body; // base64 encoded image
+      
+      if (!image || typeof image !== 'string') {
+        return res.status(400).json({ message: "base64 인코딩된 이미지가 필요합니다." });
+      }
+
+      const analysis = await analyzeImage(image);
+      
+      res.json({
+        success: true,
+        analysis
+      });
+    } catch (error) {
+      console.error("이미지 분석 오류:", error);
+      res.status(500).json({ 
+        message: "이미지 분석 중 오류가 발생했습니다.",
+        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      });
+    }
+  });
+
+  // 이미지 생성 API
+  app.post('/api/ai/generate-image', isAuthenticated, async (req: any, res) => {
+    try {
+      const { prompt } = req.body;
+      
+      if (!prompt || typeof prompt !== 'string') {
+        return res.status(400).json({ message: "이미지 생성 프롬프트가 필요합니다." });
+      }
+
+      const result = await generateImage(prompt);
+      
+      res.json({
+        success: true,
+        imageUrl: result.url,
+        prompt
+      });
+    } catch (error) {
+      console.error("이미지 생성 오류:", error);
+      res.status(500).json({ 
+        message: "이미지 생성 중 오류가 발생했습니다.",
+        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      });
+    }
+  });
+
+  // 오디오 전사 API
+  app.post('/api/ai/transcribe-audio', isAuthenticated, upload.single('audio'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "오디오 파일이 필요합니다." });
+      }
+
+      const result = await transcribeAudio(req.file.buffer, req.file.originalname);
+      
+      res.json({
+        success: true,
+        transcription: result
+      });
+    } catch (error) {
+      console.error("오디오 전사 오류:", error);
+      res.status(500).json({ 
+        message: "오디오 전사 중 오류가 발생했습니다.",
+        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      });
+    }
+  });
+
+  // 언어 감지 API
+  app.post('/api/ai/detect-language', isAuthenticated, async (req: any, res) => {
+    try {
+      const { text } = req.body;
+      
+      if (!text || typeof text !== 'string') {
+        return res.status(400).json({ message: "텍스트가 필요합니다." });
+      }
+
+      const result = await detectLanguage(text);
+      
+      res.json({
+        success: true,
+        language: result
+      });
+    } catch (error) {
+      console.error("언어 감지 오류:", error);
+      res.status(500).json({ 
+        message: "언어 감지 중 오류가 발생했습니다.",
+        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      });
+    }
+  });
+
+  // 텍스트 번역 API
+  app.post('/api/ai/translate', isAuthenticated, async (req: any, res) => {
+    try {
+      const { text, targetLanguage } = req.body;
+      
+      if (!text || typeof text !== 'string') {
+        return res.status(400).json({ message: "번역할 텍스트가 필요합니다." });
+      }
+      
+      if (!targetLanguage || typeof targetLanguage !== 'string') {
+        return res.status(400).json({ message: "목표 언어가 필요합니다." });
+      }
+
+      const translation = await translateText(text, targetLanguage);
+      
+      res.json({
+        success: true,
+        originalText: text,
+        translatedText: translation,
+        targetLanguage
+      });
+    } catch (error) {
+      console.error("텍스트 번역 오류:", error);
+      res.status(500).json({ 
+        message: "텍스트 번역 중 오류가 발생했습니다.",
+        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      });
+    }
+  });
 
 }

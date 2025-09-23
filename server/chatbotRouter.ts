@@ -82,7 +82,7 @@ JSON 형식으로 응답하세요:
 }`;
 
     const response = await openai.chat.completions.create({
-      model: "gpt-4o",
+      model: "gpt-5",
       messages: [
         { role: 'system', content: routingPrompt },
         { role: 'user', content: question }
