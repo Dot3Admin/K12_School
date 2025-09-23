@@ -183,7 +183,7 @@ ${relationshipOverlay ? `관계별 행동: ${relationshipOverlay.behaviorRules.j
       openai.chat.completions.create({
         model: "gpt-5",
         messages: [{ role: "user", content: criticPrompt }],
-        max_tokens: 500,
+        max_completion_tokens: 500,
         temperature: 0.1, // 낮은 온도로 일관성 있는 평가
         response_format: { type: "json_object" }
       })
@@ -270,7 +270,7 @@ ${revisionInstructions}
       openai.chat.completions.create({
         model: "gpt-5",
         messages: [{ role: "user", content: refinerPrompt }],
-        max_tokens: 800,
+        max_completion_tokens: 800,
         temperature: 0.6 // 적당한 창의성으로 재작성
       })
     );
@@ -1121,7 +1121,7 @@ export async function generateChatResponse(
         // Using stable GPT-4o model for reliable performance
         model: "gpt-5",
         messages,
-        max_tokens: maxTokens,
+        max_completion_tokens: maxTokens,
         temperature: decodingProfile.temperature,
         top_p: decodingProfile.top_p,
         presence_penalty: decodingProfile.presence_penalty,
@@ -1274,7 +1274,7 @@ export async function generateStreamingChatResponse(
         // Using stable GPT-4o model for reliable performance
         model: "gpt-5",
         messages,
-        max_tokens: maxTokens,
+        max_completion_tokens: maxTokens,
         temperature: decodingProfile.temperature,
         top_p: decodingProfile.top_p,
         presence_penalty: decodingProfile.presence_penalty,
@@ -1974,7 +1974,7 @@ export async function suggestCharacterVariations(baseCharacter: CharacterSuggest
           { role: "user", content: userPrompt }
         ],
         temperature: 0.8, // 창의성을 위해 조금 높게 설정
-        max_tokens: 2000
+        max_completion_tokens: 2000
       });
     });
 
@@ -2145,7 +2145,7 @@ async function generateAICharacters(topic: string, userLanguage: string): Promis
           { role: "user", content: userPrompt }
         ],
         temperature: 0.7,
-        max_tokens: 2000
+        max_completion_tokens: 2000
       });
     });
 
@@ -2316,7 +2316,7 @@ ${documentContext ? `\n**참고 문서:**\n${documentContext}` : ''}
       openai.chat.completions.create({
         model: "gpt-5",
         messages,
-        max_tokens: 2000, // 더 긴 대화를 위해 증가
+        max_completion_tokens: 2000, // 더 긴 대화를 위해 증가
         temperature: 0.9, // 더 창의적이고 다양한 반응을 위해 증가
         top_p: 0.95, // 더 다양한 표현을 위해 증가
         presence_penalty: 0.4, // 반복을 줄이고 새로운 주제 유도
@@ -2381,7 +2381,7 @@ ${documentContext ? `\n**참고 문서:**\n${documentContext}` : ''}
                   { role: "assistant", content: responseText },
                   { role: "user", content: additionalPrompt }
                 ],
-                max_tokens: 1000,
+                max_completion_tokens: 1000,
                 temperature: 0.9,
                 top_p: 0.95,
                 presence_penalty: 0.4,
