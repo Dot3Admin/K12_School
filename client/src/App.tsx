@@ -1,6 +1,6 @@
 import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/contexts/ThemeContext";
@@ -8,6 +8,7 @@ import { LanguageProvider } from "@/contexts/LanguageContext";
 import { useAuth } from "@/hooks/useAuth";
 import { useIsTablet } from "@/hooks/use-tablet";
 import { useSSE } from "@/hooks/useSSE";
+import { useEffect } from "react";
 import AuthPage from "@/pages/auth-page";
 import Home from "@/pages/Home";
 import Chat from "@/pages/Chat";
@@ -26,6 +27,47 @@ function Router() {
   
   // Setup SSE for real-time updates - always call hook but only connect when authenticated
   useSSE(isAuthenticated);
+
+  // 글로벌 프리로딩 - 인증된 사용자만
+  const { data: preloadedChats, isLoading: preloadingLoading, isSuccess: preloadingSuccess } = useQuery<any>({
+    queryKey: ["/api/preload-recent-chats"],
+    enabled: isAuthenticated, // 인증된 사용자만 실행
+    staleTime: 1000 * 60 * 5, // 5분간 캐시 유지
+    gcTime: 1000 * 60 * 10, // 10분간 메모리에 보관
+    retry: false, // 실패해도 재시도하지 않음 (백그라운드 기능이므로)
+  });
+
+  // 프리로딩 상태 로그
+  useEffect(() => {
+    if (isAuthenticated) {
+      console.log('🚀 [APP PRELOAD] 프리로딩 상태:', {
+        isAuthenticated,
+        preloadingLoading,
+        preloadingSuccess,
+        preloadedData: !!preloadedChats
+      });
+    }
+  }, [isAuthenticated, preloadingLoading, preloadingSuccess, preloadedChats]);
+
+  // 프리로딩된 데이터를 React Query 캐시에 저장
+  useEffect(() => {
+    if (preloadingSuccess && preloadedChats?.preloadedChats) {
+      console.log(`🚀 [APP PRELOAD] 캐시에 저장 중: ${preloadedChats.preloadedChats.length}개 채팅방`);
+      
+      preloadedChats.preloadedChats.forEach((chat: any) => {
+        const queryKey = chat.type === 'group' 
+          ? `/api/group-chats/${chat.id}/messages`
+          : `/api/conversations/${chat.id}/messages`;
+        
+        // 기존 캐시가 없는 경우에만 저장 (더 최신 데이터가 있을 수 있음)
+        const existingData = queryClient.getQueryData([queryKey]);
+        if (!existingData) {
+          queryClient.setQueryData([queryKey], chat.messages);
+          console.log(`🚀 [APP PRELOAD] ${chat.type}:${chat.id}(${chat.title}) 캐시 저장 완료 - ${chat.messages.length}개 메시지`);
+        }
+      });
+    }
+  }, [preloadingSuccess, preloadedChats]);
 
   if (isLoading) {
     return (
