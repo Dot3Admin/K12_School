@@ -163,6 +163,9 @@ export default function GroupChat() {
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   
+  // 스크롤 위치가 설정될 때까지 메시지 영역 숨김
+  const [isMessagesVisible, setIsMessagesVisible] = useState(false);
+  
 
   // 그룹 채팅 정보 조회
   const { data: groupChat, isLoading } = useQuery<GroupChatWithDetails>({
@@ -514,15 +517,21 @@ export default function GroupChat() {
     };
   }, [groupChatId, setLocation, toast]);
 
-  // 메시지 로딩 시 즉시 맨 아래로 스크롤 (최신 메시지 표시)
+  // 메시지 로딩 시 스크롤 위치 설정 후 표시
   useEffect(() => {
     if (messages.length > 0 && messagesContainerRef.current) {
       const container = messagesContainerRef.current;
       
-      // DOM 렌더링 완료 후 스크롤 실행
+      // 먼저 숨김
+      setIsMessagesVisible(false);
+      
+      // DOM 렌더링 완료 후 스크롤 설정
       requestAnimationFrame(() => {
         // 즉시 맨 아래로 스크롤 (애니메이션 없이)
         container.scrollTop = container.scrollHeight;
+        
+        // 스크롤 설정 완료 후 표시
+        setIsMessagesVisible(true);
       });
     }
   }, [messages]);
@@ -1138,7 +1147,15 @@ export default function GroupChat() {
       </div>
 
       {/* 메시지 영역 - 입력 영역 위까지만 스크롤 */}
-      <div ref={messagesContainerRef} className={`flex-1 overflow-y-auto p-4 space-y-2 ${!isTablet ? 'pt-20 pb-32' : 'pb-8'} max-w-4xl mx-auto w-full`} style={{ minHeight: 0 }}>
+      <div 
+        ref={messagesContainerRef} 
+        className={`flex-1 overflow-y-auto p-4 space-y-2 ${!isTablet ? 'pt-20 pb-32' : 'pb-8'} max-w-4xl mx-auto w-full`} 
+        style={{ 
+          minHeight: 0,
+          opacity: isMessagesVisible ? 1 : 0,
+          transition: 'opacity 0.1s ease-in-out'
+        }}
+      >
         {messages.map((msg) => {
           // 시스템 메시지 확인 (senderId와 agentId가 모두 null)
           const isSystemMessage = !msg.senderId && !msg.agentId;
