@@ -729,7 +729,7 @@ ${languageConstrainedAgents.map(p =>
         { role: 'system', content: scenarioPrompt },
         { role: 'user', content: `위의 상황에서 ${participatingAgents.map(a => a.name).join(', ')}가 참여하는 토론 시나리오를 작성해주세요.` }
       ],
-      max_tokens: 1500, // 더 긴 시나리오를 위해 증가
+      max_completion_tokens: 1500, // 더 긴 시나리오를 위해 증가
       temperature: 0.8
     });
 
@@ -852,7 +852,7 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
         { role: 'system', content: scenarioPrompt },
         { role: 'user', content: `위의 상황에서 ${participatingAgents.map(a => a.name).join(', ')}가 참여하는 토론 시나리오를 작성해주세요.` }
       ],
-      max_tokens: 1500, // 더 긴 시나리오를 위해 증가
+      max_completion_tokens: 1500, // 더 긴 시나리오를 위해 증가
       temperature: 0.8
     });
 
