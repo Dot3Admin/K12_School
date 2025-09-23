@@ -1025,7 +1025,7 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
     agentId: agent.id
   });
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
+  const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       handleSendMessage();
@@ -1657,7 +1657,7 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
                 placeholder={t('chat.inputPlaceholder')}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                onKeyPress={handleKeyPress}
+                onKeyDown={handleKeyDown}
                 className="pr-10 min-h-[40px] max-h-[120px] resize-none flex w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
                 disabled={sendMessageMutation.isPending}
                 rows={1}
