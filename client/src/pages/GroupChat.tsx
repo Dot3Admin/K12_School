@@ -172,11 +172,15 @@ export default function GroupChat() {
     enabled: !!groupChatId,
   });
 
-  // 그룹 채팅 메시지 조회
+  // 그룹 채팅 메시지 조회 (프리로딩된 캐시 활용)
   const { data: messages = [] } = useQuery<GroupChatMessage[]>({
     queryKey: [`/api/group-chats/${groupChatId}/messages`],
     enabled: !!groupChatId,
-    refetchInterval: 2000, // 2초마다 새 메시지 확인
+    staleTime: 1000 * 30, // 30초간 캐시 유지
+    refetchInterval: 10000, // 10초마다 백그라운드에서 새 메시지 확인 (프리로딩 효과 유지)
+    refetchOnMount: 'always', // 마운트 시 항상 최신 데이터 확인
+    // 캐시된 데이터가 있으면 즉시 표시하고 백그라운드에서 업데이트
+    refetchOnWindowFocus: false, // 윈도우 포커스 시 자동 재요청 비활성화
   });
 
 
