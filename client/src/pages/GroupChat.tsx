@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
@@ -530,7 +530,7 @@ export default function GroupChat() {
     }
   }, [messages, hasInitialScrolled]);
 
-  // 페이지 진입 시 최신 메시지로 스크롤 - 강화된 DOM 체크
+  // 페이지 진입 시 최신 메시지로 스크롤 - ref callback 방식
   useEffect(() => {
     if (messages.length > 0 && !hasInitialScrolled) {
       console.log(`🚀 [SCROLL DEBUG] GroupChat ${groupChatId} 스크롤 시도:`, {
@@ -592,9 +592,20 @@ export default function GroupChat() {
         }
       };
       
-      // 캐시된 데이터는 즉시 스크롤, 새로 로딩된 데이터는 약간의 지연
-      const delay = hasCachedData ? 0 : 100;
-      setTimeout(() => attemptScroll(), delay);
+      // DOM 렌더링 확실히 완료 후 스크롤 - 여러 프레임 대기
+      const executeScroll = () => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              attemptScroll();
+            });
+          });
+        });
+      };
+      
+      // 캐시된 데이터도 충분한 지연을 주어 DOM 렌더링 완료 보장
+      const delay = hasCachedData ? 150 : 300;
+      setTimeout(() => executeScroll(), delay);
     }
   }, [groupChatId, messages.length, hasInitialScrolled, hasCachedData]);
   
