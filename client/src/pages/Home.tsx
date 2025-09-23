@@ -67,14 +67,30 @@ function Home() {
     refetchOnReconnect: true,
   });
 
+  // 프리로딩 활성화 조건 체크
+  const preloadingEnabled = conversations.length > 0 || groupChats.length > 0;
+  
   // 최근 채팅방 메시지 프리로딩
-  const { data: preloadedChats, isLoading: preloadingLoading, isSuccess: preloadingSuccess } = useQuery<any>({
+  const { data: preloadedChats, isLoading: preloadingLoading, isSuccess: preloadingSuccess, isError: preloadingError } = useQuery<any>({
     queryKey: ["/api/preload-recent-chats"],
-    enabled: conversations.length > 0 || groupChats.length > 0, // 채팅방 목록이 로드된 후에만 실행
+    enabled: preloadingEnabled, // 채팅방 목록이 로드된 후에만 실행
     staleTime: 1000 * 60 * 5, // 5분간 캐시 유지
     gcTime: 1000 * 60 * 10, // 10분간 메모리에 보관
     retry: false, // 실패해도 재시도하지 않음 (백그라운드 기능이므로)
   });
+
+  // 프리로딩 조건 확인 로그
+  useEffect(() => {
+    console.log('[PRELOAD] 조건 확인:', {
+      conversationsLength: conversations.length,
+      groupChatsLength: groupChats.length,
+      preloadingEnabled,
+      preloadingLoading,
+      preloadingSuccess,
+      preloadingError: !!preloadingError,
+      hasPreloadedData: !!preloadedChats
+    });
+  }, [conversations.length, groupChats.length, preloadingEnabled, preloadingLoading, preloadingSuccess, preloadingError, preloadedChats]);
 
   // 프리로딩된 데이터를 React Query 캐시에 저장
   useEffect(() => {
