@@ -5426,4 +5426,123 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
+  // ==================== 채팅방 메시지 프리로딩 API ====================
+
+  // 최근 사용한 채팅방 10개의 메시지를 미리 로딩
+  app.get('/api/preload-recent-chats', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      console.log(`[PRELOAD] 사용자 ${userId}의 최근 채팅방 메시지 프리로딩 시작`);
+
+      // 1. 최근 사용한 1:1 채팅방 가져오기
+      const conversations = await storage.getUserConversations(userId);
+      
+      // 2. 최근 사용한 그룹 채팅방 가져오기
+      const userGroupChats = await storage.getUserGroupChats(userId);
+      
+      // 3. 모든 채팅방을 합치고 최근 활동 순으로 정렬
+      const allChats: Array<{
+        type: 'conversation' | 'group';
+        id: number;
+        lastMessageAt?: Date;
+        title: string;
+      }> = [];
+
+      // 1:1 채팅 추가 (메시지가 있는 것만)
+      conversations.forEach(conv => {
+        if (conv.lastMessageAt) {
+          allChats.push({
+            type: 'conversation',
+            id: conv.id,
+            lastMessageAt: new Date(conv.lastMessageAt), // 날짜 타입 보장
+            title: conv.agent?.name || 'Unknown Agent'
+          });
+        }
+      });
+
+      // 그룹 채팅 추가 (메시지가 있는 것만)
+      userGroupChats.forEach(groupChat => {
+        if (groupChat.lastMessageAt) {
+          allChats.push({
+            type: 'group',
+            id: groupChat.id,
+            lastMessageAt: new Date(groupChat.lastMessageAt), // 날짜 타입 보장
+            title: groupChat.title
+          });
+        }
+      });
+
+      // 최근 활동 순으로 정렬하고 상위 10개만 선택
+      const recentChats = allChats
+        .sort((a, b) => {
+          if (!a.lastMessageAt || !b.lastMessageAt) return 0;
+          return b.lastMessageAt.getTime() - a.lastMessageAt.getTime();
+        })
+        .slice(0, 10);
+
+      console.log(`[PRELOAD] 프리로딩 대상 채팅방 ${recentChats.length}개:`, 
+        recentChats.map(chat => `${chat.type}:${chat.id}(${chat.title})`));
+
+      // 4. 각 채팅방의 메시지 병렬 로딩
+      console.log(`[PRELOAD] 병렬 메시지 로딩 시작: ${recentChats.length}개 채팅방`);
+      
+      const messagePromises = recentChats.map(async (chat) => {
+        try {
+          let messages: any[] = [];
+          
+          if (chat.type === 'conversation') {
+            messages = await storage.getConversationMessages(chat.id);
+          } else {
+            messages = await storage.getGroupChatMessages(chat.id);
+          }
+
+          // 메시지 내용만 추출 (텍스트만 - 파일, 이미지 등은 제외)
+          const textMessages = messages
+            .filter(msg => msg.content && typeof msg.content === 'string')
+            .map(msg => ({
+              id: msg.id,
+              content: msg.content,
+              isFromUser: msg.isFromUser,
+              createdAt: msg.createdAt,
+              agentId: msg.agentId,
+              senderId: msg.senderId
+            }));
+
+          console.log(`[PRELOAD] ${chat.type}:${chat.id}(${chat.title}) - ${textMessages.length}개 메시지 로딩 완료`);
+          
+          return {
+            type: chat.type,
+            id: chat.id,
+            title: chat.title,
+            messages: textMessages,
+            messageCount: textMessages.length
+          };
+        } catch (error) {
+          console.error(`[PRELOAD] ${chat.type}:${chat.id} 메시지 로딩 실패:`, error);
+          return null; // 실패한 경우 null 반환
+        }
+      });
+
+      const results = await Promise.all(messagePromises);
+      const preloadedData = results.filter(result => result !== null); // 실패한 것들 제외
+
+      const totalMessages = preloadedData.reduce((sum, chat) => sum + chat.messageCount, 0);
+      console.log(`[PRELOAD] 완료 - ${preloadedData.length}개 채팅방, 총 ${totalMessages}개 메시지`);
+
+      res.json({
+        success: true,
+        chatCount: preloadedData.length,
+        totalMessages,
+        preloadedChats: preloadedData
+      });
+
+    } catch (error) {
+      console.error('[PRELOAD] 채팅방 메시지 프리로딩 오류:', error);
+      res.status(500).json({ 
+        message: "채팅방 메시지 프리로딩 중 오류가 발생했습니다.",
+        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      });
+    }
+  });
+
 }

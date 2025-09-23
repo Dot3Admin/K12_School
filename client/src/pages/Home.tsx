@@ -59,13 +59,54 @@ function Home() {
   });
 
   // 그룹 채팅 목록 조회
-  const { data: groupChats = [] } = useQuery({
+  const { data: groupChats = [] } = useQuery<any[]>({
     queryKey: ["/api/group-chats"],
     staleTime: 0, // 항상 최신 데이터 유지
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
   });
+
+  // 최근 채팅방 메시지 프리로딩
+  const { data: preloadedChats, isLoading: preloadingLoading, isSuccess: preloadingSuccess } = useQuery<any>({
+    queryKey: ["/api/preload-recent-chats"],
+    enabled: conversations.length > 0 || groupChats.length > 0, // 채팅방 목록이 로드된 후에만 실행
+    staleTime: 1000 * 60 * 5, // 5분간 캐시 유지
+    gcTime: 1000 * 60 * 10, // 10분간 메모리에 보관
+    retry: false, // 실패해도 재시도하지 않음 (백그라운드 기능이므로)
+  });
+
+  // 프리로딩된 데이터를 React Query 캐시에 저장
+  useEffect(() => {
+    if (preloadingSuccess && preloadedChats?.preloadedChats) {
+      console.log(`[PRELOAD] 캐시에 저장 중: ${preloadedChats.preloadedChats.length}개 채팅방`);
+      
+      preloadedChats.preloadedChats.forEach((chat: any) => {
+        const queryKey = chat.type === 'group' 
+          ? `/api/group-chats/${chat.id}/messages`
+          : `/api/conversations/${chat.id}/messages`;
+        
+        // 기존 캐시가 없는 경우에만 저장 (더 최신 데이터가 있을 수 있음)
+        const existingData = queryClient.getQueryData([queryKey]);
+        if (!existingData) {
+          queryClient.setQueryData([queryKey], chat.messages);
+          console.log(`[PRELOAD] ${chat.type}:${chat.id}(${chat.title}) 캐시 저장 완료 - ${chat.messages.length}개 메시지`);
+        }
+      });
+    }
+  }, [preloadingSuccess, preloadedChats, queryClient]);
+
+  // 프리로딩 상태 로그
+  useEffect(() => {
+    console.log('[PRELOAD] 채팅방 상태:', {
+      conversations: conversations.length,
+      groupChats: groupChats.length,
+      preloadingEnabled: conversations.length > 0 || groupChats.length > 0,
+      preloadingLoading,
+      preloadingSuccess,
+      preloadedChats: preloadedChats?.chatCount || 0
+    });
+  }, [conversations.length, groupChats.length, preloadingLoading, preloadingSuccess, preloadedChats]);
 
   // SSE 연결 및 실시간 업데이트
   useEffect(() => {
