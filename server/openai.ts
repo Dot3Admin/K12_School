@@ -1884,12 +1884,23 @@ function ensureCharacterDiversity(
   return selected.slice(0, targetCount);
 }
 
-// 주제 기반 캐릭터 풀 생성
+// 주제 기반 캐릭터 풀 생성 (AI 우선 방식)
 function buildCharacterPool(
   topic: string,
   aiGeneratedChars: CharacterSuggestion[]
 ): CharacterSuggestion[] {
-  // 주제별 아키타입 가져오기
+  console.log(`[Character Pool] AI 생성된 캐릭터 수: ${aiGeneratedChars.length}`);
+  
+  // AI 생성에 성공한 경우 AI 캐릭터만 사용 (메타 프롬프트 전략)
+  if (aiGeneratedChars.length >= 3) {
+    console.log(`[Character Pool] AI 생성 성공 - AI 캐릭터만 사용 (아키타입 제외)`);
+    return aiGeneratedChars.filter((char, index, arr) => 
+      arr.findIndex(c => c.name.toLowerCase() === char.name.toLowerCase()) === index
+    );
+  }
+  
+  // AI 생성이 부족한 경우에만 아키타입과 보완
+  console.log(`[Character Pool] AI 생성 부족 - 아키타입으로 보완`);
   const archetypes = getTopicArchetypes(topic);
   
   // 아키타입을 CharacterSuggestion 형태로 변환
@@ -1898,14 +1909,15 @@ function buildCharacterPool(
     isVariation: false
   }));
   
-  // AI 생성 캐릭터와 아키타입 결합
-  const allCandidates = [...archetypeChars, ...aiGeneratedChars];
+  // AI 우선, 부족분을 아키타입으로 보완
+  const allCandidates = [...aiGeneratedChars, ...archetypeChars];
   
   // 중복 제거 (이름 기준)
   const uniqueCandidates = allCandidates.filter((char, index, arr) => 
     arr.findIndex(c => c.name.toLowerCase() === char.name.toLowerCase()) === index
   );
   
+  console.log(`[Character Pool] 최종 후보 풀: ${uniqueCandidates.length}개 (AI: ${aiGeneratedChars.length}, 아키타입: ${archetypeChars.length})`);
   return uniqueCandidates;
 }
 
