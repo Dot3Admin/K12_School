@@ -173,21 +173,22 @@ export default function GroupChat() {
   });
 
   // 그룹 채팅 메시지 조회 (프리로딩된 캐시 즉시 활용)
+  const cachedData = queryClient.getQueryData([`/api/group-chats/${groupChatId}/messages`]) as GroupChatMessage[] | undefined;
+  const hasCachedData = !!cachedData && cachedData.length > 0;
+  
+  console.log(`🚀 [PRELOAD DEBUG] GroupChat ${groupChatId} 캐시 확인:`, {
+    groupChatId,
+    hasCachedData,
+    messageCount: cachedData?.length || 0,
+    enableQuery: !!groupChatId && !hasCachedData
+  });
+  
   const { data: messages = [] } = useQuery<GroupChatMessage[]>({
     queryKey: [`/api/group-chats/${groupChatId}/messages`],
-    enabled: !!groupChatId,
-    initialData: () => {
-      // 프리로딩된 캐시 데이터를 즉시 사용
-      const cachedData = queryClient.getQueryData([`/api/group-chats/${groupChatId}/messages`]) as GroupChatMessage[] | undefined;
-      console.log(`🚀 [PRELOAD DEBUG] GroupChat ${groupChatId} 캐시 확인:`, {
-        groupChatId,
-        hasCachedData: !!cachedData,
-        messageCount: cachedData?.length || 0
-      });
-      return cachedData;
-    },
+    enabled: !!groupChatId && !hasCachedData, // 캐시가 없을 때만 API 요청
+    initialData: cachedData,
     staleTime: 1000 * 60 * 2, // 2분간 캐시 유지 (프리로딩 효과 극대화)
-    refetchInterval: 10000, // 10초마다 백그라운드에서 새 메시지 확인
+    refetchInterval: hasCachedData ? 10000 : false, // 캐시가 있으면 백그라운드 업데이트
     refetchOnMount: false, // 캐시된 데이터 즉시 표시, 백그라운드에서만 업데이트
     refetchOnWindowFocus: false, // 윈도우 포커스 시 자동 재요청 비활성화
   });
@@ -529,23 +530,23 @@ export default function GroupChat() {
     }
   }, [messages]);
 
-  // 페이지 진입 시 최신 메시지로 스크롤 - 즉시 실행
+  // 페이지 진입 시 최신 메시지로 스크롤 - 캐시 상태에 따라 처리
   useEffect(() => {
     if (messages.length > 0 && !hasInitialScrolled) {
       console.log(`🚀 [SCROLL DEBUG] GroupChat ${groupChatId} 스크롤 시도:`, {
         messageCount: messages.length,
         hasInitialScrolled,
+        hasCachedData,
         groupChatId
       });
       
-      // 프리로딩된 데이터가 있으면 즉시 스크롤 (지연 없이)
       const scrollToBottom = () => {
         if (messagesEndRef.current && messagesContainerRef.current) {
           // 즉시 스크롤 (애니메이션 없이)
           const originalScrollBehavior = messagesContainerRef.current.style.scrollBehavior;
           messagesContainerRef.current.style.scrollBehavior = 'auto';
           
-          // 최신 메시지로 강제 스크롤 - 두 가지 방법 모두 사용
+          // 최신 메시지로 강제 스크롤
           messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
           
           // 부드러운 스크롤 복원
@@ -556,14 +557,15 @@ export default function GroupChat() {
           }, 50);
           
           setHasInitialScrolled(true);
-          console.log(`🚀 [SCROLL DEBUG] GroupChat ${groupChatId} 스크롤 완료`);
+          console.log(`🚀 [SCROLL DEBUG] GroupChat ${groupChatId} 스크롤 완료 (캐시: ${hasCachedData})`);
         }
       };
       
-      // 프리로딩된 데이터는 즉시 스크롤, 아니면 짧은 지연
-      setTimeout(scrollToBottom, 50); // 200ms -> 50ms로 단축
+      // 캐시된 데이터는 즉시 스크롤, 새로 로딩된 데이터는 약간의 지연
+      const delay = hasCachedData ? 0 : 100;
+      setTimeout(scrollToBottom, delay);
     }
-  }, [groupChatId, messages.length, hasInitialScrolled]); // messages 대신 messages.length 사용으로 불필요한 re-render 방지
+  }, [groupChatId, messages.length, hasInitialScrolled, hasCachedData]);
   
   // Reset scroll flag when group chat changes
   useEffect(() => {
