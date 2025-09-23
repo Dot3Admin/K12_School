@@ -529,20 +529,26 @@ export default function GroupChat() {
     }
   }, [messages]);
 
-  // 페이지 진입 시 최신 메시지로 스크롤 - instant positioning without animation
+  // 페이지 진입 시 최신 메시지로 스크롤 - 즉시 실행
   useEffect(() => {
     if (messages.length > 0 && !hasInitialScrolled) {
-      // Only scroll once when first entering a group chat - instant positioning without animation
-      setTimeout(() => {
+      console.log(`🚀 [SCROLL DEBUG] GroupChat ${groupChatId} 스크롤 시도:`, {
+        messageCount: messages.length,
+        hasInitialScrolled,
+        groupChatId
+      });
+      
+      // 프리로딩된 데이터가 있으면 즉시 스크롤 (지연 없이)
+      const scrollToBottom = () => {
         if (messagesEndRef.current && messagesContainerRef.current) {
-          // Temporarily disable smooth scrolling for instant positioning
+          // 즉시 스크롤 (애니메이션 없이)
           const originalScrollBehavior = messagesContainerRef.current.style.scrollBehavior;
           messagesContainerRef.current.style.scrollBehavior = 'auto';
           
-          // Use scrollTop for instant positioning to the bottom
+          // 최신 메시지로 강제 스크롤 - 두 가지 방법 모두 사용
           messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
           
-          // Restore original scroll behavior for future scrolls
+          // 부드러운 스크롤 복원
           setTimeout(() => {
             if (messagesContainerRef.current) {
               messagesContainerRef.current.style.scrollBehavior = originalScrollBehavior;
@@ -550,10 +556,14 @@ export default function GroupChat() {
           }, 50);
           
           setHasInitialScrolled(true);
+          console.log(`🚀 [SCROLL DEBUG] GroupChat ${groupChatId} 스크롤 완료`);
         }
-      }, 200);
+      };
+      
+      // 프리로딩된 데이터는 즉시 스크롤, 아니면 짧은 지연
+      setTimeout(scrollToBottom, 50); // 200ms -> 50ms로 단축
     }
-  }, [groupChatId, messages, hasInitialScrolled]);
+  }, [groupChatId, messages.length, hasInitialScrolled]); // messages 대신 messages.length 사용으로 불필요한 re-render 방지
   
   // Reset scroll flag when group chat changes
   useEffect(() => {
