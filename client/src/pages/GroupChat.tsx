@@ -514,14 +514,19 @@ export default function GroupChat() {
     };
   }, [groupChatId, setLocation, toast]);
 
-  // 메신저 기본 방식: 메시지가 있으면 항상 맨 아래로 스크롤
+  // 메시지 로딩 시 즉시 맨 아래로 스크롤 (최신 메시지 표시)
   useEffect(() => {
     if (messages.length > 0 && messagesContainerRef.current) {
       const container = messagesContainerRef.current;
-      // 즉시 맨 아래로 스크롤 (애니메이션 없이)
-      container.scrollTop = container.scrollHeight;
+      
+      // DOM 렌더링 완료 후 스크롤 실행
+      requestAnimationFrame(() => {
+        // 즉시 맨 아래로 스크롤 (애니메이션 없이)
+        container.scrollTop = container.scrollHeight;
+      });
     }
   }, [messages]);
+
   
 
   // @ 멘션 처리
