@@ -163,8 +163,6 @@ export default function GroupChat() {
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   
-  // 스크롤 위치가 설정될 때까지 메시지 영역 숨김  
-  const [isMessagesVisible, setIsMessagesVisible] = useState(true);
   
 
   // 그룹 채팅 정보 조회
@@ -517,25 +515,25 @@ export default function GroupChat() {
     };
   }, [groupChatId, setLocation, toast]);
 
-  // 그룹 채팅 변경 시 스크롤 위치 설정
+  // 메시지 로딩 시 즉시 맨 아래로 스크롤  
   useEffect(() => {
-    // 그룹 채팅이 바뀔 때만 숨김/표시 과정 진행
-    setIsMessagesVisible(false);
-  }, [groupChatId]);
-
-  // 메시지 로딩 시 스크롤 위치 설정 후 표시
-  useEffect(() => {
+    console.log(`🔍 [DEBUG] 메시지 상태:`, {
+      messageCount: messages.length,
+      hasContainer: !!messagesContainerRef.current,
+      groupChatId
+    });
+    
     if (messages.length > 0 && messagesContainerRef.current) {
       const container = messagesContainerRef.current;
       
-      // DOM 렌더링 완료 후 스크롤 설정
-      requestAnimationFrame(() => {
-        // 즉시 맨 아래로 스크롤 (애니메이션 없이)
-        container.scrollTop = container.scrollHeight;
-        
-        // 스크롤 설정 완료 후 표시
-        setIsMessagesVisible(true);
-      });
+      console.log(`🔍 [DEBUG] 스크롤 설정 시작 - 컨테이너 높이: ${container.scrollHeight}`);
+      
+      // 즉시 맨 아래로 스크롤 (애니메이션 없이)
+      container.scrollTop = container.scrollHeight;
+      
+      console.log(`🔍 [DEBUG] 스크롤 완료: ${container.scrollTop}/${container.scrollHeight}`);
+    } else {
+      console.log(`🔍 [DEBUG] 스크롤 설정 스킵 - 메시지 없음 또는 컨테이너 없음`);
     }
   }, [messages]);
 
@@ -1153,11 +1151,7 @@ export default function GroupChat() {
       <div 
         ref={messagesContainerRef} 
         className={`flex-1 overflow-y-auto p-4 space-y-2 ${!isTablet ? 'pt-20 pb-32' : 'pb-8'} max-w-4xl mx-auto w-full`} 
-        style={{ 
-          minHeight: 0,
-          opacity: isMessagesVisible ? 1 : 0,
-          transition: 'opacity 0.1s ease-in-out'
-        }}
+        style={{ minHeight: 0 }}
       >
         {messages.map((msg) => {
           // 시스템 메시지 확인 (senderId와 agentId가 모두 null)
