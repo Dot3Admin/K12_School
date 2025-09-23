@@ -519,9 +519,8 @@ export default function GroupChat() {
 
   // 초기 스크롤: 컨테이너가 마운트되자마자 동기적으로 맨 아래로 스크롤
   const setContainerRef = useCallback((node: HTMLDivElement | null) => {
-    if (messagesContainerRef.current !== node) {
-      messagesContainerRef.current = node;
-    }
+    // ref 업데이트는 별도로 처리
+    messagesContainerRef.current = node;
     
     if (node && !hasInitialScroll.current && groupChat && messages.length > 0) {
       // 동기적으로 즉시 맨 아래로 스크롤 (페인트 전)
@@ -1335,40 +1334,56 @@ export default function GroupChat() {
         {/* 멘션 제안 목록 */}
         {showMentionList && (
           <div className="border-b border-gray-200 bg-white max-h-44 overflow-y-auto">
-            {/* @모두 옵션 (맨 위에 항상 표시) */}
-            <div
-              className="flex items-center justify-between p-1.5 hover:bg-gray-50 cursor-pointer border-b border-gray-100 bg-blue-50"
-              onClick={() => handleMentionSelect('all')}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm"
-                  style={{ backgroundColor: '#6366f1' }}
-                >
-                  👥
-                </div>
-                <span className="font-medium text-blue-700">모두</span>
-              </div>
-            </div>
-            
-            {/* 기존 에이전트 목록 */}
-            {filteredAgents.map((agent) => (
-              <div
-                key={agent.id}
-                className="flex items-center p-1.5 hover:bg-gray-50 cursor-pointer border-b border-gray-100"
-                onClick={() => handleMentionSelect(agent)}
-              >
-                <div className="flex items-center gap-3">
+            {getFilteredMentionOptions().map((option, index) => {
+              const isSelected = index === mentionSelectedIndex;
+              
+              if (option === 'all') {
+                return (
                   <div
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm"
-                    style={{ backgroundColor: agent.agent?.backgroundColor }}
+                    key="all"
+                    className={`flex items-center justify-between p-1.5 cursor-pointer border-b border-gray-100 ${
+                      isSelected ? 'bg-blue-100' : 'bg-blue-50 hover:bg-gray-50'
+                    }`}
+                    onClick={() => handleMentionSelect('all')}
                   >
-                    🤖
+                    <div className="flex items-center gap-3">
+                      <div
+                        className="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm"
+                        style={{ backgroundColor: '#6366f1' }}
+                      >
+                        👥
+                      </div>
+                      <span className={`font-medium ${isSelected ? 'text-blue-800' : 'text-blue-700'}`}>
+                        모두
+                      </span>
+                    </div>
                   </div>
-                  <span className="font-medium">{agent.agent?.name}</span>
-                </div>
-              </div>
-            ))}
+                );
+              } else {
+                const agent = option as GroupChatAgent;
+                return (
+                  <div
+                    key={agent.id}
+                    className={`flex items-center p-1.5 cursor-pointer border-b border-gray-100 ${
+                      isSelected ? 'bg-blue-100' : 'hover:bg-gray-50'
+                    }`}
+                    onClick={() => handleMentionSelect(agent)}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div
+                        className="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm"
+                        style={{ backgroundColor: agent.agent?.backgroundColor }}
+                      >
+                        🤖
+                      </div>
+                      <span className={`font-medium ${isSelected ? 'text-blue-800' : 'text-gray-900'}`}>
+                        {agent.agent?.name}
+                      </span>
+                    </div>
+                  </div>
+                );
+              }
+            })}
           </div>
         )}
 
@@ -1423,16 +1438,7 @@ export default function GroupChat() {
                       placeholder={selectedAgents.length > 0 ? "" : "메시지를 입력하세요... (@로 에이전트 멘션)"}
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
-                      onKeyPress={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey) {
-                          e.preventDefault();
-                          // 챗봇 응답 중이거나 전송이 비활성화된 경우 엔터키 무시
-                          if (!message.trim() || isSendingDisabled || sendMessageMutation.isPending || isGroupChatBusy) {
-                            return;
-                          }
-                          handleSendMessage();
-                        }
-                      }}
+                      onKeyDown={handleKeyDown}
                       className="w-full border-none outline-none resize-none bg-transparent"
                       rows={1}
                       style={{
