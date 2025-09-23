@@ -163,8 +163,6 @@ export default function GroupChat() {
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   
-  // Only scroll to bottom when initially entering a group chat (one time only)
-  const [hasInitialScrolled, setHasInitialScrolled] = useState(false);
 
   // 그룹 채팅 정보 조회
   const { data: groupChat, isLoading } = useQuery<GroupChatWithDetails>({
@@ -516,103 +514,15 @@ export default function GroupChat() {
     };
   }, [groupChatId, setLocation, toast]);
 
-  // 스크롤을 맨 아래로 (초기 진입이 아닐 때만 애니메이션)
+  // 메신저 기본 방식: 메시지가 있으면 항상 맨 아래로 스크롤
   useEffect(() => {
-    if (messages.length > 0 && hasInitialScrolled) {
-      // 초기 진입이 아닐 때만 부드러운 스크롤 (새 메시지 등)
-      setTimeout(() => {
-        messagesEndRef.current?.scrollIntoView({ 
-          behavior: "smooth",
-          block: "end", // 메시지가 화면 하단에 완전히 보이도록
-          inline: "nearest"
-        });
-      }, 150);
+    if (messages.length > 0 && messagesContainerRef.current) {
+      const container = messagesContainerRef.current;
+      // 즉시 맨 아래로 스크롤 (애니메이션 없이)
+      container.scrollTop = container.scrollHeight;
     }
-  }, [messages, hasInitialScrolled]);
-
-  // 페이지 진입 시 최신 메시지로 스크롤 - ref callback 방식
-  useEffect(() => {
-    if (messages.length > 0 && !hasInitialScrolled) {
-      console.log(`🚀 [SCROLL DEBUG] GroupChat ${groupChatId} 스크롤 시도:`, {
-        messageCount: messages.length,
-        hasInitialScrolled,
-        hasCachedData,
-        groupChatId
-      });
-      
-      const scrollToBottom = () => {
-        // DOM 요소 존재 확인
-        if (!messagesEndRef.current || !messagesContainerRef.current) {
-          console.log(`🚀 [SCROLL DEBUG] GroupChat ${groupChatId} DOM 요소 없음, 재시도 예약`);
-          return false;
-        }
-        
-        const container = messagesContainerRef.current;
-        
-        // 컨테이너 크기 확인 (DOM이 완전히 렌더링되었는지)
-        if (container.scrollHeight <= container.clientHeight) {
-          console.log(`🚀 [SCROLL DEBUG] GroupChat ${groupChatId} 컨테이너 크기 부족, 재시도 예약`);
-          return false;
-        }
-        
-        // 즉시 스크롤 (애니메이션 없이)
-        container.style.scrollBehavior = 'auto';
-        
-        // 확실한 스크롤을 위해 여러 방법 시도
-        const maxScrollTop = container.scrollHeight - container.clientHeight;
-        
-        // 방법 1: scrollTop 직접 설정
-        container.scrollTop = maxScrollTop;
-        
-        // 방법 2: scrollIntoView 사용
-        messagesEndRef.current.scrollIntoView({ 
-          behavior: "auto",
-          block: "end",
-          inline: "nearest"
-        });
-        
-        // 방법 3: 한 번 더 확실히
-        requestAnimationFrame(() => {
-          container.scrollTop = container.scrollHeight;
-        });
-        
-        setHasInitialScrolled(true);
-        console.log(`🚀 [SCROLL DEBUG] GroupChat ${groupChatId} 스크롤 완료 (캐시: ${hasCachedData}, scrollTop: ${container.scrollTop}/${maxScrollTop})`);
-        return true;
-      };
-      
-      // 재시도 로직 추가
-      const attemptScroll = (attempt = 1, maxAttempts = 5) => {
-        const success = scrollToBottom();
-        if (!success && attempt < maxAttempts) {
-          console.log(`🚀 [SCROLL DEBUG] GroupChat ${groupChatId} 스크롤 실패, ${attempt + 1}번째 시도 예약`);
-          setTimeout(() => attemptScroll(attempt + 1, maxAttempts), 50);
-        } else if (!success) {
-          console.log(`🚀 [SCROLL DEBUG] GroupChat ${groupChatId} 스크롤 최종 실패`);
-        }
-      };
-      
-      // DOM 렌더링 확실히 완료 후 스크롤 - 여러 프레임 대기
-      const executeScroll = () => {
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-              attemptScroll();
-            });
-          });
-        });
-      };
-      
-      // 캐시된 데이터도 충분한 지연을 주어 DOM 렌더링 완료 보장
-      const delay = hasCachedData ? 150 : 300;
-      setTimeout(() => executeScroll(), delay);
-    }
-  }, [groupChatId, messages.length, hasInitialScrolled, hasCachedData]);
+  }, [messages]);
   
-  // Reset scroll flag when group chat changes
-  useEffect(() => {
-    setHasInitialScrolled(false);
-  }, [groupChatId]);
 
   // @ 멘션 처리
   useEffect(() => {
