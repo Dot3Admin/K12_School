@@ -509,12 +509,13 @@ export class AgentOrchestrator {
 
     try {
       // 🎯 관계 정보를 포함한 토론 시나리오 생성
-      const discussionScenario = await this.generateDiscussionScenarioWithRelationships(
+      const { scenario: discussionScenario } = await this.generateDiscussionScenarioWithRelationships(
         originalQuestion,
         mainResponse,
         selectedReactionAgents,
         conversationHistory,
-        agentRelationships
+        agentRelationships,
+        languageLevel
       );
 
       console.log(`[시나리오 오케스트레이터] 시나리오 생성 완료, 파싱 시작...`);
