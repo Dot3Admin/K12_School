@@ -36,16 +36,16 @@ localPort = 33993
 externalPort = 4200
 
 [[ports]]
-localPort = 35527
-externalPort = 8099
-
-[[ports]]
 localPort = 35709
 externalPort = 8080
 
 [[ports]]
 localPort = 38233
 externalPort = 8008
+
+[[ports]]
+localPort = 38339
+externalPort = 8099
 
 [[ports]]
 localPort = 43111

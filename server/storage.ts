@@ -14,6 +14,7 @@ import {
   unifiedChats,
   chatParticipants,
   chatMessages,
+  recommendedCharacters,
   type User,
   type UpsertUser,
   type Agent,
@@ -37,6 +38,8 @@ import {
   type InsertChatParticipant,
   type ChatMessage,
   type InsertChatMessage,
+  type RecommendedCharacter,
+  type InsertRecommendedCharacter,
   insertGroupChatSchema,
   insertGroupChatMemberSchema,
   insertGroupChatAgentSchema,
@@ -44,10 +47,12 @@ import {
   insertUnifiedChatSchema,
   insertChatParticipantSchema,
   insertChatMessageSchema,
+  insertRecommendedCharacterSchema,
 } from "@shared/schema";
 import { db } from "./db";
 import { organizationCategories } from "@shared/schema";
 import { eq, desc, and, sql, inArray } from "drizzle-orm";
+import { createHash } from "crypto";
 import fs from "fs";
 import path from "path";
 import { MemoryStorage } from "./memory-storage";
@@ -171,6 +176,10 @@ export interface IStorage {
   deleteUnifiedChat(id: number): Promise<void>;
   setChatResponseStatus(chatId: number, isBlocked: boolean, respondingAgentId?: number): Promise<void>;
   getChatResponseStatus(chatId: number): Promise<{ isResponseBlocked: boolean; currentRespondingAgent?: number }>;
+  
+  // Recommended Characters operations
+  saveRecommendedCharacters(userId: string, topic: string, characters: any[]): Promise<void>;
+  getUserRecommendedCharacters(userId: string): Promise<RecommendedCharacter[]>;
   
   // Chat Participants operations
   addChatParticipant(participantData: InsertChatParticipant): Promise<ChatParticipant>;
@@ -1498,6 +1507,89 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error('Error unlocking group chat response:', error);
       // Don't throw - this is cleanup code that shouldn't break the main flow
+    }
+  }
+
+  // Recommended Characters operations
+  async saveRecommendedCharacters(userId: string, topic: string, characters: any[]): Promise<void> {
+    // 트랜잭션을 사용하여 원자성 보장
+    await db.transaction(async (tx) => {
+      let newCharactersSaved = 0;
+      
+      for (const character of characters) {
+        try {
+          // 캐릭터 해시 생성 (중복 방지용)
+          const characterKey = `${character.name || ''}_${character.description || ''}_${character.personality || ''}_${topic}`;
+          const characterHash = createHash('sha256').update(characterKey).digest('hex');
+          
+          // 중복 검사 및 삽입 (ON CONFLICT DO NOTHING)
+          const insertResult = await tx
+            .insert(recommendedCharacters)
+            .values({
+              userId,
+              topic,
+              characterData: character,
+              characterHash
+            })
+            .onConflictDoNothing({ target: [recommendedCharacters.userId, recommendedCharacters.characterHash] });
+          
+          // 실제로 삽입된 경우에만 카운트
+          if (insertResult.rowCount && insertResult.rowCount > 0) {
+            newCharactersSaved++;
+          }
+        } catch (error) {
+          console.error(`캐릭터 저장 실패 (${character.name}):`, error);
+          // 개별 캐릭터 저장 실패는 전체 작업을 중단하지 않음
+        }
+      }
+      
+      if (newCharactersSaved > 0) {
+        // 100개 제한 FIFO 관리
+        const currentCountResult = await tx
+          .select({ count: sql<number>`cast(count(*) as int)` })
+          .from(recommendedCharacters)
+          .where(eq(recommendedCharacters.userId, userId));
+        
+        const currentCount = Number(currentCountResult[0]?.count || 0);
+        
+        if (currentCount > 100) {
+          // 가장 오래된 캐릭터들을 삭제하여 100개 제한 유지
+          const deleteCount = currentCount - 100;
+          const oldestCharacters = await tx
+            .select({ id: recommendedCharacters.id })
+            .from(recommendedCharacters)
+            .where(eq(recommendedCharacters.userId, userId))
+            .orderBy(recommendedCharacters.createdAt)
+            .limit(deleteCount);
+          
+          if (oldestCharacters.length > 0) {
+            const idsToDelete = oldestCharacters.map(char => char.id);
+            await tx
+              .delete(recommendedCharacters)
+              .where(inArray(recommendedCharacters.id, idsToDelete));
+          }
+        }
+        
+        console.log(`[추천 캐릭터 저장] 사용자 ${userId}에 대해 주제 "${topic}"으로 ${newCharactersSaved}개 캐릭터 저장 완료 (중복 제거됨: ${characters.length - newCharactersSaved}개)`);
+      } else {
+        console.log(`[추천 캐릭터 저장] 사용자 ${userId}에 대해 주제 "${topic}" - 모든 캐릭터가 중복으로 저장되지 않음`);
+      }
+    });
+  }
+
+  async getUserRecommendedCharacters(userId: string): Promise<RecommendedCharacter[]> {
+    try {
+      const characters = await db
+        .select()
+        .from(recommendedCharacters)
+        .where(eq(recommendedCharacters.userId, userId))
+        .orderBy(desc(recommendedCharacters.createdAt));
+      
+      console.log(`[추천 캐릭터 조회] 사용자 ${userId}에 대해 ${characters.length}개 추천 캐릭터 조회`);
+      return characters;
+    } catch (error) {
+      console.error('추천 캐릭터 조회 오류:', error);
+      throw error;
     }
   }
 }

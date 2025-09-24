@@ -115,6 +115,24 @@ export const organizations = pgTable("organizations", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// 추천된 캐릭터 저장 테이블 (100개 제한, FIFO)
+export const recommendedCharacters = pgTable("recommended_characters", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  topic: varchar("topic", { length: 100 }).notNull(), // 추천 요청 주제
+  characterData: jsonb("character_data").notNull(), // 캐릭터 정보 (name, description, personality 등)
+  characterHash: varchar("character_hash", { length: 64 }).notNull(), // 중복 방지용 해시
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_recommended_characters_user_created").on(table.userId, table.createdAt),
+  index("idx_recommended_characters_user_hash").on(table.userId, table.characterHash)
+]);
+
+// 추천된 캐릭터 관련 타입들
+export type RecommendedCharacter = typeof recommendedCharacters.$inferSelect;
+export type InsertRecommendedCharacter = typeof recommendedCharacters.$inferInsert;
+export const insertRecommendedCharacterSchema = createInsertSchema(recommendedCharacters);
+
 export const agents = pgTable("agents", {
   id: serial("id").primaryKey(),
   

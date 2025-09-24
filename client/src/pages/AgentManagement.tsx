@@ -46,6 +46,12 @@ export default function AgentManagement() {
   const [recommendedCharacters, setRecommendedCharacters] = useState<any[]>([]);
   const [isLoadingRecommendations, setIsLoadingRecommendations] = useState(false);
   
+  // 저장된 추천 캐릭터 조회
+  const { data: savedCharactersData, isLoading: isLoadingSavedCharacters } = useQuery<any>({
+    queryKey: ['/api/recommended-characters'],
+    enabled: activeTab === 'recommended'
+  });
+  
   // 에이전트 검색 관련 상태
   const [agentSearch, setAgentSearch] = useState("");
   const [selectedAgentsForSearch, setSelectedAgentsForSearch] = useState<Agent[]>([]);
@@ -317,10 +323,16 @@ export default function AgentManagement() {
       if (response.ok) {
         const data = await response.json();
         setRecommendedCharacters(data.characters || []);
+        
+        // 저장된 추천 캐릭터 목록을 새로고침
+        queryClient.invalidateQueries({ queryKey: ['/api/recommended-characters'] });
+        
         toast({
           title: "추천 완료",
           description: `${data.characters?.length || 0}개의 캐릭터를 추천받았습니다.`,
         });
+        
+        console.log('[캐릭터 추천] 성공:', data.characters?.length, '개 캐릭터');
       }
     } catch (error) {
       toast({
@@ -566,12 +578,72 @@ export default function AgentManagement() {
           
           {/* 추천된 에이전트 탭 */}
           <TabsContent value="recommended" className="space-y-6">
+            {/* 저장된 추천 캐릭터 목록 */}
+            <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+              <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-gray-100 flex items-center gap-2">
+                <User className="w-5 h-5 text-blue-500" />
+                저장된 추천 캐릭터
+              </h3>
+              
+              {isLoadingSavedCharacters ? (
+                <div className="text-center py-8">
+                  <p className="text-gray-500 dark:text-gray-400">저장된 캐릭터를 불러오는 중...</p>
+                </div>
+              ) : savedCharactersData?.characters && savedCharactersData.characters.length > 0 ? (
+                <div>
+                  <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                    총 {savedCharactersData.characters.length}개의 추천받은 캐릭터가 있습니다.
+                  </p>
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {savedCharactersData.characters.map((savedChar: any, index: number) => {
+                      const character = savedChar.characterData;
+                      return (
+                        <Card key={savedChar.id} className="cursor-pointer hover:shadow-md transition-shadow">
+                          <CardContent className="p-4">
+                            <div className="space-y-2">
+                              <div className="flex items-center gap-2 mb-2">
+                                <span className="text-lg">{character.icon || "🤖"}</span>
+                                <h5 className="font-medium text-gray-900 dark:text-gray-100">
+                                  {character.name}
+                                </h5>
+                              </div>
+                              <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2">
+                                {character.description}
+                              </p>
+                              <div className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+                                주제: {savedChar.topic} • {new Date(savedChar.createdAt).toLocaleDateString()}
+                              </div>
+                              {character.expertise && (
+                                <div className="text-xs text-gray-600 dark:text-gray-400">
+                                  전문 분야: {character.expertise}
+                                </div>
+                              )}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <div className="text-center py-8">
+                  <p className="text-gray-500 dark:text-gray-400">
+                    아직 추천받은 캐릭터가 없습니다. 아래에서 새로운 캐릭터를 추천받아보세요.
+                  </p>
+                </div>
+              )}
+            </div>
+            
+            {/* 캐릭터 추천 시스템 */}
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-6">
               <div>
                 <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-gray-100 flex items-center gap-2">
                   <Sparkles className="w-5 h-5 text-yellow-500" />
                   캐릭터 추천 시스템
                 </h3>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                  위에서 주제를 입력하고 추천받으면 캐릭터들이 영구 저장되어 중복 추천을 방지합니다.
+                </p>
                 <div className="flex gap-3">
                   <Input
                     placeholder="추천받고 싶은 주제나 키워드를 입력하세요 (예: 프로그래밍, 역사, 과학)"

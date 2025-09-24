@@ -5139,6 +5139,15 @@ export async function setupDocumentFix(app: Express) {
       console.log(`[Character Suggestion] 추천 완료: ${characters.length}개 캐릭터`);
       console.log(`[DEBUG] 반환되는 캐릭터들:`, JSON.stringify(characters, null, 2));
 
+      // 추천된 캐릭터들을 데이터베이스에 저장 (100개 제한, FIFO)
+      try {
+        await storage.saveRecommendedCharacters(userId, topic.trim(), characters);
+        console.log(`[Character Suggestion] 데이터베이스 저장 완료: ${characters.length}개 캐릭터`);
+      } catch (error) {
+        console.error(`[Character Suggestion] 데이터베이스 저장 실패:`, error);
+        // 저장 실패해도 추천 결과는 반환
+      }
+
       res.json({
         topic: topic.trim(),
         characters: characters,
@@ -5149,6 +5158,33 @@ export async function setupDocumentFix(app: Express) {
       console.error("[Character Suggestion] API 오류:", error);
       res.status(500).json({ 
         message: "캐릭터 추천 중 오류가 발생했습니다.",
+        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      });
+    }
+  });
+
+  // 저장된 추천 캐릭터 목록 조회 API 엔드포인트
+  app.get('/api/recommended-characters', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+
+      console.log(`[Recommended Characters] 사용자 ${userId}의 저장된 추천 캐릭터 조회 요청`);
+
+      const recommendedCharacters = await storage.getUserRecommendedCharacters(userId);
+
+      console.log(`[Recommended Characters] 조회 완료: ${recommendedCharacters.length}개 캐릭터`);
+
+      res.json({
+        success: true,
+        characters: recommendedCharacters,
+        count: recommendedCharacters.length,
+        message: "저장된 추천 캐릭터를 조회했습니다."
+      });
+
+    } catch (error) {
+      console.error("[Recommended Characters] API 오류:", error);
+      res.status(500).json({ 
+        message: "저장된 추천 캐릭터 조회 중 오류가 발생했습니다.",
         error: process.env.NODE_ENV === 'development' ? String(error) : undefined
       });
     }
