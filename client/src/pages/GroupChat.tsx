@@ -499,6 +499,11 @@ export default function GroupChat() {
             }
             console.log('그룹 채팅에서 챗봇이 응답 중입니다. 전송 버튼을 비활성화합니다.');
           } else if (data.status === 'typing_end') {
+            // 챗봇 응답이 완료되었으므로 메시지 캐시를 새로고침
+            queryClient.invalidateQueries({ 
+              queryKey: [`/api/group-chats/${groupChatId}/messages`] 
+            });
+            
             // 타이핑 종료를 약간 지연시켜서 깜빡임 방지
             setTimeout(() => {
               setIsAnyBotTyping(false);
