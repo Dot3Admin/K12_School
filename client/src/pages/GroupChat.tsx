@@ -501,14 +501,17 @@ export default function GroupChat() {
           } else if (data.status === 'typing_end') {
             // 챗봇 응답이 완료되었으므로 메시지 캐시를 새로고침
             console.log('🔄 챗봇 응답 완료 - 메시지 캐시를 새로고침합니다.');
-            queryClient.invalidateQueries({ 
-              queryKey: [`/api/group-chats/${groupChatId}/messages`] 
-            });
             
-            // 강제로 쿼리 다시 실행 (enabled가 false여도 실행)
-            queryClient.refetchQueries({
-              queryKey: [`/api/group-chats/${groupChatId}/messages`]
-            });
+            // 직접 API 호출해서 최신 메시지를 가져와 캐시 업데이트
+            fetch(`/api/group-chats/${groupChatId}/messages`)
+              .then(response => response.json())
+              .then(freshMessages => {
+                console.log(`📨 최신 메시지 ${freshMessages.length}개 가져와서 캐시 업데이트 중...`);
+                queryClient.setQueryData([`/api/group-chats/${groupChatId}/messages`], freshMessages);
+              })
+              .catch(error => {
+                console.error('메시지 새로고침 실패:', error);
+              });
             
             // 타이핑 종료를 약간 지연시켜서 깜빡임 방지
             setTimeout(() => {
