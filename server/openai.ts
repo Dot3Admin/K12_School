@@ -294,12 +294,12 @@ A) 정보 더 주기  B) 내 세계 기준 [가설] 시도
 
     const response = await callOpenAIWithRetry(() =>
       openai.chat.completions.create({
-        model: "gpt-4o",
+        model: "gpt-4o-mini", // 🚀 경량 모델로 교체 - 호기심 응답에 최적화 (4배 빠름)
         messages: [
           { role: 'system', content: curiosityPrompt },
           { role: 'user', content: userQuestion }
         ],
-        max_tokens: 300, // 구조화된 응답을 위해 토큰 증가
+        max_tokens: 200, // 🎯 300 → 200으로 감소 (효율성 향상)
         temperature: 0.9, // 캐릭터 개성과 창의성을 위해 높임
       })
     );
