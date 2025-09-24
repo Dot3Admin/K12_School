@@ -265,25 +265,27 @@ export default function GroupChat() {
 
       const previousMessages = queryClient.getQueryData([`/api/group-chats/${groupChatId}/messages`]);
 
-      // 사용자 메시지를 즉시 추가
-      const optimisticUserMessage = {
-        id: Date.now(), // 임시 ID
-        groupChatId: Number(groupChatId),
-        content: variables.content,
-        senderId: user?.id || '',
-        senderName: user?.firstName || '사용자',
-        createdAt: new Date().toISOString(),
-        isBot: false,
-        targetAgentIds: variables.targetAgentIds || null,
-        replyOrder: variables.replyOrder || null,
-      };
+      // @모두 요청이 아닌 경우에만 사용자 메시지를 즉시 추가 (중복 방지)
+      if (!variables.targetAgentIds || !variables.targetAgentIds.includes(-1)) {
+        const optimisticUserMessage = {
+          id: Date.now(), // 임시 ID
+          groupChatId: Number(groupChatId),
+          content: variables.content,
+          senderId: user?.id || '',
+          senderName: user?.firstName || '사용자',
+          createdAt: new Date().toISOString(),
+          isBot: false,
+          targetAgentIds: variables.targetAgentIds || null,
+          replyOrder: variables.replyOrder || null,
+        };
 
-      queryClient.setQueryData(
-        [`/api/group-chats/${groupChatId}/messages`],
-        (oldMessages: any) => {
-          return [...(oldMessages || []), optimisticUserMessage];
-        }
-      );
+        queryClient.setQueryData(
+          [`/api/group-chats/${groupChatId}/messages`],
+          (oldMessages: any) => {
+            return [...(oldMessages || []), optimisticUserMessage];
+          }
+        );
+      }
 
       return { previousMessages };
     },
@@ -506,19 +508,45 @@ export default function GroupChat() {
             const currentMessages = queryClient.getQueryData([`/api/group-chats/${groupChatId}/messages`]) as any[] || [];
             const currentCount = currentMessages.length;
             
-            fetch(`/api/group-chats/${groupChatId}/messages?limit=3&offset=${Math.max(0, currentCount - 1)}`)
+            fetch(`/api/group-chats/${groupChatId}/messages?limit=10&offset=${Math.max(0, currentCount - 1)}`)
               .then(response => response.json())
               .then(newMessages => {
                 if (newMessages.length > 0) {
-                  console.log(`📨 증분 업데이트: ${newMessages.length}개 새 메시지 추가 (전체 ${currentCount} → ${currentCount + newMessages.length - 1}개)`);
+                  console.log(`📨 증분 업데이트: ${newMessages.length}개 새 메시지 수신`);
                   
-                  // 중복 제거 후 캐시 업데이트
+                  // 중복 제거 후 캐시 업데이트 (임시 ID도 고려)
                   const existingIds = new Set(currentMessages.map((msg: any) => msg.id));
-                  const uniqueNewMessages = newMessages.filter((msg: any) => !existingIds.has(msg.id));
+                  const existingContents = new Set(
+                    currentMessages
+                      .filter((msg: any) => !msg.isBot) // 사용자 메시지만
+                      .map((msg: any) => `${msg.content}_${msg.senderId}`)
+                  );
+                  
+                  const uniqueNewMessages = newMessages.filter((msg: any) => {
+                    // ID가 이미 존재하면 제외
+                    if (existingIds.has(msg.id)) return false;
+                    
+                    // 사용자 메시지의 경우 내용과 발신자로 중복 검사
+                    if (!msg.isBot) {
+                      const contentKey = `${msg.content}_${msg.senderId}`;
+                      return !existingContents.has(contentKey);
+                    }
+                    
+                    return true;
+                  });
                   
                   if (uniqueNewMessages.length > 0) {
-                    const updatedMessages = [...currentMessages, ...uniqueNewMessages];
-                    queryClient.setQueryData([`/api/group-chats/${groupChatId}/messages`], updatedMessages);
+                    // 임시 메시지 제거 후 실제 메시지 추가
+                    const finalMessages = currentMessages
+                      .filter((msg: any) => {
+                        // 임시 ID(Date.now() 기반)인 경우 제거
+                        if (msg.id > 1700000000000) return false;
+                        return true;
+                      })
+                      .concat(uniqueNewMessages);
+                      
+                    console.log(`📨 최종 업데이트: ${uniqueNewMessages.length}개 새 메시지 추가 (전체 ${finalMessages.length}개)`);
+                    queryClient.setQueryData([`/api/group-chats/${groupChatId}/messages`], finalMessages);
                   }
                 }
               })
