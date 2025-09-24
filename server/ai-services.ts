@@ -156,7 +156,7 @@ export async function analyzeDocumentSmart(text: string): Promise<{
 
     // 핵심 포인트 추출
     const keyPointsResponse = await openai.chat.completions.create({
-      model: "gpt-5",
+      model: "gpt-4o", // GPT-5 → GPT-4o로 변경
       messages: [
         {
           role: "system",
@@ -190,7 +190,7 @@ export async function detectLanguage(text: string): Promise<{
 }> {
   try {
     const response = await openai.chat.completions.create({
-      model: "gpt-5",
+      model: "gpt-4o", // GPT-5 → GPT-4o로 변경
       messages: [
         {
           role: "system",
@@ -217,7 +217,7 @@ export async function detectLanguage(text: string): Promise<{
 // 텍스트 번역
 export async function translateText(text: string, targetLanguage: string): Promise<string> {
   const response = await openai.chat.completions.create({
-    model: "gpt-5",
+    model: "gpt-4o", // GPT-5 → GPT-4o로 변경
     messages: [
       {
         role: "system",

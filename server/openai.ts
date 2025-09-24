@@ -4,7 +4,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { correctInstitutionNames } from "./chatTemplates.js";
 
-// the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
+// 사용자 요청으로 모든 모델을 GPT-4o로 변경 (안정성 및 성능 향상)
 const openai = new OpenAI({ 
   apiKey: process.env.OPENAI_API_KEY || process.env.OPENAI_KEY || ""
 });
@@ -47,7 +47,7 @@ interface DecodingProfile {
 function generateDecodingProfile(agentName: string, chatbotType: string): DecodingProfile {
   // 🔄 최적화된 기본값 - Self-Consistency 강화용
   let baseProfile: DecodingProfile = {
-    temperature: 1, // GPT-4o/GPT-5 기본값 유지
+    temperature: 1, // GPT-4o 기본값 유지
     top_p: 0.85, // 0.9 → 0.85로 낮춰서 더 일관된 응답
     presence_penalty: 0.2, // 0.1 → 0.2로 높여서 반복 패턴 억제
     frequency_penalty: 0.15 // 0.1 → 0.15로 높여서 동일 표현 반복 억제
@@ -1323,7 +1323,7 @@ export async function generateStreamingChatResponse(
         // Using stable GPT-4o model for reliable performance
         model: "gpt-4o",
         messages,
-        max_completion_tokens: maxTokens,
+        max_tokens: maxTokens, // max_completion_tokens → max_tokens로 수정
         temperature: decodingProfile.temperature,
         top_p: decodingProfile.top_p,
         presence_penalty: decodingProfile.presence_penalty,
@@ -2037,7 +2037,7 @@ export async function suggestCharacterVariations(baseCharacter: CharacterSuggest
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt }
         ],
-        max_completion_tokens: 2000,
+        max_tokens: 2000, // max_completion_tokens → max_tokens로 수정
         response_format: {
           type: "json_schema",
           json_schema: {
@@ -2341,7 +2341,7 @@ Make sure each character brings a different perspective or expertise level.`;
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt }
           ],
-          max_completion_tokens: 1500,
+          max_tokens: 1500, // max_completion_tokens → max_tokens로 수정
           temperature: 0.9, // 높은 temperature로 다양성 극대화
           top_p: 0.95, // 높은 top_p로 창의성 증가
           presence_penalty: 0.6, // 반복 방지 강화
@@ -2518,7 +2518,7 @@ Make sure each character brings a different perspective or expertise level.`;
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt }
           ],
-          max_completion_tokens: 1500,
+          max_tokens: 1500, // max_completion_tokens → max_tokens로 수정
           temperature: 0.7,
           response_format: {
             type: "json_schema",
@@ -2795,7 +2795,7 @@ ${documentContext ? `\n**참고 문서:**\n${documentContext}` : ''}
       openai.chat.completions.create({
         model: "gpt-4o",
         messages,
-        max_completion_tokens: 2000, // 더 긴 대화를 위해 증가
+        max_tokens: 2000, // max_completion_tokens → max_tokens로 수정 // 더 긴 대화를 위해 증가
         top_p: 0.95, // 더 다양한 표현을 위해 증가
         presence_penalty: 0.4, // 반복을 줄이고 새로운 주제 유도
         frequency_penalty: 0.2, // 같은 표현 반복 방지
@@ -2859,7 +2859,7 @@ ${documentContext ? `\n**참고 문서:**\n${documentContext}` : ''}
                   { role: "assistant", content: responseText },
                   { role: "user", content: additionalPrompt }
                 ],
-                max_completion_tokens: 1000,
+                max_tokens: 1000, // max_completion_tokens → max_tokens로 수정
                 top_p: 0.95,
                 presence_penalty: 0.4,
                 frequency_penalty: 0.2,
