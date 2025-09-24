@@ -794,11 +794,10 @@ export class DatabaseStorage implements IStorage {
         createdAt: groupChats.createdAt,
         updatedAt: groupChats.updatedAt,
         lastMessageAt: groupChats.lastMessageAt,
-        // languageLevel: groupChats.languageLevel // 임시로 주석 처리
+        languageLevel: groupChats.languageLevel
       }).from(groupChats).where(eq(groupChats.id, id));
       
-      // 기본값으로 languageLevel 추가
-      return result ? { ...result, languageLevel: 3 } : null;
+      return result || null;
     } catch (error) {
       console.error('Error getting group chat:', error);
       return null;
@@ -888,19 +887,11 @@ export class DatabaseStorage implements IStorage {
   // Missing Group Chat methods implementation
   async updateGroupChat(id: number, updates: any): Promise<any> {
     try {
-      // languageLevel 필드를 제외하고 업데이트 (아직 DB 컬럼이 없음)
-      const { languageLevel, ...safeUpdates } = updates;
-      
-      // 데이터베이스에 실제로 존재하는 필드만 업데이트
+      // 모든 필드 업데이트 (DB 컬럼 추가됨)
       const [result] = await db.update(groupChats)
-        .set({ ...safeUpdates, updatedAt: new Date() })
+        .set({ ...updates, updatedAt: new Date() })
         .where(eq(groupChats.id, id))
         .returning();
-      
-      // languageLevel이 포함된 경우 임시로 메모리에서 반환값에 추가
-      if (languageLevel !== undefined) {
-        return { ...result, languageLevel };
-      }
       
       return result;
     } catch (error) {

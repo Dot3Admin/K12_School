@@ -220,7 +220,7 @@ export const groupChats = pgTable("group_chats", {
   isResponseBlocked: boolean("is_response_blocked").default(false), // 챗봇 응답 중 다른 사용자 입력 차단
   currentRespondingAgent: integer("current_responding_agent"), // 현재 응답 중인 에이전트 ID
   responseStartedAt: timestamp("response_started_at"), // 응답 시작 시간
-  // languageLevel: integer("language_level").default(3), // 챗봇 언어 레벨 (1-5단계, 기본값: 3) - 임시 주석 처리 (DB 컬럼 없음)
+  languageLevel: integer("language_level").default(3), // 챗봇 언어 레벨 (1-5단계, 기본값: 3)
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
   lastMessageAt: timestamp("last_message_at").defaultNow(),
