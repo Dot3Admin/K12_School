@@ -47,6 +47,7 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -160,6 +161,8 @@ export default function GroupChat() {
   const [showUserModal, setShowUserModal] = useState(false);
   const [selectedUserToAdd, setSelectedUserToAdd] = useState("");
   const [userSearchInput, setUserSearchInput] = useState("");
+  const [showChatSettingsModal, setShowChatSettingsModal] = useState(false);
+  const [newChatTitle, setNewChatTitle] = useState("");
 
   // 캐릭터 추천 관련 상태
   const [showCharacterModal, setShowCharacterModal] = useState(false);
@@ -474,6 +477,44 @@ export default function GroupChat() {
     },
   });
 
+  // 채팅방 제목 변경 뮤테이션
+  const updateTitleMutation = useMutation({
+    mutationFn: async (newTitle: string) => {
+      const response = await fetch(`/api/group-chats/${groupChatId}/title`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: newTitle }),
+        credentials: 'include',
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to update chat title');
+      }
+      return response.json();
+    },
+    onSuccess: (data) => {
+      // 제목 업데이트 성공
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
+      
+      toast({
+        title: "제목 변경 완료",
+        description: `채팅방 제목이 "${data.title}"로 변경되었습니다.`,
+      });
+      
+      setShowChatSettingsModal(false);
+      setNewChatTitle("");
+    },
+    onError: (error: any) => {
+      toast({
+        title: "제목 변경 실패",
+        description: error.message || "채팅방 제목 변경 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    },
+  });
 
   // SSE 연결 및 그룹 채팅 상태/삭제 감지
   useEffect(() => {
@@ -1316,7 +1357,14 @@ export default function GroupChat() {
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setShowUserModal(true)}>
                 <UserPlus className="mr-2 h-4 w-4" />
-                사용자 추가
+                사용자 관리
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => {
+                setNewChatTitle(groupChat?.title || "");
+                setShowChatSettingsModal(true);
+              }}>
+                <Settings className="mr-2 h-4 w-4" />
+                대화방 설정
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               {/* 모든 사용자가 나가기 가능 */}
@@ -2085,6 +2133,71 @@ export default function GroupChat() {
           <div className="flex justify-end mt-6 pt-4 border-t border-gray-100">
             <Button variant="outline" onClick={() => setShowCharacterModal(false)}>
               닫기
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* 채팅방 설정 모달 */}
+      <Dialog open={showChatSettingsModal} onOpenChange={setShowChatSettingsModal}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-semibold text-gray-900">
+              대화방 설정
+            </DialogTitle>
+            <DialogDescription className="text-gray-600">
+              채팅방의 설정을 변경할 수 있습니다.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-6 py-4">
+            <div>
+              <label className="text-sm font-medium text-gray-700 block mb-2">
+                대화방 제목
+              </label>
+              <input
+                type="text"
+                value={newChatTitle}
+                onChange={(e) => setNewChatTitle(e.target.value)}
+                placeholder={groupChat?.title || "대화방 제목을 입력하세요"}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                maxLength={100}
+                data-testid="input-chat-title"
+              />
+              <p className="text-xs text-gray-500 mt-1">
+                {newChatTitle.length}/100자
+              </p>
+            </div>
+          </div>
+          
+          <div className="flex justify-end space-x-3 pt-4 border-t border-gray-100">
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                setShowChatSettingsModal(false);
+                setNewChatTitle("");
+              }}
+              data-testid="button-cancel-settings"
+            >
+              취소
+            </Button>
+            <Button 
+              onClick={() => {
+                if (newChatTitle.trim()) {
+                  updateTitleMutation.mutate(newChatTitle.trim());
+                }
+              }}
+              disabled={!newChatTitle.trim() || updateTitleMutation.isPending}
+              data-testid="button-save-settings"
+            >
+              {updateTitleMutation.isPending ? (
+                <>
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
+                  저장 중...
+                </>
+              ) : (
+                "저장"
+              )}
             </Button>
           </div>
         </DialogContent>

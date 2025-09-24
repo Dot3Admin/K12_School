@@ -4227,6 +4227,60 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
+  // 그룹 채팅 제목 변경
+  app.patch('/api/group-chats/:groupChatId/title', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.groupChatId);
+      const { title } = req.body;
+      const userId = req.user.id;
+
+      // 입력 검증
+      if (!title || typeof title !== 'string' || title.trim().length === 0) {
+        return res.status(400).json({ message: "제목을 입력해주세요." });
+      }
+
+      if (title.trim().length > 100) {
+        return res.status(400).json({ message: "제목은 100자를 초과할 수 없습니다." });
+      }
+
+      // 그룹 채팅 조회 및 권한 확인
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      if (!groupChat) {
+        return res.status(404).json({ message: "대화방을 찾을 수 없습니다." });
+      }
+
+      // 채팅방 멤버인지 확인
+      const isMember = groupChat.members.some((member: any) => member.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "채팅방 멤버만 제목을 변경할 수 있습니다." });
+      }
+
+      // 제목 업데이트
+      const updatedGroupChat = await storage.updateGroupChat(groupChatId, { 
+        title: title.trim() 
+      });
+
+      // 제목 변경 알림 메시지 생성 (시스템 메시지)
+      const changeMessage = `채팅방 제목이 "${title.trim()}"로 변경되었습니다.`;
+      
+      await storage.createGroupChatMessage({
+        groupChatId,
+        content: changeMessage,
+        senderId: null, // 시스템 메시지
+        agentId: null,
+        replyOrder: undefined
+      });
+
+      res.json({ 
+        success: true, 
+        title: title.trim(),
+        message: "채팅방 제목이 변경되었습니다." 
+      });
+    } catch (error) {
+      console.error("Error updating group chat title:", error);
+      res.status(500).json({ message: "채팅방 제목 변경에 실패했습니다." });
+    }
+  });
 
   // 1:1 채팅 문서 업로드
   app.post('/api/conversations/:conversationId/documents', isAuthenticated, upload.single('file'), async (req: any, res) => {
