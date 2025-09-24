@@ -953,7 +953,7 @@ export class DatabaseStorage implements IStorage {
   // Group Chat management operations
   async getGroupChatById(id: number): Promise<any> {
     try {
-      // 임시로 language_level을 제외한 컬럼만 select (DB 마이그레이션 대기)
+      // 모든 컬럼 조회 (language_level 포함)
       const [groupChat] = await db.select({
         id: groupChats.id,
         title: groupChats.title,
@@ -964,12 +964,10 @@ export class DatabaseStorage implements IStorage {
         createdAt: groupChats.createdAt,
         updatedAt: groupChats.updatedAt,
         lastMessageAt: groupChats.lastMessageAt,
+        languageLevel: groupChats.languageLevel,
       }).from(groupChats).where(eq(groupChats.id, id));
       
       if (!groupChat) return null;
-      
-      // 기본값으로 languageLevel 추가
-      const groupChatWithLevel = { ...groupChat, languageLevel: 3 };
 
       // Get members and agents with their details
       const [members, groupAgents] = await Promise.all([
