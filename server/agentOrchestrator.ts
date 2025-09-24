@@ -724,12 +724,12 @@ ${languageConstrainedAgents.map(p =>
 - JSON 형식 외의 다른 텍스트는 절대 포함하지 말 것`;
 
     const response = await this.openai.chat.completions.create({
-      model: "gpt-5",
+      model: "gpt-4o", // GPT-5 → GPT-4o로 변경 (안정성 확보)
       messages: [
         { role: 'system', content: scenarioPrompt },
         { role: 'user', content: `위의 상황에서 ${participatingAgents.map(a => a.name).join(', ')}가 참여하는 토론 시나리오를 작성해주세요.` }
       ],
-      max_completion_tokens: 1500 // 더 긴 시나리오를 위해 증가
+      max_tokens: 1500 // max_completion_tokens → max_tokens로 수정
     });
 
     const scenario = response.choices[0].message.content || '';
@@ -846,12 +846,12 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
 - JSON 형식 외의 다른 텍스트는 절대 포함하지 말 것`;
 
     const response = await this.openai.chat.completions.create({
-      model: "gpt-5",
+      model: "gpt-4o", // GPT-5 → GPT-4o로 변경 (안정성 확보)
       messages: [
         { role: 'system', content: scenarioPrompt },
         { role: 'user', content: `위의 상황에서 ${participatingAgents.map(a => a.name).join(', ')}가 참여하는 토론 시나리오를 작성해주세요.` }
       ],
-      max_completion_tokens: 1500 // 더 긴 시나리오를 위해 증가
+      max_tokens: 1500 // max_completion_tokens → max_tokens로 수정
     });
 
     const scenario = response.choices[0].message.content || '';
