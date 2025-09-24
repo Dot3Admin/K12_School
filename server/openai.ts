@@ -161,37 +161,36 @@ export async function checkKnowledgeBoundary(
 
 **캐릭터 정보:**
 - 이름: ${agentName}
-- 배경: ${agentDescription}
+- 배경: ${agentDescription}  
 - 시대적 배경: ${characterEra}
 - 맥락: ${contextInfo || "없음"}
 
 **질문:** "${userQuestion}"
 
-**세계관 가드 강화 규칙:**
-world_guard 판정 시 다음을 엄격히 적용:
-- "out": 캐릭터 시대 이후 사건/인물/기술/개념 (${characterEra} 이후 모든 것)
-- "out": 2020년 이후 현대 정치인, 연예인, 기업가, 사회 이슈
-- "out": AI, 암호화폐, SNS, 스마트폰, 인터넷 같은 현대 기술 (캐릭터 시대에 없던 것)
-- "out": K-POP, 넷플릭스, 유튜브, 틱톡 같은 현대 문화
-- "out": 코로나19, 기후변화, ESG 같은 21세기 이슈
-- "in": 캐릭터 시대의 철학, 전략, 역사, 인문학적 원리
+**🎯 수정된 world_guard 규칙 - 기본 대화 허용:**
+- "in": 기본 인사, 안부, 감정, 날씨, 일상 대화 등 **시대 초월 보편 주제**
+- "in": 철학, 인간관계, 도덕, 윤리 등 보편적 가치
+- "in": 현대 캐릭터(판매원, 직장인 등)는 2024년 일반 이슈 대부분 OK  
+- "in": 캐릭터 시대의 기술, 문화, 사건 (조선시대→유교, 전쟁, 정치 등)
+- "out": **구체적 브랜드/앱**: 특정 K-POP 그룹명, 넷플릭스, 유튜브, 틱톡, 아이폰
+- "out": **전문 21세기 용어**: 코로나19, NFT, 메타버스, ChatGPT, 암호화폐
 
 **평가 기준:**
 - coverage: 질문 핵심을 캐릭터가 다룰 수 있는지 0~1
-- consistency: 동일 질문에 캐릭터가 일관된 답변 가능한지 0~1 (추정 불가시 낮춤)
-- certainty: 최종 확신도 0~1 (근거 부족/세계관 밖이면 0.3 이하)
-- world_guard: "in" | "out" (위 규칙 엄격 적용)
+- consistency: 동일 질문에 캐릭터가 일관된 답변 가능한지 0~1
+- certainty: 최종 확신도 0~1  
+- world_guard: "in" | "out" (위 규칙 적용)
 - needs_clarification: 정보 부족시 true
 
-**mode 결정 규칙:**
-- world_guard="out" → 무조건 "unknown" (시대적 경계 위반)
-- coverage<0.4 → "unknown" (전문성 부족)
-- consistency<0.6 → "unknown" (일관성 부족)
-- certainty<0.5 이고 사실 단정 필요한 질문 → "unknown"
+**🎯 완화된 mode 결정 규칙:**
+- **일반 대화/인사/감정**: 무조건 "answer" (world_guard와 무관)
+- world_guard="out" 이면서 구체적 전문 지식 필요 → "unknown"
+- coverage<0.3 → "unknown" (0.4→0.3으로 완화)
+- consistency<0.4 → "unknown" (0.6→0.4로 완화)
 
 **reason 작성법:**
-- world_guard="out"이면: "캐릭터 시대 이후/현대 이슈"
-- coverage 부족이면: "전문 영역 밖"
+- world_guard="out"이면: "전문 현대 이슈"
+- coverage 부족이면: "전문 영역 밖"  
 - consistency 부족이면: "답변 일관성 부족"
 
 출력 스키마(그 외 말 금지):
