@@ -2201,7 +2201,12 @@ async function generateAICharactersDirectly(topic: string, userLanguage: string)
    • occupation (직업): 25% - Well-known professional archetypes  
    • coach (코치): 15% - Famous mentors/teachers
 
-**Diversity Instruction:** Generate completely different characters each time. Use random seed ${randomSeed} and timestamp ${timeStamp} to ensure variety. Avoid repetition.
+**Diversity and Uniqueness Rules:**
+- Generate completely different characters each time. Use random seed ${randomSeed} and timestamp ${timeStamp} to ensure variety.
+- **CRITICAL: Do NOT recommend the same person/character in different languages.** For example, do NOT include both "Warren Buffett" and "워렌 버핏" - choose only ONE language version.
+- **CRITICAL: Do NOT recommend the same fictional character in different name variants.** For example, do NOT include both "Iron Man" and "토니 스타크" - choose only ONE.
+- Ensure each recommended character represents a genuinely different person or entity.
+- Prioritize diversity in perspectives, backgrounds, and expertise areas.
 
 **Output Format (Structured JSON):**
 {
@@ -2379,11 +2384,11 @@ async function generateAICharacters(topic: string, userLanguage: string): Promis
     // 다양성 지시사항 - 요청 횟수에 따라 다르게 처리
     let diversityInstruction = '';
     if (requestNumber === 1) {
-      diversityInstruction = '첫 번째 추천이므로 가장 대표적이고 잘 알려진 인물들을 우선 추천하세요.';
+      diversityInstruction = '첫 번째 추천이므로 가장 대표적이고 잘 알려진 인물들을 우선 추천하세요. **중요: 같은 인물을 다른 언어로 중복 추천하지 마세요** (예: Warren Buffett와 워렌 버핏 둘 다 추천 X).';
     } else if (requestNumber === 2) {
-      diversityInstruction = '두 번째 추천이므로 다른 관점이나 다른 전문 분야의 인물들을 추천하세요. 실무진, 교육자, 다른 문화권 인물을 포함하세요.';
+      diversityInstruction = '두 번째 추천이므로 다른 관점이나 다른 전문 분야의 인물들을 추천하세요. 실무진, 교육자, 다른 문화권 인물을 포함하세요. **중요: 같은 인물을 다른 언어로 중복 추천하지 마세요**.';
     } else {
-      diversityInstruction = `${requestNumber}번째 추천이므로 이전과 완전히 다른 새로운 관점의 인물들을 추천하세요. 젊은 세대, 여성, 소수 그룹, 혁신가들을 포함하세요.`;
+      diversityInstruction = `${requestNumber}번째 추천이므로 이전과 완전히 다른 새로운 관점의 인물들을 추천하세요. 젊은 세대, 여성, 소수 그룹, 혁신가들을 포함하세요. **중요: 같은 인물을 다른 언어로 중복 추천하지 마세요**.`;
     }
     
     const systemPrompt = `Based on the user's topic, situation, goal, interests, or preferred character/person, recommend the most appropriate conversation characters.
