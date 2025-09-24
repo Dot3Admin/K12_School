@@ -251,7 +251,8 @@ export class AgentOrchestrator {
         request.conversationHistory,
         routerAnalysis,
         request.senderId,
-        languageConstraint
+        languageConstraint,
+        languageLevel // 🎯 그룹 채팅 언어 레벨 적용
       );
       
       log.push(`[오케스트레이터] 메인 응답 생성 완료: ${mainResponse.content.slice(0, 50)}...`);
@@ -338,7 +339,8 @@ export class AgentOrchestrator {
     conversationHistory: Array<{ role: 'user' | 'assistant'; content: string }>,
     routerAnalysis: RouteAnalysis,
     userId: string,
-    languageConstraint: string = ''
+    languageConstraint: string = '',
+    languageLevel: number = 3
   ): Promise<{ content: string }> {
     
     console.log(`### 함수 시작 - generateMainResponse for ${agent.name} ###`);
@@ -526,7 +528,7 @@ export class AgentOrchestrator {
       console.log(`[시나리오 오케스트레이터] 파싱 완료 - ${parsedResponses.length}개 초기 대사`);
 
       // 🔥 반드시 모든 에이전트 응답 보장 (검증 및 보완)
-      const validatedResponses = this.validateAndLimitResponses(parsedResponses, selectedReactionAgents);
+      const validatedResponses = this.validateAndLimitResponses(parsedResponses, selectedReactionAgents, languageLevel);
       
       console.log(`[시나리오 오케스트레이터] 검증 완료 - ${validatedResponses.length}개 최종 대사 (${selectedReactionAgents.length}개 에이전트 참여)`);
 
@@ -573,7 +575,8 @@ export class AgentOrchestrator {
     mainResponse: { agentId: number; agentName: string; content: string } | null,
     participatingAgents: Agent[],
     conversationHistory: Array<{ role: 'user' | 'assistant'; content: string }>,
-    agentRelationships: Map<number, string>
+    agentRelationships: Map<number, string>,
+    languageLevel: number = 3
   ): Promise<{ scenario: string; agentPersonas: any[] }> {
     
     // 🌍 각 에이전트의 언어 분석 및 지시사항 생성
@@ -944,6 +947,12 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
     reactionType: 'supportive' | 'questioning' | 'complementary';
   }> {
     
+    // 🚨 안전성 검사 추가
+    if (!scenario || typeof scenario !== 'string') {
+      console.warn(`[시나리오 파싱] 시나리오가 비어있거나 유효하지 않음:`, scenario);
+      return this.createFallbackResponses(participatingAgents);
+    }
+    
     console.log(`[시나리오 파싱] JSON 파싱 시작 - 시나리오 길이: ${scenario.length}자`);
 
     // 🎯 1차: JSON 파싱 시도
@@ -1185,7 +1194,7 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
     }
 
     // 기존 검증 로직 활용
-    const validatedResponses = this.validateAndLimitResponses(processedResponses, participatingAgents);
+    const validatedResponses = this.validateAndLimitResponses(processedResponses, participatingAgents, languageLevel);
     
     // 순서 할당 - 시나리오 순서대로
     const responsesWithOrder = validatedResponses.map((response, index) => ({
@@ -1209,7 +1218,8 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
       content: string;
       reactionType: 'supportive' | 'questioning' | 'complementary';
     }>,
-    participatingAgents: Agent[]
+    participatingAgents: Agent[],
+    languageLevel: number = 3
   ): Array<{
     agentId: number;
     agentName: string;
