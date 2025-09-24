@@ -478,7 +478,8 @@ export class AgentOrchestrator {
     mainResponse: { agentId: number; agentName: string; content: string },
     availableAgents: Agent[],
     conversationHistory: Array<{ role: 'user' | 'assistant'; content: string }>,
-    userId?: string
+    userId?: string,
+    languageLevel: number = 3
   ): Promise<Array<{
     agentId: number;
     agentName: string;
@@ -820,7 +821,7 @@ ${languageConstrainedAgents.map(p =>
       });
     }
 
-    return scenario;
+    return { scenario, agentPersonas };
   }
 
   // 🎭 토론 시나리오 생성 - 단일 OpenAI API 호출
@@ -829,7 +830,7 @@ ${languageConstrainedAgents.map(p =>
     mainResponse: { agentId: number; agentName: string; content: string } | null,
     participatingAgents: Agent[],
     conversationHistory: Array<{ role: 'user' | 'assistant'; content: string }>
-  ): Promise<string> {
+  ): Promise<{ scenario: string; agentPersonas: any[] }> {
     
     // 🔥 모든 참여 에이전트의 강화된 페르소나 생성 및 전문성 분석
     const agentPersonas = participatingAgents.map(agent => {
@@ -1169,7 +1170,7 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
                 persona.personality,
                 {
                   mode: 'unknown',
-                  world_guard: persona.worldGuard,
+                  world_guard: persona.worldGuard as "in" | "out",
                   certainty: persona.certaintyLevel,
                   reason: persona.boundaryReason
                 },
