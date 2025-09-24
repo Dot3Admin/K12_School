@@ -99,7 +99,7 @@ export class AgentOrchestrator {
       }
 
       // 3. 🎭 시나리오 생성 및 파싱 (관계 정보 포함)
-      const discussionScenario = await this.generateDiscussionScenarioWithRelationships(
+      const { scenario: discussionScenario, agentPersonas } = await this.generateDiscussionScenarioWithRelationships(
         question,
         null, // mainResponse 없음 - 모든 에이전트가 동등하게 참여
         selectedAgents,
@@ -117,8 +117,8 @@ export class AgentOrchestrator {
 
       log.push(`[시나리오 기반 시스템] 파싱 완료 - ${parsedResponses.length}개 초기 응답`);
 
-      // 5. 🔥 반드시 모든 에이전트 응답 보장 (검증 및 보완) + 순서 할당
-      const scenarioResponses = this.validateAndLimitResponsesWithOrder(parsedResponses, selectedAgents);
+      // 5. 🔥 반드시 모든 에이전트 응답 보장 (검증 및 보완) + 순서 할당 + 🧠 지식 경계 하드 포스트 프로세싱
+      const scenarioResponses = await this.validateAndLimitResponsesWithOrder(parsedResponses, selectedAgents, agentPersonas, question);
 
       log.push(`[시나리오 기반 시스템] 검증 완료 - ${scenarioResponses.length}개 최종 응답`);
       scenarioResponses.forEach((resp: any, i: number) => 
@@ -560,7 +560,7 @@ export class AgentOrchestrator {
     participatingAgents: Agent[],
     conversationHistory: Array<{ role: 'user' | 'assistant'; content: string }>,
     agentRelationships: Map<number, string>
-  ): Promise<string> {
+  ): Promise<{ scenario: string; agentPersonas: any[] }> {
     
     // 🌍 각 에이전트의 언어 분석 및 지시사항 생성
     const agentLanguageInfo = new Map<number, {
@@ -916,7 +916,7 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
     console.log(`[시나리오 생성] 완료된 시나리오 길이: ${scenario.length}자`);
     console.log(`[시나리오 미리보기] ${scenario.substring(0, 200)}...`);
 
-    return scenario;
+    return { scenario, agentPersonas };
   }
 
   // 🎭 JSON 기반 안정적 시나리오 파싱
@@ -1090,27 +1090,86 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
     return responses;
   }
 
-  // 🔥 응답 검증 및 제한 (모든 에이전트 보장) + 순서 할당
-  private validateAndLimitResponsesWithOrder(
+  // 🔥 응답 검증 및 제한 (모든 에이전트 보장) + 순서 할당 + 🧠 지식 경계 하드 포스트 프로세싱
+  private async validateAndLimitResponsesWithOrder(
     responses: Array<{
       agentId: number;
       agentName: string;
       content: string;
       reactionType: 'supportive' | 'questioning' | 'complementary';
     }>,
-    participatingAgents: Agent[]
-  ): Array<{
+    participatingAgents: Agent[],
+    agentPersonas?: Array<{
+      name: string;
+      speechStyle: string;
+      personality: string;
+      knowledgeMode: string;
+      worldGuard: string;
+      certaintyLevel: number;
+      boundaryReason: string;
+      detectedLanguage?: string;
+    }>,
+    originalQuestion?: string
+  ): Promise<Array<{
     agentId: number;
     agentName: string;
     content: string;
     reactionType: 'supportive' | 'questioning' | 'complementary';
     order: number;
-  }> {
+  }>> {
     
     console.log(`[순서 할당 검증] 원본 응답: ${responses.length}개, 참여 에이전트: ${participatingAgents.length}개`);
 
+    // 🧠 지식 경계 하드 포스트 프로세싱 - "unknown" 모드 에이전트 응답 교체
+    let processedResponses = [...responses];
+    
+    if (agentPersonas && originalQuestion) {
+      console.log(`[🧠 하드 포스트 프로세싱] 지식 경계 점검 시작 - ${agentPersonas.length}개 에이전트 페르소나`);
+      
+      for (let i = 0; i < processedResponses.length; i++) {
+        const response = processedResponses[i];
+        const persona = agentPersonas.find(p => p.name === response.agentName);
+        
+        if (persona && persona.knowledgeMode === 'unknown') {
+          console.log(`[🧠 하드 포스트 프로세싱] ${response.agentName} unknown 모드 감지 - 호기심 응답으로 교체`);
+          
+          try {
+            const agent = participatingAgents.find(a => a.id === response.agentId);
+            if (agent) {
+              const curiosityResponse = await generateCuriosityResponse(
+                originalQuestion,
+                agent.name,
+                agent.description || '',
+                persona.speechStyle,
+                persona.personality,
+                {
+                  mode: 'unknown',
+                  world_guard: persona.worldGuard,
+                  certainty: persona.certaintyLevel,
+                  reason: persona.boundaryReason
+                },
+                persona.detectedLanguage || 'korean'
+              );
+              
+              processedResponses[i] = {
+                ...response,
+                content: curiosityResponse,
+                reactionType: 'questioning' // 호기심 응답은 questioning 타입
+              };
+              
+              console.log(`[🧠 하드 포스트 프로세싱] ${response.agentName} 교체 완료: "${curiosityResponse.slice(0, 50)}..."`);
+            }
+          } catch (error) {
+            console.error(`[🧠 하드 포스트 프로세싱] ${response.agentName} 교체 오류:`, error);
+          }
+        }
+      }
+      
+      console.log(`[🧠 하드 포스트 프로세싱] 완료 - ${processedResponses.length}개 응답 처리됨`);
+    }
+
     // 기존 검증 로직 활용
-    const validatedResponses = this.validateAndLimitResponses(responses, participatingAgents);
+    const validatedResponses = this.validateAndLimitResponses(processedResponses, participatingAgents);
     
     // 순서 할당 - 시나리오 순서대로
     const responsesWithOrder = validatedResponses.map((response, index) => ({
