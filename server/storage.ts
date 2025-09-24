@@ -783,8 +783,22 @@ export class DatabaseStorage implements IStorage {
 
   async getGroupChat(id: number): Promise<any> {
     try {
-      const [result] = await db.select().from(groupChats).where(eq(groupChats.id, id));
-      return result;
+      // 임시로 language_level을 제외한 컬럼만 select (DB 마이그레이션 대기)
+      const [result] = await db.select({
+        id: groupChats.id,
+        title: groupChats.title,
+        createdBy: groupChats.createdBy,
+        isResponseBlocked: groupChats.isResponseBlocked,
+        currentRespondingAgent: groupChats.currentRespondingAgent,
+        responseStartedAt: groupChats.responseStartedAt,
+        createdAt: groupChats.createdAt,
+        updatedAt: groupChats.updatedAt,
+        lastMessageAt: groupChats.lastMessageAt,
+        // languageLevel: groupChats.languageLevel // 임시로 주석 처리
+      }).from(groupChats).where(eq(groupChats.id, id));
+      
+      // 기본값으로 languageLevel 추가
+      return result ? { ...result, languageLevel: 3 } : null;
     } catch (error) {
       console.error('Error getting group chat:', error);
       return null;
@@ -938,8 +952,23 @@ export class DatabaseStorage implements IStorage {
   // Group Chat management operations
   async getGroupChatById(id: number): Promise<any> {
     try {
-      const [groupChat] = await db.select().from(groupChats).where(eq(groupChats.id, id));
+      // 임시로 language_level을 제외한 컬럼만 select (DB 마이그레이션 대기)
+      const [groupChat] = await db.select({
+        id: groupChats.id,
+        title: groupChats.title,
+        createdBy: groupChats.createdBy,
+        isResponseBlocked: groupChats.isResponseBlocked,
+        currentRespondingAgent: groupChats.currentRespondingAgent,
+        responseStartedAt: groupChats.responseStartedAt,
+        createdAt: groupChats.createdAt,
+        updatedAt: groupChats.updatedAt,
+        lastMessageAt: groupChats.lastMessageAt,
+      }).from(groupChats).where(eq(groupChats.id, id));
+      
       if (!groupChat) return null;
+      
+      // 기본값으로 languageLevel 추가
+      const groupChatWithLevel = { ...groupChat, languageLevel: 3 };
 
       // Get members and agents with their details
       const [members, groupAgents] = await Promise.all([
