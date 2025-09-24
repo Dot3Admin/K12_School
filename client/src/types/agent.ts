@@ -114,6 +114,7 @@ export interface GroupChat {
   id: number;
   title: string;
   createdBy: string;
+  languageLevel?: number; // 챗봇 언어 레벨 (1-5단계, 기본값: 3)
   createdAt: string;
   updatedAt: string;
   lastMessageAt: string;

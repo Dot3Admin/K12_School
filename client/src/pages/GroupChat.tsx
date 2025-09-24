@@ -163,6 +163,7 @@ export default function GroupChat() {
   const [userSearchInput, setUserSearchInput] = useState("");
   const [showChatSettingsModal, setShowChatSettingsModal] = useState(false);
   const [newChatTitle, setNewChatTitle] = useState("");
+  const [newLanguageLevel, setNewLanguageLevel] = useState<number>(3); // 언어 레벨 상태 추가
 
   // 캐릭터 추천 관련 상태
   const [showCharacterModal, setShowCharacterModal] = useState(false);
@@ -503,14 +504,54 @@ export default function GroupChat() {
         title: "제목 변경 완료",
         description: `채팅방 제목이 "${data.title}"로 변경되었습니다.`,
       });
-      
-      setShowChatSettingsModal(false);
-      setNewChatTitle("");
     },
     onError: (error: any) => {
       toast({
         title: "제목 변경 실패",
         description: error.message || "채팅방 제목 변경 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // 언어 레벨 변경 뮤테이션
+  const updateLanguageLevelMutation = useMutation({
+    mutationFn: async (newLevel: number) => {
+      const response = await fetch(`/api/group-chats/${groupChatId}/language-level`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ languageLevel: newLevel }),
+        credentials: 'include',
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to update language level');
+      }
+      return response.json();
+    },
+    onSuccess: (data) => {
+      // 언어 레벨 업데이트 성공
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
+      
+      const levelNames = {
+        1: "초급 (Beginner)",
+        2: "기초 (Elementary)", 
+        3: "중급 (Intermediate)",
+        4: "고급 (Advanced)",
+        5: "전문가 (Expert)"
+      };
+      
+      toast({
+        title: "언어 레벨 변경 완료",
+        description: `챗봇 언어 레벨이 변경되었습니다.`,
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "언어 레벨 변경 실패",
+        description: error.message || "언어 레벨 변경 중 오류가 발생했습니다.",
         variant: "destructive",
       });
     },
@@ -1361,6 +1402,7 @@ export default function GroupChat() {
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => {
                 setNewChatTitle(groupChat?.title || "");
+                setNewLanguageLevel(groupChat?.languageLevel || 3);
                 setShowChatSettingsModal(true);
               }}>
                 <Settings className="mr-2 h-4 w-4" />
@@ -2174,6 +2216,53 @@ export default function GroupChat() {
                 {newChatTitle.length}/100자
               </p>
             </div>
+
+            {/* 언어 레벨 설정 */}
+            <div>
+              <label className="text-sm font-medium text-gray-700 block mb-2">
+                챗봇 언어 레벨
+              </label>
+              <Select value={newLanguageLevel.toString()} onValueChange={(value) => setNewLanguageLevel(parseInt(value))}>
+                <SelectTrigger className="w-full" data-testid="select-language-level">
+                  <SelectValue placeholder="언어 레벨을 선택하세요" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="1">
+                    <div className="flex flex-col items-start">
+                      <span className="font-medium">1단계 - 초급 (Beginner)</span>
+                      <span className="text-xs text-gray-500">가장 기본적인 단어와 짧은 문장</span>
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="2">
+                    <div className="flex flex-col items-start">
+                      <span className="font-medium">2단계 - 기초 (Elementary)</span>
+                      <span className="text-xs text-gray-500">기본 어휘와 간단한 문장 구조</span>
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="3">
+                    <div className="flex flex-col items-start">
+                      <span className="font-medium">3단계 - 중급 (Intermediate)</span>
+                      <span className="text-xs text-gray-500">일반적인 어휘와 적당한 복잡도 (기본값)</span>
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="4">
+                    <div className="flex flex-col items-start">
+                      <span className="font-medium">4단계 - 고급 (Advanced)</span>
+                      <span className="text-xs text-gray-500">풍부한 어휘와 복잡한 문장 구조</span>
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="5">
+                    <div className="flex flex-col items-start">
+                      <span className="font-medium">5단계 - 전문가 (Expert)</span>
+                      <span className="text-xs text-gray-500">전문 용어와 창의적이고 자유로운 표현</span>
+                    </div>
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-gray-500 mt-2">
+                언어 레벨은 챗봇의 어휘 범위, 문장 복잡도, 응답 자유도를 조절합니다. 외국어 학습자에게 적합한 수준을 선택하세요.
+              </p>
+            </div>
           </div>
           
           <div className="flex justify-end space-x-3 pt-4 border-t border-gray-100">
@@ -2182,21 +2271,50 @@ export default function GroupChat() {
               onClick={() => {
                 setShowChatSettingsModal(false);
                 setNewChatTitle("");
+                setNewLanguageLevel(3);
               }}
               data-testid="button-cancel-settings"
             >
               취소
             </Button>
             <Button 
-              onClick={() => {
-                if (newChatTitle.trim()) {
-                  updateTitleMutation.mutate(newChatTitle.trim());
+              onClick={async () => {
+                const hasChanges = newChatTitle.trim() || (newLanguageLevel !== (groupChat?.languageLevel || 3));
+                if (!hasChanges) return;
+
+                try {
+                  // 제목과 언어 레벨이 모두 변경된 경우
+                  if (newChatTitle.trim() && newLanguageLevel !== (groupChat?.languageLevel || 3)) {
+                    await Promise.all([
+                      updateTitleMutation.mutateAsync(newChatTitle.trim()),
+                      updateLanguageLevelMutation.mutateAsync(newLanguageLevel)
+                    ]);
+                  }
+                  // 제목만 변경된 경우
+                  else if (newChatTitle.trim()) {
+                    await updateTitleMutation.mutateAsync(newChatTitle.trim());
+                  }
+                  // 언어 레벨만 변경된 경우
+                  else if (newLanguageLevel !== (groupChat?.languageLevel || 3)) {
+                    await updateLanguageLevelMutation.mutateAsync(newLanguageLevel);
+                  }
+
+                  // 성공 시 모달 닫기 및 상태 초기화
+                  setShowChatSettingsModal(false);
+                  setNewChatTitle("");
+                  setNewLanguageLevel(3);
+                } catch (error) {
+                  // 에러는 각 mutation에서 처리됨
                 }
               }}
-              disabled={!newChatTitle.trim() || updateTitleMutation.isPending}
+              disabled={
+                (!newChatTitle.trim() && newLanguageLevel === (groupChat?.languageLevel || 3)) ||
+                updateTitleMutation.isPending || 
+                updateLanguageLevelMutation.isPending
+              }
               data-testid="button-save-settings"
             >
-              {updateTitleMutation.isPending ? (
+              {(updateTitleMutation.isPending || updateLanguageLevelMutation.isPending) ? (
                 <>
                   <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
                   저장 중...
