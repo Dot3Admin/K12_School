@@ -3550,11 +3550,38 @@ export async function setupDocumentFix(app: Express) {
         for (let i = 0; i < otherAgents.length; i++) {
           const agent = otherAgents[i];
           
-          // 확률 결정 - 전공 선택 질문과 인사말은 100% 응답
-          const isGreeting = content.includes('인사') || content.includes('안녕') || content.includes('반가') || content.includes('처음') || content.includes('만나') || content.includes('하이') || content.includes('헬로');
-          const responseChance = (shouldAllMajorsRespond || isGreeting) ? 1.0 : 0.3; // 전공 선택 및 인사말: 100%, 일반: 30%
-          if (Math.random() > responseChance) {
-            console.log(`[추임새 스킵] ${agent.name} - 확률적 제외 (${Math.round(responseChance * 100)}% 기회)`);
+          // 🎯 새로운 확률 결정 로직 - 사용자 의도 우선 고려
+          let shouldSkip = false;
+          
+          // 1. 사용자가 특정 에이전트를 지정한 경우 → 무조건 응답 (확률적 제외 안함)
+          if (targetAgentIds && targetAgentIds.length > 0) {
+            console.log(`[사용자 지정 모드] ${agent.name} - 특정 에이전트 지정됨, 확률적 제외 건너뛰기`);
+          }
+          // 2. "@모두" 지정된 경우 → 무조건 응답 (이미 위에서 처리되지만 안전장치)
+          else if (targetAgentIds && targetAgentIds.some((id: any) => Number(id) === -1)) {
+            console.log(`[모든 에이전트 모드] ${agent.name} - @모두 지정, 확률적 제외 건너뛰기`);
+          }
+          // 3. 전공 선택 질문과 인사말 → 100% 응답
+          else if (shouldAllMajorsRespond) {
+            console.log(`[전공 선택 모드] ${agent.name} - 전공 질문, 확률적 제외 건너뛰기`);
+          }
+          // 4. 인사말 → 100% 응답
+          else {
+            const isGreeting = content.includes('인사') || content.includes('안녕') || content.includes('반가') || content.includes('처음') || content.includes('만나') || content.includes('하이') || content.includes('헬로');
+            if (isGreeting) {
+              console.log(`[인사 모드] ${agent.name} - 인사말, 확률적 제외 건너뛰기`);
+            } 
+            // 5. 일반 질문 → 30% 확률로 응답 (기존 로직)
+            else {
+              const responseChance = 0.3;
+              if (Math.random() > responseChance) {
+                console.log(`[추임새 스킵] ${agent.name} - 확률적 제외 (${Math.round(responseChance * 100)}% 기회)`);
+                shouldSkip = true;
+              }
+            }
+          }
+          
+          if (shouldSkip) {
             continue;
           }
           

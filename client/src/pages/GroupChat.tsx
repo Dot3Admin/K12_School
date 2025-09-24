@@ -1114,9 +1114,35 @@ export default function GroupChat() {
         replyOrder = Math.min(...selectedAgents.map(agent => agent.order || 999));
       }
     } else if (messageRef.current.trim().startsWith('@')) {
-      // @로 시작하지만 특정 챗봇이 선택되지 않은 경우 모든 챗봇이 응답하도록 함
-      targetAgentIds = [];
-      console.log('[클라이언트] @멘션이지만 에이전트 미선택 - 모든 에이전트 응답');
+      // @로 시작하지만 selectedAgents가 없는 경우 - 직접 입력된 @멘션 파싱
+      console.log('[클라이언트] @멘션 직접 입력 파싱 시도:', messageRef.current);
+      
+      // "@모두" 체크
+      if (messageRef.current.includes('@모두')) {
+        targetAgentIds = [-1];
+        console.log('[클라이언트] @모두 직접 입력 감지 - 모든 에이전트 응답');
+      } else {
+        // 특정 에이전트 이름 파싱
+        const mentionedAgentIds: number[] = [];
+        
+        // 모든 가능한 에이전트 이름으로 매칭 시도
+        groupChat.agents.forEach(groupAgent => {
+          const agent = groupAgent.agent;
+          if (agent && agent.name && messageRef.current.includes(`@${agent.name}`)) {
+            mentionedAgentIds.push(agent.id);
+            console.log('[클라이언트] 특정 에이전트 파싱 성공:', agent.name, agent.id);
+          }
+        });
+        
+        if (mentionedAgentIds.length > 0) {
+          targetAgentIds = mentionedAgentIds;
+          console.log('[클라이언트] 직접 입력으로 파싱된 에이전트 ID들:', targetAgentIds);
+        } else {
+          // 특정 에이전트를 찾지 못한 경우, 질문과 관련된 에이전트들이 응답하도록 함
+          targetAgentIds = [];
+          console.log('[클라이언트] @멘션이지만 특정 에이전트 미발견 - 관련 에이전트들이 응답');
+        }
+      }
     }
 
     // 메시지 전송 전에 즉시 입력창 클리어
