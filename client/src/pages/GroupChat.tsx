@@ -2279,25 +2279,26 @@ export default function GroupChat() {
             </Button>
             <Button 
               onClick={async () => {
-                const hasChanges = newChatTitle.trim() || (newLanguageLevel !== (groupChat?.languageLevel || 3));
-                if (!hasChanges) return;
+                const titleChanged = newChatTitle.trim() && newChatTitle.trim() !== (groupChat?.title || "");
+                const levelChanged = newLanguageLevel !== (groupChat?.languageLevel || 3);
+                
+                if (!titleChanged && !levelChanged) return;
 
                 try {
-                  // 제목과 언어 레벨이 모두 변경된 경우
-                  if (newChatTitle.trim() && newLanguageLevel !== (groupChat?.languageLevel || 3)) {
-                    await Promise.all([
-                      updateTitleMutation.mutateAsync(newChatTitle.trim()),
-                      updateLanguageLevelMutation.mutateAsync(newLanguageLevel)
-                    ]);
+                  const promises = [];
+                  
+                  // 제목이 실제로 변경된 경우에만 제목 업데이트
+                  if (titleChanged) {
+                    promises.push(updateTitleMutation.mutateAsync(newChatTitle.trim()));
                   }
-                  // 제목만 변경된 경우
-                  else if (newChatTitle.trim()) {
-                    await updateTitleMutation.mutateAsync(newChatTitle.trim());
+                  
+                  // 언어 레벨이 실제로 변경된 경우에만 언어 레벨 업데이트
+                  if (levelChanged) {
+                    promises.push(updateLanguageLevelMutation.mutateAsync(newLanguageLevel));
                   }
-                  // 언어 레벨만 변경된 경우
-                  else if (newLanguageLevel !== (groupChat?.languageLevel || 3)) {
-                    await updateLanguageLevelMutation.mutateAsync(newLanguageLevel);
-                  }
+                  
+                  // 변경된 것들만 병렬 처리
+                  await Promise.all(promises);
 
                   // 성공 시 모달 닫기 및 상태 초기화
                   setShowChatSettingsModal(false);
@@ -2308,7 +2309,8 @@ export default function GroupChat() {
                 }
               }}
               disabled={
-                (!newChatTitle.trim() && newLanguageLevel === (groupChat?.languageLevel || 3)) ||
+                (!newChatTitle.trim() || newChatTitle.trim() === (groupChat?.title || "")) && 
+                newLanguageLevel === (groupChat?.languageLevel || 3) ||
                 updateTitleMutation.isPending || 
                 updateLanguageLevelMutation.isPending
               }
