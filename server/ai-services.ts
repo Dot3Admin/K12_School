@@ -10,8 +10,9 @@ export async function summarizeText(text: string): Promise<string> {
   const prompt = `다음 텍스트를 핵심 포인트를 유지하면서 간결하게 요약해 주세요:\n\n${text}`;
 
   const response = await openai.chat.completions.create({
-    model: "gpt-4o", // GPT-5 → GPT-4o로 변경
+    model: "gpt-4o-mini", // 🚀 경량 모델로 교체 (4배 빠름)
     messages: [{ role: "user", content: prompt }],
+    max_tokens: 400 // 🎯 요약은 간단하게
   });
 
   return response.choices[0].message.content || "";
@@ -25,7 +26,7 @@ export async function analyzeSentiment(text: string): Promise<{
 }> {
   try {
     const response = await openai.chat.completions.create({
-      model: "gpt-4o", // GPT-5 → GPT-4o로 변경
+      model: "gpt-4o-mini", // 🚀 경량 모델로 교체 (4배 빠름)
       messages: [
         {
           role: "system",
@@ -55,7 +56,7 @@ export async function analyzeSentiment(text: string): Promise<{
 export async function extractKeywords(text: string): Promise<string[]> {
   try {
     const response = await openai.chat.completions.create({
-      model: "gpt-4o", // GPT-5 → GPT-4o로 변경
+      model: "gpt-4o-mini", // 🚀 경량 모델로 교체 (4배 빠름)
       messages: [
         {
           role: "system",
@@ -79,7 +80,7 @@ export async function extractKeywords(text: string): Promise<string[]> {
 // 이미지 분석
 export async function analyzeImage(base64Image: string): Promise<string> {
   const visionResponse = await openai.chat.completions.create({
-    model: "gpt-4o", // GPT-5 → GPT-4o로 변경
+    model: "gpt-4o-mini", // 🚀 경량 모델로 교체 (4배 빠름)
     messages: [
       {
         role: "user",
@@ -97,7 +98,7 @@ export async function analyzeImage(base64Image: string): Promise<string> {
         ],
       },
     ],
-    max_tokens: 2048, // max_completion_tokens → max_tokens로 수정
+    max_tokens: 800, // 🎯 2048 → 800으로 감소 (빠른 이미지 분석)
   });
 
   return visionResponse.choices[0].message.content || "";
@@ -156,7 +157,7 @@ export async function analyzeDocumentSmart(text: string): Promise<{
 
     // 핵심 포인트 추출
     const keyPointsResponse = await openai.chat.completions.create({
-      model: "gpt-4o", // GPT-5 → GPT-4o로 변경
+      model: "gpt-4o-mini", // 🚀 경량 모델로 교체 (4배 빠름)
       messages: [
         {
           role: "system",
@@ -190,7 +191,7 @@ export async function detectLanguage(text: string): Promise<{
 }> {
   try {
     const response = await openai.chat.completions.create({
-      model: "gpt-4o", // GPT-5 → GPT-4o로 변경
+      model: "gpt-4o-mini", // 🚀 경량 모델로 교체 (4배 빠름)
       messages: [
         {
           role: "system",
@@ -217,7 +218,7 @@ export async function detectLanguage(text: string): Promise<{
 // 텍스트 번역
 export async function translateText(text: string, targetLanguage: string): Promise<string> {
   const response = await openai.chat.completions.create({
-    model: "gpt-4o", // GPT-5 → GPT-4o로 변경
+    model: "gpt-4o-mini", // 🚀 경량 모델로 교체 (4배 빠름)
     messages: [
       {
         role: "system",
@@ -228,6 +229,7 @@ export async function translateText(text: string, targetLanguage: string): Promi
         content: text,
       },
     ],
+    max_tokens: 300 // 🎯 번역에는 간단한 응답
   });
 
   return response.choices[0].message.content || "";

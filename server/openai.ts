@@ -1538,7 +1538,7 @@ export async function generateChatResponse(
         // 🚀 경량 모델로 교체 - 채팅 응답에 최적화 (4배 빠름)
         model: "gpt-4o-mini",
         messages,
-        max_tokens: maxTokens, // max_completion_tokens → max_tokens로 수정
+        max_tokens: Math.min(maxTokens, 600), // 🎯 응답 품질과 속도 균형
         temperature: decodingProfile.temperature,
         top_p: decodingProfile.top_p,
         presence_penalty: decodingProfile.presence_penalty,
@@ -1697,7 +1697,7 @@ export async function generateStreamingChatResponse(
         // 🚀 경량 모델로 교체 - 채팅 응답에 최적화 (4배 빠름)
         model: "gpt-4o-mini",
         messages,
-        max_tokens: maxTokens, // max_completion_tokens → max_tokens로 수정
+        max_tokens: Math.min(maxTokens, 600), // 🎯 응답 품질과 속도 균형
         temperature: decodingProfile.temperature,
         top_p: decodingProfile.top_p,
         presence_penalty: decodingProfile.presence_penalty,
@@ -2412,7 +2412,7 @@ export async function suggestCharacterVariations(baseCharacter: CharacterSuggest
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt }
         ],
-        max_tokens: 2000, // max_completion_tokens → max_tokens로 수정
+        max_tokens: 600, // 🎯 2000 → 600으로 대폭 감소 (빠른 응답)
         response_format: {
           type: "json_schema",
           json_schema: {
@@ -2716,7 +2716,7 @@ Make sure each character brings a different perspective or expertise level.`;
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt }
           ],
-          max_tokens: 1500, // max_completion_tokens → max_tokens로 수정
+          max_tokens: 600, // 🎯 토큰 대폭 감소 - 빠른 생성
           temperature: 0.9, // 높은 temperature로 다양성 극대화
           top_p: 0.95, // 높은 top_p로 창의성 증가
           presence_penalty: 0.6, // 반복 방지 강화
@@ -2893,7 +2893,7 @@ Make sure each character brings a different perspective or expertise level.`;
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt }
           ],
-          max_tokens: 1500, // max_completion_tokens → max_tokens로 수정
+          max_tokens: 600, // 🎯 토큰 대폭 감소 - 빠른 생성
           temperature: 0.7,
           response_format: {
             type: "json_schema",
@@ -3170,7 +3170,7 @@ ${documentContext ? `\n**참고 문서:**\n${documentContext}` : ''}
       openai.chat.completions.create({
         model: "gpt-4o-mini", // 🚀 경량 모델로 교체 (4배 빠름)
         messages,
-        max_tokens: 2000, // max_completion_tokens → max_tokens로 수정 // 더 긴 대화를 위해 증가
+        max_tokens: 800, // 🎯 2000 → 800으로 대폭 감소 (응답 속도 향상)
         top_p: 0.95, // 더 다양한 표현을 위해 증가
         presence_penalty: 0.4, // 반복을 줄이고 새로운 주제 유도
         frequency_penalty: 0.2, // 같은 표현 반복 방지
