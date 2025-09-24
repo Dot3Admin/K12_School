@@ -30,6 +30,7 @@ Performance optimization priority: Fast startup and responsive UI.
     - **Internationalization**: Full multilingual support (Korean, English, Chinese, Vietnamese, Japanese) for UI and AI responses, with intelligent language detection.
     - **Group Chat Management**: Participant change notifications, user removal by owners, real-time updates, and leave functionality with auto-deletion when the last user leaves.
     - **AI Response Enhancement**: Advanced conversational diversity, prevention of repetitive openings, robust handling of incomplete responses, prevention of mid-sentence truncations, and prevention of consecutive bot responses from the same agent. Chatbots provide personal experiences for major selection questions.
+    - **Knowledge Boundary System**: DECIDE prompt-based intelligent response routing - agents assess their knowledge boundaries before responding, generating character-appropriate "curiosity/unknown" responses when questions fall outside their expertise or world knowledge, significantly improving authenticity and user trust.
 
 ### Database Layer
 - **ORM**: Drizzle ORM with PostgreSQL.

@@ -30,8 +30,155 @@ export interface MultiAgentChatResponse {
   usedDocuments: Array<{ filename: string; content: string }>;
 }
 
+// 🧠 지식 경계 점검 시스템 인터페이스
+export interface KnowledgeBoundaryCheck {
+  mode: "answer" | "unknown";
+  coverage: number;
+  consistency: number;
+  certainty: number;
+  world_guard: "in" | "out";
+  needs_clarification: boolean;
+  reason: string;
+}
+
 function getAgentSeed(agentName: string): number {
   return agentName.charCodeAt(0) + agentName.length;
+}
+
+// 🧠 지식 경계 점검 시스템 - DECIDE 프롬프트
+async function checkKnowledgeBoundary(
+  userQuestion: string,
+  agentName: string,
+  agentDescription: string,
+  contextInfo?: string
+): Promise<KnowledgeBoundaryCheck> {
+  try {
+    const decidePrompt = `다음 질문에 대해 '지식 경계 점검'을 실행하고 JSON으로만 답하라.
+
+**캐릭터 정보:**
+- 이름: ${agentName}
+- 배경: ${agentDescription}
+- 맥락: ${contextInfo || "없음"}
+
+**질문:** "${userQuestion}"
+
+규칙:
+- coverage: 질문 핵심을 내가 다룰 수 있는지 0~1
+- consistency: 동일 질문을 내 안에서 상상 답변 3개의 요지 일치도 0~1 (추정 금지시 낮춰라)
+- certainty: 최종 확신도 0~1 (근거 부족/세계관 밖이면 낮아짐)
+- world_guard: "in" | "out"  (현실 지명/기관/연도/캐릭터 컷오프 밖 사건이면 out)
+- needs_clarification: 정보가 부족하면 true
+- mode 결정 규칙:
+  - world_guard="out" 또는 coverage<0.4 → "unknown"
+  - consistency<0.6 → "unknown"
+  - certainty<0.5 이고 사실 단정이 필요한 질문이면 → "unknown"
+
+출력 스키마(그 외 말 금지):
+{
+ "mode": "answer" | "unknown",
+ "coverage": 0.0,
+ "consistency": 0.0,
+ "certainty": 0.0,
+ "world_guard": "in" | "out",
+ "needs_clarification": true|false,
+ "reason": "짧은 한 줄 사유"
+}`;
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [
+        { role: 'system', content: decidePrompt },
+        { role: 'user', content: userQuestion }
+      ],
+      response_format: { type: "json_object" },
+      max_tokens: 300,
+      temperature: 0.3, // 일관성 있는 판단을 위해 낮은 temperature
+    });
+
+    const result = JSON.parse(response.choices[0].message.content || '{}');
+    
+    // 유효성 검증 및 기본값 설정
+    return {
+      mode: result.mode || "answer",
+      coverage: typeof result.coverage === 'number' ? result.coverage : 0.8,
+      consistency: typeof result.consistency === 'number' ? result.consistency : 0.8,
+      certainty: typeof result.certainty === 'number' ? result.certainty : 0.8,
+      world_guard: result.world_guard || "in",
+      needs_clarification: result.needs_clarification || false,
+      reason: result.reason || "정상 판단"
+    };
+
+  } catch (error) {
+    console.error('[지식 경계 점검 오류]:', error);
+    // 오류 시 기본적으로 답변 모드로 설정 (기존 동작 유지)
+    return {
+      mode: "answer",
+      coverage: 0.8,
+      consistency: 0.8,  
+      certainty: 0.8,
+      world_guard: "in",
+      needs_clarification: false,
+      reason: "시스템 오류로 인한 기본 설정"
+    };
+  }
+}
+
+// 🤔 캐릭터별 "모름/호기심" 응답 생성
+async function generateCuriosityResponse(
+  userQuestion: string,
+  agentName: string,
+  agentDescription: string,
+  speechStyle: string,
+  personality: string,
+  boundaryCheck: KnowledgeBoundaryCheck,
+  userLanguage: string = "ko"
+): Promise<string> {
+  try {
+    const curiosityPrompt = `당신은 ${agentName}입니다.
+${agentDescription}
+
+**상황:** 사용자가 다음 질문을 했습니다: "${userQuestion}"
+
+**지식 경계 분석 결과:**
+- 세계관: ${boundaryCheck.world_guard === "out" ? "세계관 밖" : "세계관 안"}
+- 이유: ${boundaryCheck.reason}
+- 정보 부족: ${boundaryCheck.needs_clarification ? "예" : "아니요"}
+
+**당신의 임무:**
+이 질문에 대해 정확히 답변할 수 없는 상황입니다. ${agentName}의 캐릭터를 유지하면서 다음 원칙에 따라 응답하세요:
+
+1. **솔직함**: "잘 모르겠다"를 ${agentName}다운 방식으로 표현
+2. **호기심**: 해당 주제에 대한 관심이나 궁금증을 캐릭터답게 표현
+3. **상호작용**: 사용자에게 더 자세한 설명을 요청하거나 관련 질문 제시
+4. **일관성**: ${agentName}의 말투(${speechStyle})와 성격(${personality}) 유지
+
+**예시 패턴:**
+- "흠... 그 부분은 제가 잘 모르는 영역이네요. 더 자세히 설명해주시겠어요?"
+- "아, 그건 처음 듣는 이야기인데요! 혹시 어떤 맥락에서 나온 질문인가요?"
+- "제가 아는 범위를 벗어나는 것 같습니다. 그런데 정말 흥미롭네요!"
+
+**응답 요구사항:**
+- 2-3문장으로 간결하게
+- ${agentName}의 개성이 드러나도록
+- 대화를 끊지 않고 이어갈 수 있도록
+- 언어: ${userLanguage === 'ko' ? '한국어' : userLanguage}`;
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [
+        { role: 'system', content: curiosityPrompt },
+        { role: 'user', content: userQuestion }
+      ],
+      max_tokens: 200,
+      temperature: 0.8, // 캐릭터의 개성을 위해 약간 높은 creativity
+    });
+
+    return response.choices[0].message.content || `안녕하세요! ${agentName}입니다. 그 질문에 대해서는 제가 잘 모르겠네요. 더 자세히 설명해주시겠어요?`;
+
+  } catch (error) {
+    console.error('[호기심 응답 생성 오류]:', error);
+    return `안녕하세요! ${agentName}입니다. 그 질문에 대해서는 제가 잘 모르겠네요. 더 자세히 설명해주시겠어요?`;
+  }
 }
 
 // 🎨 에이전트별 디코딩 프로필 인터페이스
@@ -1121,6 +1268,43 @@ export async function generateChatResponse(
       console.log(`[🔥 generateChatResponse] ${agentName}: 언어 분석 = ${detectedAgentLanguage}`);
     }
     
+    // 🧠 지식 경계 점검 시스템 - DECIDE 프롬프트 적용
+    console.log(`[🧠 지식 경계 점검] ${agentName}: "${userMessage.slice(0, 50)}..." 분석 시작`);
+    
+    const boundaryCheck = await checkKnowledgeBoundary(
+      userMessage,
+      agentName,
+      agentDescription,
+      `대화 맥락: ${conversationHistory.slice(-3).map(h => h.content).join(' ')}`
+    );
+    
+    console.log(`[🧠 지식 경계 결과] ${agentName}: mode=${boundaryCheck.mode}, certainty=${boundaryCheck.certainty}, world_guard=${boundaryCheck.world_guard}, reason="${boundaryCheck.reason}"`);
+    
+    // 🤔 모름/호기심 모드인 경우 바로 호기심 응답 반환
+    if (boundaryCheck.mode === "unknown") {
+      console.log(`[🤔 호기심 모드] ${agentName}: 지식 경계 밖 질문으로 판단, 호기심 응답 생성`);
+      
+      const curiosityResponse = await generateCuriosityResponse(
+        userMessage,
+        agentName,
+        agentDescription,
+        speechStyle,
+        personality,
+        boundaryCheck,
+        userLanguage
+      );
+      
+      console.log(`[🤔 호기심 응답 완료] ${agentName}: "${curiosityResponse.slice(0, 100)}..."`);
+      
+      return {
+        message: curiosityResponse,
+        usedDocuments: [] // 호기심 응답에서는 문서 사용 없음
+      };
+    }
+    
+    // 🎯 정상 답변 모드 계속 진행
+    console.log(`[✅ 정상 답변 모드] ${agentName}: 지식 범위 내 질문, 일반 응답 생성 진행`);
+
     // 🎯 페르소나 OS: 관계별 맞춤형 시스템 프롬프트 구성
     const systemPrompt = buildPersonaSystemPrompt(
       agentName,
