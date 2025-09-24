@@ -2760,6 +2760,12 @@ export async function setupDocumentFix(app: Express) {
     try {
       const groupChatId = parseInt(req.params.groupChatId);
       const userId = req.user.id;
+      
+      // 페이지네이션 파라미터 (증분 업데이트 지원)
+      const limit = req.query.limit ? parseInt(req.query.limit) : undefined;
+      const offset = req.query.offset ? parseInt(req.query.offset) : undefined;
+      
+      console.log(`📊 메시지 조회 요청: groupChatId=${groupChatId}, limit=${limit}, offset=${offset}`);
 
       // Master Admin은 모든 그룹 채팅에 접근 가능
       if (userId !== 'master_admin') {
@@ -2772,7 +2778,7 @@ export async function setupDocumentFix(app: Express) {
         }
       }
 
-      const messages = await storage.getGroupChatMessages(groupChatId);
+      const messages = await storage.getGroupChatMessages(groupChatId, limit, offset);
       
       // 메시지에 발신자/에이전트 정보 추가
       const messagesWithDetails = await Promise.all(

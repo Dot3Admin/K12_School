@@ -180,7 +180,7 @@ class MessageQueue {
 
     const topics = new Set<string>();
     const speakers = new Set<string>();
-    const recentQuestions = [];
+    const recentQuestions: string[] = [];
     
     // 주요 키워드와 화자 추출
     messages.forEach(msg => {
@@ -259,7 +259,7 @@ class MessageQueue {
   cleanupOldContexts(maxAge: number = 1000 * 60 * 60 * 2) { // 2시간
     const now = Date.now();
     
-    for (const [groupChatId, context] of this.conversationContexts.entries()) {
+    for (const [groupChatId, context] of Array.from(this.conversationContexts.entries())) {
       const lastMessageTime = context.recentMessages.length > 0 
         ? new Date(context.recentMessages[context.recentMessages.length - 1].timestamp).getTime()
         : 0;

@@ -811,11 +811,18 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  async getGroupChatMessages(groupChatId: number): Promise<any[]> {
+  async getGroupChatMessages(groupChatId: number, limit?: number, offset?: number): Promise<any[]> {
     try {
-      const results = await db.select().from(groupChatMessages)
+      // Drizzle ORM에서 올바른 페이지네이션 방식
+      const query = db.select()
+        .from(groupChatMessages)
         .where(eq(groupChatMessages.groupChatId, groupChatId))
-        .orderBy(groupChatMessages.createdAt);
+        .orderBy(groupChatMessages.createdAt)
+        .limit(limit || 10000) // 기본값: 충분히 큰 수
+        .offset(offset || 0);   // 기본값: 0
+      
+      const results = await query;
+      console.log(`📊 [DB] 메시지 조회 완료: groupChatId=${groupChatId}, 반환=${results.length}개 (limit=${limit}, offset=${offset})`);
       return results;
     } catch (error) {
       console.error('Error getting group chat messages:', error);

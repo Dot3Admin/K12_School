@@ -502,15 +502,35 @@ export default function GroupChat() {
             // 챗봇 응답이 완료되었으므로 메시지 캐시를 새로고침
             console.log('🔄 챗봇 응답 완료 - 메시지 캐시를 새로고침합니다.');
             
-            // 직접 API 호출해서 최신 메시지를 가져와 캐시 업데이트
-            fetch(`/api/group-chats/${groupChatId}/messages`)
+            // 증분 업데이트: 마지막 2개 메시지만 가져와서 기존 캐시에 추가
+            const currentMessages = queryClient.getQueryData([`/api/group-chats/${groupChatId}/messages`]) as any[] || [];
+            const currentCount = currentMessages.length;
+            
+            fetch(`/api/group-chats/${groupChatId}/messages?limit=3&offset=${Math.max(0, currentCount - 1)}`)
               .then(response => response.json())
-              .then(freshMessages => {
-                console.log(`📨 최신 메시지 ${freshMessages.length}개 가져와서 캐시 업데이트 중...`);
-                queryClient.setQueryData([`/api/group-chats/${groupChatId}/messages`], freshMessages);
+              .then(newMessages => {
+                if (newMessages.length > 0) {
+                  console.log(`📨 증분 업데이트: ${newMessages.length}개 새 메시지 추가 (전체 ${currentCount} → ${currentCount + newMessages.length - 1}개)`);
+                  
+                  // 중복 제거 후 캐시 업데이트
+                  const existingIds = new Set(currentMessages.map((msg: any) => msg.id));
+                  const uniqueNewMessages = newMessages.filter((msg: any) => !existingIds.has(msg.id));
+                  
+                  if (uniqueNewMessages.length > 0) {
+                    const updatedMessages = [...currentMessages, ...uniqueNewMessages];
+                    queryClient.setQueryData([`/api/group-chats/${groupChatId}/messages`], updatedMessages);
+                  }
+                }
               })
               .catch(error => {
-                console.error('메시지 새로고침 실패:', error);
+                console.error('증분 업데이트 실패, 전체 새로고침 시도:', error);
+                // 폴백: 전체 새로고침
+                fetch(`/api/group-chats/${groupChatId}/messages`)
+                  .then(response => response.json())
+                  .then(freshMessages => {
+                    console.log(`📨 폴백: 전체 ${freshMessages.length}개 메시지로 캐시 업데이트`);
+                    queryClient.setQueryData([`/api/group-chats/${groupChatId}/messages`], freshMessages);
+                  });
               });
             
             // 타이핑 종료를 약간 지연시켜서 깜빡임 방지
