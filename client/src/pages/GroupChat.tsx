@@ -2159,6 +2159,12 @@ export default function GroupChat() {
                 type="text"
                 value={newChatTitle}
                 onChange={(e) => setNewChatTitle(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && newChatTitle.trim() && !updateTitleMutation.isPending) {
+                    e.preventDefault();
+                    updateTitleMutation.mutate(newChatTitle.trim());
+                  }
+                }}
                 placeholder={groupChat?.title || "대화방 제목을 입력하세요"}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 maxLength={100}
