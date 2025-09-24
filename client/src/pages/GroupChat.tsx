@@ -265,27 +265,25 @@ export default function GroupChat() {
 
       const previousMessages = queryClient.getQueryData([`/api/group-chats/${groupChatId}/messages`]);
 
-      // @모두 요청이 아닌 경우에만 사용자 메시지를 즉시 추가 (중복 방지)
-      if (!variables.targetAgentIds || !variables.targetAgentIds.includes(-1)) {
-        const optimisticUserMessage = {
-          id: Date.now(), // 임시 ID
-          groupChatId: Number(groupChatId),
-          content: variables.content,
-          senderId: user?.id || '',
-          senderName: user?.firstName || '사용자',
-          createdAt: new Date().toISOString(),
-          isBot: false,
-          targetAgentIds: variables.targetAgentIds || null,
-          replyOrder: variables.replyOrder || null,
-        };
+      // 사용자 메시지를 즉시 추가 (모든 경우에 대해)
+      const optimisticUserMessage = {
+        id: Date.now(), // 임시 ID
+        groupChatId: Number(groupChatId),
+        content: variables.content,
+        senderId: user?.id || '',
+        senderName: user?.firstName || '사용자',
+        createdAt: new Date().toISOString(),
+        isBot: false,
+        targetAgentIds: variables.targetAgentIds || null,
+        replyOrder: variables.replyOrder || null,
+      };
 
-        queryClient.setQueryData(
-          [`/api/group-chats/${groupChatId}/messages`],
-          (oldMessages: any) => {
-            return [...(oldMessages || []), optimisticUserMessage];
-          }
-        );
-      }
+      queryClient.setQueryData(
+        [`/api/group-chats/${groupChatId}/messages`],
+        (oldMessages: any) => {
+          return [...(oldMessages || []), optimisticUserMessage];
+        }
+      );
 
       return { previousMessages };
     },
