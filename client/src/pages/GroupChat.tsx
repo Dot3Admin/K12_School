@@ -126,6 +126,20 @@ export default function GroupChat() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const isTablet = useIsTablet();
+  const [, setLocation] = useLocation();
+
+  // groupChatId가 없으면 홈으로 리다이렉트
+  useEffect(() => {
+    if (!groupChatId || groupChatId === 'undefined') {
+      console.warn('[GroupChat] Invalid groupChatId:', groupChatId, '- redirecting to home');
+      setLocation('/');
+    }
+  }, [groupChatId, setLocation]);
+
+  // groupChatId가 유효하지 않으면 렌더링하지 않음
+  if (!groupChatId || groupChatId === 'undefined') {
+    return null;
+  }
 
   const [message, setMessage] = useState("");
   const [isComposing, setIsComposing] = useState(false);
@@ -143,7 +157,6 @@ export default function GroupChat() {
 
   
   // 모달 상태 관리
-  const [, setLocation] = useLocation();
   const [showUserModal, setShowUserModal] = useState(false);
   const [selectedUserToAdd, setSelectedUserToAdd] = useState("");
   const [userSearchInput, setUserSearchInput] = useState("");
@@ -163,7 +176,7 @@ export default function GroupChat() {
   
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const hasInitialScroll = useRef(false);
 
@@ -524,9 +537,8 @@ export default function GroupChat() {
     };
   }, [groupChatId, setLocation, toast]);
 
-  // 초기 스크롤: 컨테이너가 마운트되자마자 동기적으로 맨 아래로 스크롤
+  // 초기 스크롤: 컨테이너가 마운트되자마자 동기적으로 맨 아래로 스크롤  
   const setContainerRef = useCallback((node: HTMLDivElement | null) => {
-    // ref 업데이트는 별도로 처리
     messagesContainerRef.current = node;
     
     if (node && !hasInitialScroll.current && groupChat && messages.length > 0) {
