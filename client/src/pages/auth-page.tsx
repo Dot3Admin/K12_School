@@ -185,7 +185,7 @@ export default function AuthPage() {
         <div className="bg-white rounded-3xl shadow-2xl overflow-hidden">
           {/* Header Section */}
           <div className="px-8 pt-12 pb-8 text-center">
-            <h1 className="text-3xl font-bold text-gray-800 mb-2">LoBo</h1>
+            <h1 className="text-3xl font-bold text-gray-800 mb-2">BOBBLE</h1>
             <p className="text-gray-500 text-sm">
               대학교 AI 챗봇 메신저
             </p>
