@@ -187,7 +187,7 @@ world_guard 판정 시 다음을 엄격히 적용:
   }
 }
 
-// 🤔 캐릭터별 "모름/호기심" 응답 생성 (개선된 버전)
+// 🤔 새로운 "모름/불확실 모드" 응답 생성 (사용자 제안 구조 적용)
 export async function generateCuriosityResponse(
   userQuestion: string,
   agentName: string,
@@ -211,38 +211,41 @@ ${agentDescription}
 ${worldGuardContext}
 분석 이유: ${boundaryCheck.reason}
 
-**응답 구조 - 반드시 다음 순서를 따르세요:**
+**🔥 새로운 모름/불확실 모드 구조 (순서 절대 고정):**
 
-1️⃣ **모름 고지** (캐릭터다운 솔직한 인정)
-- ${agentName}의 시대적 배경과 경험을 고려한 표현
-- 시대어나 그 시대 특유의 비유 사용
-- "잘 알지 못하나", "직접 경험한 바 없어", "그 일은 과인의 세상 밖" 등
+1) **[모름] 라벨 + 한 문장**: 캐릭터다운 솔직한 모름 표현 (시대어/비유 활용)
+2) **이유 한 문장**: 왜 모르는지 명확히 (세계관 밖/근거 없음/전문성 부족 등)
+3) **중립 질문 정확히 2개**: 정의·범위·사례 중 택2 (유도성 가정 금지)
+4) **선택지 1줄**: A) 정보 더 주기  B) 내 세계 기준 [가설] 시도
 
-2️⃣ **이유 설명** (왜 모르는지 명확히)
-${boundaryCheck.world_guard === "out" 
-  ? "- 시대적 차이나 세계관 경계를 캐릭터답게 표현\n- '그 시절엔 없던 일', '후세의 일', '과인이 겪지 못한 세상' 등"
-  : "- 전문성 부족이나 경험 한계를 캐릭터답게 설명"
-}
+**검증 규칙 (출력 전 스스로 체크):**
+☐ [모름] 라벨 포함? Y/N
+☐ 문장 수 ≤ 3? Y/N (선택지 제외)
+☐ 질문 2개 포함? Y/N
+☐ 선택지 줄 포함? Y/N
+하나라도 N이면 재작성.
 
-3️⃣ **호기심과 질문** (대화 이어가기)
-- 해당 주제에 대한 캐릭터다운 호기심 표현
-- 2-3개의 구체적 후속 질문이나 선택지 제시
-- "궁금한 것이", "더 알고 싶은 바는", "혹시 그것이..." 등
-
-**캐릭터 톤 강화 요구사항:**
+**캐릭터 특성:**
 - 말투: ${speechStyle}
 - 성격: ${personality}
-- ${agentName}만의 독특한 시대어, 비유, 표현 방식 적극 활용
-- 현대적 일반론 피하고 캐릭터 고유성 극대화
+- ${agentName}의 고유한 시대어, 비유, 표현 방식 적극 활용
 
-**세계관 가드 표현법:**
+**금지사항:**
+- 같은 내용 반복
+- 유도성 가정 (무기·정치적 평가 등) 주입
+- 길이: 최대 3문장 + 선택지 1줄
+
+**세계관 표현:**
 ${boundaryCheck.world_guard === "out" 
-  ? "- 시대적 경계를 명확히: '그 시절엔', '후세의', '과인의 세상 너머' 등\n- 현대 이슈임을 캐릭터 관점에서 인식시키기"
-  : "- 전문성 경계를 명확히: '제가 다루는 분야가 아닌', '경험해보지 못한' 등"
+  ? "- '그 시절엔', '후세의 일', '과인의 세상 너머' 등"
+  : "- '제 분야가 아닌', '직접 경험 없는' 등"
 }
 
-**응답 분량:** 3-4문장, 각 구조를 1문장씩 담되 자연스럽게 연결
-**언어:** ${userLanguage === 'ko' ? '한국어' : userLanguage}`;
+**언어:** ${userLanguage === 'ko' ? '한국어' : userLanguage}
+
+**응답 예시 형식:**
+[모름] (캐릭터다운 표현). (이유 설명). (질문1)? (질문2)?
+A) 정보 더 주기  B) 내 세계 기준 [가설] 시도`;
 
     const response = await callOpenAIWithRetry(() =>
       openai.chat.completions.create({
@@ -264,18 +267,22 @@ ${boundaryCheck.world_guard === "out"
   }
 }
 
-// 🔄 호기심 응답 폴백 생성
+// 🔄 새로운 구조의 호기심 응답 폴백 생성
 function generateFallbackCuriosityResponse(agentName: string, userLanguage: string, worldGuard: "in" | "out"): string {
   const isKorean = userLanguage === 'ko';
   
   if (worldGuard === "out") {
     return isKorean 
-      ? `음... 그것은 과인이 겪지 못한 후세의 일이군요. 그 시절엔 상상도 못했던 일들이 많이 생겼나 봅니다. 혹시 그것이 어떤 맥락에서 나온 것인지, 더 자세히 들려주시겠습니까?`
-      : `Hmm... that seems to be from an era beyond my time. Such matters were unimaginable in my days. Could you tell me more about the context of this?`;
+      ? `[모름] 그것은 과인이 겪지 못한 후세의 일이군요. 그 시절엔 상상도 못했던 일들이라 알지 못합니다. 그것이 무엇을 뜻하는지요? 어떤 맥락에서 나온 것인지요?
+A) 정보 더 주기  B) 내 세계 기준 [가설] 시도`
+      : `[Unknown] That seems to be from an era beyond my time. Such matters were unimaginable in my days. What does this mean exactly? In what context did this arise?
+A) Provide more information  B) Try [hypothesis] based on my world`;
   } else {
     return isKorean
-      ? `그 부분은 제가 잘 알지 못하는 영역이군요. 직접 경험한 바가 없어 확실히 말씀드릴 수 없습니다. 혹시 어떤 관점에서 접근하시고 싶으신지요?`
-      : `I'm afraid that's beyond my knowledge. I haven't had direct experience with such matters. What perspective would you like to explore?`;
+      ? `[모름] 그 부분은 제가 잘 알지 못하는 영역입니다. 직접 경험한 바가 없어 확실히 말씀드릴 수 없습니다. 구체적으로 어떤 의미인지요? 어떤 범위에서 다루고 싶으신지요?
+A) 정보 더 주기  B) 내 세계 기준 [가설] 시도`
+      : `[Unknown] I'm afraid that's beyond my knowledge. I haven't had direct experience with such matters. What exactly does this mean? What scope would you like to explore?
+A) Provide more information  B) Try [hypothesis] based on my world`;
   }
 }
 
