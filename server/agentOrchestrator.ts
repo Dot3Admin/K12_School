@@ -634,9 +634,10 @@ export class AgentOrchestrator {
       }
     }
 
-    // 🧠 각 에이전트에 대해 지식 경계 점검 수행
-    const knowledgeBoundaryResults = new Map<number, any>();
-    for (const agent of participatingAgents) {
+    // 🚀 각 에이전트에 대해 지식 경계 점검 수행 - 병렬 처리로 최적화
+    console.log(`[병렬 최적화] ${participatingAgents.length}개 에이전트 지식 경계 점검 시작 (병렬 처리)`);
+    
+    const knowledgeBoundaryPromises = participatingAgents.map(async (agent) => {
       try {
         console.log(`[🧠 시나리오 지식 경계 점검] ${agent.name}: "${originalQuestion.slice(0, 50)}..." 분석 시작`);
         
@@ -647,23 +648,34 @@ export class AgentOrchestrator {
           `대화 맥락: ${conversationHistory.slice(-3).map(h => h.content).join(' ')}`
         );
         
-        knowledgeBoundaryResults.set(agent.id, boundaryCheck);
         console.log(`[🧠 시나리오 지식 경계 결과] ${agent.name}: mode=${boundaryCheck.mode}, certainty=${boundaryCheck.certainty}, world_guard=${boundaryCheck.world_guard}, reason="${boundaryCheck.reason}"`);
         
+        return { agentId: agent.id, boundaryCheck };
       } catch (error) {
         console.error(`[🧠 지식 경계 점검 오류] ${agent.name}:`, error);
         // 오류 시 기본값으로 설정
-        knowledgeBoundaryResults.set(agent.id, {
-          mode: "answer",
-          coverage: 0.8,
-          consistency: 0.8,  
-          certainty: 0.8,
-          world_guard: "in",
-          needs_clarification: false,
-          reason: "시스템 오류로 인한 기본 설정"
-        });
+        return {
+          agentId: agent.id,
+          boundaryCheck: {
+            mode: "answer",
+            coverage: 0.8,
+            consistency: 0.8,  
+            certainty: 0.8,
+            world_guard: "in",
+            needs_clarification: false,
+            reason: "시스템 오류로 인한 기본 설정"
+          }
+        };
       }
-    }
+    });
+    
+    const boundaryResults = await Promise.all(knowledgeBoundaryPromises);
+    const knowledgeBoundaryResults = new Map<number, any>();
+    boundaryResults.forEach(result => {
+      knowledgeBoundaryResults.set(result.agentId, result.boundaryCheck);
+    });
+    
+    console.log(`[병렬 최적화] 지식 경계 점검 완료 - ${boundaryResults.length}개 에이전트 (병렬 처리)`);
 
     // 🔥 모든 참여 에이전트의 강화된 페르소나 생성 및 전문성 분석 (언어 정보 + 지식 경계 포함)
     const agentPersonas = participatingAgents.map(agent => {
@@ -1181,8 +1193,10 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
     if (agentPersonas && originalQuestion) {
       console.log(`[🧠 하드 포스트 프로세싱] 지식 경계 점검 시작 - ${agentPersonas.length}개 에이전트 페르소나`);
       
-      for (let i = 0; i < processedResponses.length; i++) {
-        const response = processedResponses[i];
+      // 🚀 병렬 처리를 위해 unknown 모드 응답들을 식별하고 동시 처리
+      console.log(`[병렬 최적화] 호기심 응답 생성 병렬 처리 시작`);
+      
+      const curiosityPromises = processedResponses.map(async (response, index) => {
         const persona = agentPersonas.find(p => p.name === response.agentName);
         
         if (persona && persona.knowledgeMode === 'unknown') {
@@ -1202,29 +1216,42 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
                   world_guard: persona.worldGuard as "in" | "out",
                   certainty: persona.certaintyLevel,
                   reason: persona.boundaryReason,
-                  coverage: 'insufficient',
-                  consistency: 'low',
+                  coverage: 0.2,
+                  consistency: 0.3,
                   needs_clarification: true
                 },
                 persona.detectedLanguage || 'korean',
                 languageLevel // 🎯 그룹 채팅 언어 레벨 적용
               );
               
-              processedResponses[i] = {
-                ...response,
-                content: curiosityResponse,
-                reactionType: 'questioning' // 호기심 응답은 questioning 타입
-              };
-              
               console.log(`[🧠 하드 포스트 프로세싱] ${response.agentName} 교체 완료: "${curiosityResponse.slice(0, 50)}..."`);
+              
+              return {
+                index,
+                updatedResponse: {
+                  ...response,
+                  content: curiosityResponse,
+                  reactionType: 'questioning' as const // 호기심 응답은 questioning 타입
+                }
+              };
             }
           } catch (error) {
             console.error(`[🧠 하드 포스트 프로세싱] ${response.agentName} 교체 오류:`, error);
           }
         }
-      }
+        
+        return null; // 교체가 불필요한 경우
+      });
       
-      console.log(`[🧠 하드 포스트 프로세싱] 완료 - ${processedResponses.length}개 응답 처리됨`);
+      // 🚀 모든 호기심 응답을 병렬로 생성하고 결과 적용
+      const curiosityResults = await Promise.all(curiosityPromises);
+      curiosityResults.forEach(result => {
+        if (result && result.updatedResponse) {
+          processedResponses[result.index] = result.updatedResponse;
+        }
+      });
+      
+      console.log(`[🧠 하드 포스트 프로세싱] 완료 - ${processedResponses.length}개 응답 처리됨 (병렬 최적화)`);
     }
 
     // 기존 검증 로직 활용

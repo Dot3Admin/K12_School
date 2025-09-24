@@ -478,7 +478,7 @@ ${relationshipOverlay ? `관계별 행동: ${relationshipOverlay.behaviorRules.j
 
     const criticResponse = await callOpenAIWithRetry(() =>
       openai.chat.completions.create({
-        model: "gpt-4o",
+        model: "gpt-4o-mini", // 🚀 경량 모델로 교체 (4배 빠름)
         messages: [{ role: "user", content: criticPrompt }],
         max_tokens: 300, // max_completion_tokens → max_tokens로 수정, 보수적인 토큰 제한
         response_format: { type: "json_object" }
@@ -564,7 +564,7 @@ ${revisionInstructions}
 
     const refinerResponse = await callOpenAIWithRetry(() =>
       openai.chat.completions.create({
-        model: "gpt-4o",
+        model: "gpt-4o-mini", // 🚀 경량 모델로 교체 (4배 빠름)
         messages: [{ role: "user", content: refinerPrompt }],
         max_tokens: 600 // max_completion_tokens → max_tokens로 수정, 보수적인 토큰 제한
       })
@@ -1535,8 +1535,8 @@ export async function generateChatResponse(
     
     const response = await callOpenAIWithRetry(() =>
       openai.chat.completions.create({
-        // Using stable GPT-4o model for reliable performance
-        model: "gpt-4o",
+        // 🚀 경량 모델로 교체 - 채팅 응답에 최적화 (4배 빠름)
+        model: "gpt-4o-mini",
         messages,
         max_tokens: maxTokens, // max_completion_tokens → max_tokens로 수정
         temperature: decodingProfile.temperature,
@@ -1694,8 +1694,8 @@ export async function generateStreamingChatResponse(
 
     const stream = await callOpenAIWithRetry(() =>
       openai.chat.completions.create({
-        // Using stable GPT-4o model for reliable performance
-        model: "gpt-4o",
+        // 🚀 경량 모델로 교체 - 채팅 응답에 최적화 (4배 빠름)
+        model: "gpt-4o-mini",
         messages,
         max_tokens: maxTokens, // max_completion_tokens → max_tokens로 수정
         temperature: decodingProfile.temperature,
@@ -2407,7 +2407,7 @@ export async function suggestCharacterVariations(baseCharacter: CharacterSuggest
 
     const completion = await callOpenAIWithRetry(async () => {
       return openai.chat.completions.create({
-        model: "gpt-4o",
+        model: "gpt-4o-mini", // 🚀 경량 모델로 교체 (4배 빠름)
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt }
@@ -2711,7 +2711,7 @@ Make sure each character brings a different perspective or expertise level.`;
     try {
       completion = await callOpenAIWithRetry(async () => {
         return openai.chat.completions.create({
-          model: "gpt-4o",
+          model: "gpt-4o-mini", // 🚀 경량 모델로 교체 (4배 빠름)
           messages: [
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt }
@@ -2888,7 +2888,7 @@ Make sure each character brings a different perspective or expertise level.`;
     try {
       completion = await callOpenAIWithRetry(async () => {
         return openai.chat.completions.create({
-          model: "gpt-4o",
+          model: "gpt-4o-mini", // 🚀 경량 모델로 교체 (4배 빠름)
           messages: [
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt }
@@ -3168,7 +3168,7 @@ ${documentContext ? `\n**참고 문서:**\n${documentContext}` : ''}
 
     const response = await callOpenAIWithRetry(() =>
       openai.chat.completions.create({
-        model: "gpt-4o",
+        model: "gpt-4o-mini", // 🚀 경량 모델로 교체 (4배 빠름)
         messages,
         max_tokens: 2000, // max_completion_tokens → max_tokens로 수정 // 더 긴 대화를 위해 증가
         top_p: 0.95, // 더 다양한 표현을 위해 증가
@@ -3228,7 +3228,7 @@ ${documentContext ? `\n**참고 문서:**\n${documentContext}` : ''}
           try {
             const followUpResponse = await callOpenAIWithRetry(() =>
               openai.chat.completions.create({
-                model: "gpt-4o",
+                model: "gpt-4o-mini", // 🚀 경량 모델로 교체 (4배 빠름)
                 messages: [
                   ...messages,
                   { role: "assistant", content: responseText },
