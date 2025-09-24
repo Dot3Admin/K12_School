@@ -55,7 +55,9 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -1398,11 +1400,16 @@ export default function GroupChat() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="1">1단계</SelectItem>
-                <SelectItem value="2">2단계</SelectItem>
-                <SelectItem value="3">3단계</SelectItem>
-                <SelectItem value="4">4단계</SelectItem>
-                <SelectItem value="5">5단계</SelectItem>
+                <SelectGroup>
+                  <SelectLabel className="px-3 py-2 text-sm font-medium text-muted-foreground border-b" data-testid="text-language-level-title">
+                    언어 레벨
+                  </SelectLabel>
+                  <SelectItem value="1">1단계</SelectItem>
+                  <SelectItem value="2">2단계</SelectItem>
+                  <SelectItem value="3">3단계</SelectItem>
+                  <SelectItem value="4">4단계</SelectItem>
+                  <SelectItem value="5">5단계</SelectItem>
+                </SelectGroup>
               </SelectContent>
             </Select>
             <DropdownMenu>
