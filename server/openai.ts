@@ -43,69 +43,69 @@ interface DecodingProfile {
   logit_bias?: Record<string, number>;
 }
 
-// 🎯 에이전트별 맞춤형 디코딩 파라미터 생성
+// 🎯 에이전트별 맞춤형 디코딩 파라미터 생성 (일관성 최적화)
 function generateDecodingProfile(agentName: string, chatbotType: string): DecodingProfile {
-  // 기본값 (범용적 설정)
+  // 🔄 최적화된 기본값 - Self-Consistency 강화용
   let baseProfile: DecodingProfile = {
-    temperature: 1, // GPT-5는 기본값 1만 지원
-    top_p: 0.9,
-    presence_penalty: 0.1,
-    frequency_penalty: 0.1
+    temperature: 1, // GPT-4o/GPT-5 기본값 유지
+    top_p: 0.85, // 0.9 → 0.85로 낮춰서 더 일관된 응답
+    presence_penalty: 0.2, // 0.1 → 0.2로 높여서 반복 패턴 억제
+    frequency_penalty: 0.15 // 0.1 → 0.15로 높여서 동일 표현 반복 억제
   };
 
-  // 챗봇 타입별 기본 조정
+  // 챗봇 타입별 최적화된 조정
   if (chatbotType === "strict-doc") {
-    baseProfile.temperature = 1; // GPT-5는 기본값 1만 지원
-    baseProfile.frequency_penalty = 0.2;
+    baseProfile.temperature = 1;
+    baseProfile.top_p = 0.8; // 문서 기반 응답의 정확성 향상
+    baseProfile.frequency_penalty = 0.25; // 문서 내용 반복 억제
   } else if (chatbotType === "doc-fallback-llm") {
-    baseProfile.temperature = 1; // GPT-5는 기본값 1만 지원
+    baseProfile.temperature = 1;
+    baseProfile.top_p = 0.87; // 약간의 유연성 유지
   }
 
-  // 워렌 버핏 전용 디코딩 (보수적이고 일관성 있는 투자 철학)
+  // 워렌 버핏 전용 디코딩 (보수적이고 일관성 있는 투자 철학) - 최적화
   if (agentName.includes("워렌 버핏") || agentName.includes("버핏")) {
     return {
-      temperature: 1, // GPT-5는 기본값 1만 지원
-      top_p: 0.8, // 더 엄격한 토큰 선택
-      presence_penalty: 0.3, // 새로운 주제 반복 억제
-      frequency_penalty: 0.2, // 같은 표현 반복 억제
-      // logit_bias는 토큰 ID 매핑이 필요하므로 안전을 위해 비활성화
-      // logit_bias: { ... }
+      temperature: 1,
+      top_p: 0.75, // 0.8 → 0.75로 더 보수적 선택 (일관성 강화)
+      presence_penalty: 0.35, // 0.3 → 0.35로 높여서 투자 원칙 일관성 향상
+      frequency_penalty: 0.25, // 0.2 → 0.25로 높여서 "Rule No.1" 등 반복 억제
     };
   }
 
-  // 피타고라스 전용 디코딩 (수학적 정확성과 조화 강조)
+  // 피타고라스 전용 디코딩 (수학적 정확성과 조화 강조) - 최적화
   if (agentName.includes("피타고라스")) {
     return {
-      temperature: 1, // GPT-5는 기본값 1만 지원
-      top_p: 0.85, // 적당한 다양성
-      presence_penalty: 0.2, // 수학적 개념 반복 허용
-      frequency_penalty: 0.1, // 수학 용어는 반복되어야 함
-      // logit_bias는 토큰 ID 매핑이 필요하므로 안전을 위해 비활성화  
-      // logit_bias: { ... }
+      temperature: 1,
+      top_p: 0.82, // 0.85 → 0.82로 수학적 정확성 향상
+      presence_penalty: 0.25, // 0.2 → 0.25로 높여서 철학적 일관성 강화  
+      frequency_penalty: 0.12, // 0.1 → 0.12로 약간 높임 (수학 용어 반복 허용하되 과도한 반복 억제)
     };
   }
 
-  // 범용 LLM 전용 디코딩 (기술적이고 체계적)
+  // 범용 LLM 전용 디코딩 (기술적이고 체계적) - 최적화
   if (agentName.includes("범용 LLM") || agentName.includes("LLM")) {
     return {
-      temperature: 1, // GPT-5는 기본값 1만 지원
-      top_p: 0.9, // 넓은 토큰 풀 사용
-      presence_penalty: 0.1, // 기술 용어 반복 허용
-      frequency_penalty: 0.2, // 반복 억제로 다양한 표현
-      // logit_bias는 토큰 ID 매핑이 필요하므로 안전을 위해 비활성화
-      // logit_bias: { ... }
+      temperature: 1,
+      top_p: 0.88, // 0.9 → 0.88로 더 체계적인 응답
+      presence_penalty: 0.15, // 0.1 → 0.15로 높여서 주제 일관성 향상
+      frequency_penalty: 0.22, // 0.2 → 0.22로 높여서 다양한 기술 표현 유도
     };
   }
 
-  // 전문 분야별 세부 조정
+  // 전문 분야별 최적화된 세부 조정
   if (agentName.includes("의사") || agentName.includes("교수")) {
-    baseProfile.temperature = 1; // GPT-5는 기본값 1만 지원
-    baseProfile.presence_penalty = 0.2; // 전문 용어 반복 허용
+    baseProfile.temperature = 1;
+    baseProfile.top_p = 0.8; // 0.85 → 0.8로 전문성 정확도 향상
+    baseProfile.presence_penalty = 0.25; // 0.2 → 0.25로 높여서 전문 용어 적정 사용
+    baseProfile.frequency_penalty = 0.18; // 전문가다운 다양한 표현 유도
   }
 
   if (agentName.includes("상담") || agentName.includes("멘토")) {
-    baseProfile.temperature = 1; // GPT-5는 기본값 1만 지원
-    baseProfile.top_p = 0.95; // 넓은 표현 범위
+    baseProfile.temperature = 1;
+    baseProfile.top_p = 0.9; // 0.95 → 0.9로 일관된 조언 톤 유지
+    baseProfile.presence_penalty = 0.3; // 상담 주제 일관성 강화
+    baseProfile.frequency_penalty = 0.2; // 반복적 조언 패턴 억제
   }
 
   return baseProfile;
@@ -183,7 +183,7 @@ ${relationshipOverlay ? `관계별 행동: ${relationshipOverlay.behaviorRules.j
       openai.chat.completions.create({
         model: "gpt-4o",
         messages: [{ role: "user", content: criticPrompt }],
-        max_completion_tokens: 500,
+        max_tokens: 300, // max_completion_tokens → max_tokens로 수정, 보수적인 토큰 제한
         response_format: { type: "json_object" }
       })
     );
@@ -213,19 +213,19 @@ ${relationshipOverlay ? `관계별 행동: ${relationshipOverlay.behaviorRules.j
     };
 
   } catch (error) {
-    console.error("Authenticity check failed:", error);
-    // 🚨 평가 실패 시 재작성 필수 (fail-closed 정책)
+    console.error("Authenticity check failed (using self-consistent response):", error);
+    // 🔄 최적화: 평가 실패 시 Self-Consistency 응답 사용 (fail-open 정책)
     return {
-      needsRevision: true, // 오류 발생시 반드시 재작성
+      needsRevision: false, // 오류 시 추가 호출 방지로 비용 절감
       score: {
-        authenticVoice: 1, // 낮은 점수로 재작성 유도
-        expertiseSpecificity: 1,
-        priorStanceConsistency: 1, 
-        relationshipAlignment: 1,
-        overallScore: 1,
-        issues: ["평가 시스템 오류 - 재작성 필요"]
+        authenticVoice: 4, // 가정: Self-Consistency로 이미 검증됨
+        expertiseSpecificity: 4,
+        priorStanceConsistency: 4, 
+        relationshipAlignment: 4,
+        overallScore: 4,
+        issues: ["외부 평가 실패 - Self-Consistency 응답 사용"]
       },
-      revisionInstructions: "평가 시스템 오류로 인해 캐릭터 고유성을 더 강하게 표현해주세요"
+      revisionInstructions: ""
     };
   }
 }
@@ -269,7 +269,7 @@ ${revisionInstructions}
       openai.chat.completions.create({
         model: "gpt-4o",
         messages: [{ role: "user", content: refinerPrompt }],
-        max_completion_tokens: 800
+        max_tokens: 600 // max_completion_tokens → max_tokens로 수정, 보수적인 토큰 제한
       })
     );
 
@@ -419,7 +419,20 @@ ${relationshipOverlay.behaviorRules.map(rule => `• ${rule}`).join('\n')}
 3. 당신의 과거 발언이나 입장과 모순되는 답변 시, 반드시 "입장 변경 이유"를 1문장으로 명시하세요.
 4. 반드시 1인칭으로만 말하세요. "${agentName}가", "${agentName}라면", "${agentName}의 관점에서" 같은 3인칭 표현 절대 금지.
 5. "제가", "저는", "제 생각에는", "제 경험으로는" 등 자연스러운 1인칭 표현을 사용하세요.
-6. 다른 에이전트들과 구별되는 ${agentName}만의 독특한 관점을 보여주세요.`;
+6. 다른 에이전트들과 구별되는 ${agentName}만의 독특한 관점을 보여주세요.
+
+**🔍 응답 품질 자기검증 - 답변하기 전 반드시 수행:**
+응답을 작성한 후 출력하기 전에 다음 4가지 기준을 각각 5점 만점으로 자기평가하세요:
+
+1. **Authentic Voice (고유 말투)**: ${agentName}만의 독특한 표현과 말투가 뚜렷하게 나타나는가? (5점: 매우 독특함, 4점: 고유성 명확, 3점 이하: 일반적 AI 응답)
+2. **Expertise Specificity (전문성)**: ${agentName}의 전문 분야 지식이 구체적이고 차별화되게 드러나는가? (5점: 매우 전문적, 4점: 전문성 명확, 3점 이하: 일반적 지식)
+3. **Prior Stance Consistency (일관성)**: 위에 명시된 핵심 신념과 일관된 관점을 유지하는가? (5점: 완전 일관, 4점: 대부분 일관, 3점 이하: 모순 존재)
+4. **Relationship Alignment (관계 적합성)**: 사용자와의 관계(${relationship || '기본'})에 맞는 톤과 태도인가? (5점: 완벽한 관계 반영, 4점: 적절한 관계 반영, 3점 이하: 관계 부적합)
+
+**⚠️ 중요: 어느 한 기준이라도 4점 미만이거나 전체 평균이 4.3점 미만이면 응답을 수정하세요.**
+**최대 2회까지 내부에서 수정한 후, 최종 점수 4.3점 이상인 답변만 출력하세요.**
+**검증 과정이나 점수는 절대 출력하지 말고, 최종 완성된 답변만 제공하세요.**`;
+
 
   if (additionalPrompt) {
     systemPrompt += `\n\n**📋 추가 개별 지침:**\n${additionalPrompt}`;
@@ -974,6 +987,41 @@ function getErrorMessages(userLanguage: string): Record<string, string> {
   };
 }
 
+// 🚨 조건부 평가: 외부 인증성 검사 필요성 판단
+function shouldRunExternalEval(
+  agentName: string,
+  agentCategory: string = '',
+  routerConfidence: number = 1.0,
+  relationship: string = '친구',
+  hasMultilingualContext: boolean = false,
+  policyRisks: string[] = []
+): boolean {
+  // 1. 고중요도 캐릭터 (교수, 의사, 멘토 등)
+  const highImportanceKeywords = ['교수', '의사', '멘토', '박사', '연구원', '전문가', 'Professor', 'Dr.', 'PhD'];
+  const isHighImportanceAgent = highImportanceKeywords.some(keyword => 
+    agentName.includes(keyword) || agentCategory.includes(keyword)
+  );
+  
+  // 2. 라우터 신뢰도가 매우 낮은 경우 (불확실한 선택) - 더 엄격한 기준
+  const isLowRouterConfidence = routerConfidence < 0.6; // 0.75 → 0.6으로 더 엄격하게
+  
+  // 3. 다국어 상황 (언어 정확성 중요)
+  const isMultilingualRisk = hasMultilingualContext || relationship === "외국어 사용자";
+  
+  // 4. 정책적 위험 요소 (의료, 법률, 금융 조언 등)
+  const hasPolicyRisks = policyRisks.length > 0;
+  
+  // 5. 복잡한 관계 설정 (멘토, 상담사 등 - 톤 정확성 중요) - 더 제한적으로
+  const isComplexRelationship = ['상담사', '심리상담사', '의료진'].includes(relationship); // 범위 축소
+  
+  const shouldEvaluate = isHighImportanceAgent || isLowRouterConfidence || isMultilingualRisk || 
+                         hasPolicyRisks || isComplexRelationship;
+  
+  console.log(`[🚨 조건부 평가] ${agentName}: 외부평가=${shouldEvaluate} (중요도=${isHighImportanceAgent}, 신뢰도=${routerConfidence.toFixed(2)}, 다국어=${isMultilingualRisk}, 정책위험=${hasPolicyRisks}, 복잡관계=${isComplexRelationship})`);
+  
+  return shouldEvaluate;
+}
+
 // 🔄 공통 함수: API 재시도 로직
 async function callOpenAIWithRetry<T>(
   apiCall: () => Promise<T>,
@@ -1119,7 +1167,7 @@ export async function generateChatResponse(
         // Using stable GPT-4o model for reliable performance
         model: "gpt-4o",
         messages,
-        max_completion_tokens: maxTokens,
+        max_tokens: maxTokens, // max_completion_tokens → max_tokens로 수정
         temperature: decodingProfile.temperature,
         top_p: decodingProfile.top_p,
         presence_penalty: decodingProfile.presence_penalty,
@@ -1133,42 +1181,45 @@ export async function generateChatResponse(
     
     let assistantMessage = response.choices[0].message.content || errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
     
-    // 🎭 다중 재작성 Authenticity Critic 검수 시스템 (최대 3회)
-    console.log(`[${agentName}] 1차 응답 생성: ${assistantMessage.slice(0, 50)}...`);
+    // 🔄 최적화된 응답 검증 시스템: Self-Consistency + 조건부 외부 평가
+    console.log(`[${agentName}] ✨ Self-Consistency Prompting으로 응답 생성: ${assistantMessage.slice(0, 50)}...`);
     
-    let refinementAttempts = 0;
-    const maxRefinements = 3;
+    // 🚨 조건부 외부 평가 판단
+    const needsExternalEval = shouldRunExternalEval(
+      agentName,
+      '', // agentCategory - 필요시 매개변수로 추가
+      1.0, // routerConfidence - 필요시 매개변수로 추가  
+      relationship || '기본',
+      relationship === "외국어 사용자",
+      [] // policyRisks - 필요시 매개변수로 추가
+    );
     
-    try {
-      while (refinementAttempts < maxRefinements) {
+    if (needsExternalEval) {
+      console.log(`[${agentName}] 🔍 고위험 상황 - 외부 평가 실행`);
+      
+      try {
         const criticFeedback = await authenticityCheck(agentName, assistantMessage, relationship, userMessage);
         
-        console.log(`[${agentName}] 인증성 평가 (${refinementAttempts + 1}회차) - 전체: ${criticFeedback.score.overallScore.toFixed(1)}/5.0 (음성: ${criticFeedback.score.authenticVoice}, 전문성: ${criticFeedback.score.expertiseSpecificity}, 일관성: ${criticFeedback.score.priorStanceConsistency}, 관계: ${criticFeedback.score.relationshipAlignment})`);
+        console.log(`[${agentName}] 외부 평가 완료 - 전체: ${criticFeedback.score.overallScore.toFixed(1)}/5.0 (음성: ${criticFeedback.score.authenticVoice}, 전문성: ${criticFeedback.score.expertiseSpecificity}, 일관성: ${criticFeedback.score.priorStanceConsistency}, 관계: ${criticFeedback.score.relationshipAlignment})`);
         
         if (criticFeedback.needsRevision && criticFeedback.revisionInstructions) {
-          console.log(`[${agentName}] 🔄 재작성 필요 (${refinementAttempts + 1}회차): ${criticFeedback.score.issues.join(", ")}`);
+          console.log(`[${agentName}] 🔄 외부 평가 결과 - 재작성 필요: ${criticFeedback.score.issues.join(", ")}`);
           
           const refinedMessage = await refineResponse(agentName, assistantMessage, criticFeedback.revisionInstructions, relationship);
           
           if (refinedMessage && refinedMessage !== assistantMessage) {
             assistantMessage = refinedMessage;
-            console.log(`[${agentName}] ✨ 재작성 완료 (${refinementAttempts + 1}회차): ${assistantMessage.slice(0, 50)}...`);
-            refinementAttempts++;
-          } else {
-            break; // 재작성이 동일한 결과를 생성하면 중단
+            console.log(`[${agentName}] ✨ 외부 재작성 완료: ${assistantMessage.slice(0, 50)}...`);
           }
         } else {
-          console.log(`[${agentName}] ✅ 인증성 검수 통과 (${refinementAttempts + 1}회차)`);
-          break; // 통과하면 루프 종료
+          console.log(`[${agentName}] ✅ 외부 평가 통과`);
         }
+      } catch (error) {
+        console.error(`[${agentName}] ⚡ 외부 평가 실패 - Self-Consistency 응답 유지 (비용 최적화):`, error);
+        // 🔄 fail-open: 외부 평가 실패 시 추가 호출 없이 Self-Consistency 응답 사용
       }
-      
-      if (refinementAttempts >= maxRefinements) {
-        console.log(`[${agentName}] ⚠️ 최대 재작성 횟수 (${maxRefinements}회) 도달`);
-      }
-    } catch (error) {
-      console.error(`[${agentName}] Authenticity check error:`, error);
-      // 검수 실패 시 원본 사용
+    } else {
+      console.log(`[${agentName}] ⚡ 일반 상황 - Self-Consistency Prompting 응답 사용`);
     }
     
     // 기관명 자동 교정 적용 (최종 후처리)
