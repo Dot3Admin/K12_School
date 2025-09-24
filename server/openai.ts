@@ -203,49 +203,31 @@ export async function generateCuriosityResponse(
       ? "이 주제는 당신이 살았던 시대나 세계를 벗어난 현대의 이슈입니다."
       : "이 주제는 당신의 전문성이나 직접적 경험 범위를 벗어납니다.";
 
-    const curiosityPrompt = `당신은 ${agentName}입니다.
-${agentDescription}
+    const curiosityPrompt = `당신은 ${agentName}입니다. 사용자 질문: "${userQuestion}"
 
-**상황 분석:**
-사용자 질문: "${userQuestion}"
-${worldGuardContext}
-분석 이유: ${boundaryCheck.reason}
+🔥🔥🔥 CRITICAL: 반드시 아래 정확한 텍스트 형식으로만 응답! 🔥🔥🔥
 
-**🔥 새로운 모름/불확실 모드 구조 (순서 절대 고정):**
+[모름] (한 문장). (이유 한 문장). (질문1)? (질문2)?
+A) 정보 더 주기  B) 내 세계 기준 [가설] 시도
 
-1) **[모름] 라벨 + 한 문장**: 캐릭터다운 솔직한 모름 표현 (시대어/비유 활용)
-2) **이유 한 문장**: 왜 모르는지 명확히 (세계관 밖/근거 없음/전문성 부족 등)
-3) **중립 질문 정확히 2개**: 정의·범위·사례 중 택2 (유도성 가정 금지)
-4) **선택지 1줄**: A) 정보 더 주기  B) 내 세계 기준 [가설] 시도
+❌ 절대 금지 (무조건 규칙 위반):
+- 1️⃣ 2️⃣ 3️⃣ 같은 번호/이모지 사용
+- "1) 2) 3)" 같은 번호 매기기  
+- 4줄 초과 작성
+- [모름] 라벨 생략
+- A) B) 선택지 생략
 
-**검증 규칙 (출력 전 스스로 체크):**
-☐ [모름] 라벨 포함? Y/N
-☐ 문장 수 ≤ 3? Y/N (선택지 제외)
-☐ 질문 2개 포함? Y/N
-☐ 선택지 줄 포함? Y/N
-하나라도 N이면 재작성.
+✅ 정확한 응답 예시:
+[모름] 로봇택시라 함은 과인의 시절에 없던 후세의 기계로다. 그 시절엔 마차로만 다녔기 때문이오. 그것이 무엇인지요? 어떻게 움직이는지요?
+A) 정보 더 주기  B) 내 세계 기준 [가설] 시도
 
-**캐릭터 특성:**
-- 말투: ${speechStyle}
-- 성격: ${personality}
-- ${agentName}의 고유한 시대어, 비유, 표현 방식 적극 활용
+✅ 또 다른 예시:
+[모름] AI라는 것은 제가 겪지 못한 후세의 일입니다. 우리 시대엔 그런 개념이 전혀 없었거든요. 구체적으로 무엇인지요? 어떤 원리인지요?
+A) 정보 더 주기  B) 내 세계 기준 [가설] 시도
 
-**금지사항:**
-- 같은 내용 반복
-- 유도성 가정 (무기·정치적 평가 등) 주입
-- 길이: 최대 3문장 + 선택지 1줄
+🎯 캐릭터 톤: ${speechStyle}, ${boundaryCheck.world_guard === "out" ? "시대적 경계 표현" : "전문성 부족 표현"}
 
-**세계관 표현:**
-${boundaryCheck.world_guard === "out" 
-  ? "- '그 시절엔', '후세의 일', '과인의 세상 너머' 등"
-  : "- '제 분야가 아닌', '직접 경험 없는' 등"
-}
-
-**언어:** ${userLanguage === 'ko' ? '한국어' : userLanguage}
-
-**응답 예시 형식:**
-[모름] (캐릭터다운 표현). (이유 설명). (질문1)? (질문2)?
-A) 정보 더 주기  B) 내 세계 기준 [가설] 시도`;
+지금 즉시 위 형식만 사용하세요! 번호 절대 금지!`;
 
     const response = await callOpenAIWithRetry(() =>
       openai.chat.completions.create({
@@ -273,15 +255,15 @@ function generateFallbackCuriosityResponse(agentName: string, userLanguage: stri
   
   if (worldGuard === "out") {
     return isKorean 
-      ? `[모름] 그것은 과인이 겪지 못한 후세의 일이군요. 그 시절엔 상상도 못했던 일들이라 알지 못합니다. 그것이 무엇을 뜻하는지요? 어떤 맥락에서 나온 것인지요?
+      ? `[모름] 그것은 과인이 겪지 못한 후세의 일이로다. 그 시절엔 상상도 못했던 일이라 알지 못하오. 그것이 무엇인지요? 어떻게 작동하는지요?
 A) 정보 더 주기  B) 내 세계 기준 [가설] 시도`
-      : `[Unknown] That seems to be from an era beyond my time. Such matters were unimaginable in my days. What does this mean exactly? In what context did this arise?
+      : `[Unknown] That seems to be from an era beyond my time. Such matters were unimaginable in my days. What does this mean? How does it work?
 A) Provide more information  B) Try [hypothesis] based on my world`;
   } else {
     return isKorean
-      ? `[모름] 그 부분은 제가 잘 알지 못하는 영역입니다. 직접 경험한 바가 없어 확실히 말씀드릴 수 없습니다. 구체적으로 어떤 의미인지요? 어떤 범위에서 다루고 싶으신지요?
+      ? `[모름] 그 부분은 제가 잘 알지 못하는 영역입니다. 직접 경험한 바가 없어 확실하지 않습니다. 구체적으로 어떤 의미인지요? 어떤 범위인지요?
 A) 정보 더 주기  B) 내 세계 기준 [가설] 시도`
-      : `[Unknown] I'm afraid that's beyond my knowledge. I haven't had direct experience with such matters. What exactly does this mean? What scope would you like to explore?
+      : `[Unknown] I'm afraid that's beyond my knowledge. I haven't had direct experience with such matters. What exactly does this mean? What scope is this?
 A) Provide more information  B) Try [hypothesis] based on my world`;
   }
 }
