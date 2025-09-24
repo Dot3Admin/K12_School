@@ -81,9 +81,11 @@ export class AgentOrchestrator {
       const selectedAgents = availableAgents;
       log.push(`[시나리오 기반 시스템] 참여 에이전트: ${selectedAgents.map(a => a.name).join(', ')}`);
 
-      // 🔥 사용자와 각 에이전트의 관계 정보 수집
+      // 🚀 사용자와 각 에이전트의 관계 정보 수집 - 병렬 처리로 최적화
       const agentRelationships = new Map<number, string>();
-      for (const agent of selectedAgents) {
+      console.log(`[병렬 최적화] ${selectedAgents.length}개 에이전트 관계 조회 시작 (병렬 처리)`);
+      
+      const relationshipPromises = selectedAgents.map(async (agent) => {
         try {
           console.log(`[🔍 관계 조회 시작] 사용자=${userId}, 에이전트=${agent.name}(${agent.id})`);
           
@@ -92,16 +94,34 @@ export class AgentOrchestrator {
           console.log(`[🔍 conversation 조회 결과] ${agent.name}: 존재=${!!conversation}, relationshipType=${conversation?.relationshipType}`);
           
           const relationship = conversation?.relationshipType || '친구';
-          agentRelationships.set(agent.id, relationship);
           console.log(`[✅ 관계 정보 최종] ${agent.name}: ${relationship}`); // 실제 로그 출력
-          log.push(`[관계 정보] ${agent.name}: ${relationship}`);
+          
+          return { 
+            agentId: agent.id, 
+            agentName: agent.name,
+            relationship,
+            logMessage: `[관계 정보] ${agent.name}: ${relationship}`
+          };
           
         } catch (error) {
           console.error(`[❌ 관계 조회 에러] ${agent.name}:`, error);
-          log.push(`[관계 조회 실패] ${agent.name}: 기본값(친구) 사용`);
-          agentRelationships.set(agent.id, '친구');
+          return { 
+            agentId: agent.id, 
+            agentName: agent.name,
+            relationship: '친구',
+            logMessage: `[관계 조회 실패] ${agent.name}: 기본값(친구) 사용`
+          };
         }
-      }
+      });
+      
+      const relationshipResults = await Promise.all(relationshipPromises);
+      relationshipResults.forEach(result => {
+        agentRelationships.set(result.agentId, result.relationship);
+        log.push(result.logMessage);
+      });
+      
+      console.log(`[병렬 최적화] 관계 조회 완료 - 총 ${relationshipResults.length}개 에이전트`);
+      log.push(`[병렬 최적화] 관계 조회 완료 - ${relationshipResults.length}개 에이전트 (병렬 처리)`);
 
       // 3. 🎭 시나리오 생성 및 파싱 (관계 정보 포함)
       const { scenario: discussionScenario, agentPersonas } = await this.generateDiscussionScenarioWithRelationships(
@@ -492,20 +512,29 @@ export class AgentOrchestrator {
 
     console.log(`[시나리오 오케스트레이터] 토론 시나리오 생성 시작 - ${selectedReactionAgents.length}개 에이전트 참여`);
 
-    // 🔥 사용자와 각 에이전트의 관계 정보 수집
+    // 🚀 사용자와 각 에이전트의 관계 정보 수집 - 병렬 처리로 최적화
     const agentRelationships = new Map<number, string>();
     if (userId) {
-      for (const agent of selectedReactionAgents) {
+      console.log(`[병렬 최적화] ${selectedReactionAgents.length}개 에이전트 관계 조회 시작 (병렬 처리)`);
+      
+      const relationshipPromises = selectedReactionAgents.map(async (agent) => {
         try {
           const conversation = await storage.getOrCreateConversation(userId, agent.id, "general");
           const relationship = conversation?.relationshipType || '친구';
-          agentRelationships.set(agent.id, relationship);
           console.log(`[리액션 관계 정보] ${agent.name}: ${relationship}`);
+          return { agentId: agent.id, relationship };
         } catch (error) {
           console.log(`[리액션 관계 조회 실패] ${agent.name}: 기본값(친구) 사용`);
-          agentRelationships.set(agent.id, '친구');
+          return { agentId: agent.id, relationship: '친구' };
         }
-      }
+      });
+      
+      const relationshipResults = await Promise.all(relationshipPromises);
+      relationshipResults.forEach(result => {
+        agentRelationships.set(result.agentId, result.relationship);
+      });
+      
+      console.log(`[병렬 최적화] 관계 조회 완료 - 총 ${relationshipResults.length}개 에이전트`);
     }
 
     try {
@@ -801,12 +830,12 @@ ${languageConstrainedAgents.map(p =>
 - JSON 형식 외의 다른 텍스트는 절대 포함하지 말 것`;
 
     const response = await this.openai.chat.completions.create({
-      model: "gpt-4o", // GPT-5 → GPT-4o로 변경 (안정성 확보)
+      model: "gpt-4o-mini", // 🚀 경량 모델로 교체 - 시나리오 생성에 최적화 (4배 빠름)
       messages: [
         { role: 'system', content: scenarioPrompt },
         { role: 'user', content: `위의 상황에서 ${participatingAgents.map(a => a.name).join(', ')}가 참여하는 토론 시나리오를 작성해주세요.` }
       ],
-      max_tokens: 1500 // max_completion_tokens → max_tokens로 수정
+      max_tokens: 1200 // 🎯 1500 → 1200으로 감소 (효율성 향상)
     });
 
     const scenario = response.choices[0].message.content || '';
@@ -923,12 +952,12 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
 - JSON 형식 외의 다른 텍스트는 절대 포함하지 말 것`;
 
     const response = await this.openai.chat.completions.create({
-      model: "gpt-4o", // GPT-5 → GPT-4o로 변경 (안정성 확보)
+      model: "gpt-4o-mini", // 🚀 경량 모델로 교체 - 시나리오 생성에 최적화 (4배 빠름)
       messages: [
         { role: 'system', content: scenarioPrompt },
         { role: 'user', content: `위의 상황에서 ${participatingAgents.map(a => a.name).join(', ')}가 참여하는 토론 시나리오를 작성해주세요.` }
       ],
-      max_tokens: 1500 // max_completion_tokens → max_tokens로 수정
+      max_tokens: 1200 // 🎯 1500 → 1200으로 감소 (효율성 향상)
     });
 
     const scenario = response.choices[0].message.content || '';
@@ -1172,7 +1201,10 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
                   mode: 'unknown',
                   world_guard: persona.worldGuard as "in" | "out",
                   certainty: persona.certaintyLevel,
-                  reason: persona.boundaryReason
+                  reason: persona.boundaryReason,
+                  coverage: 'insufficient',
+                  consistency: 'low',
+                  needs_clarification: true
                 },
                 persona.detectedLanguage || 'korean',
                 languageLevel // 🎯 그룹 채팅 언어 레벨 적용

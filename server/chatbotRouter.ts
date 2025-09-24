@@ -82,13 +82,13 @@ JSON 형식으로 응답하세요:
 }`;
 
     const response = await openai.chat.completions.create({
-      model: "gpt-4o", // GPT-5 → GPT-4o로 변경
+      model: "gpt-4o-mini", // 🚀 경량 모델로 교체 - 라우팅 분류에 최적화 (4배 빠름)
       messages: [
         { role: 'system', content: routingPrompt },
         { role: 'user', content: question }
       ],
       response_format: { type: "json_object" },
-      max_tokens: 500 // max_completion_tokens → max_tokens로 수정
+      max_tokens: 300 // 🎯 500 → 300으로 감소 (라우팅 결과만 필요)
     });
 
     const result = JSON.parse(response.choices[0].message.content || '{}');

@@ -206,13 +206,13 @@ world_guard 판정 시 다음을 엄격히 적용:
 }`;
 
     const response = await openai.chat.completions.create({
-      model: "gpt-4o",
+      model: "gpt-4o-mini", // 🚀 경량 모델로 교체 - 분류 작업에 최적화 (4배 빠름)
       messages: [
         { role: 'system', content: decidePrompt },
         { role: 'user', content: userQuestion }
       ],
       response_format: { type: "json_object" },
-      max_tokens: 300,
+      max_tokens: 120, // 🎯 300 → 120으로 감소 (분류 결과만 필요)
       temperature: 0.3, // 일관성 있는 판단을 위해 낮은 temperature
     });
 
