@@ -8,10 +8,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import { ArrowLeft, X, User, GraduationCap, Code, Bot, FlaskRound, Edit, Upload } from "lucide-react";
-import type { GroupChatWithDetails } from "@/types/agent";
+import { ArrowLeft, X, User, GraduationCap, Code, Bot, FlaskRound, Edit, Upload, Search, Plus, Sparkles } from "lucide-react";
+import type { GroupChatWithDetails, Agent } from "@/types/agent";
 import { RelationshipType, RELATIONSHIP_TYPES } from "@shared/schema";
 
 // Icon mapping for agent icons
@@ -30,9 +33,22 @@ export default function AgentManagement() {
   const { toast } = useToast();
   const { user } = useAuth();
   
+  // 탭 상태
+  const [activeTab, setActiveTab] = useState("participating");
+  
+  // 참여 중인 에이전트 관련 상태
   const [selectedAgentToAdd, setSelectedAgentToAdd] = useState("");
   const [agentRelationships, setAgentRelationships] = useState<Record<number, RelationshipType>>({});
   const [pendingRelationshipUpdates, setPendingRelationshipUpdates] = useState<Record<number, boolean>>({});
+  
+  // 추천된 에이전트 관련 상태  
+  const [recommendationTopic, setRecommendationTopic] = useState("");
+  const [recommendedCharacters, setRecommendedCharacters] = useState<any[]>([]);
+  const [isLoadingRecommendations, setIsLoadingRecommendations] = useState(false);
+  
+  // 에이전트 검색 관련 상태
+  const [agentSearch, setAgentSearch] = useState("");
+  const [selectedAgentsForSearch, setSelectedAgentsForSearch] = useState<Agent[]>([]);
   
   // 편집 모달 상태
   const [editingAgent, setEditingAgent] = useState<any>(null);
@@ -50,9 +66,17 @@ export default function AgentManagement() {
   });
 
   // 사용 가능한 에이전트 목록 조회
-  const { data: availableAgents = [] } = useQuery({
+  const { data: availableAgents = [] } = useQuery<Agent[]>({
     queryKey: ['/api/agents/public'],
   });
+  
+  // 에이전트 검색용 필터링된 목록
+  const filteredAgents = useMemo(() => {
+    return availableAgents.filter(agent => 
+      !selectedAgentsForSearch.some(selected => selected.id === agent.id) &&
+      agent.name.toLowerCase().includes(agentSearch.toLowerCase())
+    );
+  }, [availableAgents, selectedAgentsForSearch, agentSearch]);
 
   // 그룹 채팅의 각 에이전트와의 현재 관계 조회
   React.useEffect(() => {
@@ -270,6 +294,84 @@ export default function AgentManagement() {
   const handleGoBack = () => {
     setLocation(`/group-chat/${groupChatId}`);
   };
+  
+  // 캐릭터 추천 요청
+  const handleGetRecommendations = async () => {
+    if (!recommendationTopic.trim()) {
+      toast({
+        title: "주제를 입력해주세요",
+        description: "추천받고 싶은 주제나 키워드를 입력해주세요.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    setIsLoadingRecommendations(true);
+    try {
+      const response = await fetch(`/api/suggest-characters`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic: recommendationTopic }),
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        setRecommendedCharacters(data.characters || []);
+        toast({
+          title: "추천 완료",
+          description: `${data.characters?.length || 0}개의 캐릭터를 추천받았습니다.`,
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "추천 실패",
+        description: "캐릭터 추천 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoadingRecommendations(false);
+    }
+  };
+  
+  // 에이전트 검색 탭에서 에이전트 선택
+  const handleAgentSelectForSearch = (agent: Agent) => {
+    setSelectedAgentsForSearch(prev => [...prev, agent]);
+  };
+  
+  // 에이전트 검색 탭에서 에이전트 제거
+  const handleAgentRemoveFromSearch = (agentId: number) => {
+    setSelectedAgentsForSearch(prev => prev.filter(agent => agent.id !== agentId));
+  };
+  
+  // 선택된 에이전트들을 그룹 채팅에 추가
+  const handleAddSelectedAgents = async () => {
+    if (selectedAgentsForSearch.length === 0) {
+      toast({
+        title: "에이전트를 선택해주세요",
+        description: "추가할 에이전트를 선택해주세요.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    try {
+      for (const agent of selectedAgentsForSearch) {
+        await addAgentMutation.mutateAsync(agent.id);
+      }
+      setSelectedAgentsForSearch([]);
+      setActiveTab("participating"); // 참여 중인 에이전트 탭으로 이동
+      toast({
+        title: "에이전트 추가 완료",
+        description: `${selectedAgentsForSearch.length}개의 에이전트가 추가되었습니다.`,
+      });
+    } catch (error) {
+      toast({
+        title: "에이전트 추가 실패",
+        description: "에이전트 추가 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    }
+  };
 
   // 사용자가 만든 에이전트인지 확인하는 함수
   const isUserCreatedAgent = (agent: any) => {
@@ -310,141 +412,322 @@ export default function AgentManagement() {
 
       {/* 메인 콘텐츠 */}
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-6">
-          {/* 현재 참여 중인 에이전트들 */}
-          <div>
-            <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-gray-100">참여 중인 에이전트</h3>
-            <div className="space-y-4">
-              {groupChat?.agents?.map((groupAgent: any) => (
-                <div key={groupAgent.agentId} className="p-4 border border-gray-200 dark:border-gray-600 rounded-lg space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div 
-                        className={`w-10 h-10 rounded-full flex items-center justify-center overflow-hidden text-white ${
-                          groupAgent.agent?.backgroundColor || 'bg-blue-500'
-                        }`}
-                      >
-                        {(groupAgent.agent?.isCustomIcon && groupAgent.agent?.icon?.startsWith('/uploads/')) ? (
-                          <>
-                            <img 
-                              src={groupAgent.agent.icon} 
-                              alt={`${groupAgent.agent.name} icon`}
-                              className="w-full h-full object-cover"
-                              onError={(e) => {
-                                const target = e.target as HTMLImageElement;
-                                const fallbackIcon = target.parentElement?.querySelector('.fallback-icon') as HTMLElement;
-                                target.style.display = 'none';
-                                if (fallbackIcon) {
-                                  fallbackIcon.style.display = 'block';
-                                }
-                              }}
-                            />
-                            {(() => {
-                              const IconComponent = iconMap[groupAgent.agent?.icon || ''] || User;
-                              return <IconComponent className="fallback-icon text-white w-5 h-5" style={{ display: 'none' }} />;
-                            })()}
-                          </>
-                        ) : (
-                          (() => {
-                            const IconComponent = iconMap[groupAgent.agent?.icon || ''] || User;
-                            return <IconComponent className="text-white w-5 h-5" />;
-                          })()
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+          <TabsList className="grid w-full grid-cols-3">
+            <TabsTrigger value="participating" data-testid="tab-participating-agents">
+              참여 중인 에이전트
+            </TabsTrigger>
+            <TabsTrigger value="recommended" data-testid="tab-recommended-agents">
+              추천된 에이전트
+            </TabsTrigger>
+            <TabsTrigger value="search" data-testid="tab-search-agents">
+              에이전트 검색
+            </TabsTrigger>
+          </TabsList>
+          
+          {/* 참여 중인 에이전트 탭 */}
+          <TabsContent value="participating" className="space-y-6">
+            <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-6">
+              {/* 현재 참여 중인 에이전트들 */}
+              <div>
+                <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-gray-100">참여 중인 에이전트</h3>
+                <div className="space-y-4">
+                  {groupChat?.agents?.map((groupAgent: any) => (
+                    <div key={groupAgent.agentId} className="p-4 border border-gray-200 dark:border-gray-600 rounded-lg space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <div 
+                            className={`w-10 h-10 rounded-full flex items-center justify-center overflow-hidden text-white ${
+                              groupAgent.agent?.backgroundColor || 'bg-blue-500'
+                            }`}
+                          >
+                            {(groupAgent.agent?.isCustomIcon && groupAgent.agent?.icon?.startsWith('/uploads/')) ? (
+                              <>
+                                <img 
+                                  src={groupAgent.agent.icon} 
+                                  alt={`${groupAgent.agent.name} icon`}
+                                  className="w-full h-full object-cover"
+                                  onError={(e) => {
+                                    const target = e.target as HTMLImageElement;
+                                    const fallbackIcon = target.parentElement?.querySelector('.fallback-icon') as HTMLElement;
+                                    target.style.display = 'none';
+                                    if (fallbackIcon) {
+                                      fallbackIcon.style.display = 'block';
+                                    }
+                                  }}
+                                />
+                                {(() => {
+                                  const IconComponent = iconMap[groupAgent.agent?.icon || ''] || User;
+                                  return <IconComponent className="fallback-icon text-white w-5 h-5" style={{ display: 'none' }} />;
+                                })()}
+                              </>
+                            ) : (
+                              (() => {
+                                const IconComponent = iconMap[groupAgent.agent?.icon || ''] || User;
+                                return <IconComponent className="text-white w-5 h-5" />;
+                              })()
+                            )}
+                          </div>
+                          <span className="font-medium text-gray-900 dark:text-gray-100">{groupAgent.agent?.name}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {/* 사용자가 만든 에이전트인 경우에만 편집 버튼 표시 */}
+                          {isUserCreatedAgent(groupAgent.agent) && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleEditAgent(groupAgent.agent)}
+                              data-testid={`button-edit-agent-${groupAgent.agentId}`}
+                            >
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                          )}
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => removeAgentMutation.mutate(groupAgent.agentId)}
+                            disabled={removeAgentMutation.isPending}
+                            data-testid={`button-remove-agent-${groupAgent.agentId}`}
+                          >
+                            <X className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </div>
+                      
+                      {/* 관계 설정 */}
+                      <div className="flex items-center gap-3">
+                        <span className="text-sm text-gray-600 dark:text-gray-400 min-w-fit">나와의 관계:</span>
+                        <Select 
+                          value={agentRelationships[groupAgent.agentId] || "어시스턴트"}
+                          onValueChange={(value) => handleRelationshipChange(groupAgent.agentId, value as RelationshipType)}
+                        >
+                          <SelectTrigger className="flex-1 max-w-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {RELATIONSHIP_TYPES.map((type) => (
+                              <SelectItem key={type} value={type}>
+                                {type}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {pendingRelationshipUpdates[groupAgent.agentId] && (
+                          <Button
+                            size="sm"
+                            onClick={() => saveRelationshipChange(groupAgent.agentId)}
+                            disabled={updateRelationshipMutation.isPending}
+                            data-testid={`button-save-relationship-${groupAgent.agentId}`}
+                          >
+                            저장
+                          </Button>
                         )}
                       </div>
-                      <span className="font-medium text-gray-900 dark:text-gray-100">{groupAgent.agent?.name}</span>
                     </div>
-                    <div className="flex items-center gap-2">
-                      {/* 사용자가 만든 에이전트인 경우에만 편집 버튼 표시 */}
-                      {isUserCreatedAgent(groupAgent.agent) && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleEditAgent(groupAgent.agent)}
-                          data-testid={`button-edit-agent-${groupAgent.agentId}`}
-                        >
-                          <Edit className="w-4 h-4" />
-                        </Button>
-                      )}
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => removeAgentMutation.mutate(groupAgent.agentId)}
-                        disabled={removeAgentMutation.isPending}
-                        data-testid={`button-remove-agent-${groupAgent.agentId}`}
-                      >
-                        <X className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </div>
+                  ))}
                   
-                  {/* 관계 설정 */}
-                  <div className="flex items-center gap-3">
-                    <span className="text-sm text-gray-600 dark:text-gray-400 min-w-fit">나와의 관계:</span>
-                    <Select 
-                      value={agentRelationships[groupAgent.agentId] || "어시스턴트"}
-                      onValueChange={(value) => handleRelationshipChange(groupAgent.agentId, value as RelationshipType)}
-                    >
-                      <SelectTrigger className="flex-1 max-w-xs">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {RELATIONSHIP_TYPES.map((type) => (
-                          <SelectItem key={type} value={type}>
-                            {type}
+                  {!groupChat?.agents?.length && (
+                    <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                      참여 중인 에이전트가 없습니다.
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* 에이전트 추가 */}
+              <div>
+                <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-gray-100">에이전트 추가</h3>
+                <div className="flex gap-3">
+                  <Select value={selectedAgentToAdd} onValueChange={setSelectedAgentToAdd}>
+                    <SelectTrigger className="flex-1 max-w-xs">
+                      <SelectValue placeholder="추가할 에이전트 선택" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(Array.isArray(availableAgents) ? availableAgents : [])
+                        .filter((agent: any) => !groupChat?.agents?.some((ga: any) => ga.agentId === agent.id))
+                        .map((agent: any) => (
+                          <SelectItem key={agent.id} value={agent.id.toString()}>
+                            {agent.name}
                           </SelectItem>
                         ))}
-                      </SelectContent>
-                    </Select>
-                    {pendingRelationshipUpdates[groupAgent.agentId] && (
-                      <Button
-                        size="sm"
-                        onClick={() => saveRelationshipChange(groupAgent.agentId)}
-                        disabled={updateRelationshipMutation.isPending}
-                        data-testid={`button-save-relationship-${groupAgent.agentId}`}
-                      >
-                        저장
-                      </Button>
-                    )}
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    onClick={() => selectedAgentToAdd && addAgentMutation.mutate(parseInt(selectedAgentToAdd))}
+                    disabled={!selectedAgentToAdd || addAgentMutation.isPending}
+                    data-testid="button-add-agent"
+                  >
+                    {addAgentMutation.isPending ? "추가 중..." : "추가"}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </TabsContent>
+          
+          {/* 추천된 에이전트 탭 */}
+          <TabsContent value="recommended" className="space-y-6">
+            <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-6">
+              <div>
+                <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-gray-100 flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-yellow-500" />
+                  캐릭터 추천 시스템
+                </h3>
+                <div className="flex gap-3">
+                  <Input
+                    placeholder="추천받고 싶은 주제나 키워드를 입력하세요 (예: 프로그래밍, 역사, 과학)"
+                    value={recommendationTopic}
+                    onChange={(e) => setRecommendationTopic(e.target.value)}
+                    className="flex-1"
+                    data-testid="input-recommendation-topic"
+                  />
+                  <Button
+                    onClick={handleGetRecommendations}
+                    disabled={isLoadingRecommendations || !recommendationTopic.trim()}
+                    data-testid="button-get-recommendations"
+                  >
+                    {isLoadingRecommendations ? "추천 중..." : "추천받기"}
+                  </Button>
+                </div>
+              </div>
+              
+              {/* 추천된 캐릭터 목록 */}
+              {recommendedCharacters.length > 0 && (
+                <div>
+                  <h4 className="text-md font-medium mb-3 text-gray-900 dark:text-gray-100">
+                    추천된 캐릭터 ({recommendedCharacters.length}개)
+                  </h4>
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {recommendedCharacters.map((character, index) => (
+                      <Card key={index} className="cursor-pointer hover:shadow-md transition-shadow">
+                        <CardContent className="p-4">
+                          <div className="space-y-2">
+                            <h5 className="font-medium text-gray-900 dark:text-gray-100">
+                              {character.name || `캐릭터 ${index + 1}`}
+                            </h5>
+                            <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-3">
+                              {character.description || character.persona || "설명이 없습니다."}
+                            </p>
+                            {character.expertise && (
+                              <div className="flex flex-wrap gap-1">
+                                {character.expertise.split(',').slice(0, 3).map((skill: string, skillIndex: number) => (
+                                  <Badge key={skillIndex} variant="secondary" className="text-xs">
+                                    {skill.trim()}
+                                  </Badge>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
                   </div>
                 </div>
-              ))}
+              )}
               
-              {!groupChat?.agents?.length && (
+              {recommendedCharacters.length === 0 && !isLoadingRecommendations && (
                 <div className="text-center py-8 text-gray-500 dark:text-gray-400">
-                  참여 중인 에이전트가 없습니다.
+                  위에서 주제를 입력하고 추천받기 버튼을 클릭하여 캐릭터를 추천받으세요.
                 </div>
               )}
             </div>
-          </div>
-
-          {/* 에이전트 추가 */}
-          <div>
-            <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-gray-100">에이전트 추가</h3>
-            <div className="flex gap-3">
-              <Select value={selectedAgentToAdd} onValueChange={setSelectedAgentToAdd}>
-                <SelectTrigger className="flex-1 max-w-xs">
-                  <SelectValue placeholder="추가할 에이전트 선택" />
-                </SelectTrigger>
-                <SelectContent>
-                  {(Array.isArray(availableAgents) ? availableAgents : [])
-                    .filter((agent: any) => !groupChat?.agents?.some((ga: any) => ga.agentId === agent.id))
-                    .map((agent: any) => (
-                      <SelectItem key={agent.id} value={agent.id.toString()}>
-                        {agent.name}
-                      </SelectItem>
+          </TabsContent>
+          
+          {/* 에이전트 검색 탭 */}
+          <TabsContent value="search" className="space-y-6">
+            <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-6">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100">
+                    에이전트 검색
+                  </h3>
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                    <Input
+                      placeholder="에이전트 검색..."
+                      value={agentSearch}
+                      onChange={(e) => setAgentSearch(e.target.value)}
+                      className="pl-10 w-64"
+                      data-testid="input-agent-search"
+                    />
+                  </div>
+                </div>
+                
+                {/* 사용 가능한 에이전트 목록 */}
+                <div className="space-y-3 max-h-80 overflow-y-auto">
+                  {filteredAgents.map((agent) => (
+                    <div
+                      key={agent.id}
+                      className="flex items-center justify-between p-3 rounded-lg border border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer transition-colors"
+                      onClick={() => handleAgentSelectForSearch(agent)}
+                      data-testid={`agent-search-item-${agent.id}`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div
+                          className="w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-medium"
+                          style={{ backgroundColor: agent.backgroundColor }}
+                        >
+                          {agent.icon === 'fas fa-user' ? '👤' : '🤖'}
+                        </div>
+                        <div>
+                          <div className="font-medium text-gray-900 dark:text-gray-100">{agent.name}</div>
+                          <div className="text-sm text-gray-500 dark:text-gray-400 truncate max-w-96">
+                            {agent.description}
+                          </div>
+                        </div>
+                      </div>
+                      <Button size="sm" variant="outline">
+                        <Plus className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+                
+                {filteredAgents.length === 0 && (
+                  <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                    {agentSearch ? "검색 결과가 없습니다." : "검색어를 입력하여 에이전트를 찾아보세요."}
+                  </div>
+                )}
+              </div>
+              
+              {/* 선택된 에이전트 목록 */}
+              {selectedAgentsForSearch.length > 0 && (
+                <div>
+                  <h4 className="text-md font-medium mb-3 text-gray-900 dark:text-gray-100">
+                    선택된 에이전트 ({selectedAgentsForSearch.length}개)
+                  </h4>
+                  <div className="flex flex-wrap gap-2 mb-4">
+                    {selectedAgentsForSearch.map((agent) => (
+                      <Badge
+                        key={agent.id}
+                        variant="secondary"
+                        className="flex items-center gap-2 p-2"
+                      >
+                        <div
+                          className="w-6 h-6 rounded-full flex items-center justify-center text-white text-xs"
+                          style={{ backgroundColor: agent.backgroundColor }}
+                        >
+                          {agent.icon === 'fas fa-user' ? '👤' : '🤖'}
+                        </div>
+                        <span>{agent.name}</span>
+                        <X 
+                          className="w-4 h-4 cursor-pointer hover:text-red-500" 
+                          onClick={() => handleAgentRemoveFromSearch(agent.id)}
+                        />
+                      </Badge>
                     ))}
-                </SelectContent>
-              </Select>
-              <Button
-                onClick={() => selectedAgentToAdd && addAgentMutation.mutate(parseInt(selectedAgentToAdd))}
-                disabled={!selectedAgentToAdd || addAgentMutation.isPending}
-                data-testid="button-add-agent"
-              >
-                {addAgentMutation.isPending ? "추가 중..." : "추가"}
-              </Button>
+                  </div>
+                  <Button
+                    onClick={handleAddSelectedAgents}
+                    disabled={addAgentMutation.isPending}
+                    data-testid="button-add-selected-agents"
+                  >
+                    {addAgentMutation.isPending ? "추가 중..." : `선택된 에이전트 추가 (${selectedAgentsForSearch.length}개)`}
+                  </Button>
+                </div>
+              )}
             </div>
-          </div>
-        </div>
+          </TabsContent>
+        </Tabs>
       </div>
 
       {/* 편집 모달 */}
