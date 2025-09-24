@@ -534,14 +534,29 @@ export default function GroupChat() {
                   });
                   
                   if (uniqueNewMessages.length > 0) {
-                    // 임시 메시지 제거 후 실제 메시지 추가
-                    const finalMessages = currentMessages
-                      .filter((msg: any) => {
-                        // 임시 ID(Date.now() 기반)인 경우 제거
-                        if (msg.id > 1700000000000) return false;
-                        return true;
-                      })
-                      .concat(uniqueNewMessages);
+                    // 임시 메시지와 동일한 내용의 실제 메시지가 있으면 임시 메시지만 제거
+                    const finalMessages = [...currentMessages];
+                    
+                    // 각 새 메시지에 대해 중복된 임시 메시지 찾아서 제거
+                    uniqueNewMessages.forEach((newMsg: any) => {
+                      if (!newMsg.isBot) {
+                        // 사용자 메시지인 경우: 같은 내용의 임시 메시지 제거
+                        const tempMsgIndex = finalMessages.findIndex((msg: any) => 
+                          !msg.isBot && 
+                          msg.content === newMsg.content && 
+                          msg.senderId === newMsg.senderId &&
+                          msg.id > 1700000000000 // 임시 ID 조건
+                        );
+                        
+                        if (tempMsgIndex !== -1) {
+                          console.log(`🗑️ 임시 메시지 제거: ID=${finalMessages[tempMsgIndex].id}, content="${finalMessages[tempMsgIndex].content}"`);
+                          finalMessages.splice(tempMsgIndex, 1);
+                        }
+                      }
+                      
+                      // 새 메시지 추가
+                      finalMessages.push(newMsg);
+                    });
                       
                     console.log(`📨 최종 업데이트: ${uniqueNewMessages.length}개 새 메시지 추가 (전체 ${finalMessages.length}개)`);
                     queryClient.setQueryData([`/api/group-chats/${groupChatId}/messages`], finalMessages);
