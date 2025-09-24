@@ -1,6 +1,6 @@
 import OpenAI from "openai";
 
-// the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
+// 사용자 요청으로 모든 모델을 GPT-4o로 변경 (안정성 및 성능 향상)
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY
 });
@@ -10,7 +10,7 @@ export async function summarizeText(text: string): Promise<string> {
   const prompt = `다음 텍스트를 핵심 포인트를 유지하면서 간결하게 요약해 주세요:\n\n${text}`;
 
   const response = await openai.chat.completions.create({
-    model: "gpt-5",
+    model: "gpt-4o", // GPT-5 → GPT-4o로 변경
     messages: [{ role: "user", content: prompt }],
   });
 
@@ -25,7 +25,7 @@ export async function analyzeSentiment(text: string): Promise<{
 }> {
   try {
     const response = await openai.chat.completions.create({
-      model: "gpt-5",
+      model: "gpt-4o", // GPT-5 → GPT-4o로 변경
       messages: [
         {
           role: "system",
@@ -55,7 +55,7 @@ export async function analyzeSentiment(text: string): Promise<{
 export async function extractKeywords(text: string): Promise<string[]> {
   try {
     const response = await openai.chat.completions.create({
-      model: "gpt-5",
+      model: "gpt-4o", // GPT-5 → GPT-4o로 변경
       messages: [
         {
           role: "system",
@@ -79,7 +79,7 @@ export async function extractKeywords(text: string): Promise<string[]> {
 // 이미지 분석
 export async function analyzeImage(base64Image: string): Promise<string> {
   const visionResponse = await openai.chat.completions.create({
-    model: "gpt-5",
+    model: "gpt-4o", // GPT-5 → GPT-4o로 변경
     messages: [
       {
         role: "user",
@@ -97,7 +97,7 @@ export async function analyzeImage(base64Image: string): Promise<string> {
         ],
       },
     ],
-    max_completion_tokens: 2048,
+    max_tokens: 2048, // max_completion_tokens → max_tokens로 수정
   });
 
   return visionResponse.choices[0].message.content || "";

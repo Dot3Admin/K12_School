@@ -82,13 +82,13 @@ JSON 형식으로 응답하세요:
 }`;
 
     const response = await openai.chat.completions.create({
-      model: "gpt-5",
+      model: "gpt-4o", // GPT-5 → GPT-4o로 변경
       messages: [
         { role: 'system', content: routingPrompt },
         { role: 'user', content: question }
       ],
       response_format: { type: "json_object" },
-      max_completion_tokens: 500
+      max_tokens: 500 // max_completion_tokens → max_tokens로 수정
     });
 
     const result = JSON.parse(response.choices[0].message.content || '{}');
