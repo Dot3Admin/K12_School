@@ -5,7 +5,7 @@ import OpenAI from 'openai';
 import { routeQuestion, type Agent, type RouteAnalysis } from './chatbotRouter';
 import { messageQueue } from './messageQueue';
 import { storage } from './storage';
-import { generateChatResponse, generateSmartFallbackResponse } from './openai';
+import { generateChatResponse, generateSmartFallbackResponse, checkKnowledgeBoundary, generateCuriosityResponse } from './openai';
 import { enhanceAgentPersona, generateProfessionalPrompt } from './personaEnhancer';
 import { analyzeAgentLanguage, generateLanguageInstruction, isForeignLanguageRelationship, getLangCode, getLanguageName } from './languageDetector';
 
@@ -586,7 +586,38 @@ export class AgentOrchestrator {
       }
     }
 
-    // 🔥 모든 참여 에이전트의 강화된 페르소나 생성 및 전문성 분석 (언어 정보 포함)
+    // 🧠 각 에이전트에 대해 지식 경계 점검 수행
+    const knowledgeBoundaryResults = new Map<number, any>();
+    for (const agent of participatingAgents) {
+      try {
+        console.log(`[🧠 시나리오 지식 경계 점검] ${agent.name}: "${originalQuestion.slice(0, 50)}..." 분석 시작`);
+        
+        const boundaryCheck = await checkKnowledgeBoundary(
+          originalQuestion,
+          agent.name,
+          agent.description || '',
+          `대화 맥락: ${conversationHistory.slice(-3).map(h => h.content).join(' ')}`
+        );
+        
+        knowledgeBoundaryResults.set(agent.id, boundaryCheck);
+        console.log(`[🧠 시나리오 지식 경계 결과] ${agent.name}: mode=${boundaryCheck.mode}, certainty=${boundaryCheck.certainty}, world_guard=${boundaryCheck.world_guard}, reason="${boundaryCheck.reason}"`);
+        
+      } catch (error) {
+        console.error(`[🧠 지식 경계 점검 오류] ${agent.name}:`, error);
+        // 오류 시 기본값으로 설정
+        knowledgeBoundaryResults.set(agent.id, {
+          mode: "answer",
+          coverage: 0.8,
+          consistency: 0.8,  
+          certainty: 0.8,
+          world_guard: "in",
+          needs_clarification: false,
+          reason: "시스템 오류로 인한 기본 설정"
+        });
+      }
+    }
+
+    // 🔥 모든 참여 에이전트의 강화된 페르소나 생성 및 전문성 분석 (언어 정보 + 지식 경계 포함)
     const agentPersonas = participatingAgents.map(agent => {
       const enhancedPersona = enhanceAgentPersona(
         agent.name,
@@ -601,6 +632,7 @@ export class AgentOrchestrator {
       // 질문과 에이전트 전문성의 연관성 평가
       const expertiseRelevance = this.assessExpertiseRelevance(originalQuestion, agent);
       const languageInfo = agentLanguageInfo.get(agent.id);
+      const boundaryResult = knowledgeBoundaryResults.get(agent.id);
 
       return {
         name: agent.name,
@@ -613,6 +645,11 @@ export class AgentOrchestrator {
         professionalKeywords: enhancedPersona?.professionalKeywords || ['전문성', '도움', '정확성'],
         expertiseLevel: expertiseRelevance.level, // 'expert' | 'related' | 'general'
         relevanceReason: expertiseRelevance.reason,
+        // 🧠 지식 경계 점검 결과 추가
+        knowledgeMode: boundaryResult?.mode || "answer",
+        worldGuard: boundaryResult?.world_guard || "in",
+        certaintyLevel: boundaryResult?.certainty || 0.8,
+        boundaryReason: boundaryResult?.reason || "정상 범위",
         // 🌍 언어 정보 추가
         languageInstruction: languageInfo?.languageInstruction || '',
         shouldUseNativeLanguage: languageInfo?.shouldUseNativeLanguage || false,
@@ -649,9 +686,11 @@ ${languageConstrainedAgents.map(p => {
 
 **참여 캐릭터들:**
 ${agentPersonas.map((persona, index) => `
-${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥 전문가' : persona.expertiseLevel === 'related' ? '📚 관련분야' : '💭 일반관점'}]${persona.shouldUseNativeLanguage ? ` 🌍 ${getLanguageName(persona.detectedLanguage)}전용` : ''}
+${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥 전문가' : persona.expertiseLevel === 'related' ? '📚 관련분야' : '💭 일반관점'}]${persona.shouldUseNativeLanguage ? ` 🌍 ${getLanguageName(persona.detectedLanguage)}전용` : ''}${persona.knowledgeMode === 'unknown' ? ' 🤔 지식경계밖' : ''}
    - 전문분야: ${persona.expertise}
-   - 질문 관련성: ${persona.relevanceReason}
+   - 질문 관련성: ${persona.relevanceReason}${persona.knowledgeMode === 'unknown' ? `
+   - 🧠 지식 상태: ${persona.worldGuard === 'out' ? '시대적 경계 밖' : '전문성 부족'} (${persona.boundaryReason})
+   - 🤔 응답 방식: 솔직한 모름 고지 + 호기심 표현 + 후속 질문` : ''}
    - 성격: ${persona.personality}
    - 말투: ${persona.speechStyle}
    - 접근 방식: ${persona.responseApproach}
@@ -674,34 +713,38 @@ ${languageConstrainedAgents.map(p =>
 
 **시나리오 작성 규칙:**
 1. 🔥 **최우선: 언어 제약이 있는 캐릭터는 반드시 지정된 언어로만 발언** (한국어 절대 사용 금지)
-2. 모든 캐릭터가 각각 정확히 1번씩만 발언 (발언 개수는 참여 캐릭터 수와 동일)
+2. 🧠 **지식 경계 처리**: "🤔 지식경계밖" 표시된 캐릭터는 반드시 다음 구조로 응답
+   - [모름 고지]: 캐릭터다운 솔직한 "모름" 표현 (시대어/비유 활용)
+   - [이유 설명]: 왜 모르는지 명확히 (시대적 차이나 전문성 부족)
+   - [호기심 표현]: 해당 주제에 대한 자연스러운 호기심과 후속 질문 2-3개
+3. 모든 캐릭터가 각각 정확히 1번씩만 발언 (발언 개수는 참여 캐릭터 수와 동일)
 
 **🎭 캐릭터 상호작용 원칙 (최우선 적용):**
-3. **자기 인식**: 각 캐릭터는 고유한 배경, 성격, 전문성, 역사적 관점을 바탕으로 발언
+4. **자기 인식**: 각 캐릭터는 고유한 배경, 성격, 전문성, 역사적 관점을 바탕으로 발언
    - 동일한 사건도 캐릭터의 문화/역사적 관점에 따라 다르게 표현 (예: 일본 인물 → "조선 출병", 한국 인물 → "임진왜란")
    - 캐릭터의 시대적 배경, 가치관, 개인적 경험을 반드시 반영
 
-4. **상호 인식 & 자연스러운 반응**: 캐릭터들은 서로의 존재와 발언을 인식하고 반응
+5. **상호 인식 & 자연스러운 반응**: 캐릭터들은 서로의 존재와 발언을 인식하고 반응
    - 다른 캐릭터의 의견에 동의, 반박, 보완하며 자연스럽게 상호작용
    - "앞서 말씀하신 대로...", "~님과는 다른 관점에서...", "저도 비슷하게 생각하는데..." 등의 표현 활용
    - 무조건 합의할 필요 없음 - 오히려 입장 차이가 드러나는 것이 바람직
 
-5. **1인칭 관점 & 개인적 해석**: 단순 사실 전달이 아닌 캐릭터의 경험과 세계관에서 나온 해석
+6. **1인칭 관점 & 개인적 해석**: 단순 사실 전달이 아닌 캐릭터의 경험과 세계관에서 나온 해석
    - "나는 ~라고 생각한다", "내 경험으로는...", "우리 시대에는..." 등 1인칭 관점 적극 활용
    - 캐릭터 고유의 어휘와 표현 방식으로 차별성 유지
 
-6. **전문성 수준에 따른 차별화된 응답:**
+7. **전문성 수준에 따른 차별화된 응답:**
    - **🔥 전문가 (expert)**: 해당 분야의 깊이 있는 전문 지식과 실무 경험을 바탕으로 구체적이고 상세한 답변. 전문 용어와 실제 사례 활용
    - **📚 관련분야 (related)**: 자신의 전문 분야와 연결지어 비교 분석하며 중간 수준의 통찰 제공. "제가 전공하는 ~분야에서는..." 식으로 접근
    - **💭 일반관점 (general)**: 전문성보다는 개인적 경험이나 일반적 관찰을 바탕으로 소감 위주의 응답. "잘 모르지만 개인적으로는..." 또는 "~분야 관점에서 보면..." 식으로 시작
 
-7. **비전문가 응답 특성:**
+8. **비전문가 응답 특성:**
    - 질문에 대한 직접적 전문 지식 부족을 솔직히 인정
    - 자신의 전문 분야 관점에서 유추하거나 비교하여 의견 제시
    - "제가 전문가는 아니지만...", "~전공 입장에서 보면..." 등의 표현 활용
 
-8. **응답 순서**: 발언 순서에 따라 앞선 캐릭터들의 발언을 참고하여 자신만의 입장으로 답변
-9. 빠뜨린 캐릭터가 없는지 확인 - 모든 참여자가 반드시 포함되어야 함
+9. **응답 순서**: 발언 순서에 따라 앞선 캐릭터들의 발언을 참고하여 자신만의 입장으로 답변
+10. 빠뜨린 캐릭터가 없는지 확인 - 모든 참여자가 반드시 포함되어야 함
 
 **출력 형식:**
 반드시 다음과 같은 JSON 형식으로만 응답하세요:

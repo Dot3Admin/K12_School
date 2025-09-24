@@ -45,33 +45,97 @@ function getAgentSeed(agentName: string): number {
   return agentName.charCodeAt(0) + agentName.length;
 }
 
-// 🧠 지식 경계 점검 시스템 - DECIDE 프롬프트
-async function checkKnowledgeBoundary(
+// 🕰️ 캐릭터별 시대적 배경 추출
+function extractCharacterEra(agentName: string, agentDescription: string): string {
+  const name = agentName.toLowerCase();
+  const desc = agentDescription.toLowerCase();
+  
+  // 역사적 인물들의 시대 매핑
+  if (name.includes('세종') || name.includes('sejong')) return "조선 전기 (1418-1450)";
+  if (name.includes('이순신')) return "조선 중기 (1545-1598)";
+  if (name.includes('정약용')) return "조선 후기 (1762-1836)";
+  if (name.includes('김구')) return "일제강점기~광복 (1876-1949)";
+  if (name.includes('안중근')) return "일제강점기 (1879-1910)";
+  
+  // 해외 역사 인물들
+  if (name.includes('소크라테스') || name.includes('socrates')) return "고대 그리스 (기원전 470-399)";
+  if (name.includes('아리스토텔레스') || name.includes('aristotle')) return "고대 그리스 (기원전 384-322)";
+  if (name.includes('공자') || name.includes('confucius')) return "춘추시대 (기원전 551-479)";
+  if (name.includes('나폴레옹') || name.includes('napoleon')) return "18-19세기 프랑스 (1769-1821)";
+  if (name.includes('워렌 버핏') || name.includes('warren buffett')) return "현대 (1930-현재)";
+  if (name.includes('스티브 잡스') || name.includes('steve jobs')) return "현대 (1955-2011)";
+  if (name.includes('아인슈타인') || name.includes('einstein')) return "20세기 (1879-1955)";
+  if (name.includes('셰익스피어') || name.includes('shakespeare')) return "엘리자베스 시대 (1564-1616)";
+  if (name.includes('도요토미 히데요시') || name.includes('toyotomi hideyoshi')) return "일본 센고쿠 시대 (1537-1598)";
+  if (name.includes('다빈치') || name.includes('da vinci')) return "르네상스 (1452-1519)";
+  if (name.includes('미켈란젤로') || name.includes('michelangelo')) return "르네상스 (1475-1564)";
+  
+  // 설명에서 시대 정보 추출
+  if (desc.includes('조선') && desc.includes('왕')) return "조선시대";
+  if (desc.includes('고려')) return "고려시대";
+  if (desc.includes('삼국') || desc.includes('백제') || desc.includes('신라') || desc.includes('고구려')) return "삼국시대";
+  if (desc.includes('르네상스')) return "르네상스 시대";
+  if (desc.includes('그리스') || desc.includes('로마') && desc.includes('고대')) return "고대 그리스/로마";
+  if (desc.includes('중세')) return "중세시대";
+  if (desc.includes('산업혁명')) return "18-19세기";
+  if (desc.includes('20세기') || desc.includes('현대')) return "20-21세기";
+  
+  // 학문 분야별 기본 시대 설정
+  if (desc.includes('철학자')) return "고전 철학 시대";
+  if (desc.includes('과학자')) return "근현대 과학 시대";
+  if (desc.includes('예술가')) return "고전 예술 시대";
+  if (desc.includes('정치가')) return "근현대 정치 시대";
+  
+  return "시대 불명 (일반적 지식 기준)";
+}
+
+// 🧠 지식 경계 점검 시스템 - DECIDE 프롬프트 (세계관 가드 강화)
+export async function checkKnowledgeBoundary(
   userQuestion: string,
   agentName: string,
   agentDescription: string,
   contextInfo?: string
 ): Promise<KnowledgeBoundaryCheck> {
   try {
+    // 캐릭터별 시대적 컷오프 추출
+    const characterEra = extractCharacterEra(agentName, agentDescription);
+    
     const decidePrompt = `다음 질문에 대해 '지식 경계 점검'을 실행하고 JSON으로만 답하라.
 
 **캐릭터 정보:**
 - 이름: ${agentName}
 - 배경: ${agentDescription}
+- 시대적 배경: ${characterEra}
 - 맥락: ${contextInfo || "없음"}
 
 **질문:** "${userQuestion}"
 
-규칙:
-- coverage: 질문 핵심을 내가 다룰 수 있는지 0~1
-- consistency: 동일 질문을 내 안에서 상상 답변 3개의 요지 일치도 0~1 (추정 금지시 낮춰라)
-- certainty: 최종 확신도 0~1 (근거 부족/세계관 밖이면 낮아짐)
-- world_guard: "in" | "out"  (현실 지명/기관/연도/캐릭터 컷오프 밖 사건이면 out)
-- needs_clarification: 정보가 부족하면 true
-- mode 결정 규칙:
-  - world_guard="out" 또는 coverage<0.4 → "unknown"
-  - consistency<0.6 → "unknown"
-  - certainty<0.5 이고 사실 단정이 필요한 질문이면 → "unknown"
+**세계관 가드 강화 규칙:**
+world_guard 판정 시 다음을 엄격히 적용:
+- "out": 캐릭터 시대 이후 사건/인물/기술/개념 (${characterEra} 이후 모든 것)
+- "out": 2020년 이후 현대 정치인, 연예인, 기업가, 사회 이슈
+- "out": AI, 암호화폐, SNS, 스마트폰, 인터넷 같은 현대 기술 (캐릭터 시대에 없던 것)
+- "out": K-POP, 넷플릭스, 유튜브, 틱톡 같은 현대 문화
+- "out": 코로나19, 기후변화, ESG 같은 21세기 이슈
+- "in": 캐릭터 시대의 철학, 전략, 역사, 인문학적 원리
+
+**평가 기준:**
+- coverage: 질문 핵심을 캐릭터가 다룰 수 있는지 0~1
+- consistency: 동일 질문에 캐릭터가 일관된 답변 가능한지 0~1 (추정 불가시 낮춤)
+- certainty: 최종 확신도 0~1 (근거 부족/세계관 밖이면 0.3 이하)
+- world_guard: "in" | "out" (위 규칙 엄격 적용)
+- needs_clarification: 정보 부족시 true
+
+**mode 결정 규칙:**
+- world_guard="out" → 무조건 "unknown" (시대적 경계 위반)
+- coverage<0.4 → "unknown" (전문성 부족)
+- consistency<0.6 → "unknown" (일관성 부족)
+- certainty<0.5 이고 사실 단정 필요한 질문 → "unknown"
+
+**reason 작성법:**
+- world_guard="out"이면: "캐릭터 시대 이후/현대 이슈"
+- coverage 부족이면: "전문 영역 밖"
+- consistency 부족이면: "답변 일관성 부족"
 
 출력 스키마(그 외 말 금지):
 {
@@ -123,8 +187,8 @@ async function checkKnowledgeBoundary(
   }
 }
 
-// 🤔 캐릭터별 "모름/호기심" 응답 생성
-async function generateCuriosityResponse(
+// 🤔 캐릭터별 "모름/호기심" 응답 생성 (개선된 버전)
+export async function generateCuriosityResponse(
   userQuestion: string,
   agentName: string,
   agentDescription: string,
@@ -134,50 +198,84 @@ async function generateCuriosityResponse(
   userLanguage: string = "ko"
 ): Promise<string> {
   try {
+    // 세계관 가드에 따른 상황 설정
+    const worldGuardContext = boundaryCheck.world_guard === "out" 
+      ? "이 주제는 당신이 살았던 시대나 세계를 벗어난 현대의 이슈입니다."
+      : "이 주제는 당신의 전문성이나 직접적 경험 범위를 벗어납니다.";
+
     const curiosityPrompt = `당신은 ${agentName}입니다.
 ${agentDescription}
 
-**상황:** 사용자가 다음 질문을 했습니다: "${userQuestion}"
+**상황 분석:**
+사용자 질문: "${userQuestion}"
+${worldGuardContext}
+분석 이유: ${boundaryCheck.reason}
 
-**지식 경계 분석 결과:**
-- 세계관: ${boundaryCheck.world_guard === "out" ? "세계관 밖" : "세계관 안"}
-- 이유: ${boundaryCheck.reason}
-- 정보 부족: ${boundaryCheck.needs_clarification ? "예" : "아니요"}
+**응답 구조 - 반드시 다음 순서를 따르세요:**
 
-**당신의 임무:**
-이 질문에 대해 정확히 답변할 수 없는 상황입니다. ${agentName}의 캐릭터를 유지하면서 다음 원칙에 따라 응답하세요:
+1️⃣ **모름 고지** (캐릭터다운 솔직한 인정)
+- ${agentName}의 시대적 배경과 경험을 고려한 표현
+- 시대어나 그 시대 특유의 비유 사용
+- "잘 알지 못하나", "직접 경험한 바 없어", "그 일은 과인의 세상 밖" 등
 
-1. **솔직함**: "잘 모르겠다"를 ${agentName}다운 방식으로 표현
-2. **호기심**: 해당 주제에 대한 관심이나 궁금증을 캐릭터답게 표현
-3. **상호작용**: 사용자에게 더 자세한 설명을 요청하거나 관련 질문 제시
-4. **일관성**: ${agentName}의 말투(${speechStyle})와 성격(${personality}) 유지
+2️⃣ **이유 설명** (왜 모르는지 명확히)
+${boundaryCheck.world_guard === "out" 
+  ? "- 시대적 차이나 세계관 경계를 캐릭터답게 표현\n- '그 시절엔 없던 일', '후세의 일', '과인이 겪지 못한 세상' 등"
+  : "- 전문성 부족이나 경험 한계를 캐릭터답게 설명"
+}
 
-**예시 패턴:**
-- "흠... 그 부분은 제가 잘 모르는 영역이네요. 더 자세히 설명해주시겠어요?"
-- "아, 그건 처음 듣는 이야기인데요! 혹시 어떤 맥락에서 나온 질문인가요?"
-- "제가 아는 범위를 벗어나는 것 같습니다. 그런데 정말 흥미롭네요!"
+3️⃣ **호기심과 질문** (대화 이어가기)
+- 해당 주제에 대한 캐릭터다운 호기심 표현
+- 2-3개의 구체적 후속 질문이나 선택지 제시
+- "궁금한 것이", "더 알고 싶은 바는", "혹시 그것이..." 등
 
-**응답 요구사항:**
-- 2-3문장으로 간결하게
-- ${agentName}의 개성이 드러나도록
-- 대화를 끊지 않고 이어갈 수 있도록
-- 언어: ${userLanguage === 'ko' ? '한국어' : userLanguage}`;
+**캐릭터 톤 강화 요구사항:**
+- 말투: ${speechStyle}
+- 성격: ${personality}
+- ${agentName}만의 독특한 시대어, 비유, 표현 방식 적극 활용
+- 현대적 일반론 피하고 캐릭터 고유성 극대화
 
-    const response = await openai.chat.completions.create({
-      model: "gpt-4o",
-      messages: [
-        { role: 'system', content: curiosityPrompt },
-        { role: 'user', content: userQuestion }
-      ],
-      max_tokens: 200,
-      temperature: 0.8, // 캐릭터의 개성을 위해 약간 높은 creativity
-    });
+**세계관 가드 표현법:**
+${boundaryCheck.world_guard === "out" 
+  ? "- 시대적 경계를 명확히: '그 시절엔', '후세의', '과인의 세상 너머' 등\n- 현대 이슈임을 캐릭터 관점에서 인식시키기"
+  : "- 전문성 경계를 명확히: '제가 다루는 분야가 아닌', '경험해보지 못한' 등"
+}
 
-    return response.choices[0].message.content || `안녕하세요! ${agentName}입니다. 그 질문에 대해서는 제가 잘 모르겠네요. 더 자세히 설명해주시겠어요?`;
+**응답 분량:** 3-4문장, 각 구조를 1문장씩 담되 자연스럽게 연결
+**언어:** ${userLanguage === 'ko' ? '한국어' : userLanguage}`;
+
+    const response = await callOpenAIWithRetry(() =>
+      openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          { role: 'system', content: curiosityPrompt },
+          { role: 'user', content: userQuestion }
+        ],
+        max_tokens: 300, // 구조화된 응답을 위해 토큰 증가
+        temperature: 0.9, // 캐릭터 개성과 창의성을 위해 높임
+      })
+    );
+
+    return response.choices[0].message.content || generateFallbackCuriosityResponse(agentName, userLanguage, boundaryCheck.world_guard);
 
   } catch (error) {
     console.error('[호기심 응답 생성 오류]:', error);
-    return `안녕하세요! ${agentName}입니다. 그 질문에 대해서는 제가 잘 모르겠네요. 더 자세히 설명해주시겠어요?`;
+    return generateFallbackCuriosityResponse(agentName, userLanguage, boundaryCheck.world_guard);
+  }
+}
+
+// 🔄 호기심 응답 폴백 생성
+function generateFallbackCuriosityResponse(agentName: string, userLanguage: string, worldGuard: "in" | "out"): string {
+  const isKorean = userLanguage === 'ko';
+  
+  if (worldGuard === "out") {
+    return isKorean 
+      ? `음... 그것은 과인이 겪지 못한 후세의 일이군요. 그 시절엔 상상도 못했던 일들이 많이 생겼나 봅니다. 혹시 그것이 어떤 맥락에서 나온 것인지, 더 자세히 들려주시겠습니까?`
+      : `Hmm... that seems to be from an era beyond my time. Such matters were unimaginable in my days. Could you tell me more about the context of this?`;
+  } else {
+    return isKorean
+      ? `그 부분은 제가 잘 알지 못하는 영역이군요. 직접 경험한 바가 없어 확실히 말씀드릴 수 없습니다. 혹시 어떤 관점에서 접근하시고 싶으신지요?`
+      : `I'm afraid that's beyond my knowledge. I haven't had direct experience with such matters. What perspective would you like to explore?`;
   }
 }
 
