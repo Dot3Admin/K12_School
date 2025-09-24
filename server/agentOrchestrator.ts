@@ -56,6 +56,11 @@ export class AgentOrchestrator {
     reactionType: 'supportive' | 'questioning' | 'complementary';
     order: number; // 순차적 응답을 위한 순서
   }>> {
+    // 🎯 그룹 채팅의 실제 언어 레벨 조회
+    const groupChat = await storage.getGroupChatById(groupChatId);
+    const languageLevel = groupChat?.languageLevel || 3;
+    console.log(`[오케스트레이터] 그룹 채팅 ${groupChatId}: 언어 레벨 ${languageLevel} 적용`);
+
     const log: string[] = [];
     log.push(`[시나리오 기반 시스템] 시작: 질문="${question.slice(0, 50)}...", 에이전트=${availableAgents.length}개`);
 
@@ -118,7 +123,7 @@ export class AgentOrchestrator {
       log.push(`[시나리오 기반 시스템] 파싱 완료 - ${parsedResponses.length}개 초기 응답`);
 
       // 5. 🔥 반드시 모든 에이전트 응답 보장 (검증 및 보완) + 순서 할당 + 🧠 지식 경계 하드 포스트 프로세싱
-      const scenarioResponses = await this.validateAndLimitResponsesWithOrder(parsedResponses, selectedAgents, agentPersonas, question);
+      const scenarioResponses = await this.validateAndLimitResponsesWithOrder(parsedResponses, selectedAgents, agentPersonas, question, languageLevel);
 
       log.push(`[시나리오 기반 시스템] 검증 완료 - ${scenarioResponses.length}개 최종 응답`);
       scenarioResponses.forEach((resp: any, i: number) => 
@@ -165,7 +170,8 @@ export class AgentOrchestrator {
           agent.name,
           agent.description || '',
           agent.category || '',
-          langCode
+          langCode,
+          languageLevel // 🎯 그룹 채팅 언어 레벨 적용
         );
         
         return {
@@ -189,6 +195,11 @@ export class AgentOrchestrator {
 
   // 메인 오케스트레이션 함수
   async orchestrateResponse(request: OrchestrationRequest): Promise<OrchestrationResponse> {
+    // 🎯 그룹 채팅의 실제 언어 레벨 조회
+    const groupChat = await storage.getGroupChatById(request.groupChatId);
+    const languageLevel = groupChat?.languageLevel || 3;
+    console.log(`[오케스트레이터] 그룹 채팅 ${request.groupChatId}: 언어 레벨 ${languageLevel} 적용`);
+
     const log: string[] = [];
     log.push(`[오케스트레이터] 시작: 질문="${request.question.slice(0, 50)}...", 에이전트=${request.availableAgents.length}개`);
 
@@ -303,7 +314,8 @@ export class AgentOrchestrator {
         fallbackAgent.name,
         fallbackAgent.description || '',
         fallbackAgent.category || '',
-        langCode
+        langCode,
+        languageLevel // 🎯 그룹 채팅 언어 레벨 적용
       );
       
       return {
@@ -389,7 +401,8 @@ export class AgentOrchestrator {
         professionalPrompt + '\n' + additionalLanguageInstruction, // 강화된 전문성 프롬프트 + 언어 제약
         userLanguage, // 관계에 따른 언어
         undefined, // conversationId
-        relationship // 🌍 관계 전달 - 핵심!
+        relationship, // 🌍 관계 전달 - 핵심!
+        languageLevel // 🎯 그룹 채팅 언어 레벨 적용
       );
 
       console.log(`[오케스트레이터] ${agent.name} 문서 기반 응답 생성 완료:`, {
@@ -534,7 +547,8 @@ export class AgentOrchestrator {
           firstAgent.name,
           firstAgent.description || '',
           firstAgent.category || '',
-          langCode
+          langCode,
+          languageLevel // 🎯 그룹 채팅 언어 레벨 적용
         );
         return [{
           agentId: firstAgent.id,
@@ -1109,7 +1123,8 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
       boundaryReason: string;
       detectedLanguage?: string;
     }>,
-    originalQuestion?: string
+    originalQuestion?: string,
+    languageLevel: number = 3 // 🎯 언어 레벨 파라미터 추가
   ): Promise<Array<{
     agentId: number;
     agentName: string;
@@ -1148,7 +1163,8 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
                   certainty: persona.certaintyLevel,
                   reason: persona.boundaryReason
                 },
-                persona.detectedLanguage || 'korean'
+                persona.detectedLanguage || 'korean',
+                languageLevel // 🎯 그룹 채팅 언어 레벨 적용
               );
               
               processedResponses[i] = {
@@ -1230,7 +1246,8 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
         agent.name,
         agent.description || '',
         agent.category || '',
-        'ko'
+        'ko',
+        languageLevel // 🎯 그룹 채팅 언어 레벨 적용
       );
       
       guaranteedResponses.push({

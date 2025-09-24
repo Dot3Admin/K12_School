@@ -45,6 +45,63 @@ function getAgentSeed(agentName: string): number {
   return agentName.charCodeAt(0) + agentName.length;
 }
 
+// 🎯 언어 레벨에 따른 응답 가이드라인 생성
+function generateLanguageLevelPrompt(languageLevel?: number): string {
+  if (!languageLevel || languageLevel < 1 || languageLevel > 5) {
+    return ""; // 언어 레벨이 설정되지 않았거나 잘못된 경우 빈 문자열 반환
+  }
+
+  const levelGuides = {
+    1: {
+      name: "초급 (Beginner)",
+      vocabulary: "가장 기본적인 단어와 표현만 사용",
+      sentences: "짧고 매우 간단한 문장",
+      freedom: "매우 제한적 (질문에 대한 최소한의 답변만 제공)"
+    },
+    2: {
+      name: "기초 (Elementary)", 
+      vocabulary: "기초적인 일상 어휘",
+      sentences: "간단한 연결어가 포함된 짧은 문장",
+      freedom: "낮음 (작은 양의 추가 설명 가능)"
+    },
+    3: {
+      name: "중급 (Intermediate)",
+      vocabulary: "다양한 일상 상황을 다루는 어휘",
+      sentences: "중간 길이의 자연스럽게 연결된 문장",
+      freedom: "보통 (응답에 경험과 의견 포함 가능)"
+    },
+    4: {
+      name: "고급 (Advanced)",
+      vocabulary: "추상적이고 감정적인 표현 포함",
+      sentences: "복잡한 문장과 논리적 전개 사용",
+      freedom: "높음 (배경 정보 추가나 토론 참여 가능)"
+    },
+    5: {
+      name: "전문가 (Proficient)",
+      vocabulary: "전문 용어, 은유, 문화적 뉘앙스 포함",
+      sentences: "복잡한 구조를 자유롭게 사용",
+      freedom: "매우 높음 (창의적이고 풍부한 답변 확장 가능)"
+    }
+  };
+
+  const currentLevel = levelGuides[languageLevel as keyof typeof levelGuides];
+  
+  return `
+
+**언어 레벨 가이드라인 (${currentLevel.name}):**
+- 어휘 범위: ${currentLevel.vocabulary}
+- 문장 구조: ${currentLevel.sentences}  
+- 응답 자유도: ${currentLevel.freedom}
+
+[중요 규칙]
+1. 반드시 지정된 언어 레벨(${languageLevel}단계)에 맞춰 응답하세요.
+2. 레벨이 낮을수록 문장을 짧고 간단하게, 확장을 최소화하세요.
+3. 레벨이 높을수록 복잡한 문장과 창의적 확장이 가능합니다.
+4. 모든 응답은 학습자의 이해 범위 내에서 교육적 맥락을 고려하여 작성하세요.
+
+`;
+}
+
 // 🕰️ 캐릭터별 시대적 배경 추출
 function extractCharacterEra(agentName: string, agentDescription: string): string {
   const name = agentName.toLowerCase();
@@ -195,7 +252,8 @@ export async function generateCuriosityResponse(
   speechStyle: string,
   personality: string,
   boundaryCheck: KnowledgeBoundaryCheck,
-  userLanguage: string = "ko"
+  userLanguage: string = "ko",
+  languageLevel?: number
 ): Promise<string> {
   try {
     // 세계관 가드에 따른 상황 설정
@@ -203,7 +261,12 @@ export async function generateCuriosityResponse(
       ? "이 주제는 당신이 살았던 시대나 세계를 벗어난 현대의 이슈입니다."
       : "이 주제는 당신의 전문성이나 직접적 경험 범위를 벗어납니다.";
 
+    // 🎯 언어 레벨 프롬프트 추가
+    const languageLevelPrompt = generateLanguageLevelPrompt(languageLevel);
+
     const curiosityPrompt = `당신은 ${agentName}입니다. 사용자 질문: "${userQuestion}"
+
+${languageLevelPrompt}
 
 🔥🔥🔥 CRITICAL: 반드시 아래 정확한 텍스트 형식으로만 응답! 🔥🔥🔥
 
@@ -603,7 +666,8 @@ function buildPersonaSystemPrompt(
   additionalPrompt: string = "",
   responseLanguage: string,
   relationship?: string,
-  detectedAgentLanguage?: string
+  detectedAgentLanguage?: string,
+  languageLevel?: number
 ): string {
   
   // 🎭 캐릭터별 고유 보이스프린트 생성
@@ -679,6 +743,12 @@ ${relationshipOverlay.behaviorRules.map(rule => `• ${rule}`).join('\n')}
     const newResponseLanguage = getResponseLanguage(normalizedLanguage);
     console.log(`[🔥 언어 재설정] ${agentName}: ${responseLanguage} → ${newResponseLanguage} (감지: ${detectedAgentLanguage} → 정규화: ${normalizedLanguage})`);
     finalResponseLanguage = newResponseLanguage;
+  }
+
+  // 🎯 언어 레벨 프롬프트 추가
+  const languageLevelPrompt = generateLanguageLevelPrompt(languageLevel);
+  if (languageLevelPrompt) {
+    systemPrompt += languageLevelPrompt;
   }
 
   return `응답은 반드시 ${finalResponseLanguage}\n\n` + systemPrompt;
@@ -1075,7 +1145,8 @@ export function generateSmartFallbackResponse(
   agentName: string,
   agentDescription: string,
   agentCategory: string,
-  userLanguage: string = 'ko'
+  userLanguage: string = 'ko',
+  languageLevel?: number
 ): string {
   const q = question.toLowerCase();
   
@@ -1094,6 +1165,9 @@ export function generateSmartFallbackResponse(
   
   // 언어별 응답 템플릿
   const templates = getSmartFallbackTemplates(userLanguage);
+  
+  // 🎯 언어 레벨에 따른 응답 복잡도 조정
+  const effectiveLevel = languageLevel || 3;
   
   // 질문 유형별 맞춤 응답 생성
   let finalResponse: string;
@@ -1118,8 +1192,31 @@ export function generateSmartFallbackResponse(
       break;
   }
   
-  console.log(`[스마트 폴백 디버그] 최종 응답: ${finalResponse}`);
+  // 🎯 언어 레벨에 따른 응답 복잡도 조정
+  finalResponse = adjustResponseComplexity(finalResponse, effectiveLevel);
+  
+  console.log(`[스마트 폴백 디버그] 최종 응답 (레벨 ${effectiveLevel}): ${finalResponse}`);
   return finalResponse;
+}
+
+// 🎯 언어 레벨에 따른 응답 복잡도 조정 함수
+function adjustResponseComplexity(response: string, languageLevel: number): string {
+  if (languageLevel <= 2) {
+    // 초급: 간단하고 짧게
+    return response
+      .replace(/구체적으로|자세히|상세히/g, '')
+      .replace(/전문적인|복잡한|어려운/g, '간단한')
+      .replace(/\..*?\..*?\./g, '.') // 긴 문장을 짧게
+      .trim();
+  } else if (languageLevel >= 4) {
+    // 고급: 더 자세하고 전문적으로
+    const addDetail = response.includes('도움') ? 
+      ' 구체적인 질문이나 상황을 알려주시면 더 정확한 답변을 드릴 수 있습니다.' : '';
+    return response + addDetail;
+  }
+  
+  // 중급(3): 기본 응답 유지
+  return response;
 }
 
 // 질문 유형 분석
@@ -1341,7 +1438,8 @@ export async function generateChatResponse(
   additionalPrompt: string = "",
   userLanguage: string = "ko",
   conversationId?: number,
-  relationship?: string
+  relationship?: string,
+  languageLevel?: number
 ): Promise<ChatResponse> {
   try {
     const responseLanguage = getResponseLanguage(userLanguage);
@@ -1378,7 +1476,8 @@ export async function generateChatResponse(
         speechStyle,
         personality,
         boundaryCheck,
-        userLanguage
+        userLanguage,
+        languageLevel // 🎯 언어 레벨 적용
       );
       
       console.log(`[🤔 호기심 응답 완료] ${agentName}: "${curiosityResponse.slice(0, 100)}..."`);
@@ -1401,7 +1500,8 @@ export async function generateChatResponse(
       additionalPrompt,
       responseLanguage,
       relationship,
-      detectedAgentLanguage
+      detectedAgentLanguage,
+      languageLevel
     );
     
     // 📊 문서 컨텍스트 처리
@@ -1510,7 +1610,8 @@ export async function generateChatResponse(
       agentName,
       agentDescription || '',
       '', // agentCategory 매개변수 없음
-      userLanguage
+      userLanguage,
+      languageLevel // 🎯 언어 레벨 적용
     );
     
     return {
@@ -1532,7 +1633,8 @@ export async function generateStreamingChatResponse(
   additionalPrompt: string = "",
   userLanguage: string = "ko",
   onChunk: (chunk: string) => void,
-  relationship?: string
+  relationship?: string,
+  languageLevel?: number
 ): Promise<ChatResponse> {
   try {
     const responseLanguage = getResponseLanguage(userLanguage);
@@ -1555,7 +1657,8 @@ export async function generateStreamingChatResponse(
       additionalPrompt,
       responseLanguage,
       relationship,
-      detectedAgentLanguage
+      detectedAgentLanguage,
+      languageLevel
     );
     
     // 📊 문서 컨텍스트 처리
@@ -1674,7 +1777,8 @@ export async function generateStreamingChatResponse(
       agentName,
       agentDescription || '',
       '', // agentCategory 매개변수 없음
-      userLanguage
+      userLanguage,
+      languageLevel // 🎯 언어 레벨 적용
     );
     
     return {

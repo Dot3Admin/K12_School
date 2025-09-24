@@ -1018,6 +1018,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get user's language preference from request body or default to Korean
       const userLanguage = req.body.userLanguage || "ko";
 
+      // 개인 채팅에서는 기본 언어 레벨 사용 (중급: 3)
+      const languageLevel = 3;
+
       // Check if this is a management conversation and handle management commands
       let aiResponse;
       if (conversationResult.type === "management") {
@@ -1033,7 +1036,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           enhancedAdditionalPrompt, // 🔥 전문성 강화 프롬프트 포함
           userLanguage,
           conversationId, // conversationId
-          undefined // relationship (1:1 채팅에서는 기본 관계)
+          undefined, // relationship (1:1 채팅에서는 기본 관계)
+          languageLevel // 🎯 언어 레벨 적용 (개인 채팅 기본값: 3)
         );
       } else {
         // Generate AI response with chatbot type and persona
@@ -1049,7 +1053,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           enhancedAdditionalPrompt, // 🔥 전문성 강화 프롬프트 포함
           userLanguage,
           conversationId, // conversationId
-          undefined // relationship (1:1 채팅에서는 기본 관계)
+          undefined, // relationship (1:1 채팅에서는 기본 관계)
+          languageLevel // 🎯 언어 레벨 적용 (개인 채팅 기본값: 3)
         );
       }
 
@@ -2874,6 +2879,11 @@ export async function setupDocumentFix(app: Express) {
       }
       isLocked = true; // Track that we successfully locked
 
+      // 그룹 채팅 정보 및 언어 레벨 조회
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      const languageLevel = groupChat?.languageLevel || 3; // 기본값: 3 (중급)
+      console.log(`[언어 레벨] 그룹 채팅 ${groupChatId}: 레벨 ${languageLevel}`);
+
       // 그룹 채팅의 에이전트들 조회
       const groupAgents = await storage.getGroupChatAgents(groupChatId);
       
@@ -3131,7 +3141,8 @@ export async function setupDocumentFix(app: Express) {
                 professionalPrompt, // 🔥 전문성 강화 프롬프트
                 'ko',
                 groupChatId, // conversationId로 그룹 채팅 ID 전달
-                relationship // 🎯 페르소나 OS: 관계별 맞춤 응답
+                relationship, // 🎯 페르소나 OS: 관계별 맞춤 응답
+                languageLevel // 🎯 언어 레벨 적용
               );
               
               const botMessage = await storage.createGroupChatMessage({
@@ -3317,7 +3328,8 @@ export async function setupDocumentFix(app: Express) {
             professionalPrompt, // 🔥 전문성 강화 프롬프트
             'ko',
             groupChatId,
-            relationship // 🎯 페르소나 OS: 관계별 맞춤 응답
+            relationship, // 🎯 페르소나 OS: 관계별 맞춤 응답
+            languageLevel // 🎯 언어 레벨 적용
           );
           
           const botMessage = await storage.createGroupChatMessage({
@@ -3521,7 +3533,8 @@ export async function setupDocumentFix(app: Express) {
             professionalPrompt, // 🔥 전문성 강화 프롬프트
             'ko',
             groupChatId,
-            relationship // 🎯 페르소나 OS: 관계별 맞춤 응답
+            relationship, // 🎯 페르소나 OS: 관계별 맞춤 응답
+            languageLevel // 🎯 언어 레벨 적용
           );
           
           const botMessage = await storage.createGroupChatMessage({
@@ -3654,7 +3667,8 @@ export async function setupDocumentFix(app: Express) {
               reactionPrompt, // 추임새 전용 프롬프트
               'ko',
               groupChatId,
-              undefined // 추임새는 기본 관계
+              undefined, // 추임새는 기본 관계
+              languageLevel // 🎯 언어 레벨 적용
             );
             
             const reactionMessage = await storage.createGroupChatMessage({
@@ -3735,7 +3749,8 @@ export async function setupDocumentFix(app: Express) {
             professionalPrompt, // 🔥 전문성 강화 프롬프트
             'ko',
             groupChatId,
-            relationship // 🎯 페르소나 OS: 관계별 맞춤 응답
+            relationship, // 🎯 페르소나 OS: 관계별 맞춤 응답
+            languageLevel // 🎯 언어 레벨 적용
           );
           
           const botMessage = await storage.createGroupChatMessage({
