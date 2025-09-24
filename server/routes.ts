@@ -4282,6 +4282,58 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
+  // 그룹 채팅 언어 레벨 변경
+  app.patch('/api/group-chats/:groupChatId/language-level', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.groupChatId);
+      const { languageLevel } = req.body;
+      const userId = req.user.id;
+
+      // 입력 검증
+      if (!languageLevel || typeof languageLevel !== 'number' || languageLevel < 1 || languageLevel > 5) {
+        return res.status(400).json({ message: "언어 레벨은 1-5 사이의 숫자여야 합니다." });
+      }
+
+      // 그룹 채팅 조회 및 권한 확인
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      if (!groupChat) {
+        return res.status(404).json({ message: "대화방을 찾을 수 없습니다." });
+      }
+
+      // 채팅방 멤버인지 확인
+      const isMember = groupChat.members.some((member: any) => member.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "채팅방 멤버만 언어 레벨을 변경할 수 있습니다." });
+      }
+
+      // 언어 레벨 업데이트
+      await storage.updateGroupChat(groupChatId, { 
+        languageLevel: languageLevel
+      });
+
+      // 언어 레벨 변경 알림 메시지 생성 (시스템 메시지)
+      const levelNames = ['', '초급', '기초', '중급', '고급', '전문가'];
+      const changeMessage = `챗봇 언어 레벨이 "${levelNames[languageLevel]}"로 변경되었습니다.`;
+      
+      await storage.createGroupChatMessage({
+        groupChatId,
+        content: changeMessage,
+        senderId: null, // 시스템 메시지
+        agentId: null,
+        replyOrder: undefined
+      });
+
+      res.json({ 
+        success: true, 
+        languageLevel: languageLevel,
+        message: "언어 레벨이 변경되었습니다." 
+      });
+    } catch (error) {
+      console.error("Error updating group chat language level:", error);
+      res.status(500).json({ message: "언어 레벨 변경에 실패했습니다." });
+    }
+  });
+
   // 1:1 채팅 문서 업로드
   app.post('/api/conversations/:conversationId/documents', isAuthenticated, upload.single('file'), async (req: any, res) => {
     try {
