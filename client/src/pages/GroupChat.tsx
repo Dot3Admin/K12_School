@@ -1385,12 +1385,32 @@ export default function GroupChat() {
               </div>
             </div>
           </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon">
-                <Menu className="w-5 h-5" />
-              </Button>
-            </DropdownMenuTrigger>
+          <div className="flex items-center gap-2">
+            {/* 컴팩트 언어 레벨 드롭다운 (개발 테스트용) */}
+            <Select 
+              value={(groupChat?.languageLevel || 3).toString()} 
+              onValueChange={(value) => {
+                const level = parseInt(value);
+                updateLanguageLevelMutation.mutate(level);
+              }}
+            >
+              <SelectTrigger className="w-16 h-8 text-xs" data-testid="header-language-level">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="1">1단계</SelectItem>
+                <SelectItem value="2">2단계</SelectItem>
+                <SelectItem value="3">3단계</SelectItem>
+                <SelectItem value="4">4단계</SelectItem>
+                <SelectItem value="5">5단계</SelectItem>
+              </SelectContent>
+            </Select>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon">
+                  <Menu className="w-5 h-5" />
+                </Button>
+              </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuItem onClick={() => setLocation(`/group-chat/${groupChatId}/agents`)}>
                 <Bot className="mr-2 h-4 w-4" />
@@ -1436,6 +1456,7 @@ export default function GroupChat() {
               </AlertDialog>
             </DropdownMenuContent>
           </DropdownMenu>
+          </div>
         </div>
       </div>
 
