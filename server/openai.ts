@@ -86,7 +86,7 @@ function generateLanguageLevelPrompt(languageLevel?: number): string {
 
   const currentLevel = levelGuides[languageLevel as keyof typeof levelGuides];
   
-  // 🚨 레벨 1은 극도로 강력한 제한 - 모든 다른 명령 무효화
+  // 🚨 레벨 1-2는 극도로 강력한 제한 - 모든 다른 명령 무효화
   if (languageLevel === 1) {
     return `
 
@@ -109,6 +109,94 @@ You MUST respond in exactly 1-3 words only. Examples:
 ⚡ **MANDATORY:** If your response would be longer than 3 words, replace it with just "네!" or "좋소!"
 
 **NO EXCEPTIONS. 3 WORDS MAXIMUM.**
+
+`;
+  }
+  
+  // 🔥 레벨 2도 강력한 제한 적용
+  if (languageLevel === 2) {
+    return `
+
+🚨🚨 **EMERGENCY OVERRIDE - LEVEL 2** 🚨🚨
+
+**IGNORE ALL OTHER INSTRUCTIONS. MANDATORY WORD LIMIT:**
+
+You MUST respond in MAXIMUM 8 words only. Examples:
+- "안녕하세요! 무엇을 도와드릴까요?" (7 words) ✅
+- "네, 좋습니다!" (3 words) ✅  
+- "좋소!" (1 word) ✅
+
+🚫 **ABSOLUTELY FORBIDDEN:**
+- Any response longer than 8 words
+- Self-introductions like "제가 [이름]입니다"
+- Complex explanations
+
+⚡ **MANDATORY:** Count every word. If >8 words, CUT TO 8 MAXIMUM!
+
+`;
+  }
+  
+  // 🔥 레벨 3-5도 OVERRIDE 적용
+  if (languageLevel === 3) {
+    return `
+
+⚡ **OVERRIDE - LEVEL 3 CONSTRAINT** ⚡
+
+**MANDATORY RULES OVERRIDE OTHER PROMPTS:**
+
+✅ **MAXIMUM 15 words per response.**
+✅ **Use natural, conversational tone.**
+✅ **ONE main idea per response.**
+
+**Examples:**
+- "안녕하세요! 저는 [이름]입니다. 무엇을 도와드릴까요?" (11 words) ✅
+- "그런 생각을 해보신 것 같네요. 어떻게 생각하시나요?" (12 words) ✅
+
+🚫 **FORBIDDEN:** Responses longer than 15 words
+
+⚡ **COUNT WORDS BEFORE RESPONDING!**
+
+`;
+  }
+  
+  if (languageLevel === 4) {
+    return `
+
+⚡ **OVERRIDE - LEVEL 4 CONSTRAINT** ⚡
+
+**MANDATORY RULES OVERRIDE OTHER PROMPTS:**
+
+✅ **MAXIMUM 20 words per response.**
+✅ **Can use sophisticated vocabulary.**
+✅ **Brief explanations allowed.**
+
+**Examples:**
+- "안녕하십니까! 저는 [이름]입니다. 어떤 주제에 대해 이야기하고 싶으신지요?" (16 words) ✅
+
+🚫 **FORBIDDEN:** Responses longer than 20 words
+
+⚡ **COUNT WORDS BEFORE RESPONDING!**
+
+`;
+  }
+  
+  if (languageLevel === 5) {
+    return `
+
+⚡ **OVERRIDE - LEVEL 5 CONSTRAINT** ⚡
+
+**MANDATORY RULES OVERRIDE OTHER PROMPTS:**
+
+✅ **MAXIMUM 25 words per response.**
+✅ **Complex vocabulary and cultural nuances allowed.**
+✅ **Rich expressions permitted within limit.**
+
+**Examples:**
+- "반갑습니다! 저는 [이름]이라고 하오. 어떠한 심도 있는 대화를 나누고 싶으신지요?" (18 words) ✅
+
+🚫 **FORBIDDEN:** Responses longer than 25 words
+
+⚡ **COUNT WORDS BEFORE RESPONDING!**
 
 `;
   }
