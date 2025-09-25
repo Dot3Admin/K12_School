@@ -417,6 +417,10 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
       const elapsedTime = Date.now() - startTime;
       console.log(`[🚀 스트리밍 엔진] Part 1 완료 - ${elapsedTime}ms`);
 
+      // 🔄 Part 2-3 백그라운드 이어쓰기 시작 (사용자는 Part 1을 먼저 봄)
+      this.generateRemainingParts(question, availableAgents, groupChatId, userId, part1Response)
+        .catch(error => console.error('[🔄 백그라운드 이어쓰기 오류]:', error));
+
       return part1Response;
 
     } catch (error) {
@@ -575,6 +579,127 @@ ${characterBriefs}
     });
   }
 
+  // 🔄 Part 2-3 백그라운드 이어쓰기 시스템
+  private async generateRemainingParts(
+    question: string,
+    availableAgents: Agent[],
+    groupChatId: number,
+    userId: string,
+    part1Response: Array<{
+      agentId: number;
+      agentName: string;
+      content: string;
+      reactionType: 'supportive' | 'questioning' | 'complementary';
+      order: number;
+    }>
+  ): Promise<void> {
+    try {
+      console.log(`[🔄 백그라운드 이어쓰기] 시작 - Part 2-3 생성`);
+      
+      // 1. Part 1에서 이미 참여한 캐릭터 파악
+      const participatedAgentIds = part1Response.map(resp => resp.agentId);
+      const remainingAgents = availableAgents.filter(agent => !participatedAgentIds.includes(agent.id));
+      
+      console.log(`[🔄 백그라운드] Part 1 참여: ${part1Response.length}명, 남은 캐릭터: ${remainingAgents.length}명`);
+      
+      if (remainingAgents.length === 0) {
+        console.log(`[🔄 백그라운드] 모든 캐릭터 참여 완료 - 이어쓰기 종료`);
+        return;
+      }
+
+      // 2. Part 1 요약 생성 (입력 토큰 절약)
+      const part1Summary = part1Response.map(resp => 
+        `${resp.agentName}: ${resp.content.substring(0, 100)}`
+      ).join('\n');
+
+      // 3. Part 2 시스템 프롬프트 생성
+      const part2SystemPrompt = this.createContinuationPrompt(
+        availableAgents,
+        remainingAgents,
+        6, // 언어 레벨 
+        2  // Part 2
+      );
+
+      // 4. 🌊 Part 2 스트리밍 생성 
+      console.log(`[🔄 Part 2] 남은 ${remainingAgents.length}명 캐릭터 생성 중...`);
+      const part2Response = await this.streamScenarioOnce({
+        systemPrompt: part2SystemPrompt,
+        userPrompt: `질문: "${question}"\n\nPart 1 대화:\n${part1Summary}\n\n** Part 2 생성: 남은 캐릭터들이 자연스럽게 대화에 합류 **`,
+        availableAgents: remainingAgents
+      });
+
+      // 5. 📝 Part 2 응답들을 데이터베이스에 저장
+      for (let i = 0; i < part2Response.length; i++) {
+        const resp = part2Response[i];
+        
+        // 자연스러운 간격 (1-2초)
+        if (i > 0) {
+          await new Promise(resolve => setTimeout(resolve, 1000 + Math.random() * 1000));
+        }
+
+        try {
+          await storage.createGroupChatMessage({
+            groupChatId,
+            content: resp.content,
+            senderId: `agent_${resp.agentId}`,
+            agentName: resp.agentName,
+            agentId: resp.agentId
+          });
+          
+          console.log(`[🔄 Part 2 저장] ${resp.agentName}: ${resp.content.substring(0, 60)}...`);
+        } catch (saveError) {
+          console.error(`[🔄 Part 2 저장 오류] ${resp.agentName}:`, saveError);
+        }
+      }
+
+      console.log(`[🔄 백그라운드 이어쓰기] 완료 - Part 2에서 ${part2Response.length}명 추가 참여`);
+
+    } catch (error) {
+      console.error('[🔄 백그라운드 이어쓰기 전체 오류]:', error);
+    }
+  }
+
+  // 🔄 이어쓰기용 시스템 프롬프트 생성
+  private createContinuationPrompt(
+    allAgents: Agent[],
+    remainingAgents: Agent[],
+    languageLevel: number,
+    partNumber: number
+  ): string {
+    const characterBriefs = remainingAgents.map(agent => {
+      const era = this.extractAgentEra(agent.name, agent.description || '');
+      const cutoffYear = this.getKnowledgeCutoff(agent.name, era);
+      
+      return `**${agent.name}** (${era}): 지식 컷오프 ${cutoffYear}년 - ${cutoffYear < 2000 ? 'AI/스마트폰/인터넷 등 현대기술 절대 모름' : '현대 지식 허용'}`;
+    }).join('\n');
+
+    return `당신은 LoBO Part ${partNumber} 이어쓰기 엔진입니다. 앞선 대화에 자연스럽게 합류하는 캐릭터들을 생성하세요.
+
+🔥 **절대 규칙 (ABSOLUTE)**
+1. JSON 배열만 출력: [{"character":"이름","text":"..."}]  
+2. 마지막에 [END_PART_${partNumber}] 마커 필수
+3. 🚨 지식 컷오프 절대 준수: 모르는 개념은 절대 설명 금지
+4. Part ${partNumber}는 남은 캐릭터들만, ${remainingAgents.length}명 제한
+5. 앞선 대화를 자연스럽게 이어받아 참여
+
+**남은 캐릭터 정보**
+${characterBriefs}
+
+**🚨 역사적 정확성 강화**
+- 이순신: 조선 장군 (무사 아님), 임진왜란 = 조국 수호 전쟁
+- 도요토미: 일본 통일, 임진왜란 = 조선 침입 (위대한 전투 아님)  
+- 컷오프 이후 개념은 반드시 "[모름]"으로 시작
+
+언어 레벨 ${languageLevel}: ${languageLevel >= 6 ? '자유 표현' : '간단한 문장'}
+
+출력 예시:
+[
+  {"character":"사토 겐지","text":"아, 저도 말씀드리고 싶은 게 있습니다."},
+  {"character":"판매 직원","text":"고객님들께 도움이 될 만한 정보가 있어요!"}
+]
+[END_PART_${partNumber}]`;
+  }
+
   // 🆘 초간단 폴백 응답
   private generateQuickFallback(agentName: string, question: string): string {
     const profile = this.getCharacterProfile(agentName, '', '', 2024);
@@ -694,7 +819,13 @@ ${characterBriefs}
         const shouldTriggerReactions = this.shouldTriggerReactionBots(
           request.question, 
           mainResponse.content, 
-          { selectedAgentId: mainResponse.agentId, confidence: 0.8, reasoning: '스트리밍 엔진' }
+          { 
+            selectedAgentId: mainResponse.agentId, 
+            confidence: 0.8, 
+            reasoning: '스트리밍 엔진',
+            secondaryAgents: [],
+            specialization: 'none'
+          }
         );
 
         if (shouldTriggerReactions) {
