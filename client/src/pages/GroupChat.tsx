@@ -253,42 +253,59 @@ export default function GroupChat() {
       .slice(0, 5); // 최대 5개만 표시
   }, [userSearchInput, availableUsers, groupChat?.members]);
 
-  // 🚀 세계 최고 수준 UX: "생각 중" 인디케이터 + 순차 출력 시스템
-  const showTurnsSequentially = useCallback((turns: Array<{
+  // 🎯 텍스트 길이 기반 자연스러운 딜레이 계산 (사용자 제안)
+  const calculateNaturalDelay = useCallback((prevText: string, currentText: string): number => {
+    const baseDelay = 250; // 최소 텀 (ms)
+    const prevFactor = Math.min(prevText.length * 15, 1500); // 이전 대사 길이에 비례
+    const currentFactor = Math.min(currentText.length * 10, 1000); // 현재 대사 길이에 비례  
+    const randomFactor = Math.random() * 300; // 0~300ms 랜덤 요소
+    const calculatedDelay = baseDelay + prevFactor + currentFactor + randomFactor;
+    
+    console.log(`[⏰ 딜레이 계산] 이전:${prevText.length}자(${prevFactor}ms) + 현재:${currentText.length}자(${currentFactor}ms) + 랜덤:${randomFactor.toFixed(0)}ms = ${calculatedDelay.toFixed(0)}ms`);
+    return calculatedDelay;
+  }, []);
+
+  // 🎭 순차 출력 구현 (사용자 제안된 async/await 방식)
+  const displayTurnsSequentially = useCallback(async (turns: Array<{
     agentId: number;
     agentName: string;
     content: string;
     order: number;
   }>) => {
-    console.log(`[🎭 자연스러운 순차 연출 시작] ${turns.length}명의 캐릭터가 자연스러운 템포로 등장`);
+    console.log(`[🎭 텍스트 길이 기반 순차 연출] ${turns.length}명의 캐릭터가 자연스러운 템포로 등장`);
     
-    turns.forEach((turn, idx) => {
-      // 🚀 사용자 요구사항: 첫 캐릭터 2-4초, 나머지 300-700ms 딜레이
+    let prevText = ""; // 이전 대사 추적용
+    let cumulativeDelay = 0; // 누적 딜레이
+    
+    for (let idx = 0; idx < turns.length; idx++) {
+      const turn = turns[idx];
+      
+      // 🎯 텍스트 길이 기반 딜레이 계산
       let naturalDelay: number;
       if (idx === 0) {
-        // 첫 캐릭터: 2-4초 사이 랜덤
-        naturalDelay = 2000 + Math.random() * 2000; // 2000-4000ms
+        // 첫 캐릭터: 기본 2-4초 (조기 출력 효과)
+        naturalDelay = 2000 + Math.random() * 2000;
+        cumulativeDelay = naturalDelay;
       } else {
-        // 나머지 캐릭터: 이전 캐릭터 후 300-700ms
-        const baseDelay = 300;
-        const variation = 400; // 300-700ms 범위
-        naturalDelay = (idx - 1) * 1000 + 2000 + baseDelay + Math.random() * variation; // 첫 캐릭터 후 300-700ms
+        // 나머지: 이전 대사와 현재 대사 길이 고려
+        const textBasedDelay = calculateNaturalDelay(prevText, turn.content);
+        cumulativeDelay += textBasedDelay;
+        naturalDelay = cumulativeDelay;
       }
       
       // 💭 "생각 중" 인디케이터 먼저 표시 (각 캐릭터마다 100ms 전에 시작)
       const thinkingDelay = Math.max(0, naturalDelay - 100);
-      
       const thinkingId = `thinking-${turn.agentId}-${turn.order}-${Date.now()}`;
       
       setTimeout(() => {
-        console.log(`[💭 생각 중 인디케이터] ${turn.agentName} 생각 중...`);
+        console.log(`[💭 생각 중] ${turn.agentName} 생각 중... (${turn.content.length}자 대사)`);
         setThinkingIndicators(prev => [...prev, {
           id: thinkingId,
           agentName: turn.agentName,
           order: turn.order
         }]);
         
-        // 🚨 안전장치: 10초 후 자동 제거 (응답이 없을 경우 대비)
+        // 🚨 안전장치: 10초 후 자동 제거
         setTimeout(() => {
           setThinkingIndicators(prev => 
             prev.filter(indicator => indicator.id !== thinkingId)
@@ -297,7 +314,7 @@ export default function GroupChat() {
       }, thinkingDelay);
       
       setTimeout(() => {
-        console.log(`[🎭 자연스러운 등장] ${turn.agentName} (${naturalDelay.toFixed(0)}ms 후)`);
+        console.log(`[🎭 자연스러운 등장] ${turn.agentName} (${naturalDelay.toFixed(0)}ms 후, ${turn.content.length}자)`);
         
         // 💭 정확한 ID로 해당 "생각 중" 인디케이터 제거
         setThinkingIndicators(prev => 
@@ -307,10 +324,13 @@ export default function GroupChat() {
         // 🔔 캐시 새로고침으로 서버에서 저장된 메시지를 실시간 대화처럼 표시
         queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
       }, naturalDelay);
-    });
+      
+      // 🔄 다음 턴을 위해 이전 텍스트 업데이트
+      prevText = turn.content;
+    }
     
-    console.log(`[🎭 자연스러운 연출] ${turns.length}명의 자연스러운 UI 타이머 설정 완료`);
-  }, [groupChatId, queryClient]);
+    console.log(`[🎭 텍스트 길이 기반 연출] ${turns.length}명의 자연스러운 UI 타이머 설정 완료`);
+  }, [groupChatId, queryClient, calculateNaturalDelay]);
 
   // 메시지 전송 뮤테이션
   const sendMessageMutation = useMutation({
@@ -364,7 +384,7 @@ export default function GroupChat() {
       if (response?.scenarioTurns?.length > 0) {
         // 새로운 시스템: 전체 대화를 한번에 받아서 순차 연출
         console.log(`[🎭 순차 연출] ${response.scenarioTurns.length}명의 대화를 순차 표시`);
-        showTurnsSequentially(response.scenarioTurns);
+        displayTurnsSequentially(response.scenarioTurns);
         
         // 그룹 채팅 목록 업데이트
         queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });

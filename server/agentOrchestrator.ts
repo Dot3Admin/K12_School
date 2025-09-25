@@ -340,7 +340,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
     const characterBriefs = availableAgents.map(agent => {
       const era = this.extractAgentEra(agent.name, agent.description || '');
       const cutoffYear = this.getKnowledgeCutoff(agent.name, era);
-      const persona = this.getCharacterProfile(agent.name, era, cutoffYear);
+      const persona = this.getCharacterProfile(agent.name, agent.description || '', era, cutoffYear);
       
       return `**${agent.name}** (${era}): 
 - 지식 컷오프: ${cutoffYear}년
@@ -363,6 +363,8 @@ DIALOGUE RULES:
 4. Allow agreement, disagreement, humor, questions, clarifications, or silence as appropriate.
 5. Maintain diversity in speech length and tone. Avoid mechanical or repetitive patterns.
 6. **MINIMUM 6 TURNS TOTAL** — encourage multi-turn interactions.
+7. **Conversation should feel like real-time talk**: Characters may take longer pauses after long or emotional lines, and respond quickly after short statements.
+8. **Natural rhythm**: Vary response timing based on emotional intensity and content length for authentic conversation flow.
 
 CHARACTER CONSISTENCY:
 - Use character personas, values, and knowledge cutoffs to guide speech.
