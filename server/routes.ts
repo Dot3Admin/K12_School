@@ -2914,14 +2914,14 @@ export async function setupDocumentFix(app: Express) {
               backgroundColor: '#6366f1'
             });
 
-            console.log('[시나리오 기반 시스템] @모두 메시지 처리 시작');
+            console.log('[🔥 새로운 스트리밍 엔진] @모두 메시지 처리 시작');
 
-            // 🎭 시나리오 시스템 복원 (상호작용 유지)
+            // 🔥 새로운 스트리밍 + 순차 출력 시스템 사용
             const { AgentOrchestrator } = await import('./agentOrchestrator');
             const orchestrator = new AgentOrchestrator();
 
-            // 🚀 NEW: 통합 응답 시스템 - 한 번의 API 호출로 모든 캐릭터 응답 생성
-            const scenarioResponses = await orchestrator.generateUnifiedResponse(
+            // 🔥 스트리밍 + 순차 출력 엔진: Part 1 빠른 응답 → Part 2-3 백그라운드
+            const scenarioResponses = await orchestrator.generateScenarioBasedResponse(
               content,
               availableAgents,
               groupChatId,
@@ -3375,10 +3375,10 @@ export async function setupDocumentFix(app: Express) {
           const orchestrator = new AgentOrchestrator();
 
           try {
-            console.log(`[🚀 통합 시스템] 다중 에이전트 토론 시작 - ${availableAgents.length}개 에이전트 참여`);
+            console.log(`[🔥 새로운 스트리밍 엔진] 다중 에이전트 토론 시작 - ${availableAgents.length}개 에이전트 참여`);
 
-            // 🚀 NEW: 통합 응답 시스템 - 한 번의 API 호출로 모든 캐릭터 응답 생성
-            const scenarioResponses = await orchestrator.generateUnifiedResponse(
+            // 🔥 스트리밍 + 순차 출력 엔진: Part 1 빠른 응답 → Part 2-3 백그라운드
+            const scenarioResponses = await orchestrator.generateScenarioBasedResponse(
               content,
               availableAgents,
               groupChatId,
