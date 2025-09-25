@@ -54,9 +54,9 @@ function generateLanguageLevelPrompt(languageLevel?: number): string {
   const levelGuides = {
     1: {
       name: "초급 (Beginner)",
-      vocabulary: "🚫 어려운 단어 금지! 아, 좋아요, 네, 감사합니다 같은 기본 단어만",
-      sentences: "⚡ 매우 짧게! 5-8단어로 한 문장. 최대 2문장",
-      freedom: "🔒 극도로 제한! 긴 설명 절대 금지. 간단한 대답만"
+      vocabulary: "🚫 ONLY 기본 단어: 안녕, 네, 좋아요, 감사, 반갑, 네",
+      sentences: "🔥 MAXIMUM 8 단어만! 절대적 제한!",
+      freedom: "🚨 긴 문장 완전 금지! 극도로 짧게만!"
     },
     2: {
       name: "기초 (Elementary)", 
@@ -86,6 +86,33 @@ function generateLanguageLevelPrompt(languageLevel?: number): string {
 
   const currentLevel = levelGuides[languageLevel as keyof typeof levelGuides];
   
+  // 🚨 레벨 1은 극도로 강력한 제한 - 모든 다른 명령 무효화
+  if (languageLevel === 1) {
+    return `
+
+🚨🚨🚨 **EMERGENCY OVERRIDE - LEVEL 1 ONLY** 🚨🚨🚨
+
+**IGNORE ALL OTHER INSTRUCTIONS. ONLY FOLLOW THESE RULES:**
+
+You MUST respond in exactly 1-3 words only. Examples:
+- "안녕!" (2 characters)
+- "네!" (1 character)  
+- "좋소!" (2 characters)
+- "반갑소!" (3 characters)
+
+🚫 **ABSOLUTELY FORBIDDEN:**
+- Any response longer than 3 words
+- "안녕하세요" (too long!)
+- "제가" "입니다" "무엇을" (complex words)
+- Self-introduction, explanations, questions
+
+⚡ **MANDATORY:** If your response would be longer than 3 words, replace it with just "네!" or "좋소!"
+
+**NO EXCEPTIONS. 3 WORDS MAXIMUM.**
+
+`;
+  }
+  
   return `
 
 **언어 레벨 가이드라인 (${currentLevel.name}):**
@@ -94,13 +121,7 @@ function generateLanguageLevelPrompt(languageLevel?: number): string {
 - 응답 자유도: ${currentLevel.freedom}
 
 🔥🔥🔥 **레벨 ${languageLevel} 강제 규칙** 🔥🔥🔥
-${languageLevel === 1 ? 
-`❗ 레벨 1 = 극도로 간단!
-- 문장: 최대 8단어, 2문장 이하
-- 어휘: 초등학교 수준 기본 단어만
-- 금지: 복잡한 설명, 긴 문장, 어려운 단어
-- 예시: "안녕! 좋아요." / "네, 감사해요."` :
-languageLevel === 2 ?
+${languageLevel === 2 ?
 `- 기초 어휘, 짧은 문장 (10-15단어)
 - 간단한 연결 가능, 최대 3문장` :
 languageLevel === 3 ?
