@@ -830,8 +830,8 @@ export default function GroupChat() {
             }
 
             // 🚨 순차 연출 중이면 SSE 메시지 업데이트 차단
-            console.log(`[🔍 SSE 차단 체크] revealInProgress = ${revealInProgress}`);
-            if (revealInProgress) {
+            console.log(`[🔍 SSE 차단 체크] revealInProgress = ${revealInProgress}, ref = ${sequenceInProgressRef.current}`);
+            if (revealInProgress || sequenceInProgressRef.current) {
               console.log('🎭 순차 연출 중 - SSE 메시지 fetch 차단됨');
               return; // 메시지 fetch 건너뛰기
             }
