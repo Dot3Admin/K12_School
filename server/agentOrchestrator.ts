@@ -340,7 +340,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
     const characterBriefs = availableAgents.map(agent => {
       const era = this.extractAgentEra(agent.name, agent.description || '');
       const cutoffYear = this.getKnowledgeCutoff(agent.name, era);
-      const persona = this.generateCharacterProfile(agent.name, era, cutoffYear);
+      const persona = this.getCharacterProfile(agent.name, era, cutoffYear);
       
       return `**${agent.name}** (${era}): 
 - 지식 컷오프: ${cutoffYear}년
