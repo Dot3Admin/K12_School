@@ -176,12 +176,37 @@ export function setupAuth(app: Express) {
     });
   });
 
+  // 🧪 세션 테스트 엔드포인트
+  app.get("/api/session-test", (req, res) => {
+    console.log(`[🧪 SESSION TEST] 요청 시작`);
+    console.log(`[🧪 SESSION TEST] req.sessionID: ${req.sessionID}`);
+    console.log(`[🧪 SESSION TEST] req.session:`, req.session ? 'exists' : 'undefined');
+    console.log(`[🧪 SESSION TEST] req.headers.cookie:`, req.headers.cookie);
+    
+    // 세션에 테스트 데이터 저장 
+    const session = req.session as any;
+    if (!session.testData) {
+      session.testData = { timestamp: Date.now(), visitCount: 1 };
+      console.log(`[🧪 SESSION TEST] 새 세션 데이터 생성`);
+    } else {
+      session.testData.visitCount++;
+      console.log(`[🧪 SESSION TEST] 기존 세션 데이터 업데이트: 방문 ${session.testData.visitCount}회`);
+    }
+    
+    res.json({
+      sessionID: req.sessionID,
+      testData: session.testData,
+      headers: req.headers.cookie
+    });
+  });
+
   app.get("/api/user", async (req, res) => {
     console.log(`[🔍 USER API DEBUG] GET /api/user 요청 시작`);
     console.log(`[🔍 USER API DEBUG] req.isAuthenticated(): ${req.isAuthenticated()}`);
     console.log(`[🔍 USER API DEBUG] req.user:`, req.user ? { id: req.user.id, username: req.user.username } : 'undefined');
     console.log(`[🔍 USER API DEBUG] req.sessionID:`, req.sessionID);
     console.log(`[🔍 USER API DEBUG] req.session:`, req.session ? 'exists' : 'undefined');
+    console.log(`[🔍 USER API DEBUG] req.headers.cookie:`, req.headers.cookie);
     
     if (!req.isAuthenticated()) {
       console.log(`[🚫 USER API DEBUG] 인증 실패 - 401 반환`);
