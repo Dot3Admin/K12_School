@@ -167,6 +167,8 @@ export default function GroupChat() {
   
   // 🎭 순차 연출 중 SSE 업데이트 차단용 플래그  
   const [revealInProgress, setRevealInProgress] = useState(false);
+  const [sequenceInProgress, setSequenceInProgress] = useState(false); // 중복 실행 방지용
+  const revealTimeoutsRef = useRef<NodeJS.Timeout[]>([]); // 타이머 관리용
   const [newChatTitle, setNewChatTitle] = useState("");
   const [newLanguageLevel, setNewLanguageLevel] = useState<number>(3); // 언어 레벨 상태 추가
 
@@ -275,11 +277,22 @@ export default function GroupChat() {
     content: string;
     order: number;
   }>) => {
+    // 🚨 중복 실행 방지 체크
+    if (sequenceInProgress) {
+      console.log(`[⚠️ 중복 실행 차단] 이미 순차 연출이 진행 중입니다`);
+      return;
+    }
+    
     console.log(`[🎭 텍스트 길이 기반 순차 연출] ${turns.length}명의 캐릭터가 자연스러운 템포로 등장`);
     
-    // 🚨 순차 연출 시작: SSE 업데이트 차단
+    // 🧹 이전 타이머들 모두 정리
+    revealTimeoutsRef.current.forEach(timeout => clearTimeout(timeout));
+    revealTimeoutsRef.current = [];
+    
+    // 🚨 순차 연출 시작: 플래그 설정
+    setSequenceInProgress(true);
     setRevealInProgress(true);
-    console.log(`[🚨 SSE 차단 시작] revealInProgress = true`);
+    console.log(`[🚨 순차 연출 시작] 중복 방지 플래그 설정 완료`);
     
     let prevText = ""; // 이전 대사 추적용
     let cumulativeDelay = 0; // 누적 딜레이
@@ -358,14 +371,18 @@ export default function GroupChat() {
     // 마지막 턴의 누적 딜레이를 사용 (중복 계산 방지)
     const lastDelay = cumulativeDelay;
     
-    setTimeout(() => {
+    const finalTimeout = setTimeout(() => {
       console.log(`[🔄 최종 동기화] 모든 턴 완료 후 서버와 동기화`);
-      // 🚨 순차 연출 완료: SSE 업데이트 다시 허용
+      // 🚨 순차 연출 완료: 모든 플래그 해제
+      setSequenceInProgress(false);
       setRevealInProgress(false);
-      console.log(`[🚨 SSE 차단 해제] revealInProgress = false`);
+      console.log(`[🚨 순차 연출 완료] 모든 플래그 해제 완료`);
       queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
       queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
     }, lastDelay + 1000); // 마지막 턴 후 1초 뒤
+    
+    // 최종 타이머도 관리 목록에 추가
+    revealTimeoutsRef.current.push(finalTimeout);
     
     console.log(`[🎭 텍스트 길이 기반 연출] ${turns.length}명의 자연스러운 UI 타이머 설정 완료`);
   }, [groupChatId, queryClient, calculateNaturalDelay]);
@@ -378,6 +395,11 @@ export default function GroupChat() {
       replyOrder?: number;
     }) => {
       setIsSendingDisabled(true);
+      
+      // 🚨 새 질문 시작: 이전 시나리오 데이터 정리
+      localStorage.removeItem(`scenario_${groupChatId}`);
+      console.log(`[🧹 데이터 정리] 이전 시나리오 데이터 삭제 완료`);
+      
       const response = await fetch(`/api/group-chats/${groupChatId}/messages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
