@@ -65,12 +65,24 @@ export function setupAuth(app: Express) {
     }),
   );
 
-  passport.serializeUser((user, done) => done(null, user.id));
+  passport.serializeUser((user, done) => {
+    console.log(`[🔑 SERIALIZE] 사용자 직렬화: ${user.id}`);
+    done(null, user.id);
+  });
+  
   passport.deserializeUser(async (id: string, done) => {
+    console.log(`[🔍 DESERIALIZE] 사용자 역직렬화 시도: ${id}`);
     try {
       const user = await storage.getUser(id);
-      done(null, user);
+      if (user) {
+        console.log(`[✅ DESERIALIZE] 사용자 찾음: ${user.username}`);
+        done(null, user);
+      } else {
+        console.log(`[❌ DESERIALIZE] 사용자 없음: ${id}`);
+        done(null, false);
+      }
     } catch (error) {
+      console.log(`[🚫 DESERIALIZE] 에러:`, error);
       done(error);
     }
   });
