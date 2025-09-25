@@ -2916,7 +2916,7 @@ export async function setupDocumentFix(app: Express) {
 
             console.log('[시나리오 기반 시스템] @모두 메시지 처리 시작');
 
-            // 🔥 새로운 시나리오 기반 시스템 사용
+            // 🎭 시나리오 시스템 복원 (상호작용 유지)
             const { AgentOrchestrator } = await import('./agentOrchestrator');
             const orchestrator = new AgentOrchestrator();
 
@@ -2949,7 +2949,7 @@ export async function setupDocumentFix(app: Express) {
                   agentId: agent.id
                 });
                 
-                console.log(`[시나리오 응답 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.substring(0, 100)}...`);
+                console.log(`[시나리오 응답 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 100)}...`);
               }
             }
 

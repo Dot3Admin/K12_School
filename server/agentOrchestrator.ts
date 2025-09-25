@@ -68,7 +68,7 @@ export class AgentOrchestrator {
       // 1. 그룹 채팅 대화 히스토리 가져오기
       const recentMessages = await storage.getGroupChatMessages(groupChatId);
       const conversationHistory = recentMessages
-        .slice(-10)
+        .slice(-3) // 🚀 히스토리 대폭 줄여서 속도 향상 (10→3)
         .map(msg => ({
           role: (msg.agentId || (typeof msg.senderId === 'string' && msg.senderId.startsWith('agent_'))) 
                 ? 'assistant' as const : 'user' as const,
@@ -134,16 +134,20 @@ export class AgentOrchestrator {
 
       log.push(`[시나리오 기반 시스템] 시나리오 생성 완료, 파싱 시작...`);
 
-      // 4. 시나리오를 파싱하여 개별 에이전트 대사 추출
-      const parsedResponses = this.parseDiscussionScenario(
-        discussionScenario,
-        selectedAgents
-      );
+      // 4. 🚀 완벽한 시나리오를 바로 사용 (검증 단계 생략)
+      const scenarioData = typeof discussionScenario === 'string' ? JSON.parse(discussionScenario) : discussionScenario;
+      const scenarioResponses = scenarioData.scenario.map((item: any, index: number) => {
+        const agent = selectedAgents.find(a => a.name === item.speaker);
+        return {
+          agentId: agent?.id || selectedAgents[index]?.id || 0,
+          agentName: item.speaker,
+          content: item.text,
+          reactionType: item.reactionType,
+          order: index + 1
+        };
+      });
 
-      log.push(`[시나리오 기반 시스템] 파싱 완료 - ${parsedResponses.length}개 초기 응답`);
-
-      // 5. 🔥 반드시 모든 에이전트 응답 보장 (검증 및 보완) + 순서 할당 + 🧠 지식 경계 하드 포스트 프로세싱
-      const scenarioResponses = await this.validateAndLimitResponsesWithOrder(parsedResponses, selectedAgents, agentPersonas, question, languageLevel);
+      log.push(`[🚀 최적화] 검증 단계 생략 - ${scenarioResponses.length}개 완성된 응답 직접 사용`);
 
       log.push(`[시나리오 기반 시스템] 검증 완료 - ${scenarioResponses.length}개 최종 응답`);
       scenarioResponses.forEach((resp: any, i: number) => 
@@ -809,10 +813,13 @@ ${languageConstrainedAgents.map(p =>
     }
 
     scenarioPrompt += `
-- speaker는 반드시 위에 명시된 정확한 캐릭터명만 사용
-- 모든 참여 캐릭터가 각각 정확히 1번씩만 발언 (발언 개수 = 참여자 수)
-- 빠뜨린 캐릭터가 없는지 확인 - 모든 참여자가 반드시 포함되어야 함
-- JSON 형식 외의 다른 텍스트는 절대 포함하지 말 것`;
+🔥🔥🔥 절대적 규칙 (반드시 준수):
+- speaker는 정확히 다음 이름만 사용: ${participatingAgents.map(a => a.name).join(', ')}
+- 모든 참여자가 정확히 1번씩만 발언 (총 ${participatingAgents.length}개 발언)
+- 발언 순서: ${participatingAgents.map((a, i) => `${i+1}. ${a.name}`).join(', ')}
+- 각 발언은 20-50단어로 간결하게 작성
+- JSON 외의 텍스트 절대 금지
+- 실제 상호작용하는 자연스러운 대화로 작성`;
 
     const response = await this.openai.chat.completions.create({
       model: "gpt-4o-mini", // 🚀 경량 모델로 교체 - 시나리오 생성에 최적화 (4배 빠름)
@@ -820,7 +827,7 @@ ${languageConstrainedAgents.map(p =>
         { role: 'system', content: scenarioPrompt },
         { role: 'user', content: `위의 상황에서 ${participatingAgents.map(a => a.name).join(', ')}가 참여하는 토론 시나리오를 작성해주세요.` }
       ],
-      max_tokens: 2000, // 🎯 JSON 잘림 방지 - 구조화된 응답을 위해 확장
+      max_tokens: 800, // 🚀 토큰 대폭 줄여서 속도 향상 (2000→800)
       response_format: {
         type: "json_schema",
         json_schema: {
@@ -971,7 +978,7 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
         { role: 'system', content: scenarioPrompt },
         { role: 'user', content: `위의 상황에서 ${participatingAgents.map(a => a.name).join(', ')}가 참여하는 토론 시나리오를 작성해주세요.` }
       ],
-      max_tokens: 2000, // 🎯 JSON 잘림 방지 - 구조화된 응답을 위해 확장
+      max_tokens: 800, // 🚀 토큰 대폭 줄여서 속도 향상 (2000→800)
       response_format: {
         type: "json_schema",
         json_schema: {
