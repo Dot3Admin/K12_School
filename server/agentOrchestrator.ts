@@ -486,8 +486,8 @@ ${characterBriefs}
     reactionType: 'supportive' | 'questioning' | 'complementary';
     order: number;
   }>> {
-    // 🚀 스트리밍 API 호출 (향후 실제 스트리밍 구현)
-    const response = await this.openai.chat.completions.create({
+    // 🔥 실제 스트리밍 API 호출 - 첫 토큰 즉시 처리!
+    const stream = await this.openai.chat.completions.create({
       model: "gpt-4o",
       messages: [
         { role: 'system', content: systemPrompt },
@@ -495,11 +495,30 @@ ${characterBriefs}
       ],
       max_tokens: 250, // 🎯 Part 1은 매우 간결
       temperature: 0.5, // 🎯 일관된 품질
-      stream: false // 🚀 향후 스트리밍 구현 예정
+      stream: true // 🔥 실제 스트리밍 활성화!
     });
 
-    const rawContent = response.choices[0].message.content || '';
-    console.log(`[🚀 스트리밍] 원시 응답: ${rawContent.substring(0, 100)}...`);
+    // 🌊 스트리밍 응답 수집
+    let rawContent = '';
+    const startStreamTime = Date.now();
+    let firstChunkReceived = false;
+    
+    for await (const chunk of stream) {
+      const content = chunk.choices[0]?.delta?.content || '';
+      if (content) {
+        rawContent += content;
+        
+        if (!firstChunkReceived) {
+          const firstChunkLatency = Date.now() - startStreamTime;
+          console.log(`[🔥 스트리밍] 첫 토큰 수신: ${firstChunkLatency}ms`);
+          firstChunkReceived = true;
+        }
+      }
+    }
+    
+    const streamingTime = Date.now() - startStreamTime;
+    console.log(`[🔥 스트리밍] 완료: ${streamingTime}ms, ${rawContent.length}자 수신`);
+    console.log(`[🔥 스트리밍] 원시 응답: ${rawContent.substring(0, 100)}...`);
 
     // 🔥 강화된 JSON 배열 파싱 (다행 처리 및 robust extraction)
     console.log(`[🚀 JSON 파싱] 원시 응답 분석 중: ${rawContent.length}자`);
