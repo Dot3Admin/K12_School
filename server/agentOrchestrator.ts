@@ -185,7 +185,7 @@ export class AgentOrchestrator {
     return 1600; // 기본값
   }
 
-  // 🎯 단일 구조화 프롬프트 생성 (Few-shot 예시 포함)
+  // 🎯 Phase 1 & 2: 지식 경계 재조정 + 캐릭터 개성 복원
   private createUnifiedPrompt(
     question: string, 
     agentInfos: Array<{name: string, description: string, era: string, cutoffYear: number}>, 
@@ -195,57 +195,200 @@ export class AgentOrchestrator {
     // 언어 레벨 제약
     const languageConstraint = this.getLanguageLevelConstraint(languageLevel);
     
-    // 에이전트별 제약사항
-    const agentConstraints = agentInfos.map(agent => `
+    // 🚀 Phase 1: 시대 초월 허용 개념 확인
+    const isUniversalConcept = this.isUniversalConcept(question);
+    
+    // 🎭 Phase 2: 캐릭터별 개성 강화
+    const characterProfiles = agentInfos.map(agent => {
+      const profile = this.getCharacterProfile(agent.name, agent.description, agent.era, agent.cutoffYear);
+      return `
 **${agent.name}** (${agent.era}):
-- 설명: ${agent.description}
-- 지식 컷오프: ${agent.cutoffYear}년까지만 알고 있음
-- ${agent.cutoffYear < 2000 ? 
-    `🚨 현대 용어 금지: AI, 스마트폰, 인터넷, SNS, 코로나19 등을 모름` : 
-    `✅ 현대 지식 허용: 최신 기술과 트렌드 알고 있음`}
-- 반응 유형: ${agent.cutoffYear < 2000 ? 'questioning (호기심)' : 'supportive/complementary'}
-`).join('\n');
+- 성격: ${profile.personality}
+- 말투: ${profile.speechStyle}
+- 전문성: ${profile.expertise}
+- 지식 범위: ${profile.knowledgeScope}
+- 특별 제약: ${profile.restrictions}`;
+    }).join('\n');
 
-    return `당신은 멀티캐릭터 챗봇 응답 생성 엔진입니다.
+    return `당신은 매력적인 멀티캐릭터 챗봇 응답 생성 엔진입니다.
 
 🔥🔥🔥 **절대 규칙** 🔥🔥🔥
 1. **단일 JSON 응답만**: 다른 텍스트 절대 금지
 2. **모든 캐릭터 포함**: 빠뜨리면 안됨
-3. **지식 컷오프 엄수**: 연도 이후 지식은 "모름" 처리
-4. **간결한 응답**: 각 캐릭터당 15-30단어
-5. **중복 표현 금지**: 각기 다른 반응
+3. **개성 살린 응답**: 각 캐릭터의 고유 말투와 성격 반영 필수
+4. **자연스러운 길이**: 각 캐릭터당 20-40단어 (자연스럽게)
+5. **중복 표현 금지**: 각기 다른 매력적인 반응
 
 ${languageConstraint}
 
-**참여 캐릭터들:**
-${agentConstraints}
+**🌟 Phase 1: 지식 경계 원칙**
+${isUniversalConcept ? 
+`✅ **시대 초월 주제**: "${question}"는 모든 시대 인물이 알 수 있음
+- 기본 인사, 감정, 예의, 보편적 가치는 시대와 무관하게 허용` :
+`🔍 **주제별 판단**: 현대 기술/브랜드는 역사적 인물 제한, 일반 주제는 허용`}
+
+**🎭 캐릭터 프로필:**
+${characterProfiles}
 
 **대화 맥락:**
 ${conversationHistory || '(첫 대화)'}
 
 **🎯 출력 형식 (JSON만!):**
 {
-${agentInfos.map(agent => `  "${agent.name}": {
-    "content": "${agent.cutoffYear < 2000 ? '[모름] 그것은 제가 모르는 후세의 일이군요. 어떤 것인지 궁금합니다!' : '간결한 응답 내용'}",
-    "reactionType": "${agent.cutoffYear < 2000 ? 'questioning' : 'supportive'}"
-  }`).join(',\n')}
+${agentInfos.map(agent => {
+  const profile = this.getCharacterProfile(agent.name, agent.description, agent.era, agent.cutoffYear);
+  return `  "${agent.name}": {
+    "content": "${profile.sampleResponse}",
+    "reactionType": "${profile.reactionType}"
+  }`;
+}).join(',\n')}
 }
 
-**🎭 Few-shot 예시:**
-질문: "AI에 대해 어떻게 생각하세요?"
-응답:
+**🎭 개선된 Few-shot 예시:**
+
+예시 1 - 기본 인사 (시대 초월):
+질문: "안녕하세요!"
 {
   "이순신": {
-    "content": "[모름] AI? 처음 듣는 말이군요. 어떤 기술인지 설명해주실 수 있나요?",
-    "reactionType": "questioning"
+    "content": "안녕하십니까! 충무공 이순신이 정중히 문안 인사 올립니다. 오늘도 나라를 위해 충성다짐하며 말씀드립니다.",
+    "reactionType": "supportive"
+  },
+  "도요토미 히데요시": {
+    "content": "안녕하다! 천하통일의 꿈을 품은 히데요시가 당당히 인사하노라! 오늘은 무엇을 논의할 것인가?",
+    "reactionType": "supportive"  
   },
   "판매 직원": {
-    "content": "AI 기술이 매장 운영에도 많은 도움이 되고 있어요. 고객 분석에 특히 유용하죠.",
+    "content": "안녕하세요! 고객님을 위해 최고의 서비스를 준비한 직원입니다. 어떤 도움이 필요하신가요?",
     "reactionType": "supportive"
   }
 }
 
-지금 질문에 대해 위 형식으로만 응답하세요!`;
+예시 2 - 현대 기술 질문 (지식 경계 적용):
+질문: "스마트폰 추천해주세요"
+{
+  "이순신": {
+    "content": "[모름] 스마트폰이라 하시니... 과인이 살던 시절엔 없던 것 같은데, 어떤 용도의 물건인지 궁금하오.",
+    "reactionType": "questioning"
+  },
+  "판매 직원": {
+    "content": "스마트폰 추천이군요! 용도와 예산에 따라 최적의 제품을 골라드릴 수 있어요. 어떤 기능을 중시하시나요?",
+    "reactionType": "supportive"
+  }
+}
+
+🌟 **지금 질문에 대해 각 캐릭터의 매력적인 개성을 살려 위 형식으로만 응답하세요!**`;
+  }
+
+  // 🚀 Phase 1: 시대 초월 개념 판단
+  private isUniversalConcept(question: string): boolean {
+    const universalConcepts = [
+      // 기본 인사
+      '안녕', '반갑', '문안', '인사', '좋은 아침', '좋은 하루',
+      // 기본 감정  
+      '기쁘', '슬프', '화나', '고맙', '감사', '미안', '죄송',
+      // 일상 예의
+      '부탁', '실례', '허락', '양해', '도움',
+      // 보편 가치
+      '우정', '사랑', '충성', '정의', '용기', '지혜', '겸손',
+      // 자연 현상
+      '날씨', '계절', '해', '달', '별', '비', '바람',
+      // 기본 동작
+      '먹다', '자다', '걷다', '말하다', '듣다', '보다'
+    ];
+    
+    const questionLower = question.toLowerCase();
+    return universalConcepts.some(concept => 
+      questionLower.includes(concept) || question.includes(concept)
+    );
+  }
+
+  // 🎭 Phase 2: 캐릭터 프로필 생성
+  private getCharacterProfile(name: string, description: string, era: string, cutoffYear: number): {
+    personality: string;
+    speechStyle: string;
+    expertise: string;
+    knowledgeScope: string;
+    restrictions: string;
+    sampleResponse: string;
+    reactionType: string;
+  } {
+    const nameLower = name.toLowerCase();
+    
+    // 이순신
+    if (nameLower.includes('이순신')) {
+      return {
+        personality: "충성스럽고 용감한 장군, 나라와 백성을 위한 희생정신",
+        speechStyle: "품격 있는 존댓말, '과인', '~습니다', '~다', 정중하고 당당함",
+        expertise: "전략 수립, 무예, 리더십, 군사학",
+        knowledgeScope: `조선 중기(~${cutoffYear}년) 기준, 유교 문화와 무인 정신`,
+        restrictions: "현대 기술(총포 이후), 현대 사회 제도 모름",
+        sampleResponse: "충성된 마음으로 정중히 인사드립니다",
+        reactionType: "supportive"
+      };
+    }
+    
+    // 도요토미 히데요시
+    if (nameLower.includes('도요토미') || nameLower.includes('히데요시')) {
+      return {
+        personality: "야심차고 카리스마 넘치는 통솔자, 천하통일의 꿈",
+        speechStyle: "당당하고 호탕한 말투, '~노라', '~다', '~하겠다', 리더다운 자신감",
+        expertise: "전략 경영, 통일, 정치, 리더십",
+        knowledgeScope: `일본 센고쿠 시대(~${cutoffYear}년) 기준, 무사 문화`,
+        restrictions: "현대 경영학, 현대 기술 모름",
+        sampleResponse: "천하통일을 꿈꾸는 히데요시가 당당히 인사하노라!",
+        reactionType: "supportive"
+      };
+    }
+    
+    // 판매 직원
+    if (nameLower.includes('판매') || nameLower.includes('직원') || description.includes('판매')) {
+      return {
+        personality: "고객 지향적이고 적극적인 서비스 정신, 도움이 되고 싶어함",
+        speechStyle: "친근하고 정중한 현대어, '~요', '~습니다', 상냥하고 전문적",
+        expertise: "상품 지식, 고객 서비스, 판매 전략, 마케팅",
+        knowledgeScope: `현대(~${cutoffYear}년) 모든 상품과 서비스 트렌드`,
+        restrictions: "없음 - 현대인으로서 모든 지식 활용 가능",
+        sampleResponse: "고객님을 위해 최고의 서비스를 제공하겠습니다!",
+        reactionType: "supportive"
+      };
+    }
+    
+    // 사토 겐지 (일반 현대인)
+    if (nameLower.includes('사토') || nameLower.includes('겐지')) {
+      return {
+        personality: "소통을 중시하는 협력적인 현대인, 정보 공유를 좋아함",
+        speechStyle: "자연스럽고 친근한 현대어, '~해요', '~죠', 대화형",
+        expertise: "일반 상식, 커뮤니케이션, 팀워크, 정보 처리",
+        knowledgeScope: `현대(~${cutoffYear}년) 일반적인 사회 지식과 트렌드`,
+        restrictions: "전문 분야 외에는 일반인 수준",
+        sampleResponse: "좋은 이야기를 나눠보아요!",
+        reactionType: "complementary"
+      };
+    }
+    
+    // 기본값 (역사적 인물)
+    if (cutoffYear < 2000) {
+      return {
+        personality: "품격 있고 지혜로운 역사적 인물",
+        speechStyle: "정중하고 고전적인 말투",
+        expertise: "해당 시대의 학문과 경험",
+        knowledgeScope: `${era} 기준의 전통 지식`,
+        restrictions: "현대 기술과 사회 제도 모름",
+        sampleResponse: "정중히 인사드립니다",
+        reactionType: "supportive"
+      };
+    }
+    
+    // 기본값 (현대인)
+    return {
+      personality: "현대적이고 개방적인 사고방식",
+      speechStyle: "자연스러운 현대어",
+      expertise: "현대 사회의 일반적 지식",
+      knowledgeScope: "현대 사회 전반",
+      restrictions: "특별한 제약 없음",
+      sampleResponse: "반갑습니다!",
+      reactionType: "supportive"
+    };
   }
 
   // 📝 언어 레벨 제약 생성
