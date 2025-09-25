@@ -54,9 +54,9 @@ function generateLanguageLevelPrompt(languageLevel?: number): string {
   const levelGuides = {
     1: {
       name: "초급 (Beginner)",
-      vocabulary: "가장 기본적인 단어와 표현만 사용",
-      sentences: "짧고 매우 간단한 문장",
-      freedom: "매우 제한적 (질문에 대한 최소한의 답변만 제공)"
+      vocabulary: "🚫 어려운 단어 금지! 아, 좋아요, 네, 감사합니다 같은 기본 단어만",
+      sentences: "⚡ 매우 짧게! 5-8단어로 한 문장. 최대 2문장",
+      freedom: "🔒 극도로 제한! 긴 설명 절대 금지. 간단한 대답만"
     },
     2: {
       name: "기초 (Elementary)", 
@@ -93,11 +93,23 @@ function generateLanguageLevelPrompt(languageLevel?: number): string {
 - 문장 구조: ${currentLevel.sentences}  
 - 응답 자유도: ${currentLevel.freedom}
 
-[중요 규칙]
-1. 반드시 지정된 언어 레벨(${languageLevel}단계)에 맞춰 응답하세요.
-2. 레벨이 낮을수록 문장을 짧고 간단하게, 확장을 최소화하세요.
-3. 레벨이 높을수록 복잡한 문장과 창의적 확장이 가능합니다.
-4. 모든 응답은 학습자의 이해 범위 내에서 교육적 맥락을 고려하여 작성하세요.
+🔥🔥🔥 **레벨 ${languageLevel} 강제 규칙** 🔥🔥🔥
+${languageLevel === 1 ? 
+`❗ 레벨 1 = 극도로 간단!
+- 문장: 최대 8단어, 2문장 이하
+- 어휘: 초등학교 수준 기본 단어만
+- 금지: 복잡한 설명, 긴 문장, 어려운 단어
+- 예시: "안녕! 좋아요." / "네, 감사해요."` :
+languageLevel === 2 ?
+`- 기초 어휘, 짧은 문장 (10-15단어)
+- 간단한 연결 가능, 최대 3문장` :
+languageLevel === 3 ?
+`- 일상 어휘, 자연스런 문장 구조
+- 경험과 의견 간단히 포함 가능` :
+`- 레벨 ${languageLevel}: 복잡한 표현과 확장 허용`
+}
+
+⚡ 이 규칙을 **반드시** 따르세요!
 
 `;
 }
