@@ -411,7 +411,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
       console.log(`[🚀 스트리밍 엔진] Part 1 스트리밍 시작...`);
       const part1Response = await this.streamScenarioOnce({
         systemPrompt,
-        userPrompt: `${question}\n\n** Part 1만 생성하세요: 1-2명의 간단한 첫 반응 **`,
+        userPrompt: `${question}\n\n** Part 1만 생성하세요: 1명만 간단한 첫 반응 **`,
         availableAgents
       });
 
@@ -621,42 +621,53 @@ ${characterBriefs}
         2  // Part 2
       );
 
-      // 4. 🌊 Part 2 스트리밍 생성 
-      console.log(`[🔄 Part 2] 남은 ${remainingAgents.length}명 캐릭터 생성 중...`);
-      const part2Response = await this.streamScenarioOnce({
-        systemPrompt: part2SystemPrompt,
-        userPrompt: `질문: "${question}"\n\nPart 1 대화:\n${part1Summary}\n\n** Part 2 생성: 남은 캐릭터들이 자연스럽게 대화에 합류 **`,
-        availableAgents: remainingAgents
-      });
-
-      // 5. 📝 Part 2 응답들을 데이터베이스에 저장
-      for (let i = 0; i < part2Response.length; i++) {
-        const resp = part2Response[i];
+      // 4. 🔄 각 캐릭터를 1명씩 순차 생성 (자연스러운 등장)
+      for (let i = 0; i < remainingAgents.length; i++) {
+        const currentAgent = remainingAgents[i];
+        const partNumber = i + 2; // Part 2, 3, 4...
         
-        // 자연스러운 간격 (1-2초)
-        if (i > 0) {
-          await new Promise(resolve => setTimeout(resolve, 1000 + Math.random() * 1000));
-        }
+        // 자연스러운 간격 (1-3초)
+        await new Promise(resolve => setTimeout(resolve, 1000 + Math.random() * 2000));
+        
+        console.log(`[🔄 Part ${partNumber}] ${currentAgent.name} 단독 생성 중...`);
+        
+        // 개별 캐릭터용 프롬프트 생성
+        const individualSystemPrompt = this.createContinuationPrompt(
+          availableAgents,
+          [currentAgent], // 1명만
+          6, // 언어 레벨 
+          partNumber
+        );
 
         try {
-          await storage.createGroupChatMessage({
-            groupChatId,
-            content: resp.content,
-            senderId: `agent_${resp.agentId}`,
-            agentName: resp.agentName,
-            agentId: resp.agentId
+          const individualResponse = await this.streamScenarioOnce({
+            systemPrompt: individualSystemPrompt,
+            userPrompt: `질문: "${question}"\n\nPart 1 대화:\n${part1Summary}\n\n** Part ${partNumber} 생성: ${currentAgent.name}이 자연스럽게 대화에 합류 **`,
+            availableAgents: [currentAgent]
           });
-          
-          console.log(`[🔄 Part 2 저장] ${resp.agentName}: ${resp.content.substring(0, 60)}...`);
-          
-          // 🔔 프론트엔드에 새 메시지 알림 (실시간 업데이트 트리거)
-          broadcastGroupChatStatus(groupChatId, 'typing_end');
-        } catch (saveError) {
-          console.error(`[🔄 Part 2 저장 오류] ${resp.agentName}:`, saveError);
+
+          if (individualResponse.length > 0) {
+            const resp = individualResponse[0];
+            
+            await storage.createGroupChatMessage({
+              groupChatId,
+              content: resp.content,
+              senderId: `agent_${resp.agentId}`,
+              agentName: resp.agentName,
+              agentId: resp.agentId
+            });
+            
+            console.log(`[🔄 Part ${partNumber} 저장] ${resp.agentName}: ${resp.content.substring(0, 60)}...`);
+            
+            // 🔔 프론트엔드에 새 메시지 알림 (실시간 업데이트 트리거)
+            broadcastGroupChatStatus(groupChatId, 'typing_end');
+          }
+        } catch (partError) {
+          console.error(`[🔄 Part ${partNumber} 오류] ${currentAgent.name}:`, partError);
         }
       }
 
-      console.log(`[🔄 백그라운드 이어쓰기] 완료 - Part 2에서 ${part2Response.length}명 추가 참여`);
+      console.log(`[🔄 백그라운드 이어쓰기] 완료 - ${remainingAgents.length}명이 순차 등장`);
 
     } catch (error) {
       console.error('[🔄 백그라운드 이어쓰기 전체 오류]:', error);
