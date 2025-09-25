@@ -19,7 +19,7 @@ import {
   GraduationCap,
   Code,
   FlaskRound,
-  Map,
+  Map as MapIcon,
   Languages,
   Dumbbell,
   Database,
@@ -70,7 +70,7 @@ const iconMap: Record<string, any> = {
   "fas fa-robot": Bot,
   "fas fa-user": User,
   "fas fa-flask": FlaskRound,
-  "fas fa-map": Map,
+  "fas fa-map": MapIcon,
   "fas fa-language": Languages,
   "fas fa-dumbbell": Dumbbell,
   "fas fa-database": Database,
@@ -173,6 +173,22 @@ export default function GroupChat() {
     currentScenarioId: string | null;
   }
   
+  // 🔄 Task 3: 재시도 큐 시스템 인터페이스
+  interface RetryRequest {
+    id: string;
+    originalData: any;
+    retryCount: number;
+    maxRetries: number;
+    lastError: Error | null;
+    nextRetryAt: number;
+  }
+  
+  interface RetryQueueState {
+    pendingRetries: Map<string, RetryRequest>;
+    activeRetries: Set<string>;
+    retryTimeouts: Set<ReturnType<typeof setTimeout>>;
+  }
+  
   const [queueState, setQueueState] = useState<QueueState>({
     isProcessing: false,
     revealInProgress: false,
@@ -180,13 +196,205 @@ export default function GroupChat() {
     currentScenarioId: null
   });
   
+  // 🔄 Task 3: 재시도 큐 상태
+  const [retryQueueState, setRetryQueueState] = useState<RetryQueueState>({
+    pendingRetries: new Map(),
+    activeRetries: new Set(),
+    retryTimeouts: new Set()
+  });
+  
   // 즉시 접근 가능한 ref (async 안전성)
   const queueStateRef = useRef<QueueState>(queueState);
+  const retryQueueStateRef = useRef<RetryQueueState>(retryQueueState);
   
   // 🔄 자동 동기화: state가 변경되면 ref도 자동 업데이트
   useEffect(() => {
     queueStateRef.current = queueState;
   }, [queueState]);
+  
+  useEffect(() => {
+    retryQueueStateRef.current = retryQueueState;
+  }, [retryQueueState]);
+  
+  // 🔄 Task 3: 재시도 매니저 (지수 백오프)
+  const retryManager = useMemo(() => ({
+    // 지수 백오프 계산 (1s, 2s, 4s with jitter)
+    calculateBackoffDelay: (retryCount: number): number => {
+      const baseDelay = Math.pow(2, retryCount) * 1000; // 1s, 2s, 4s
+      const jitter = Math.random() * 500; // 0-500ms 지터
+      return baseDelay + jitter;
+    },
+    
+    // 재시도 요청 추가
+    addRetryRequest: async (requestId: string, originalData: any, error: Error) => {
+      const currentState = retryQueueStateRef.current;
+      const existingRequest = currentState.pendingRetries.get(requestId);
+      
+      if (existingRequest && existingRequest.retryCount >= 3) {
+        console.log(`[🔄 재시도 한계] ${requestId} - 최대 재시도 횟수 초과`);
+        return false; // 최대 재시도 횟수 초과
+      }
+      
+      const retryCount = existingRequest ? existingRequest.retryCount + 1 : 1;
+      const delay = retryManager.calculateBackoffDelay(retryCount - 1);
+      
+      const retryRequest: RetryRequest = {
+        id: requestId,
+        originalData,
+        retryCount,
+        maxRetries: 3,
+        lastError: error,
+        nextRetryAt: Date.now() + delay
+      };
+      
+      console.log(`[🔄 재시도 등록] ${requestId} - ${retryCount}번째 시도 (${delay.toFixed(0)}ms 후)`);
+      
+      setRetryQueueState(prev => {
+        const newPendingRetries = new Map(Array.from(prev.pendingRetries.entries()));
+        newPendingRetries.set(requestId, retryRequest);
+        return {
+          ...prev,
+          pendingRetries: newPendingRetries
+        };
+      });
+      
+      // 지연 후 재시도 실행
+      const retryTimeout = setTimeout(() => {
+        retryManager.executeRetry(requestId);
+      }, delay);
+      
+      setRetryQueueState(prev => {
+        const newRetryTimeouts = new Set(Array.from(prev.retryTimeouts));
+        newRetryTimeouts.add(retryTimeout);
+        return {
+          ...prev,
+          retryTimeouts: newRetryTimeouts
+        };
+      });
+      
+      return true;
+    },
+    
+    // 재시도 실행
+    executeRetry: async (requestId: string) => {
+      const currentState = retryQueueStateRef.current;
+      const retryRequest = currentState.pendingRetries.get(requestId);
+      
+      if (!retryRequest) {
+        console.warn(`[🔄 재시도 실행] ${requestId} - 요청을 찾을 수 없음`);
+        return;
+      }
+      
+      console.log(`[🔄 재시도 실행] ${requestId} - ${retryRequest.retryCount}번째 시도 시작`);
+      
+      // 활성 재시도로 표시
+      setRetryQueueState(prev => {
+        const newActiveRetries = new Set(Array.from(prev.activeRetries));
+        newActiveRetries.add(requestId);
+        return {
+          ...prev,
+          activeRetries: newActiveRetries
+        };
+      });
+      
+      try {
+        // 원본 API 호출 재실행
+        const response = await fetch(`/api/group-chats/${groupChatId}/messages`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(retryRequest.originalData),
+          credentials: 'include',
+        });
+        
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+        
+        const result = await response.json();
+        console.log(`[✅ 재시도 성공] ${requestId} - 응답 수신 완료`);
+        
+        // 성공 시 재시도 큐에서 제거
+        retryManager.removeRetryRequest(requestId);
+        
+        // 성공한 응답 처리 (시나리오 데이터만 저장, 순차 연출은 나중에 처리)
+        if (result?.scenarioTurns?.length > 0) {
+          const scenarioData = {
+            turns: result.scenarioTurns,
+            timestamp: Date.now()
+          };
+          localStorage.setItem(`scenario_${groupChatId}`, JSON.stringify(scenarioData));
+          console.log(`[💾 재시도 성공 후 시나리오 저장] ${result.scenarioTurns.length}개 턴`);
+          
+          // 성공 시 순차 연출은 컴포넌트 레벨에서 처리하도록 이벤트 발생
+          window.dispatchEvent(new CustomEvent('retrySuccess', {
+            detail: { scenarioTurns: result.scenarioTurns, groupChatId }
+          }));
+        }
+        
+        // 캐시 무효화
+        queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
+        queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
+        
+      } catch (error) {
+        console.error(`[❌ 재시도 실패] ${requestId} - ${retryRequest.retryCount}번째 시도:`, error);
+        
+        // 재시도 횟수가 남아있으면 다시 큐에 추가
+        if (retryRequest.retryCount < retryRequest.maxRetries) {
+          await retryManager.addRetryRequest(requestId, retryRequest.originalData, error as Error);
+        } else {
+          console.error(`[💀 최종 실패] ${requestId} - 모든 재시도 실패`);
+          retryManager.removeRetryRequest(requestId);
+          
+          // 최종 실패 토스트
+          toast({
+            title: "메시지 전송 최종 실패",
+            description: `3회 재시도 후에도 전송에 실패했습니다.`,
+            variant: "destructive",
+          });
+        }
+      } finally {
+        // 활성 재시도에서 제거
+        setRetryQueueState(prev => ({
+          ...prev,
+          activeRetries: new Set(Array.from(prev.activeRetries).filter(id => id !== requestId))
+        }));
+      }
+    },
+    
+    // 재시도 요청 제거
+    removeRetryRequest: (requestId: string) => {
+      setRetryQueueState(prev => {
+        const newPendingRetries = new Map(Array.from(prev.pendingRetries.entries()));
+        newPendingRetries.delete(requestId);
+        return {
+          ...prev,
+          pendingRetries: newPendingRetries
+        };
+      });
+      console.log(`[🗑️ 재시도 제거] ${requestId} - 큐에서 제거 완료`);
+    },
+    
+    // 모든 재시도 정리
+    clearAllRetries: () => {
+      const currentTimeouts = retryQueueStateRef.current.retryTimeouts;
+      Array.from(currentTimeouts).forEach(timeout => clearTimeout(timeout));
+      
+      setRetryQueueState({
+        pendingRetries: new Map(),
+        activeRetries: new Set(),
+        retryTimeouts: new Set()
+      });
+      console.log(`[🧹 재시도 정리] 모든 재시도 큐 정리 완료`);
+    },
+    
+    // 재시도 상태 조회
+    getRetryStatus: () => ({
+      pendingCount: retryQueueStateRef.current.pendingRetries.size,
+      activeCount: retryQueueStateRef.current.activeRetries.size,
+      isRetrying: retryQueueStateRef.current.activeRetries.size > 0
+    })
+    
+  }), [groupChatId, queryClient, toast]);
   
   // 🎯 통합된 큐 관리 헬퍼들
   const queueManager = useMemo(() => ({
@@ -248,13 +456,15 @@ export default function GroupChat() {
     
   }), []);
   
-  // 🧹 컴포넌트 언마운트 시 자동 정리
+  // 🧹 컴포넌트 언마운트 시 자동 정리 (Task 2 + Task 3)
   useEffect(() => {
     return () => {
-      console.log(`[🧹 UNMOUNT 정리] 컴포넌트 해제 시 큐 시스템 정리`);
+      console.log(`[🧹 UNMOUNT 정리] 컴포넌트 해제 시 큐 시스템 및 재시도 큐 정리`);
       queueManager.stopProcessing();
+      retryManager.clearAllRetries();
     };
-  }, [queueManager]);
+  }, [queueManager, retryManager]);
+  
   
   const [newChatTitle, setNewChatTitle] = useState("");
   const [newLanguageLevel, setNewLanguageLevel] = useState<number>(3); // 언어 레벨 상태 추가
@@ -483,6 +693,28 @@ export default function GroupChat() {
     console.log(`[🎭 텍스트 길이 기반 연출] ${turns.length}명의 자연스러운 UI 타이머 설정 완료`);
   }, [groupChatId, queryClient, calculateNaturalDelay, queueManager]);
 
+  // 🔄 Task 3: 재시도 성공 이벤트 리스너 (displayTurnsSequentially 선언 이후에 배치)
+  useEffect(() => {
+    const handleRetrySuccess = (event: CustomEvent) => {
+      const { scenarioTurns, groupChatId: eventGroupChatId } = event.detail;
+      
+      // 현재 그룹 채팅에 해당하는 경우에만 처리
+      if (Number(eventGroupChatId) === Number(groupChatId)) {
+        console.log(`[✅ 재시도 성공 이벤트] ${scenarioTurns.length}개 턴 순차 연출 시작`);
+        
+        if (!queueManager.isCurrentlyProcessing()) {
+          displayTurnsSequentially(scenarioTurns);
+        }
+      }
+    };
+    
+    window.addEventListener('retrySuccess', handleRetrySuccess as EventListener);
+    
+    return () => {
+      window.removeEventListener('retrySuccess', handleRetrySuccess as EventListener);
+    };
+  }, [groupChatId, queueManager, displayTurnsSequentially]);
+
   // 메시지 전송 뮤테이션
   const sendMessageMutation = useMutation({
     mutationFn: async (data: {
@@ -577,16 +809,35 @@ export default function GroupChat() {
         inputRef.current?.focus();
       }, 100);
     },
-    onError: (err, variables, context: any) => {
-      // 오류 발생 시 이전 상태로 되돌리기
-      if (context?.previousMessages) {
-        queryClient.setQueryData([`/api/group-chats/${groupChatId}/messages`], context.previousMessages);
+    onError: async (err, variables, context: any) => {
+      // 🔄 Task 3: 재시도 큐 시스템 통합
+      const requestId = `msg_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      
+      console.log(`[❌ 메시지 전송 실패] 재시도 큐에 추가 시도: ${err.message}`);
+      
+      // 재시도 시스템에 요청 추가
+      const retryAdded = await retryManager.addRetryRequest(requestId, variables, err as Error);
+      
+      if (retryAdded) {
+        // 재시도가 예약됨 - UI는 낙관적 업데이트 유지
+        toast({
+          title: "메시지 전송 재시도 중",
+          description: "전송에 실패했지만 자동으로 재시도합니다.",
+          variant: "default",
+        });
+        console.log(`[🔄 재시도 예약] 요청 ID: ${requestId}`);
+      } else {
+        // 재시도 한계 초과 - UI 되돌리기
+        if (context?.previousMessages) {
+          queryClient.setQueryData([`/api/group-chats/${groupChatId}/messages`], context.previousMessages);
+        }
+        toast({
+          title: "메시지 전송 최종 실패",
+          description: "여러 번 재시도했지만 전송에 실패했습니다.",
+          variant: "destructive",
+        });
+        console.log(`[💀 재시도 포기] 최대 재시도 횟수 초과`);
       }
-      toast({
-        title: "메시지 전송 실패",
-        description: "메시지 전송 중 오류가 발생했습니다.",
-        variant: "destructive",
-      });
     },
     onSettled: () => {
       setIsSendingDisabled(false);
