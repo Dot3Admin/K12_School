@@ -757,9 +757,14 @@ ${relationshipOverlay.behaviorRules.map(rule => `• ${rule}`).join('\n')}
   }
 
   // 🎯 언어 레벨 프롬프트 추가
+  console.log(`[DEBUG 언어레벨] ${agentName}: languageLevel=${languageLevel} 전달받음`);
   const languageLevelPrompt = generateLanguageLevelPrompt(languageLevel);
+  console.log(`[DEBUG 언어레벨] ${agentName}: 생성된 프롬프트 길이=${languageLevelPrompt.length}글자`);
   if (languageLevelPrompt) {
+    console.log(`[DEBUG 언어레벨] ${agentName}: 프롬프트 추가됨 - ${languageLevelPrompt.substring(0, 100)}...`);
     systemPrompt += languageLevelPrompt;
+  } else {
+    console.log(`[DEBUG 언어레벨] ${agentName}: 프롬프트 생성 실패 - languageLevel이 ${languageLevel}`);
   }
 
   return `응답은 반드시 ${finalResponseLanguage}\n\n` + systemPrompt;
