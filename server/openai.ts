@@ -41,6 +41,11 @@ export interface KnowledgeBoundaryCheck {
   reason: string;
 }
 
+// 🚀 배치 지식 경계 점검 인터페이스
+export interface BatchKnowledgeBoundaryCheck {
+  [agentName: string]: KnowledgeBoundaryCheck;
+}
+
 function getAgentSeed(agentName: string): number {
   return agentName.charCodeAt(0) + agentName.length;
 }
@@ -399,6 +404,123 @@ export async function checkKnowledgeBoundary(
       needs_clarification: false,
       reason: "시스템 오류로 인한 기본 설정"
     };
+  }
+}
+
+// 🚀 배치 지식 경계 점검 - 한 번의 API 호출로 여러 에이전트 처리
+export async function checkKnowledgeBoundaryBatch(
+  userQuestion: string,
+  agents: Array<{name: string, description: string}>,
+  contextInfo?: string
+): Promise<BatchKnowledgeBoundaryCheck> {
+  try {
+    console.log(`[🚀 배치 지식 경계 점검] ${agents.length}개 에이전트 동시 점검 시작`);
+
+    const agentInfos = agents.map((agent, index) => {
+      const characterEra = extractCharacterEra(agent.name, agent.description);
+      return `${index + 1}. **${agent.name}**
+   - 배경: ${agent.description}
+   - 시대적 배경: ${characterEra}`;
+    }).join('\n\n');
+
+    const batchPrompt = `다음 질문에 대해 여러 에이전트의 '지식 경계 점검'을 동시에 실행하고 JSON으로만 답하라.
+
+**질문:** "${userQuestion}"
+**맥락:** ${contextInfo || "없음"}
+
+**분석 대상 에이전트들:**
+${agentInfos}
+
+**🎯 world_guard 규칙 - 기본 대화 허용:**
+- "in": 기본 인사, 안부, 감정, 날씨, 일상 대화 등 **시대 초월 보편 주제**
+- "in": 철학, 인간관계, 도덕, 윤리 등 보편적 가치  
+- "in": 현대 캐릭터는 2024년 일반 이슈 대부분 OK
+- "in": 캐릭터 시대의 기술, 문화, 사건
+- "out": **구체적 브랜드/앱**: 특정 K-POP, 넷플릭스, 유튜브, 틱톡, 아이폰
+- "out": **전문 21세기 용어**: 코로나19, NFT, 메타버스, ChatGPT, 암호화폐
+
+**mode 결정:**
+- **일반 대화/인사/감정**: 무조건 "answer" 
+- world_guard="out" + 구체적 전문 지식 필요 → "unknown"
+- coverage<0.3 또는 consistency<0.4 → "unknown"
+
+각 에이전트별로 coverage, consistency, certainty(0~1), world_guard("in"|"out"), needs_clarification(true|false), reason을 분석하세요.
+
+출력 스키마(그 외 말 금지):
+{
+  "${agents[0]?.name}": {
+    "mode": "answer"|"unknown",
+    "coverage": 0.0,
+    "consistency": 0.0,
+    "certainty": 0.0,
+    "world_guard": "in"|"out",
+    "needs_clarification": true|false,
+    "reason": "짧은 한 줄 사유"
+  },
+  "${agents[1]?.name}": { ... },
+  ...
+}`;
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o-mini", // 🚀 경량 모델로 배치 처리 최적화
+      messages: [
+        { role: 'system', content: batchPrompt },
+        { role: 'user', content: `${agents.length}개 에이전트의 지식 경계를 동시에 점검해주세요.` }
+      ],
+      response_format: { type: "json_object" },
+      max_tokens: 300, // 🎯 배치 처리를 위해 토큰 확장
+      temperature: 0.3, // 일관성을 위해 낮은 temperature
+    });
+
+    const result = JSON.parse(response.choices[0].message.content || '{}');
+    console.log(`[🚀 배치 지식 경계 점검] ${agents.length}개 에이전트 점검 완료`);
+
+    // 각 에이전트별 결과 로깅 및 검증
+    const batchResult: BatchKnowledgeBoundaryCheck = {};
+    agents.forEach(agent => {
+      const agentResult = result[agent.name];
+      if (agentResult) {
+        batchResult[agent.name] = {
+          mode: agentResult.mode || "answer",
+          coverage: typeof agentResult.coverage === 'number' ? agentResult.coverage : 0.8,
+          consistency: typeof agentResult.consistency === 'number' ? agentResult.consistency : 0.8,
+          certainty: typeof agentResult.certainty === 'number' ? agentResult.certainty : 0.8,
+          world_guard: agentResult.world_guard || "in",
+          needs_clarification: agentResult.needs_clarification || false,
+          reason: agentResult.reason || "배치 처리 결과"
+        };
+        console.log(`[🧠 배치 결과] ${agent.name}: mode=${agentResult.mode}, world_guard=${agentResult.world_guard}, reason=${agentResult.reason}`);
+      } else {
+        // 결과가 없는 경우 기본값 설정
+        batchResult[agent.name] = {
+          mode: "answer",
+          coverage: 0.8,
+          consistency: 0.8,
+          certainty: 0.8,
+          world_guard: "in",
+          needs_clarification: false,
+          reason: "배치 처리 기본값"
+        };
+      }
+    });
+
+    return batchResult;
+  } catch (error) {
+    console.error(`[🚀 배치 지식 경계 점검 오류]:`, error);
+    // 오류시 모든 에이전트에 대해 기본 허용값 반환
+    const fallbackResult: BatchKnowledgeBoundaryCheck = {};
+    agents.forEach(agent => {
+      fallbackResult[agent.name] = {
+        mode: "answer",
+        coverage: 0.5,
+        consistency: 0.5,
+        certainty: 0.5,
+        world_guard: "in",
+        needs_clarification: false,
+        reason: "배치 점검 오류로 기본 허용"
+      };
+    });
+    return fallbackResult;
   }
 }
 

@@ -5,7 +5,7 @@ import OpenAI from 'openai';
 import { routeQuestion, type Agent, type RouteAnalysis } from './chatbotRouter';
 import { messageQueue } from './messageQueue';
 import { storage } from './storage';
-import { generateChatResponse, generateSmartFallbackResponse, checkKnowledgeBoundary, generateCuriosityResponse } from './openai';
+import { generateChatResponse, generateSmartFallbackResponse, checkKnowledgeBoundary, generateCuriosityResponse, checkKnowledgeBoundaryBatch, BatchKnowledgeBoundaryCheck } from './openai';
 import { enhanceAgentPersona, generateProfessionalPrompt } from './personaEnhancer';
 import { analyzeAgentLanguage, generateLanguageInstruction, isForeignLanguageRelationship, getLangCode, getLanguageName } from './languageDetector';
 
@@ -634,48 +634,21 @@ export class AgentOrchestrator {
       }
     }
 
-    // 🚀 각 에이전트에 대해 지식 경계 점검 수행 - 병렬 처리로 최적화
-    console.log(`[병렬 최적화] ${participatingAgents.length}개 에이전트 지식 경계 점검 시작 (병렬 처리)`);
+    // 🚀 배치 지식 경계 점검으로 API 호출 최적화 (4개 → 1개 호출)
+    console.log(`[병렬 최적화] ${participatingAgents.length}개 에이전트 지식 경계 점검 시작 (배치 처리)`);
     
-    const knowledgeBoundaryPromises = participatingAgents.map(async (agent) => {
-      try {
-        console.log(`[🧠 시나리오 지식 경계 점검] ${agent.name}: "${originalQuestion.slice(0, 50)}..." 분석 시작`);
-        
-        const boundaryCheck = await checkKnowledgeBoundary(
-          originalQuestion,
-          agent.name,
-          agent.description || '',
-          `대화 맥락: ${conversationHistory.slice(-3).map(h => h.content).join(' ')}`
-        );
-        
-        console.log(`[🧠 시나리오 지식 경계 결과] ${agent.name}: mode=${boundaryCheck.mode}, certainty=${boundaryCheck.certainty}, world_guard=${boundaryCheck.world_guard}, reason="${boundaryCheck.reason}"`);
-        
-        return { agentId: agent.id, boundaryCheck };
-      } catch (error) {
-        console.error(`[🧠 지식 경계 점검 오류] ${agent.name}:`, error);
-        // 오류 시 기본값으로 설정
-        return {
-          agentId: agent.id,
-          boundaryCheck: {
-            mode: "answer",
-            coverage: 0.8,
-            consistency: 0.8,  
-            certainty: 0.8,
-            world_guard: "in",
-            needs_clarification: false,
-            reason: "시스템 오류로 인한 기본 설정"
-          }
-        };
-      }
-    });
+    const batchBoundaryCheck = await checkKnowledgeBoundaryBatch(
+      originalQuestion,
+      participatingAgents.map(agent => ({ name: agent.name, description: agent.description || '' })),
+      `대화 맥락: ${conversationHistory.slice(-3).map(h => h.content).join(' ')}`
+    );
     
-    const boundaryResults = await Promise.all(knowledgeBoundaryPromises);
     const knowledgeBoundaryResults = new Map<number, any>();
-    boundaryResults.forEach(result => {
-      knowledgeBoundaryResults.set(result.agentId, result.boundaryCheck);
+    participatingAgents.forEach(agent => {
+      knowledgeBoundaryResults.set(agent.id, batchBoundaryCheck[agent.name]);
     });
     
-    console.log(`[병렬 최적화] 지식 경계 점검 완료 - ${boundaryResults.length}개 에이전트 (병렬 처리)`);
+    console.log(`[병렬 최적화] 지식 경계 점검 완료 - ${participatingAgents.length}개 에이전트 (배치 처리)`);
 
     // 🔥 모든 참여 에이전트의 강화된 페르소나 생성 및 전문성 분석 (언어 정보 + 지식 경계 포함)
     const agentPersonas = participatingAgents.map(agent => {
