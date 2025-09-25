@@ -47,7 +47,10 @@ function getAgentSeed(agentName: string): number {
 
 // 🎯 언어 레벨에 따른 응답 가이드라인 생성
 function generateLanguageLevelPrompt(languageLevel?: number): string {
+  console.log(`[LANGUAGE LEVEL DEBUG] 입력된 languageLevel: ${languageLevel}`);
+  
   if (!languageLevel || languageLevel < 1 || languageLevel > 6) {
+    console.log(`[LANGUAGE LEVEL DEBUG] 잘못된 언어 레벨로 빈 문자열 반환: ${languageLevel}`);
     return ""; // 언어 레벨이 설정되지 않았거나 잘못된 경우 빈 문자열 반환
   }
 
@@ -91,6 +94,7 @@ function generateLanguageLevelPrompt(languageLevel?: number): string {
   };
 
   const currentLevel = levelGuides[languageLevel as keyof typeof levelGuides];
+  console.log(`[LANGUAGE LEVEL DEBUG] 현재 레벨 정보: ${currentLevel?.name} (${languageLevel}단계)`);
   
   // 🎯 외국어 학습자용 레벨별 언어 제한 시스템
   if (languageLevel === 1) {
@@ -232,7 +236,7 @@ Use your full linguistic capabilities without any constraints.
 `;
   }
   
-  return `
+  const prompt = `
 
 **언어 레벨 가이드라인 (${currentLevel.name}):**
 - 어휘 범위: ${currentLevel.vocabulary}
@@ -252,6 +256,9 @@ languageLevel === 3 ?
 ⚡ 이 규칙을 **반드시** 따르세요!
 
 `;
+  
+  console.log(`[LANGUAGE LEVEL DEBUG] 완성된 프롬프트 반환: ${languageLevel}단계, 길이=${prompt.length}글자`);
+  return prompt;
 }
 
 // 🕰️ 캐릭터별 시대적 배경 추출
