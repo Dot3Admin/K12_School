@@ -469,6 +469,11 @@ export default function GroupChat() {
   const [newChatTitle, setNewChatTitle] = useState("");
   const [newLanguageLevel, setNewLanguageLevel] = useState<number>(3); // 언어 레벨 상태 추가
 
+  // 🔥 Task 4: Advanced Conversation Flow States
+  const [turnCount, setTurnCount] = useState(0);
+  const [discussionHeat, setDiscussionHeat] = useState(0); // 0-10 scale
+  const [conversationMilestone, setConversationMilestone] = useState<string | null>(null);
+
   // 캐릭터 추천 관련 상태
   const [showCharacterModal, setShowCharacterModal] = useState(false);
   const [isLoadingCharacters, setIsLoadingCharacters] = useState(false);
@@ -528,6 +533,34 @@ export default function GroupChat() {
     refetchOnMount: false, // 캐시된 데이터 즉시 표시, 백그라운드에서만 업데이트
     refetchOnWindowFocus: false, // 윈도우 포커스 시 자동 재요청 비활성화
   });
+
+  // 🎯 Task 4: Real-time Discussion Metrics
+  useEffect(() => {
+    if (messages.length > 0) {
+      const currentTurns = messages.filter(msg => msg.isBot).length;
+      setTurnCount(currentTurns);
+      
+      // 토론 열기 계산 (최근 10분간 메시지 빈도 기반)
+      const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
+      const recentMessages = messages.filter(msg => 
+        new Date(msg.createdAt) > tenMinutesAgo
+      );
+      const heat = Math.min(10, Math.floor(recentMessages.length / 2));
+      setDiscussionHeat(heat);
+      
+      // 마일스톤 체크
+      if (currentTurns === 6) {
+        setConversationMilestone('🎯 6턴 달성! 본격적인 토론이 시작됩니다');
+        setTimeout(() => setConversationMilestone(null), 5000);
+      } else if (currentTurns === 10) {
+        setConversationMilestone('🔥 10턴 돌파! 열띤 토론이 진행 중입니다');
+        setTimeout(() => setConversationMilestone(null), 5000);
+      } else if (currentTurns === 15) {
+        setConversationMilestone('⭐ 15턴 초과! 심화 토론 단계입니다');
+        setTimeout(() => setConversationMilestone(null), 5000);
+      }
+    }
+  }, [messages]);
 
 
   // 사용 가능한 사용자 목록 조회
@@ -1945,6 +1978,26 @@ export default function GroupChat() {
                 <span>{groupChat.members.length}명</span>
                 <span>•</span>
                 <span>에이전트 {groupChat.agents.length}개</span>
+                
+                {/* Task 4: Real-time Conversation Status */}
+                {turnCount >= 6 && (
+                  <>
+                    <span>•</span>
+                    <div className={`turn-counter ${turnCount >= 10 ? 'milestone' : ''}`}>
+                      🎯 {turnCount}턴
+                    </div>
+                  </>
+                )}
+                
+                {discussionHeat > 3 && (
+                  <>
+                    <span>•</span>
+                    <div className={`conversation-status ${discussionHeat > 6 ? 'heated' : 'multi-turn'}`}>
+                      {discussionHeat > 6 ? '🔥' : '💬'} 
+                      {discussionHeat > 6 ? '열띤 토론' : '활발한 대화'}
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -2052,12 +2105,47 @@ export default function GroupChat() {
           if ('isThinking' in b && b.isThinking) return -(b.order || 999);
           return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
         }).map((msg) => {
-          // 💭 "생각 중" 인디케이터 렌더링
+          // 💭 "생각 중" 인디케이터 렌더링 (Task 4: Enhanced Thinking Indicators)
           if ('isThinking' in msg && msg.isThinking) {
+            // 🎯 에이전트별 thinking 스타일 결정
+            const getThinkingStyle = (agentName: string): string => {
+              const name = agentName.toLowerCase();
+              
+              // 역사적 인물 스타일
+              if (name.includes('셰익스피어') || name.includes('이순신') || name.includes('세종') || 
+                  name.includes('다윈') || name.includes('아인슈타인') || name.includes('소크라테스')) {
+                return 'thinking-style-historical thinking-calm';
+              }
+              
+              // 현대적/기술적 스타일
+              if (name.includes('개발자') || name.includes('프로그래머') || name.includes('엔지니어') || 
+                  name.includes('디자이너') || name.includes('ai') || name.includes('로봇')) {
+                return 'thinking-style-modern thinking-excited';
+              }
+              
+              // 학술적 스타일
+              if (name.includes('교수') || name.includes('학자') || name.includes('연구') || 
+                  name.includes('박사') || name.includes('철학') || name.includes('수학')) {
+                return 'thinking-style-academic thinking-intense';
+              }
+              
+              // 기본 스타일
+              return 'thinking-bubble thinking-calm';
+            };
+            
+            const thinkingStyle = getThinkingStyle(msg.content.replace('💭 ', '').replace(' 생각 중...', ''));
+            
             return (
               <div key={msg.id} className="flex justify-start mb-4">
-                <div className="bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 rounded-lg p-3 max-w-xs text-sm italic animate-pulse">
-                  {msg.content}
+                <div className={`${thinkingStyle} relative`}>
+                  <div className="flex items-center">
+                    <span className="mr-2">{msg.content}</span>
+                    <div className="thinking-dots">
+                      <div className="thinking-dot"></div>
+                      <div className="thinking-dot"></div>
+                      <div className="thinking-dot"></div>
+                    </div>
+                  </div>
                 </div>
               </div>
             );
