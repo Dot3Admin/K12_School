@@ -165,35 +165,96 @@ export default function GroupChat() {
   const [userSearchInput, setUserSearchInput] = useState("");
   const [showChatSettingsModal, setShowChatSettingsModal] = useState(false);
   
-  // 🎭 순차 연출 중 SSE 업데이트 차단용 플래그  
-  const [revealInProgress, setRevealInProgress] = useState(false);
-  const [sequenceInProgress, setSequenceInProgress] = useState(false); // 중복 실행 방지용
-  const sequenceInProgressRef = useRef(false); // 즉시 반영되는 플래그
-  const revealTimeoutsRef = useRef<NodeJS.Timeout[]>([]); // 타이머 관리용
+  // 🚀 Task 2: 통합된 useState/useRef 하이브리드 큐 시스템
+  interface QueueState {
+    isProcessing: boolean;
+    revealInProgress: boolean;
+    activeTimeouts: Set<NodeJS.Timeout>;
+    currentScenarioId: string | null;
+  }
   
-  // 🔧 중앙화된 플래그 관리 헬퍼
-  const setSeqInProgress = useCallback((on: boolean) => {
-    setSequenceInProgress(on);
-    sequenceInProgressRef.current = on;
-    console.log(`[🎛️ 플래그 통합 관리] sequenceInProgress = ${on}`);
-  }, []);
+  const [queueState, setQueueState] = useState<QueueState>({
+    isProcessing: false,
+    revealInProgress: false,
+    activeTimeouts: new Set(),
+    currentScenarioId: null
+  });
   
-  // 🧹 전체 정리 헬퍼 함수  
-  const cleanupSequence = useCallback(() => {
-    revealTimeoutsRef.current.forEach(timeout => clearTimeout(timeout));
-    revealTimeoutsRef.current = [];
-    setSeqInProgress(false);
-    setRevealInProgress(false);
-    console.log(`[🧹 시퀀스 정리] 모든 타이머와 플래그 초기화 완료`);
-  }, [setSeqInProgress]);
-
-  // 🧹 컴포넌트 unmount 시 cleanup
+  // 즉시 접근 가능한 ref (async 안전성)
+  const queueStateRef = useRef<QueueState>(queueState);
+  
+  // 🔄 자동 동기화: state가 변경되면 ref도 자동 업데이트
+  useEffect(() => {
+    queueStateRef.current = queueState;
+  }, [queueState]);
+  
+  // 🎯 통합된 큐 관리 헬퍼들
+  const queueManager = useMemo(() => ({
+    // 큐 시작
+    startProcessing: (scenarioId?: string) => {
+      setQueueState(prev => ({
+        ...prev,
+        isProcessing: true,
+        revealInProgress: true,
+        currentScenarioId: scenarioId || null
+      }));
+      console.log(`[🚀 큐 시작] 시나리오: ${scenarioId || 'unknown'}`);
+    },
+    
+    // 큐 중단 (모든 타이머 정리)
+    stopProcessing: () => {
+      const currentTimeouts = queueStateRef.current.activeTimeouts;
+      Array.from(currentTimeouts).forEach(timeout => clearTimeout(timeout));
+      
+      setQueueState({
+        isProcessing: false,
+        revealInProgress: false,
+        activeTimeouts: new Set(),
+        currentScenarioId: null
+      });
+      console.log(`[🛑 큐 중단] ${currentTimeouts.size}개 타이머 정리 완료`);
+    },
+    
+    // 타이머 등록 (자동 추적)
+    addTimeout: (timeout: NodeJS.Timeout) => {
+      setQueueState(prev => {
+        const newTimeouts = new Set(Array.from(prev.activeTimeouts));
+        newTimeouts.add(timeout);
+        return {
+          ...prev,
+          activeTimeouts: newTimeouts
+        };
+      });
+    },
+    
+    // 타이머 제거
+    removeTimeout: (timeout: NodeJS.Timeout) => {
+      clearTimeout(timeout);
+      setQueueState(prev => {
+        const newTimeouts = new Set(prev.activeTimeouts);
+        newTimeouts.delete(timeout);
+        return {
+          ...prev,
+          activeTimeouts: newTimeouts
+        };
+      });
+    },
+    
+    // 현재 처리 중인지 체크 (즉시 반영)
+    isCurrentlyProcessing: () => queueStateRef.current.isProcessing,
+    
+    // 현재 시나리오 ID 체크
+    getCurrentScenarioId: () => queueStateRef.current.currentScenarioId
+    
+  }), []);
+  
+  // 🧹 컴포넌트 언마운트 시 자동 정리
   useEffect(() => {
     return () => {
-      console.log(`[🧹 UNMOUNT 정리] 컴포넌트 해제 시 시퀀스 정리`);
-      cleanupSequence();
+      console.log(`[🧹 UNMOUNT 정리] 컴포넌트 해제 시 큐 시스템 정리`);
+      queueManager.stopProcessing();
     };
-  }, [cleanupSequence]);
+  }, [queueManager]);
   
   const [newChatTitle, setNewChatTitle] = useState("");
   const [newLanguageLevel, setNewLanguageLevel] = useState<number>(3); // 언어 레벨 상태 추가
@@ -296,29 +357,25 @@ export default function GroupChat() {
     return calculatedDelay;
   }, []);
 
-  // 🎭 순차 출력 구현 (사용자 제안된 async/await 방식)
+  // 🎭 순차 출력 구현 (Task 2: 새로운 큐 시스템 사용)
   const displayTurnsSequentially = useCallback(async (turns: Array<{
     agentId: number;
     agentName: string;
     content: string;
     order: number;
   }>) => {
-    // 🚨 중복 실행 방지 체크 (useRef로 즉시 반영)
-    if (sequenceInProgressRef.current) {
+    // 🚨 중복 실행 방지 체크 (새로운 큐 매니저 사용)
+    if (queueManager.isCurrentlyProcessing()) {
       console.log(`[⚠️ 중복 실행 차단] 이미 순차 연출이 진행 중입니다`);
       return;
     }
     
     console.log(`[🎭 텍스트 길이 기반 순차 연출] ${turns.length}명의 캐릭터가 자연스러운 템포로 등장`);
     
-    // 🧹 이전 타이머들 모두 정리
-    revealTimeoutsRef.current.forEach(timeout => clearTimeout(timeout));
-    revealTimeoutsRef.current = [];
-    
-    // 🚨 순차 연출 시작: 헬퍼로 플래그 설정
-    setSeqInProgress(true);
-    setRevealInProgress(true);
-    console.log(`[🚨 순차 연출 시작] 중복 방지 플래그 설정 완료`);
+    // 🚨 순차 연출 시작: 새로운 큐 매니저로 시작
+    const scenarioId = `scenario_${Date.now()}_${groupChatId}`;
+    queueManager.startProcessing(scenarioId);
+    console.log(`[🚨 순차 연출 시작] 큐 매니저로 통합 관리 시작`);
     
     let prevText = ""; // 이전 대사 추적용
     let cumulativeDelay = 0; // 누적 딜레이
@@ -358,12 +415,12 @@ export default function GroupChat() {
           );
         }, 10000);
         
-        // 안전장치 타이머도 추적
-        revealTimeoutsRef.current.push(cleanupTimeout);
+        // 안전장치 타이머도 추적 (새로운 큐 매니저 사용)
+        queueManager.addTimeout(cleanupTimeout);
       }, thinkingDelay);
       
-      // 생각 중 타이머 추적
-      revealTimeoutsRef.current.push(thinkingTimeout);
+      // 생각 중 타이머 추적 (새로운 큐 매니저 사용)
+      queueManager.addTimeout(thinkingTimeout);
       
       const messageTimeout = setTimeout(() => {
         console.log(`[🎭 자연스러운 등장] ${turn.agentName} (${naturalDelay.toFixed(0)}ms 후, ${turn.content.length}자)`);
@@ -395,8 +452,8 @@ export default function GroupChat() {
         console.log(`[🎯 캐시 직접 추가] ${turn.agentName} 메시지 개별 추가 완료`);
       }, naturalDelay);
       
-      // 메시지 타이머도 추적
-      revealTimeoutsRef.current.push(messageTimeout);
+      // 메시지 타이머도 추적 (새로운 큐 매니저 사용)
+      queueManager.addTimeout(messageTimeout);
       
       // 🔄 다음 턴을 위해 이전 텍스트 업데이트
       prevText = turn.content;
@@ -408,10 +465,9 @@ export default function GroupChat() {
     
     const finalTimeout = setTimeout(() => {
       console.log(`[🔄 최종 동기화] 모든 턴 완료 후 서버와 동기화`);
-      // 🚨 순차 연출 완료: 헬퍼로 모든 플래그 해제
-      setSeqInProgress(false);
-      setRevealInProgress(false);
-      console.log(`[🚨 순차 연출 완료] 모든 플래그 해제 완료`);
+      // 🚨 순차 연출 완료: 새로운 큐 매니저로 정리
+      queueManager.stopProcessing();
+      console.log(`[🚨 순차 연출 완료] 큐 매니저로 통합 정리 완료`);
       
       // ✅ 이제 안전하게 localStorage 시나리오 데이터 정리
       localStorage.removeItem(`scenario_${groupChatId}`);
@@ -421,11 +477,11 @@ export default function GroupChat() {
       queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
     }, lastDelay + 1000); // 마지막 턴 후 1초 뒤
     
-    // 최종 타이머도 관리 목록에 추가
-    revealTimeoutsRef.current.push(finalTimeout);
+    // 최종 타이머도 관리 목록에 추가 (새로운 큐 매니저 사용)
+    queueManager.addTimeout(finalTimeout);
     
     console.log(`[🎭 텍스트 길이 기반 연출] ${turns.length}명의 자연스러운 UI 타이머 설정 완료`);
-  }, [groupChatId, queryClient, calculateNaturalDelay]);
+  }, [groupChatId, queryClient, calculateNaturalDelay, queueManager]);
 
   // 메시지 전송 뮤테이션
   const sendMessageMutation = useMutation({
@@ -491,8 +547,8 @@ export default function GroupChat() {
         console.log(`[💾 시나리오 저장] localStorage에 ${response.scenarioTurns.length}개 턴 저장 완료`);
         
         // 🚨 SSE 활성화 시 API 순차 연출 건너뛰기 (중복 방지)
-        console.log(`[🔍 API 중복 체크] sequenceInProgress = ${sequenceInProgress}, ref = ${sequenceInProgressRef.current}`);
-        if (sequenceInProgressRef.current) {
+        console.log(`[🔍 API 중복 체크] isProcessing = ${queueManager.isCurrentlyProcessing()}`);
+        if (queueManager.isCurrentlyProcessing()) {
           console.log(`[⚠️ API 중복 차단] SSE 순차 연출이 이미 진행 중이므로 API 연출 건너뛰기`);
           return; // SSE가 처리하도록 함
         }
@@ -810,8 +866,8 @@ export default function GroupChat() {
             const scenarioData = JSON.parse(localStorage.getItem(`scenario_${groupChatId}`) || 'null');
             if (scenarioData?.turns && scenarioData.turns.length > 1) {
               // 🚨 이미 순차 연출이 진행 중이면 중복 실행 방지
-              console.log(`[🔍 SSE 중복 체크] sequenceInProgress = ${sequenceInProgress}, ref = ${sequenceInProgressRef.current}`);
-              if (sequenceInProgressRef.current) {
+              console.log(`[🔍 SSE 중복 체크] isProcessing = ${queueManager.isCurrentlyProcessing()}`);
+              if (queueManager.isCurrentlyProcessing()) {
                 console.log(`[⚠️ SSE 중복 차단] 이미 순차 연출이 진행 중이므로 SSE 호출 무시`);
                 return;
               }
@@ -831,8 +887,8 @@ export default function GroupChat() {
 
             // 🚨 순차 연출 중이면 SSE 메시지 업데이트 차단 (localStorage 시나리오 데이터도 체크)
             const currentScenario = JSON.parse(localStorage.getItem(`scenario_${groupChatId}`) || 'null');
-            console.log(`[🔍 SSE 차단 체크] revealInProgress = ${revealInProgress}, ref = ${sequenceInProgressRef.current}, scenario = ${currentScenario?.turns?.length || 0}`);
-            if (revealInProgress || sequenceInProgressRef.current || (currentScenario?.turns && currentScenario.turns.length > 1)) {
+            console.log(`[🔍 SSE 차단 체크] isProcessing = ${queueManager.isCurrentlyProcessing()}, revealInProgress = ${queueState.revealInProgress}, scenario = ${currentScenario?.turns?.length || 0}`);
+            if (queueState.revealInProgress || queueManager.isCurrentlyProcessing() || (currentScenario?.turns && currentScenario.turns.length > 1)) {
               console.log('🎭 순차 연출 중 - SSE 메시지 fetch 차단됨');
               return; // 메시지 fetch 건너뛰기
             }
