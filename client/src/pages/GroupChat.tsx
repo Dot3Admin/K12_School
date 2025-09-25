@@ -420,6 +420,14 @@ export default function GroupChat() {
     onSuccess: (response) => {
       // 🎭 서버 응답이 새로운 한번 호출 시스템인지 확인
       if (response?.scenarioTurns?.length > 0) {
+        // 🎯 시나리오 데이터를 localStorage에 저장 (SSE에서 확인용)
+        const scenarioData = {
+          turns: response.scenarioTurns,
+          timestamp: Date.now()
+        };
+        localStorage.setItem(`scenario_${groupChatId}`, JSON.stringify(scenarioData));
+        console.log(`[💾 시나리오 저장] localStorage에 ${response.scenarioTurns.length}개 턴 저장 완료`);
+        
         // 새로운 시스템: 전체 대화를 한번에 받아서 순차 연출
         console.log(`[🎭 순차 연출] ${response.scenarioTurns.length}명의 대화를 순차 표시`);
         displayTurnsSequentially(response.scenarioTurns);
