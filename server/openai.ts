@@ -446,19 +446,17 @@ ${agentInfos}
 
 각 에이전트별로 coverage, consistency, certainty(0~1), world_guard("in"|"out"), needs_clarification(true|false), reason을 분석하세요.
 
-출력 스키마(그 외 말 금지):
+JSON 출력만 작성하세요 (다른 텍스트 금지):
 {
-  "${agents[0]?.name}": {
+${agents.map((agent, index) => `  "${agent.name}": {
     "mode": "answer"|"unknown",
-    "coverage": 0.0,
-    "consistency": 0.0,
-    "certainty": 0.0,
+    "coverage": 0.8,
+    "consistency": 0.8,
+    "certainty": 0.8,
     "world_guard": "in"|"out",
-    "needs_clarification": true|false,
-    "reason": "짧은 한 줄 사유"
-  },
-  "${agents[1]?.name}": { ... },
-  ...
+    "needs_clarification": false,
+    "reason": "분석결과"
+  }${index < agents.length - 1 ? ',' : ''}`).join('\n')}
 }`;
 
     const response = await openai.chat.completions.create({
@@ -468,8 +466,8 @@ ${agentInfos}
         { role: 'user', content: `${agents.length}개 에이전트의 지식 경계를 동시에 점검해주세요.` }
       ],
       response_format: { type: "json_object" },
-      max_tokens: 300, // 🎯 배치 처리를 위해 토큰 확장
-      temperature: 0.3, // 일관성을 위해 낮은 temperature
+      max_tokens: Math.min(1000, 150 + agents.length * 120), // 🎯 동적 토큰 할당: 기본 150 + 에이전트당 120
+      temperature: 0.1, // 더 낮은 temperature로 일관성 강화
     });
 
     const result = JSON.parse(response.choices[0].message.content || '{}');
