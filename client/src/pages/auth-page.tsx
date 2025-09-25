@@ -98,15 +98,8 @@ export default function AuthPage() {
       await queryClient.invalidateQueries({ queryKey: ["/api/user"] });
       await queryClient.refetchQueries({ queryKey: ["/api/user"] });
       
-      // Small delay to ensure auth state is updated before navigation
-      setTimeout(() => {
-        // Check if user is master admin and redirect accordingly
-        if (userData?.username === "master_admin") {
-          setLocation("/master-admin");
-        } else {
-          setLocation("/");
-        }
-      }, 100);
+      // 🚫 리다이렉션 중복 방지: useEffect에서 처리하므로 여기서는 제거
+      // useEffect가 user 상태 변경을 감지해서 자동으로 리다이렉션 처리
     },
     onError: (error: Error) => {
       toast({
