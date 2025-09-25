@@ -829,9 +829,10 @@ export default function GroupChat() {
               return; // 일반 메시지 새로고침 건너뛰기
             }
 
-            // 🚨 순차 연출 중이면 SSE 메시지 업데이트 차단
-            console.log(`[🔍 SSE 차단 체크] revealInProgress = ${revealInProgress}, ref = ${sequenceInProgressRef.current}`);
-            if (revealInProgress || sequenceInProgressRef.current) {
+            // 🚨 순차 연출 중이면 SSE 메시지 업데이트 차단 (localStorage 시나리오 데이터도 체크)
+            const currentScenario = JSON.parse(localStorage.getItem(`scenario_${groupChatId}`) || 'null');
+            console.log(`[🔍 SSE 차단 체크] revealInProgress = ${revealInProgress}, ref = ${sequenceInProgressRef.current}, scenario = ${currentScenario?.turns?.length || 0}`);
+            if (revealInProgress || sequenceInProgressRef.current || (currentScenario?.turns && currentScenario.turns.length > 1)) {
               console.log('🎭 순차 연출 중 - SSE 메시지 fetch 차단됨');
               return; // 메시지 fetch 건너뛰기
             }
