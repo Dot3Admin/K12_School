@@ -43,6 +43,221 @@ export class AgentOrchestrator {
     });
   }
 
+  // 🚀 NEW: 단일 구조화 응답 시스템 - 한 번의 API 호출로 모든 캐릭터 응답 생성
+  async generateUnifiedResponse(
+    question: string,
+    availableAgents: Agent[],
+    groupChatId: number,
+    userId: string
+  ): Promise<Array<{
+    agentId: number;
+    agentName: string;
+    content: string;
+    reactionType: 'supportive' | 'questioning' | 'complementary';
+    order: number;
+  }>> {
+    console.log(`[🚀 통합 시스템] 시작 - ${availableAgents.length}개 에이전트 동시 처리`);
+    const startTime = Date.now();
+
+    try {
+      // 1. 기본 정보 수집
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      const languageLevel = groupChat?.languageLevel || 6;
+      
+      // 2. 최소 대화 히스토리 (성능 최적화)
+      const recentMessages = await storage.getGroupChatMessages(groupChatId);
+      const conversationHistory = recentMessages
+        .slice(-2) // 🚀 더욱 축소: 3 → 2개
+        .map(msg => `${msg.agentId ? '[Bot]' : '[User]'}: ${msg.content}`)
+        .join('\n');
+
+      // 3. 에이전트 정보와 시대적 제약 수집
+      const agentInfos = availableAgents.map((agent, index) => {
+        const era = this.extractAgentEra(agent.name, agent.description || '');
+        const cutoffYear = this.getKnowledgeCutoff(agent.name, era);
+        
+        return {
+          name: agent.name,
+          description: agent.description || '',
+          era,
+          cutoffYear,
+          index: index + 1
+        };
+      });
+
+      // 4. 🎯 단일 구조화 프롬프트 생성 (모든 제약사항 내장)
+      const unifiedPrompt = this.createUnifiedPrompt(
+        question, 
+        agentInfos, 
+        conversationHistory, 
+        languageLevel
+      );
+
+      // 5. 🚀 단일 API 호출로 모든 응답 생성 (스트리밍 지원)
+      console.log(`[🚀 통합 시스템] 단일 API 호출 시작`);
+      const response = await this.openai.chat.completions.create({
+        model: "gpt-4o-mini", // 빠른 모델
+        messages: [
+          { role: 'system', content: unifiedPrompt },
+          { role: 'user', content: `질문: "${question}"` }
+        ],
+        response_format: { type: "json_object" },
+        max_tokens: 800, // 🎯 간결한 응답 유도
+        temperature: 0.7,
+        stream: false // 향후 스트리밍 지원 예정
+      });
+
+      // 6. JSON 파싱 및 구조화된 응답 변환
+      const jsonResponse = JSON.parse(response.choices[0].message.content || '{}');
+      console.log(`[🚀 통합 시스템] JSON 응답 파싱 완료`, Object.keys(jsonResponse));
+
+      // 7. 최종 응답 형식으로 변환
+      const unifiedResponses = availableAgents.map((agent, index) => {
+        const agentResponse = jsonResponse[agent.name] || {
+          content: `안녕하세요! 저는 ${agent.name}입니다.`,
+          reactionType: 'supportive'
+        };
+
+        return {
+          agentId: agent.id,
+          agentName: agent.name,
+          content: agentResponse.content,
+          reactionType: (agentResponse.reactionType || 'supportive') as 'supportive' | 'questioning' | 'complementary',
+          order: index + 1
+        };
+      });
+
+      const endTime = Date.now();
+      console.log(`[🚀 통합 시스템] 완료 - ${endTime - startTime}ms, ${unifiedResponses.length}개 응답`);
+
+      return unifiedResponses;
+
+    } catch (error) {
+      console.error('[🚀 통합 시스템 오류]:', error);
+      
+      // 폴백: 간단한 인사 응답
+      return availableAgents.map((agent, index) => ({
+        agentId: agent.id,
+        agentName: agent.name,
+        content: `안녕하세요! 저는 ${agent.name}입니다. 현재 시스템에 문제가 있어 간단히 인사드립니다.`,
+        reactionType: 'supportive' as const,
+        order: index + 1
+      }));
+    }
+  }
+
+  // 🕰️ 에이전트 시대적 배경 추출
+  private extractAgentEra(agentName: string, agentDescription: string): string {
+    const name = agentName.toLowerCase();
+    const desc = agentDescription.toLowerCase();
+    
+    // 역사적 인물들의 시대 매핑
+    if (name.includes('이순신')) return "조선 중기 (1545-1598)";
+    if (name.includes('도요토미 히데요시') || name.includes('toyotomi hideyoshi')) return "일본 센고쿠 시대 (1537-1598)";
+    if (name.includes('세종')) return "조선 전기 (1418-1450)";
+    if (name.includes('정약용')) return "조선 후기 (1762-1836)";
+    if (name.includes('소크라테스') || name.includes('socrates')) return "고대 그리스 (기원전 470-399)";
+    if (name.includes('나폴레옹') || name.includes('napoleon')) return "18-19세기 프랑스 (1769-1821)";
+    if (name.includes('셰익스피어') || name.includes('shakespeare')) return "엘리자베스 시대 (1564-1616)";
+    
+    // 현대 캐릭터들
+    if (desc.includes('판매') || desc.includes('직원') || desc.includes('매장')) return "현대 (1990-2024)";
+    if (desc.includes('선생님') || desc.includes('교사')) return "현대 (1980-2024)";
+    
+    return "시대 불명";
+  }
+
+  // 📅 지식 컷오프 연도 계산
+  private getKnowledgeCutoff(agentName: string, era: string): number {
+    const name = agentName.toLowerCase();
+    
+    // 역사적 인물들의 컷오프
+    if (name.includes('이순신')) return 1598;
+    if (name.includes('도요토미 히데요시')) return 1598;
+    if (name.includes('세종')) return 1450;
+    if (name.includes('소크라테스')) return -399;
+    if (name.includes('나폴레옹')) return 1821;
+    if (name.includes('셰익스피어')) return 1616;
+    
+    // 현대 캐릭터는 2024까지 허용
+    if (era.includes('현대') || era.includes('1990') || era.includes('1980')) return 2024;
+    
+    return 1600; // 기본값
+  }
+
+  // 🎯 단일 구조화 프롬프트 생성 (Few-shot 예시 포함)
+  private createUnifiedPrompt(
+    question: string, 
+    agentInfos: Array<{name: string, description: string, era: string, cutoffYear: number}>, 
+    conversationHistory: string, 
+    languageLevel: number
+  ): string {
+    // 언어 레벨 제약
+    const languageConstraint = this.getLanguageLevelConstraint(languageLevel);
+    
+    // 에이전트별 제약사항
+    const agentConstraints = agentInfos.map(agent => `
+**${agent.name}** (${agent.era}):
+- 설명: ${agent.description}
+- 지식 컷오프: ${agent.cutoffYear}년까지만 알고 있음
+- ${agent.cutoffYear < 2000 ? 
+    `🚨 현대 용어 금지: AI, 스마트폰, 인터넷, SNS, 코로나19 등을 모름` : 
+    `✅ 현대 지식 허용: 최신 기술과 트렌드 알고 있음`}
+- 반응 유형: ${agent.cutoffYear < 2000 ? 'questioning (호기심)' : 'supportive/complementary'}
+`).join('\n');
+
+    return `당신은 멀티캐릭터 챗봇 응답 생성 엔진입니다.
+
+🔥🔥🔥 **절대 규칙** 🔥🔥🔥
+1. **단일 JSON 응답만**: 다른 텍스트 절대 금지
+2. **모든 캐릭터 포함**: 빠뜨리면 안됨
+3. **지식 컷오프 엄수**: 연도 이후 지식은 "모름" 처리
+4. **간결한 응답**: 각 캐릭터당 15-30단어
+5. **중복 표현 금지**: 각기 다른 반응
+
+${languageConstraint}
+
+**참여 캐릭터들:**
+${agentConstraints}
+
+**대화 맥락:**
+${conversationHistory || '(첫 대화)'}
+
+**🎯 출력 형식 (JSON만!):**
+{
+${agentInfos.map(agent => `  "${agent.name}": {
+    "content": "${agent.cutoffYear < 2000 ? '[모름] 그것은 제가 모르는 후세의 일이군요. 어떤 것인지 궁금합니다!' : '간결한 응답 내용'}",
+    "reactionType": "${agent.cutoffYear < 2000 ? 'questioning' : 'supportive'}"
+  }`).join(',\n')}
+}
+
+**🎭 Few-shot 예시:**
+질문: "AI에 대해 어떻게 생각하세요?"
+응답:
+{
+  "이순신": {
+    "content": "[모름] AI? 처음 듣는 말이군요. 어떤 기술인지 설명해주실 수 있나요?",
+    "reactionType": "questioning"
+  },
+  "판매 직원": {
+    "content": "AI 기술이 매장 운영에도 많은 도움이 되고 있어요. 고객 분석에 특히 유용하죠.",
+    "reactionType": "supportive"
+  }
+}
+
+지금 질문에 대해 위 형식으로만 응답하세요!`;
+  }
+
+  // 📝 언어 레벨 제약 생성
+  private getLanguageLevelConstraint(languageLevel: number): string {
+    if (languageLevel <= 3) {
+      return `⚡ **언어 레벨 ${languageLevel}**: 매우 간단한 문장만 사용 (10-15단어)`;
+    } else if (languageLevel <= 5) {
+      return `⚡ **언어 레벨 ${languageLevel}**: 자연스러운 문장 구조 허용 (15-25단어)`;
+    }
+    return `⚡ **언어 레벨 ${languageLevel}**: 완전 자유 표현 허용`;
+  }
+
   // 🎭 시나리오 기반 다중 에이전트 응답 생성 (관계 정보 포함)
   async generateScenarioBasedResponse(
     question: string,

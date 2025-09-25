@@ -2920,8 +2920,8 @@ export async function setupDocumentFix(app: Express) {
             const { AgentOrchestrator } = await import('./agentOrchestrator');
             const orchestrator = new AgentOrchestrator();
 
-            // 시나리오 기반 응답 생성 (OpenAI API 단일 호출)
-            const scenarioResponses = await orchestrator.generateScenarioBasedResponse(
+            // 🚀 NEW: 통합 응답 시스템 - 한 번의 API 호출로 모든 캐릭터 응답 생성
+            const scenarioResponses = await orchestrator.generateUnifiedResponse(
               content,
               availableAgents,
               groupChatId,
@@ -3375,10 +3375,10 @@ export async function setupDocumentFix(app: Express) {
           const orchestrator = new AgentOrchestrator();
 
           try {
-            console.log(`[시나리오 시스템] 다중 에이전트 토론 시작 - ${availableAgents.length}개 에이전트 참여`);
+            console.log(`[🚀 통합 시스템] 다중 에이전트 토론 시작 - ${availableAgents.length}개 에이전트 참여`);
 
-            // 시나리오 기반 응답 생성
-            const scenarioResponses = await orchestrator.generateScenarioBasedResponse(
+            // 🚀 NEW: 통합 응답 시스템 - 한 번의 API 호출로 모든 캐릭터 응답 생성
+            const scenarioResponses = await orchestrator.generateUnifiedResponse(
               content,
               availableAgents,
               groupChatId,
