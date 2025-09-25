@@ -465,6 +465,7 @@ export default function GroupChat() {
         console.log(`[💾 시나리오 저장] localStorage에 ${response.scenarioTurns.length}개 턴 저장 완료`);
         
         // 🚨 SSE 활성화 시 API 순차 연출 건너뛰기 (중복 방지)
+        console.log(`[🔍 API 중복 체크] sequenceInProgress = ${sequenceInProgress}`);
         if (sequenceInProgress) {
           console.log(`[⚠️ API 중복 차단] SSE 순차 연출이 이미 진행 중이므로 API 연출 건너뛰기`);
           return; // SSE가 처리하도록 함
@@ -783,6 +784,7 @@ export default function GroupChat() {
             const scenarioData = JSON.parse(localStorage.getItem(`scenario_${groupChatId}`) || 'null');
             if (scenarioData?.turns && scenarioData.turns.length > 1) {
               // 🚨 이미 순차 연출이 진행 중이면 중복 실행 방지
+              console.log(`[🔍 SSE 중복 체크] sequenceInProgress = ${sequenceInProgress}`);
               if (sequenceInProgress) {
                 console.log(`[⚠️ SSE 중복 차단] 이미 순차 연출이 진행 중이므로 SSE 호출 무시`);
                 return;

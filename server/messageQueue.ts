@@ -86,7 +86,7 @@ class MessageQueue {
       // 그룹 채팅의 모든 메시지 가져오기
       const allMessages = await storage.getGroupChatMessages(message.groupChatId);
       
-      // 🔍 토픽 경계 찾기: 최신 @모두 멘션부터 시작
+      // 🔍 토픽 경계 찾기: 최신 @모두 멘션부터 시작 (단, 최소 3개 이전 메시지 포함)
       let topicStartIndex = -1;
       for (let i = allMessages.length - 1; i >= 0; i--) {
         const msg = allMessages[i];
@@ -95,6 +95,12 @@ class MessageQueue {
           console.log(`[📍 토픽 경계] ${topicStartIndex}번째 메시지부터 현재 토픽 시작: "${msg.content.substring(0, 30)}..."`);
           break;
         }
+      }
+      
+      // 🎯 토픽 시작점을 최소 3개 이전 메시지로 확장 (컨텍스트 확보)
+      if (topicStartIndex !== -1) {
+        topicStartIndex = Math.max(0, topicStartIndex - 3);
+        console.log(`[📍 컨텍스트 확장] 토픽 시작을 ${topicStartIndex}번째로 확장하여 충분한 컨텍스트 확보`);
       }
       
       // 토픽 경계가 없으면 최근 15개 메시지 사용 (폴백)
