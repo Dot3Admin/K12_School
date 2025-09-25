@@ -354,13 +354,8 @@ export default function GroupChat() {
     }
     
     // 🔄 마지막에 서버와 동기화 (모든 턴이 완료된 후)
-    const lastDelay = turns.length > 0 ? 
-      (turns.length === 1 ? 2000 + Math.random() * 2000 : 
-       turns.reduce((acc, turn, idx) => {
-         if (idx === 0) return 2000 + Math.random() * 2000;
-         const prevTurn = turns[idx - 1];
-         return acc + calculateNaturalDelay(prevTurn.content, turn.content);
-       }, 0)) : 0;
+    // 마지막 턴의 누적 딜레이를 사용 (중복 계산 방지)
+    const lastDelay = cumulativeDelay;
     
     setTimeout(() => {
       console.log(`[🔄 최종 동기화] 모든 턴 완료 후 서버와 동기화`);
@@ -723,15 +718,16 @@ export default function GroupChat() {
             }
             console.log('그룹 채팅에서 챗봇이 응답 중입니다. 전송 버튼을 비활성화합니다.');
           } else if (data.status === 'typing_end') {
-            // 🚨 순차 연출 중이면 SSE 업데이트 차단
+            // 기본 상태 업데이트 (항상 실행)
+            setIsAnyBotTyping(false);
+            setIsGroupChatBusy(false);
+            setTypingBotInfo(null);
+            setIsSendingDisabled(false);
+            console.log('챗봇 응답이 완료되었습니다. 전송 버튼을 활성화합니다.');
+            
+            // 🚨 순차 연출 중이면 SSE 메시지 업데이트 차단
             if (revealInProgress) {
-              console.log('🎭 순차 연출 중 - SSE 업데이트 차단됨');
-              // 기본 상태만 업데이트
-              setIsAnyBotTyping(false);
-              setIsGroupChatBusy(false);
-              setTypingBotInfo(null);
-              setIsSendingDisabled(false);
-              console.log('챗봇 응답이 완료되었습니다. 전송 버튼을 활성화합니다.');
+              console.log('🎭 순차 연출 중 - SSE 메시지 fetch 차단됨');
               return; // 메시지 fetch 건너뛰기
             }
             
