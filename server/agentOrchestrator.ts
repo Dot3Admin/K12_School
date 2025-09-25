@@ -81,47 +81,13 @@ export class AgentOrchestrator {
       const selectedAgents = availableAgents;
       log.push(`[시나리오 기반 시스템] 참여 에이전트: ${selectedAgents.map(a => a.name).join(', ')}`);
 
-      // 🚀 사용자와 각 에이전트의 관계 정보 수집 - 병렬 처리로 최적화
+      // 🚀 관계 조회 완전 제거 - 속도 최적화를 위해 기본값 사용
       const agentRelationships = new Map<number, string>();
-      console.log(`[병렬 최적화] ${selectedAgents.length}개 에이전트 관계 조회 시작 (병렬 처리)`);
-      
-      const relationshipPromises = selectedAgents.map(async (agent) => {
-        try {
-          console.log(`[🔍 관계 조회 시작] 사용자=${userId}, 에이전트=${agent.name}(${agent.id})`);
-          
-          // 사용자ID와 에이전트ID로 conversation 직접 조회
-          const conversation = await storage.getOrCreateConversation(userId, agent.id, "general");
-          console.log(`[🔍 conversation 조회 결과] ${agent.name}: 존재=${!!conversation}, relationshipType=${conversation?.relationshipType}`);
-          
-          const relationship = conversation?.relationshipType || '친구';
-          console.log(`[✅ 관계 정보 최종] ${agent.name}: ${relationship}`); // 실제 로그 출력
-          
-          return { 
-            agentId: agent.id, 
-            agentName: agent.name,
-            relationship,
-            logMessage: `[관계 정보] ${agent.name}: ${relationship}`
-          };
-          
-        } catch (error) {
-          console.error(`[❌ 관계 조회 에러] ${agent.name}:`, error);
-          return { 
-            agentId: agent.id, 
-            agentName: agent.name,
-            relationship: '친구',
-            logMessage: `[관계 조회 실패] ${agent.name}: 기본값(친구) 사용`
-          };
-        }
+      selectedAgents.forEach(agent => {
+        agentRelationships.set(agent.id, '친구'); // 모든 관계를 기본값으로 설정
       });
-      
-      const relationshipResults = await Promise.all(relationshipPromises);
-      relationshipResults.forEach(result => {
-        agentRelationships.set(result.agentId, result.relationship);
-        log.push(result.logMessage);
-      });
-      
-      console.log(`[병렬 최적화] 관계 조회 완료 - 총 ${relationshipResults.length}개 에이전트`);
-      log.push(`[병렬 최적화] 관계 조회 완료 - ${relationshipResults.length}개 에이전트 (병렬 처리)`);
+      console.log(`[🚀 성능 최적화] 관계 조회 건너뜀 - 모든 관계를 '친구'로 설정`);
+      log.push(`[🚀 성능 최적화] 관계 조회 건너뜀 - DB 호출 제거`);
 
       // 3. 🎭 시나리오 생성 및 파싱 (관계 정보 포함)
       const { scenario: discussionScenario, agentPersonas } = await this.generateDiscussionScenarioWithRelationships(
@@ -134,10 +100,53 @@ export class AgentOrchestrator {
 
       log.push(`[시나리오 기반 시스템] 시나리오 생성 완료, 파싱 시작...`);
 
-      // 4. 🚀 완벽한 시나리오를 바로 사용 (검증 단계 생략)
+      // 4. 🎭 캐릭터 개성 복원 - unknown 모드 에이전트 호기심 응답 처리
       const scenarioData = typeof discussionScenario === 'string' ? JSON.parse(discussionScenario) : discussionScenario;
-      const scenarioResponses = scenarioData.scenario.map((item: any, index: number) => {
+      
+      // 🧠 unknown 모드 에이전트들을 위한 호기심 응답 생성
+      const finalResponses = await Promise.all(scenarioData.scenario.map(async (item: any, index: number) => {
         const agent = selectedAgents.find(a => a.name === item.speaker);
+        const persona = agentPersonas.find(p => p.name === item.speaker);
+        
+        // unknown 모드 에이전트는 호기심 응답으로 교체
+        if (persona && persona.knowledgeMode === 'unknown') {
+          console.log(`[🤔 지식 경계] ${item.speaker} unknown 모드 - 호기심 응답 생성`);
+          
+          try {
+            const curiosityResponse = await generateCuriosityResponse(
+              question,
+              agent?.name || item.speaker,
+              agent?.description || '',
+              persona.speechStyle,
+              persona.personality,
+              {
+                mode: 'unknown',
+                world_guard: persona.worldGuard as "in" | "out",
+                certainty: persona.certaintyLevel,
+                reason: persona.boundaryReason,
+                coverage: 0.2,
+                consistency: 0.3,
+                needs_clarification: true
+              },
+              persona.detectedLanguage || 'korean',
+              6 // 언어 레벨
+            );
+            
+            console.log(`[🤔 지식 경계] ${item.speaker} 호기심 응답 완료`);
+            
+            return {
+              agentId: agent?.id || selectedAgents[index]?.id || 0,
+              agentName: item.speaker,
+              content: curiosityResponse,
+              reactionType: 'questioning' as const,
+              order: index + 1
+            };
+          } catch (error) {
+            console.error(`[🤔 지식 경계 오류] ${item.speaker}:`, error);
+          }
+        }
+        
+        // 일반 모드는 시나리오 그대로 사용
         return {
           agentId: agent?.id || selectedAgents[index]?.id || 0,
           agentName: item.speaker,
@@ -145,9 +154,10 @@ export class AgentOrchestrator {
           reactionType: item.reactionType,
           order: index + 1
         };
-      });
+      }));
 
-      log.push(`[🚀 최적화] 검증 단계 생략 - ${scenarioResponses.length}개 완성된 응답 직접 사용`);
+      const scenarioResponses = finalResponses;
+      log.push(`[🎭 캐릭터 개성] unknown 모드 에이전트 호기심 응답 처리 완료`);
 
       log.push(`[시나리오 기반 시스템] 검증 완료 - ${scenarioResponses.length}개 최종 응답`);
       scenarioResponses.forEach((resp: any, i: number) => 
@@ -817,9 +827,18 @@ ${languageConstrainedAgents.map(p =>
 - speaker는 정확히 다음 이름만 사용: ${participatingAgents.map(a => a.name).join(', ')}
 - 모든 참여자가 정확히 1번씩만 발언 (총 ${participatingAgents.length}개 발언)
 - 발언 순서: ${participatingAgents.map((a, i) => `${i+1}. ${a.name}`).join(', ')}
-- 각 발언은 20-50단어로 간결하게 작성
-- JSON 외의 텍스트 절대 금지
-- 실제 상호작용하는 자연스러운 대화로 작성`;
+
+🎭 **캐릭터별 필수 반영사항:**
+${agentPersonas.map(p => `
+**${p.name}**: ${p.knowledgeMode === 'unknown' ? 
+  `🚨 지식 경계 밖 - 반드시 "잘 모르겠다"는 솔직한 반응 + 호기심 표현` : 
+  `✅ 전문 분야 - ${p.expertise} 관점에서 구체적 답변`}
+  - 말투: ${p.speechStyle}
+  - 성격: ${p.personality}`).join('')}
+
+- 각 발언은 캐릭터의 지식 수준과 시대적 배경을 정확히 반영
+- 역사적 인물은 현대 용어 사용 금지
+- JSON 외의 텍스트 절대 금지`;
 
     const response = await this.openai.chat.completions.create({
       model: "gpt-4o-mini", // 🚀 경량 모델로 교체 - 시나리오 생성에 최적화 (4배 빠름)
@@ -827,7 +846,7 @@ ${languageConstrainedAgents.map(p =>
         { role: 'system', content: scenarioPrompt },
         { role: 'user', content: `위의 상황에서 ${participatingAgents.map(a => a.name).join(', ')}가 참여하는 토론 시나리오를 작성해주세요.` }
       ],
-      max_tokens: 800, // 🚀 토큰 대폭 줄여서 속도 향상 (2000→800)
+      max_tokens: 400, // 🚀 토큰 극한 최적화 (800→400)
       response_format: {
         type: "json_schema",
         json_schema: {
@@ -978,7 +997,7 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
         { role: 'system', content: scenarioPrompt },
         { role: 'user', content: `위의 상황에서 ${participatingAgents.map(a => a.name).join(', ')}가 참여하는 토론 시나리오를 작성해주세요.` }
       ],
-      max_tokens: 800, // 🚀 토큰 대폭 줄여서 속도 향상 (2000→800)
+      max_tokens: 400, // 🚀 토큰 극한 최적화 (800→400)
       response_format: {
         type: "json_schema",
         json_schema: {

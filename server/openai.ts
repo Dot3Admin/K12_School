@@ -431,18 +431,19 @@ export async function checkKnowledgeBoundaryBatch(
 **분석 대상 에이전트들:**
 ${agentInfos}
 
-**🎯 world_guard 규칙 - 기본 대화 허용:**
-- "in": 기본 인사, 안부, 감정, 날씨, 일상 대화 등 **시대 초월 보편 주제**
-- "in": 철학, 인간관계, 도덕, 윤리 등 보편적 가치  
-- "in": 현대 캐릭터는 2024년 일반 이슈 대부분 OK
-- "in": 캐릭터 시대의 기술, 문화, 사건
-- "out": **구체적 브랜드/앱**: 특정 K-POP, 넷플릭스, 유튜브, 틱톡, 아이폰
-- "out": **전문 21세기 용어**: 코로나19, NFT, 메타버스, ChatGPT, 암호화폐
+**🎯 엄격한 지식 경계 규칙:**
+- "in": **시대 초월 보편 주제만**: 기본 인사, 감정, 인간관계, 도덕
+- "out": **현대 상업/기술 주제**: 상품 추천, 마케팅, 브랜드, 현대 기술
+- "out": **역사적 인물의 현대 지식**: 조선시대 → 현대 제품, 일본 전국시대 → 현대 경영
+
+**🚨 특별 규칙 - 역사적 인물:**
+- **이순신, 도요토미 히데요시**: 현대 상업/제품 주제 → 무조건 "unknown"
+- **판매원, 현대인**: 상업 주제 → "answer"
 
 **mode 결정:**
-- **일반 대화/인사/감정**: 무조건 "answer" 
-- world_guard="out" + 구체적 전문 지식 필요 → "unknown"
-- coverage<0.3 또는 consistency<0.4 → "unknown"
+- **역사적 인물 + 현대 주제**: 무조건 "unknown"
+- **현대인 + 전문 분야**: "answer"
+- **일반 인사**: "answer"
 
 각 에이전트별로 coverage, consistency, certainty(0~1), world_guard("in"|"out"), needs_clarification(true|false), reason을 분석하세요.
 
