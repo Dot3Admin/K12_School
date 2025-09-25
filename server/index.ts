@@ -120,7 +120,10 @@ app.use(express.urlencoded({ extended: false, limit: '10mb' }));
 // 모든 POST 요청 로깅
 app.use((req, res, next) => {
   if (req.method === 'POST') {
-    console.log('📤 POST 요청:', req.url, 'Body:', JSON.stringify(req.body, null, 2));
+    // 🔒 SECURITY: Mask sensitive data in logs
+    const safeBody = req.url === '/api/login' && req.body.password ? 
+      { ...req.body, password: '[MASKED]' } : req.body;
+    console.log('📤 POST 요청:', req.url, 'Body:', JSON.stringify(safeBody, null, 2));
   }
   next();
 });

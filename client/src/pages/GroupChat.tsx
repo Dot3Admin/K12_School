@@ -169,7 +169,7 @@ export default function GroupChat() {
   interface QueueState {
     isProcessing: boolean;
     revealInProgress: boolean;
-    activeTimeouts: Set<NodeJS.Timeout>;
+    activeTimeouts: Set<ReturnType<typeof setTimeout>>;
     currentScenarioId: string | null;
   }
   
@@ -196,6 +196,50 @@ export default function GroupChat() {
     currentScenarioId: null
   });
   
+  // 🧹 Task 12: Enhanced Queue Reset with Proper Timer Cleanup
+  const queueStateRef = useRef<QueueState>(queueState);
+  
+  // Keep queueStateRef in sync
+  useEffect(() => {
+    queueStateRef.current = queueState;
+  }, [queueState]);
+  
+  const resetMessageQueue = useCallback(() => {
+    console.log('[🧹 큐 초기화] 현재 활성 타이머:', queueStateRef.current.activeTimeouts.size);
+    // 기존 타이머들 정리 (stale capture 방지)
+    queueStateRef.current.activeTimeouts.forEach(timeout => {
+      clearTimeout(timeout);
+      console.log('[⏱️ 타이머 제거] ID:', timeout);
+    });
+    
+    setQueueState({
+      isProcessing: false,
+      revealInProgress: false,
+      activeTimeouts: new Set(),
+      currentScenarioId: null
+    });
+  }, []);
+
+  // 🎬 Task 7: Scenario Management Functions
+  const startScenario = useCallback((scenarioData: any) => {
+    if (scenarioInProgressRef.current) {
+      console.warn('[🚫 중복 차단] 이미 시나리오 실행 중 → 무시');
+      return;
+    }
+    console.log('[▶️ 시나리오 시작] ID:', scenarioData?.scenarioId || 'unknown', ', 턴 수:', scenarioData?.turns?.length || 0);
+    scenarioInProgressRef.current = true;
+    resetMessageQueue();
+    if (scenarioData?.turns) {
+      displayTurnsSequentially(scenarioData.turns);
+    }
+  }, [resetMessageQueue]);
+
+  const endScenario = useCallback(() => {
+    console.log('[✅ 시나리오 종료] 락 해제 및 정리');
+    scenarioInProgressRef.current = false;
+    localStorage.removeItem(`scenario_${groupChatId}`);
+  }, [groupChatId]);
+  
   // 🔄 Task 3: 재시도 큐 상태
   const [retryQueueState, setRetryQueueState] = useState<RetryQueueState>({
     pendingRetries: new Map(),
@@ -203,15 +247,10 @@ export default function GroupChat() {
     retryTimeouts: new Set()
   });
   
-  // 즉시 접근 가능한 ref (async 안전성)
-  const queueStateRef = useRef<QueueState>(queueState);
+  // 즉시 접근 가능한 ref (async 안전성) - using existing queueStateRef
   const retryQueueStateRef = useRef<RetryQueueState>(retryQueueState);
   
-  // 🔄 자동 동기화: state가 변경되면 ref도 자동 업데이트
-  useEffect(() => {
-    queueStateRef.current = queueState;
-  }, [queueState]);
-  
+  // 🔄 자동 동기화: state가 변경되면 ref도 자동 업데이트  
   useEffect(() => {
     retryQueueStateRef.current = retryQueueState;
   }, [retryQueueState]);
@@ -424,7 +463,7 @@ export default function GroupChat() {
     },
     
     // 타이머 등록 (자동 추적)
-    addTimeout: (timeout: NodeJS.Timeout) => {
+    addTimeout: (timeout: ReturnType<typeof setTimeout>) => {
       setQueueState(prev => {
         const newTimeouts = new Set(Array.from(prev.activeTimeouts));
         newTimeouts.add(timeout);
@@ -436,7 +475,7 @@ export default function GroupChat() {
     },
     
     // 타이머 제거
-    removeTimeout: (timeout: NodeJS.Timeout) => {
+    removeTimeout: (timeout: ReturnType<typeof setTimeout>) => {
       clearTimeout(timeout);
       setQueueState(prev => {
         const newTimeouts = new Set(prev.activeTimeouts);
@@ -499,6 +538,9 @@ export default function GroupChat() {
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const hasInitialScroll = useRef(false);
+  
+  // 🔒 Task 5: Scenario Lock System
+  const scenarioInProgressRef = useRef(false);
 
   // messageRef와 message state 동기화
   useEffect(() => {
@@ -537,7 +579,7 @@ export default function GroupChat() {
   // 🎯 Task 4: Real-time Discussion Metrics
   useEffect(() => {
     if (messages.length > 0) {
-      const currentTurns = messages.filter(msg => msg.isBot).length;
+      const currentTurns = messages.filter(msg => msg.agentId || msg.agent).length;
       setTurnCount(currentTurns);
       
       // 토론 열기 계산 (최근 10분간 메시지 빈도 기반)
@@ -693,6 +735,7 @@ export default function GroupChat() {
         // 캐시에 직접 추가 (순차적으로 하나씩)
         queryClient.setQueryData(messagesQueryKey, [...currentMessages, newMessage]);
         console.log(`[🎯 캐시 직접 추가] ${turn.agentName} 메시지 개별 추가 완료`);
+        console.log('[➖ 큐 제거] 남은 메시지:', turns.length - idx - 1);
       }, naturalDelay);
       
       // 메시지 타이머도 추적 (새로운 큐 매니저 사용)
@@ -716,6 +759,9 @@ export default function GroupChat() {
       localStorage.removeItem(`scenario_${groupChatId}`);
       console.log(`[🧹 최종 정리] localStorage 시나리오 데이터 삭제 완료`);
       
+      // 🎬 Task 7: Call endScenario to properly clean up
+      endScenario();
+      
       queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
       queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
     }, lastDelay + 1000); // 마지막 턴 후 1초 뒤
@@ -723,7 +769,9 @@ export default function GroupChat() {
     // 최종 타이머도 관리 목록에 추가 (새로운 큐 매니저 사용)
     queueManager.addTimeout(finalTimeout);
     
+    // 🔟 Task 10: Enhanced Debugging Logging
     console.log(`[🎭 텍스트 길이 기반 연출] ${turns.length}명의 자연스러운 UI 타이머 설정 완료`);
+    console.log('[➕ 큐 추가] 전체', turns.length, '개 메시지 큐에 추가됨');
   }, [groupChatId, queryClient, calculateNaturalDelay, queueManager]);
 
   // 🔄 Task 3: 재시도 성공 이벤트 리스너 (displayTurnsSequentially 선언 이후에 배치)
@@ -1125,6 +1173,12 @@ export default function GroupChat() {
       try {
         const data = JSON.parse(event.data);
         
+        // 🔒 Task 11: CRITICAL SSE Duplicate Prevention  
+        if (scenarioInProgressRef.current && data.type === 'group_chat_status' && data.status === 'typing_end') {
+          console.log('[🚫 SSE 차단] 시나리오 실행 중 - typing_end 이벤트 무시');
+          return;
+        }
+        
         if (data.type === 'group_chat_status' && data.groupChatId === parseInt(groupChatId)) {
           if (data.status === 'typing_start') {
             // 응답 중인 봇 정보 설정
@@ -1146,25 +1200,21 @@ export default function GroupChat() {
             setIsSendingDisabled(false);
             console.log('챗봇 응답이 완료되었습니다. 전송 버튼을 활성화합니다.');
             
+            // 🔒 Task 8: Enhanced SSE Event Handler with Duplicate Prevention
+            const savedScenario = localStorage.getItem(`scenario_${groupChatId}`);
+            if (scenarioInProgressRef.current) {
+              console.log('[⚠️ SSE 무시] 이미 시나리오 실행 중');
+              return;
+            }
+            
             // 🚀 시나리오 시스템: 순차 연출용 턴 데이터가 있는지 먼저 확인
-            const scenarioData = JSON.parse(localStorage.getItem(`scenario_${groupChatId}`) || 'null');
+            const scenarioData = JSON.parse(savedScenario || 'null');
             if (scenarioData?.turns && scenarioData.turns.length > 1) {
-              // 🚨 이미 순차 연출이 진행 중이면 중복 실행 방지
-              console.log(`[🔍 SSE 중복 체크] isProcessing = ${queueManager.isCurrentlyProcessing()}`);
-              if (queueManager.isCurrentlyProcessing()) {
-                console.log(`[⚠️ SSE 중복 차단] 이미 순차 연출이 진행 중이므로 SSE 호출 무시`);
-                return;
-              }
-              
-              // 🎭 순차 연출 시작 - 즉시 SSE 차단
-              console.log(`[🎭 SSE 순차 연출] ${scenarioData.turns.length}명의 대화를 순차 표시`);
-              console.log(`[🚨 순차 연출 우선] SSE fetch 차단하고 즉시 순차 연출 시작`);
+              // 🎬 Enhanced scenario start with lock system
+              startScenario(scenarioData);
               
               // 기본 상태만 새로고침하고 메시지는 순차 연출로 처리
               queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
-              
-              // 순차 연출 실행 (즉시 시작)
-              displayTurnsSequentially(scenarioData.turns);
               
               return; // 일반 메시지 새로고침 건너뛰기
             }
@@ -1283,6 +1333,11 @@ export default function GroupChat() {
 
     eventSource.onerror = (error) => {
       console.error('SSE 연결 오류:', error);
+      // 🔒 Task 14: Lock Edge Case - Release lock on SSE error
+      if (scenarioInProgressRef.current) {
+        console.log('[🚨 SSE 오류] 시나리오 락 해제');
+        endScenario();
+      }
     };
 
     return () => {
@@ -2104,7 +2159,9 @@ export default function GroupChat() {
           if ('isThinking' in a && a.isThinking) return a.order || 999;
           if ('isThinking' in b && b.isThinking) return -(b.order || 999);
           return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-        }).map((msg) => {
+        }).map((msg, index) => {
+          // 🔑 Task 9: React Key Optimization  
+          const uniqueKey = `${msg.id || 'temp'}-${msg.agentId || 'user'}-${msg.createdAt}-${index}`;
           // 💭 "생각 중" 인디케이터 렌더링 (Task 4: Enhanced Thinking Indicators)
           if ('isThinking' in msg && msg.isThinking) {
             // 🎯 에이전트별 thinking 스타일 결정
@@ -2136,7 +2193,7 @@ export default function GroupChat() {
             const thinkingStyle = getThinkingStyle(msg.content.replace('💭 ', '').replace(' 생각 중...', ''));
             
             return (
-              <div key={msg.id} className="flex justify-start mb-4">
+              <div key={uniqueKey} className="flex justify-start mb-4">
                 <div className={`${thinkingStyle} relative`}>
                   <div className="flex items-center">
                     <span className="mr-2">{msg.content}</span>
@@ -2175,7 +2232,7 @@ export default function GroupChat() {
           // 일반 메시지 렌더링
           return (
             <div
-              key={msg.id}
+              key={uniqueKey}
               className={`flex ${isMyMessage(msg) ? 'justify-end' : 'justify-start'}`}
             >
               <div className={`max-w-[95%] md:max-w-[60ch] ${isMyMessage(msg) ? 'order-2' : 'order-1'}`}>
