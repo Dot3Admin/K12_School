@@ -168,7 +168,33 @@ export default function GroupChat() {
   // 🎭 순차 연출 중 SSE 업데이트 차단용 플래그  
   const [revealInProgress, setRevealInProgress] = useState(false);
   const [sequenceInProgress, setSequenceInProgress] = useState(false); // 중복 실행 방지용
+  const sequenceInProgressRef = useRef(false); // 즉시 반영되는 플래그
   const revealTimeoutsRef = useRef<NodeJS.Timeout[]>([]); // 타이머 관리용
+  
+  // 🔧 중앙화된 플래그 관리 헬퍼
+  const setSeqInProgress = useCallback((on: boolean) => {
+    setSequenceInProgress(on);
+    sequenceInProgressRef.current = on;
+    console.log(`[🎛️ 플래그 통합 관리] sequenceInProgress = ${on}`);
+  }, []);
+  
+  // 🧹 전체 정리 헬퍼 함수  
+  const cleanupSequence = useCallback(() => {
+    revealTimeoutsRef.current.forEach(timeout => clearTimeout(timeout));
+    revealTimeoutsRef.current = [];
+    setSeqInProgress(false);
+    setRevealInProgress(false);
+    console.log(`[🧹 시퀀스 정리] 모든 타이머와 플래그 초기화 완료`);
+  }, [setSeqInProgress]);
+
+  // 🧹 컴포넌트 unmount 시 cleanup
+  useEffect(() => {
+    return () => {
+      console.log(`[🧹 UNMOUNT 정리] 컴포넌트 해제 시 시퀀스 정리`);
+      cleanupSequence();
+    };
+  }, [cleanupSequence]);
+  
   const [newChatTitle, setNewChatTitle] = useState("");
   const [newLanguageLevel, setNewLanguageLevel] = useState<number>(3); // 언어 레벨 상태 추가
 
@@ -277,8 +303,8 @@ export default function GroupChat() {
     content: string;
     order: number;
   }>) => {
-    // 🚨 중복 실행 방지 체크
-    if (sequenceInProgress) {
+    // 🚨 중복 실행 방지 체크 (useRef로 즉시 반영)
+    if (sequenceInProgressRef.current) {
       console.log(`[⚠️ 중복 실행 차단] 이미 순차 연출이 진행 중입니다`);
       return;
     }
@@ -289,8 +315,8 @@ export default function GroupChat() {
     revealTimeoutsRef.current.forEach(timeout => clearTimeout(timeout));
     revealTimeoutsRef.current = [];
     
-    // 🚨 순차 연출 시작: 플래그 설정
-    setSequenceInProgress(true);
+    // 🚨 순차 연출 시작: 헬퍼로 플래그 설정
+    setSeqInProgress(true);
     setRevealInProgress(true);
     console.log(`[🚨 순차 연출 시작] 중복 방지 플래그 설정 완료`);
     
@@ -382,8 +408,8 @@ export default function GroupChat() {
     
     const finalTimeout = setTimeout(() => {
       console.log(`[🔄 최종 동기화] 모든 턴 완료 후 서버와 동기화`);
-      // 🚨 순차 연출 완료: 모든 플래그 해제
-      setSequenceInProgress(false);
+      // 🚨 순차 연출 완료: 헬퍼로 모든 플래그 해제
+      setSeqInProgress(false);
       setRevealInProgress(false);
       console.log(`[🚨 순차 연출 완료] 모든 플래그 해제 완료`);
       
@@ -465,8 +491,8 @@ export default function GroupChat() {
         console.log(`[💾 시나리오 저장] localStorage에 ${response.scenarioTurns.length}개 턴 저장 완료`);
         
         // 🚨 SSE 활성화 시 API 순차 연출 건너뛰기 (중복 방지)
-        console.log(`[🔍 API 중복 체크] sequenceInProgress = ${sequenceInProgress}`);
-        if (sequenceInProgress) {
+        console.log(`[🔍 API 중복 체크] sequenceInProgress = ${sequenceInProgress}, ref = ${sequenceInProgressRef.current}`);
+        if (sequenceInProgressRef.current) {
           console.log(`[⚠️ API 중복 차단] SSE 순차 연출이 이미 진행 중이므로 API 연출 건너뛰기`);
           return; // SSE가 처리하도록 함
         }
@@ -784,8 +810,8 @@ export default function GroupChat() {
             const scenarioData = JSON.parse(localStorage.getItem(`scenario_${groupChatId}`) || 'null');
             if (scenarioData?.turns && scenarioData.turns.length > 1) {
               // 🚨 이미 순차 연출이 진행 중이면 중복 실행 방지
-              console.log(`[🔍 SSE 중복 체크] sequenceInProgress = ${sequenceInProgress}`);
-              if (sequenceInProgress) {
+              console.log(`[🔍 SSE 중복 체크] sequenceInProgress = ${sequenceInProgress}, ref = ${sequenceInProgressRef.current}`);
+              if (sequenceInProgressRef.current) {
                 console.log(`[⚠️ SSE 중복 차단] 이미 순차 연출이 진행 중이므로 SSE 호출 무시`);
                 return;
               }
