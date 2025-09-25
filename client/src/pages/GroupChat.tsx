@@ -727,6 +727,22 @@ export default function GroupChat() {
             setIsSendingDisabled(false);
             console.log('챗봇 응답이 완료되었습니다. 전송 버튼을 활성화합니다.');
             
+            // 🚀 시나리오 시스템: 순차 연출용 턴 데이터가 있는지 먼저 확인
+            const scenarioData = JSON.parse(localStorage.getItem(`scenario_${groupChatId}`) || 'null');
+            if (scenarioData?.turns && scenarioData.turns.length > 1) {
+              // 🎭 순차 연출 시작 - 즉시 SSE 차단
+              console.log(`[🎭 순차 연출] ${scenarioData.turns.length}명의 대화를 순차 표시`);
+              console.log(`[🚨 순차 연출 우선] SSE fetch 차단하고 즉시 순차 연출 시작`);
+              
+              // 기본 상태만 새로고침하고 메시지는 순차 연출로 처리
+              queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
+              
+              // 순차 연출 실행 (즉시 시작)
+              displayTurnsSequentially(scenarioData.turns);
+              
+              return; // 일반 메시지 새로고침 건너뛰기
+            }
+
             // 🚨 순차 연출 중이면 SSE 메시지 업데이트 차단
             console.log(`[🔍 SSE 차단 체크] revealInProgress = ${revealInProgress}`);
             if (revealInProgress) {
