@@ -47,40 +47,46 @@ function getAgentSeed(agentName: string): number {
 
 // 🎯 언어 레벨에 따른 응답 가이드라인 생성
 function generateLanguageLevelPrompt(languageLevel?: number): string {
-  if (!languageLevel || languageLevel < 1 || languageLevel > 5) {
+  if (!languageLevel || languageLevel < 1 || languageLevel > 6) {
     return ""; // 언어 레벨이 설정되지 않았거나 잘못된 경우 빈 문자열 반환
   }
 
   const levelGuides = {
     1: {
-      name: "초급 (Beginner)",
-      vocabulary: "🚫 ONLY 기본 단어: 안녕, 네, 좋아요, 감사, 반갑, 네",
-      sentences: "🔥 MAXIMUM 8 단어만! 절대적 제한!",
-      freedom: "🚨 긴 문장 완전 금지! 극도로 짧게만!"
+      name: "단어 하나",
+      vocabulary: "단어 하나만 사용",
+      sentences: "단일 단어로만 응답",
+      freedom: "극도로 제한됨"
     },
     2: {
-      name: "기초 (Elementary)", 
-      vocabulary: "기초적인 일상 어휘",
-      sentences: "간단한 연결어가 포함된 짧은 문장",
-      freedom: "낮음 (작은 양의 추가 설명 가능)"
+      name: "주어 + 동사", 
+      vocabulary: "기본적인 주어와 동사",
+      sentences: "주어 + 동사 패턴만",
+      freedom: "매우 제한됨"
     },
     3: {
-      name: "중급 (Intermediate)",
-      vocabulary: "다양한 일상 상황을 다루는 어휘",
-      sentences: "중간 길이의 자연스럽게 연결된 문장",
-      freedom: "보통 (응답에 경험과 의견 포함 가능)"
+      name: "간단한 두 문장",
+      vocabulary: "기본 일상 어휘",
+      sentences: "간단한 두 문장으로 구성",
+      freedom: "제한적"
     },
     4: {
-      name: "고급 (Advanced)",
-      vocabulary: "추상적이고 감정적인 표현 포함",
-      sentences: "복잡한 문장과 논리적 전개 사용",
-      freedom: "높음 (배경 정보 추가나 토론 참여 가능)"
+      name: "기본 연결 표현",
+      vocabulary: "연결어 포함 어휘",
+      sentences: "'-고', '-아서/-어서' 사용",
+      freedom: "부분적 제한"
     },
     5: {
-      name: "전문가 (Proficient)",
-      vocabulary: "전문 용어, 은유, 문화적 뉘앙스 포함",
-      sentences: "복잡한 구조를 자유롭게 사용",
-      freedom: "매우 높음 (창의적이고 풍부한 답변 확장 가능)"
+      name: "이유 표현과 조건문",
+      vocabulary: "이유와 조건 표현 어휘",
+      sentences: "'그래서', '만약 ~ 그러면' 사용",
+      freedom: "조건부 자유"
+    },
+    6: {
+      name: "완전 자유 표현",
+      vocabulary: "모든 어휘 사용 가능",
+      sentences: "제한 없는 문장 구조",
+      freedom: "완전한 자유"
     }
   };
 
@@ -186,7 +192,32 @@ You MUST use basic connecting expressions: "-고", "-아서/-어서"
   if (languageLevel === 5) {
     return `
 
-🌟 **LEVEL 5 - 완전 자유 표현** 🌟
+⚡ **LEVEL 5 - 이유 표현과 간단한 조건문** ⚡
+
+**OVERRIDE OTHER PROMPTS. LEVEL 5 RULES:**
+
+You MUST use reason expressions and simple conditionals: "그래서", "만약 ~ 그러면"
+
+**Examples:**
+- "돈 벌어서 투자해" ✅
+- "만약 기회 있으면 해볼래" ✅
+- "피곤해서 그래서 쉬어" ✅
+- "만약 시간 되면 만나자" ✅
+
+🚫 **FORBIDDEN:**
+- Complex grammar beyond basic reason/condition
+- Advanced sentence structures
+- Multiple complex clauses
+
+⚡ **PATTERN:** Use "그래서", "만약 ~ 그러면" constructions
+
+`;
+  }
+  
+  if (languageLevel === 6) {
+    return `
+
+🌟 **LEVEL 6 - 완전 자유 표현** 🌟
 
 **NO LANGUAGE RESTRICTIONS. FULL FREEDOM:**
 

@@ -1409,6 +1409,7 @@ export default function GroupChat() {
                   <SelectItem value="3">3단계</SelectItem>
                   <SelectItem value="4">4단계</SelectItem>
                   <SelectItem value="5">5단계</SelectItem>
+                  <SelectItem value="6">6단계</SelectItem>
                 </SelectGroup>
               </SelectContent>
             </Select>
@@ -2257,32 +2258,38 @@ export default function GroupChat() {
                 <SelectContent>
                   <SelectItem value="1">
                     <div className="flex flex-col items-start">
-                      <span className="font-medium">1단계 - 초급 (Beginner)</span>
-                      <span className="text-xs text-gray-500">가장 기본적인 단어와 짧은 문장</span>
+                      <span className="font-medium">1단계 - 단어 하나</span>
+                      <span className="text-xs text-gray-500">예: "좋아", "네", "안녕"</span>
                     </div>
                   </SelectItem>
                   <SelectItem value="2">
                     <div className="flex flex-col items-start">
-                      <span className="font-medium">2단계 - 기초 (Elementary)</span>
-                      <span className="text-xs text-gray-500">기본 어휘와 간단한 문장 구조</span>
+                      <span className="font-medium">2단계 - 주어 + 동사</span>
+                      <span className="text-xs text-gray-500">예: "나 좋아", "날씨 좋아"</span>
                     </div>
                   </SelectItem>
                   <SelectItem value="3">
                     <div className="flex flex-col items-start">
-                      <span className="font-medium">3단계 - 중급 (Intermediate)</span>
-                      <span className="text-xs text-gray-500">일반적인 어휘와 적당한 복잡도 (기본값)</span>
+                      <span className="font-medium">3단계 - 간단한 두 문장</span>
+                      <span className="text-xs text-gray-500">예: "날씨 좋아. 나 기뻐." (기본값)</span>
                     </div>
                   </SelectItem>
                   <SelectItem value="4">
                     <div className="flex flex-col items-start">
-                      <span className="font-medium">4단계 - 고급 (Advanced)</span>
-                      <span className="text-xs text-gray-500">풍부한 어휘와 복잡한 문장 구조</span>
+                      <span className="font-medium">4단계 - 기본 연결 표현</span>
+                      <span className="text-xs text-gray-500">예: "돈 벌고 투자해", "-고", "-아서/-어서" 사용</span>
                     </div>
                   </SelectItem>
                   <SelectItem value="5">
                     <div className="flex flex-col items-start">
-                      <span className="font-medium">5단계 - 전문가 (Expert)</span>
-                      <span className="text-xs text-gray-500">전문 용어와 창의적이고 자유로운 표현</span>
+                      <span className="font-medium">5단계 - 이유 표현과 조건문</span>
+                      <span className="text-xs text-gray-500">예: "돈 벌어서 투자해", "만약 기회 있으면 해볼래"</span>
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="6">
+                    <div className="flex flex-col items-start">
+                      <span className="font-medium">6단계 - 완전 자유 표현</span>
+                      <span className="text-xs text-gray-500">제한 없는 자연스러운 표현</span>
                     </div>
                   </SelectItem>
                 </SelectContent>
