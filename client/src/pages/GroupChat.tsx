@@ -180,6 +180,13 @@ export default function GroupChat() {
   const [selectedCharacters, setSelectedCharacters] = useState<{character: any, index: number}[]>([]);
   const [isAddingMultipleCharacters, setIsAddingMultipleCharacters] = useState(false);
   
+  // 🚀 "생각 중" 인디케이터 상태 (사용자 요청 기능)
+  const [thinkingIndicators, setThinkingIndicators] = useState<Array<{
+    id: string;
+    agentName: string;
+    order: number;
+  }>>([]);
+  
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
@@ -246,7 +253,7 @@ export default function GroupChat() {
       .slice(0, 5); // 최대 5개만 표시
   }, [userSearchInput, availableUsers, groupChat?.members]);
 
-  // 🚀 자연스러운 다중 턴 순차 출력 시스템 (사용자 제안 적용)
+  // 🚀 세계 최고 수준 UX: "생각 중" 인디케이터 + 순차 출력 시스템
   const showTurnsSequentially = useCallback((turns: Array<{
     agentId: number;
     agentName: string;
@@ -261,8 +268,25 @@ export default function GroupChat() {
       const randomVariation = 250;
       const naturalDelay = idx * baseDelay + Math.random() * randomVariation;
       
+      // 💭 "생각 중" 인디케이터 먼저 표시 (각 캐릭터마다 100ms 전에 시작)
+      const thinkingDelay = Math.max(0, naturalDelay - 100);
+      
+      setTimeout(() => {
+        console.log(`[💭 생각 중 인디케이터] ${turn.agentName} 생각 중...`);
+        setThinkingIndicators(prev => [...prev, {
+          id: `thinking-${turn.agentId}-${turn.order}`,
+          agentName: turn.agentName,
+          order: turn.order
+        }]);
+      }, thinkingDelay);
+      
       setTimeout(() => {
         console.log(`[🎭 자연스러운 등장] ${turn.agentName} (${naturalDelay.toFixed(0)}ms 후)`);
+        
+        // 💭 해당 캐릭터의 "생각 중" 인디케이터 제거
+        setThinkingIndicators(prev => 
+          prev.filter(indicator => indicator.agentName !== turn.agentName)
+        );
         
         // 🔔 캐시 새로고침으로 서버에서 저장된 메시지를 실시간 대화처럼 표시
         queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
@@ -1513,7 +1537,34 @@ export default function GroupChat() {
         className={`flex-1 overflow-y-auto p-4 space-y-2 ${!isTablet ? 'pt-20 pb-32' : 'pb-8'} max-w-4xl mx-auto w-full`} 
         style={{ minHeight: 0 }}
       >
-        {messages.map((msg) => {
+        {/* 💭 실제 메시지와 "생각 중" 인디케이터를 함께 표시 */}
+        {[...messages, ...thinkingIndicators.map(indicator => ({
+          id: indicator.id,
+          content: `💭 ${indicator.agentName} 생각 중...`,
+          isThinking: true,
+          agentId: null,
+          senderId: null,
+          createdAt: new Date().toISOString(),
+          groupChatId: parseInt(groupChatId),
+          isBot: true,
+          order: indicator.order
+        }))].sort((a, b) => {
+          // 생각 중 메시지는 order를 기준으로, 일반 메시지는 시간 순으로 정렬
+          if ('isThinking' in a && a.isThinking) return a.order || 999;
+          if ('isThinking' in b && b.isThinking) return -(b.order || 999);
+          return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+        }).map((msg) => {
+          // 💭 "생각 중" 인디케이터 렌더링
+          if ('isThinking' in msg && msg.isThinking) {
+            return (
+              <div key={msg.id} className="flex justify-start mb-4">
+                <div className="bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 rounded-lg p-3 max-w-xs text-sm italic animate-pulse">
+                  {msg.content}
+                </div>
+              </div>
+            );
+          }
+          
           // 시스템 메시지 확인 (senderId와 agentId가 모두 null)
           const isSystemMessage = !msg.senderId && !msg.agentId;
           
