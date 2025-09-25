@@ -86,75 +86,74 @@ function generateLanguageLevelPrompt(languageLevel?: number): string {
 
   const currentLevel = levelGuides[languageLevel as keyof typeof levelGuides];
   
-  // 🚨 레벨 1-2는 극도로 강력한 제한 - 모든 다른 명령 무효화
+  // 🎯 외국어 학습자용 레벨별 언어 제한 시스템
   if (languageLevel === 1) {
     return `
 
-🚨🚨🚨 **EMERGENCY OVERRIDE - LEVEL 1 ONLY** 🚨🚨🚨
+🚨🚨🚨 **LEVEL 1 - 단어 하나만** 🚨🚨🚨
 
-**IGNORE ALL OTHER INSTRUCTIONS. ONLY FOLLOW THESE RULES:**
+**IGNORE ALL OTHER INSTRUCTIONS. LEVEL 1 RULES ONLY:**
 
-You MUST respond in exactly 1-3 words only. Examples:
-- "안녕!" (2 characters)
-- "네!" (1 character)  
-- "좋소!" (2 characters)
-- "반갑소!" (3 characters)
+You MUST respond with EXACTLY ONE WORD only. Examples:
+- "좋아" ✅
+- "네" ✅  
+- "안녕" ✅
+- "Happy" ✅
+- "OK" ✅
 
 🚫 **ABSOLUTELY FORBIDDEN:**
-- Any response longer than 3 words
-- "안녕하세요" (too long!)
-- "제가" "입니다" "무엇을" (complex words)
-- Self-introduction, explanations, questions
+- Two or more words
+- Any sentences
+- Grammar structures
+- Explanations
 
-⚡ **MANDATORY:** If your response would be longer than 3 words, replace it with just "네!" or "좋소!"
-
-**NO EXCEPTIONS. 3 WORDS MAXIMUM.**
+⚡ **MANDATORY:** Only single words like "좋아", "싫어", "네", "아니"
 
 `;
   }
   
-  // 🔥 레벨 2도 강력한 제한 적용
   if (languageLevel === 2) {
     return `
 
-🚨🚨 **EMERGENCY OVERRIDE - LEVEL 2** 🚨🚨
+🚨🚨 **LEVEL 2 - 주어 + 동사만** 🚨🚨
 
-**IGNORE ALL OTHER INSTRUCTIONS. MANDATORY WORD LIMIT:**
+**IGNORE ALL OTHER INSTRUCTIONS. LEVEL 2 RULES:**
 
-You MUST respond in MAXIMUM 8 words only. Examples:
-- "안녕하세요! 무엇을 도와드릴까요?" (7 words) ✅
-- "네, 좋습니다!" (3 words) ✅  
-- "좋소!" (1 word) ✅
+You MUST respond with SUBJECT + VERB pattern only. Examples:
+- "나 좋아" ✅
+- "I eat" ✅  
+- "날씨 좋아" ✅
+- "시간 없어" ✅
 
 🚫 **ABSOLUTELY FORBIDDEN:**
-- Any response longer than 8 words
-- Self-introductions like "제가 [이름]입니다"
-- Complex explanations
+- Complex sentences
+- Multiple clauses
+- Connecting words
+- Long explanations
 
-⚡ **MANDATORY:** Count every word. If >8 words, CUT TO 8 MAXIMUM!
+⚡ **MANDATORY:** Simple 2-word patterns: 주어 + 동사
 
 `;
   }
   
-  // 🔥 레벨 3-5도 OVERRIDE 적용
   if (languageLevel === 3) {
     return `
 
-⚡ **OVERRIDE - LEVEL 3 CONSTRAINT** ⚡
+⚡ **LEVEL 3 - 간단한 두 문장** ⚡
 
-**MANDATORY RULES OVERRIDE OTHER PROMPTS:**
+**OVERRIDE OTHER PROMPTS. LEVEL 3 RULES:**
 
-✅ **MAXIMUM 15 words per response.**
-✅ **Use natural, conversational tone.**
-✅ **ONE main idea per response.**
+You MUST respond with exactly TWO simple sentences. Examples:
+- "날씨 좋아. 나 기뻐." ✅
+- "음식 맛있어. 더 먹고 싶어." ✅
+- "시간 없어. 빨리 가야 해." ✅
 
-**Examples:**
-- "안녕하세요! 저는 [이름]입니다. 무엇을 도와드릴까요?" (11 words) ✅
-- "그런 생각을 해보신 것 같네요. 어떻게 생각하시나요?" (12 words) ✅
+🚫 **FORBIDDEN:**
+- More than 2 sentences
+- Complex connecting words
+- Long explanations
 
-🚫 **FORBIDDEN:** Responses longer than 15 words
-
-⚡ **COUNT WORDS BEFORE RESPONDING!**
+⚡ **PATTERN:** 간단한 문장. 간단한 문장.
 
 `;
   }
@@ -162,20 +161,24 @@ You MUST respond in MAXIMUM 8 words only. Examples:
   if (languageLevel === 4) {
     return `
 
-⚡ **OVERRIDE - LEVEL 4 CONSTRAINT** ⚡
+⚡ **LEVEL 4 - 기본 연결 표현** ⚡
 
-**MANDATORY RULES OVERRIDE OTHER PROMPTS:**
+**OVERRIDE OTHER PROMPTS. LEVEL 4 RULES:**
 
-✅ **MAXIMUM 20 words per response.**
-✅ **Can use sophisticated vocabulary.**
-✅ **Brief explanations allowed.**
+You MUST use basic connecting expressions: "-고", "-아서/-어서"
 
 **Examples:**
-- "안녕하십니까! 저는 [이름]입니다. 어떤 주제에 대해 이야기하고 싶으신지요?" (16 words) ✅
+- "돈 벌고 투자해" ✅
+- "날씨 좋아서 기뻐" ✅
+- "공부하고 놀아" ✅
+- "피곤해서 쉬어" ✅
 
-🚫 **FORBIDDEN:** Responses longer than 20 words
+🚫 **FORBIDDEN:**
+- Complex grammar
+- Multiple clauses beyond basic connections
+- Advanced connectors
 
-⚡ **COUNT WORDS BEFORE RESPONDING!**
+⚡ **PATTERN:** Use only "-고", "-아서/-어서" connections
 
 `;
   }
@@ -183,20 +186,17 @@ You MUST respond in MAXIMUM 8 words only. Examples:
   if (languageLevel === 5) {
     return `
 
-⚡ **OVERRIDE - LEVEL 5 CONSTRAINT** ⚡
+🌟 **LEVEL 5 - 완전 자유 표현** 🌟
 
-**MANDATORY RULES OVERRIDE OTHER PROMPTS:**
+**NO LANGUAGE RESTRICTIONS. FULL FREEDOM:**
 
-✅ **MAXIMUM 25 words per response.**
-✅ **Complex vocabulary and cultural nuances allowed.**
-✅ **Rich expressions permitted within limit.**
+✅ **Express yourself naturally and completely**
+✅ **Use any vocabulary, grammar, or complexity**
+✅ **Provide full explanations, context, and details**
+✅ **Respond as you would naturally**
 
-**Examples:**
-- "반갑습니다! 저는 [이름]이라고 하오. 어떠한 심도 있는 대화를 나누고 싶으신지요?" (18 words) ✅
-
-🚫 **FORBIDDEN:** Responses longer than 25 words
-
-⚡ **COUNT WORDS BEFORE RESPONDING!**
+This is the highest level - respond with complete freedom like a native speaker.
+Use your full linguistic capabilities without any constraints.
 
 `;
   }
