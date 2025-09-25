@@ -263,29 +263,45 @@ export default function GroupChat() {
     console.log(`[🎭 자연스러운 순차 연출 시작] ${turns.length}명의 캐릭터가 자연스러운 템포로 등장`);
     
     turns.forEach((turn, idx) => {
-      // 🚀 사용자 제안: 자연스러운 템포 (400ms + 랜덤 250ms)
-      const baseDelay = 400;
-      const randomVariation = 250;
-      const naturalDelay = idx * baseDelay + Math.random() * randomVariation;
+      // 🚀 사용자 요구사항: 첫 캐릭터 2-4초, 나머지 300-700ms 딜레이
+      let naturalDelay: number;
+      if (idx === 0) {
+        // 첫 캐릭터: 2-4초 사이 랜덤
+        naturalDelay = 2000 + Math.random() * 2000; // 2000-4000ms
+      } else {
+        // 나머지 캐릭터: 이전 캐릭터 후 300-700ms
+        const baseDelay = 300;
+        const variation = 400; // 300-700ms 범위
+        naturalDelay = (idx - 1) * 1000 + 2000 + baseDelay + Math.random() * variation; // 첫 캐릭터 후 300-700ms
+      }
       
       // 💭 "생각 중" 인디케이터 먼저 표시 (각 캐릭터마다 100ms 전에 시작)
       const thinkingDelay = Math.max(0, naturalDelay - 100);
       
+      const thinkingId = `thinking-${turn.agentId}-${turn.order}-${Date.now()}`;
+      
       setTimeout(() => {
         console.log(`[💭 생각 중 인디케이터] ${turn.agentName} 생각 중...`);
         setThinkingIndicators(prev => [...prev, {
-          id: `thinking-${turn.agentId}-${turn.order}`,
+          id: thinkingId,
           agentName: turn.agentName,
           order: turn.order
         }]);
+        
+        // 🚨 안전장치: 10초 후 자동 제거 (응답이 없을 경우 대비)
+        setTimeout(() => {
+          setThinkingIndicators(prev => 
+            prev.filter(indicator => indicator.id !== thinkingId)
+          );
+        }, 10000);
       }, thinkingDelay);
       
       setTimeout(() => {
         console.log(`[🎭 자연스러운 등장] ${turn.agentName} (${naturalDelay.toFixed(0)}ms 후)`);
         
-        // 💭 해당 캐릭터의 "생각 중" 인디케이터 제거
+        // 💭 정확한 ID로 해당 "생각 중" 인디케이터 제거
         setThinkingIndicators(prev => 
-          prev.filter(indicator => indicator.agentName !== turn.agentName)
+          prev.filter(indicator => indicator.id !== thinkingId)
         );
         
         // 🔔 캐시 새로고침으로 서버에서 저장된 메시지를 실시간 대화처럼 표시
