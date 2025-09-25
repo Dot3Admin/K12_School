@@ -501,14 +501,46 @@ ${characterBriefs}
     const rawContent = response.choices[0].message.content || '';
     console.log(`[🚀 스트리밍] 원시 응답: ${rawContent.substring(0, 100)}...`);
 
-    // JSON 배열 파싱 ([END_PART_1] 마커 제거)
-    const jsonMatch = rawContent.match(/\[(.*?)\]/);
-    if (!jsonMatch) {
-      throw new Error('JSON 배열을 찾을 수 없음');
+    // 🔥 강화된 JSON 배열 파싱 (다행 처리 및 robust extraction)
+    console.log(`[🚀 JSON 파싱] 원시 응답 분석 중: ${rawContent.length}자`);
+    
+    let dialogueTurns: any[] = [];
+    
+    // 1차 시도: 강화된 패턴으로 다행 처리 가능한 JSON 추출
+    const robustJsonMatch = rawContent.match(/\[[\s\S]*?\]/);
+    if (robustJsonMatch) {
+      try {
+        dialogueTurns = JSON.parse(robustJsonMatch[0]);
+        console.log(`[🚀 JSON 파싱] 1차 성공: ${dialogueTurns.length}개 턴`);
+      } catch (parseError) {
+        console.warn(`[🚀 JSON 파싱] 1차 실패, 2차 시도:`, parseError);
+        
+        // 2차 시도: [END_PART_1] 마커 제거 후 재시도
+        const cleanedContent = rawContent.replace(/\[END_PART_1\]/g, '').trim();
+        const fallbackMatch = cleanedContent.match(/\[[\s\S]*?\]/);
+        
+        if (fallbackMatch) {
+          try {
+            dialogueTurns = JSON.parse(fallbackMatch[0]);
+            console.log(`[🚀 JSON 파싱] 2차 성공: ${dialogueTurns.length}개 턴`);
+          } catch (secondError) {
+            console.warn(`[🚀 JSON 파싱] 2차도 실패:`, secondError);
+          }
+        }
+      }
     }
-
-    const dialogueTurns = JSON.parse(jsonMatch[0]);
-    console.log(`[🚀 스트리밍] 파싱 성공: ${dialogueTurns.length}개 턴`);
+    
+    // 3차 시도: 완전 실패시 브래킷 카운팅으로 추출
+    if (dialogueTurns.length === 0) {
+      console.log(`[🚀 JSON 파싱] 3차 브래킷 카운팅 시도`);
+      dialogueTurns = this.extractJsonArrayByBracketCounting(rawContent);
+    }
+    
+    if (dialogueTurns.length === 0) {
+      throw new Error(`JSON 배열 추출 실패 - 모든 방법 시도했으나 실패`);
+    }
+    
+    console.log(`[🚀 JSON 파싱] 최종 성공: ${dialogueTurns.length}개 턴`);
 
     // 🎯 실제 에이전트와 매칭 및 반환
     return dialogueTurns.map((turn: any, index: number) => {
@@ -539,6 +571,35 @@ ${characterBriefs}
     }
     
     return `안녕하세요! ${agentName}입니다.`;
+  }
+
+  // 🔥 브래킷 카운팅으로 JSON 배열 추출 (최후의 수단)
+  private extractJsonArrayByBracketCounting(content: string): any[] {
+    try {
+      const startIdx = content.indexOf('[');
+      if (startIdx === -1) return [];
+      
+      let bracketCount = 0;
+      let endIdx = startIdx;
+      
+      for (let i = startIdx; i < content.length; i++) {
+        if (content[i] === '[') bracketCount++;
+        if (content[i] === ']') bracketCount--;
+        
+        if (bracketCount === 0) {
+          endIdx = i;
+          break;
+        }
+      }
+      
+      const jsonString = content.substring(startIdx, endIdx + 1);
+      const parsed = JSON.parse(jsonString);
+      console.log(`[🔥 브래킷 카운팅] 성공: ${parsed.length}개 턴`);
+      return parsed;
+    } catch (error) {
+      console.error('[🔥 브래킷 카운팅] 실패:', error);
+      return [];
+    }
   }
 
   // 🎭 반응 유형 자동 추론 (복원)
@@ -607,8 +668,7 @@ ${characterBriefs}
           content: resp.content,
           agentId: resp.agentId,
           agentName: resp.agentName,
-          reactionType: resp.reactionType,
-          reasoning: '🚀 스트리밍 시나리오 엔진 생성'
+          reactionType: resp.reactionType
         }));
       } else {
         // 폴백: 기존 리액션 시스템 (필요시만)
