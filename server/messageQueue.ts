@@ -86,8 +86,27 @@ class MessageQueue {
       // 그룹 채팅의 모든 메시지 가져오기
       const allMessages = await storage.getGroupChatMessages(message.groupChatId);
       
-      // 최근 20개 메시지로 제한하여 맥락 구성
-      const recentMessages = allMessages.slice(-20);
+      // 🔍 토픽 경계 찾기: 최신 @모두 멘션부터 시작
+      let topicStartIndex = -1;
+      for (let i = allMessages.length - 1; i >= 0; i--) {
+        const msg = allMessages[i];
+        if (!msg.isBot && (msg.content.includes('@모두') || msg.content.includes('@all'))) {
+          topicStartIndex = i;
+          console.log(`[📍 토픽 경계] ${topicStartIndex}번째 메시지부터 현재 토픽 시작: "${msg.content.substring(0, 30)}..."`);
+          break;
+        }
+      }
+      
+      // 토픽 경계가 없으면 최근 15개 메시지 사용 (폴백)
+      let recentMessages;
+      if (topicStartIndex === -1) {
+        recentMessages = allMessages.slice(-15);
+        console.log(`[📍 폴백] @모두 토픽이 없어 최근 ${recentMessages.length}개 메시지 사용`);
+      } else {
+        const topicMessages = allMessages.slice(topicStartIndex);
+        recentMessages = topicMessages.slice(-15);
+        console.log(`[📍 토픽] ${topicMessages.length}개 메시지 중 최근 ${recentMessages.length}개 사용`);
+      }
       
       // 메시지를 역할별로 변환
       const conversationHistory = await Promise.all(

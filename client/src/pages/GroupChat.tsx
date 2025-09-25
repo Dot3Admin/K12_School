@@ -317,7 +317,7 @@ export default function GroupChat() {
       const thinkingDelay = Math.max(0, naturalDelay - 100);
       const thinkingId = `thinking-${turn.agentId}-${turn.order}-${Date.now()}`;
       
-      setTimeout(() => {
+      const thinkingTimeout = setTimeout(() => {
         console.log(`[💭 생각 중] ${turn.agentName} 생각 중... (${turn.content.length}자 대사)`);
         setThinkingIndicators(prev => [...prev, {
           id: thinkingId,
@@ -326,14 +326,20 @@ export default function GroupChat() {
         }]);
         
         // 🚨 안전장치: 10초 후 자동 제거
-        setTimeout(() => {
+        const cleanupTimeout = setTimeout(() => {
           setThinkingIndicators(prev => 
             prev.filter(indicator => indicator.id !== thinkingId)
           );
         }, 10000);
+        
+        // 안전장치 타이머도 추적
+        revealTimeoutsRef.current.push(cleanupTimeout);
       }, thinkingDelay);
       
-      setTimeout(() => {
+      // 생각 중 타이머 추적
+      revealTimeoutsRef.current.push(thinkingTimeout);
+      
+      const messageTimeout = setTimeout(() => {
         console.log(`[🎭 자연스러운 등장] ${turn.agentName} (${naturalDelay.toFixed(0)}ms 후, ${turn.content.length}자)`);
         
         // 💭 정확한 ID로 해당 "생각 중" 인디케이터 제거
@@ -363,6 +369,9 @@ export default function GroupChat() {
         console.log(`[🎯 캐시 직접 추가] ${turn.agentName} 메시지 개별 추가 완료`);
       }, naturalDelay);
       
+      // 메시지 타이머도 추적
+      revealTimeoutsRef.current.push(messageTimeout);
+      
       // 🔄 다음 턴을 위해 이전 텍스트 업데이트
       prevText = turn.content;
     }
@@ -377,6 +386,11 @@ export default function GroupChat() {
       setSequenceInProgress(false);
       setRevealInProgress(false);
       console.log(`[🚨 순차 연출 완료] 모든 플래그 해제 완료`);
+      
+      // ✅ 이제 안전하게 localStorage 시나리오 데이터 정리
+      localStorage.removeItem(`scenario_${groupChatId}`);
+      console.log(`[🧹 최종 정리] localStorage 시나리오 데이터 삭제 완료`);
+      
       queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
       queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
     }, lastDelay + 1000); // 마지막 턴 후 1초 뒤
@@ -450,13 +464,17 @@ export default function GroupChat() {
         localStorage.setItem(`scenario_${groupChatId}`, JSON.stringify(scenarioData));
         console.log(`[💾 시나리오 저장] localStorage에 ${response.scenarioTurns.length}개 턴 저장 완료`);
         
+        // 🚨 SSE 활성화 시 API 순차 연출 건너뛰기 (중복 방지)
+        if (sequenceInProgress) {
+          console.log(`[⚠️ API 중복 차단] SSE 순차 연출이 이미 진행 중이므로 API 연출 건너뛰기`);
+          return; // SSE가 처리하도록 함
+        }
+        
         // 새로운 시스템: 전체 대화를 한번에 받아서 순차 연출
         console.log(`[🎭 API 순차 연출] ${response.scenarioTurns.length}명의 대화를 순차 표시`);
         displayTurnsSequentially(response.scenarioTurns);
         
-        // ✅ 시나리오 사용 후 즉시 정리하여 SSE 중복 호출 방지
-        localStorage.removeItem(`scenario_${groupChatId}`);
-        console.log(`[🧹 시나리오 정리] localStorage에서 시나리오 데이터 삭제 완료`);
+        // ⚠️ localStorage 정리는 순차 연출 완료 후에 실행됨 (displayTurnsSequentially 내부에서)
         
         // 그룹 채팅 목록 업데이트
         queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
