@@ -246,6 +246,30 @@ export default function GroupChat() {
       .slice(0, 5); // 최대 5개만 표시
   }, [userSearchInput, availableUsers, groupChat?.members]);
 
+  // 🎭 순차 연출 함수: UI 타이밍만 담당 (서버가 이미 저장 완료)
+  const showTurnsSequentially = useCallback((turns: Array<{
+    agentId: number;
+    agentName: string;
+    content: string;
+    order: number;
+  }>) => {
+    console.log(`[🎭 순차 연출 시작] ${turns.length}명의 캐릭터가 순차 등장 (UI만)`);
+    
+    turns.forEach((turn, idx) => {
+      // 400ms * index + 랜덤 딜레이 (0-200ms)
+      const delay = 400 * idx + Math.random() * 200;
+      
+      setTimeout(() => {
+        console.log(`[🎭 순차 등장] ${turn.agentName} (${delay.toFixed(0)}ms 후)`);
+        
+        // 🔔 캐시 새로고침으로 서버에서 저장된 메시지 표시
+        queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
+      }, delay);
+    });
+    
+    console.log(`[🎭 순차 연출] ${turns.length}명의 UI 타이머 설정 완료`);
+  }, [groupChatId, queryClient]);
+
   // 메시지 전송 뮤테이션
   const sendMessageMutation = useMutation({
     mutationFn: async (data: {
@@ -293,12 +317,25 @@ export default function GroupChat() {
 
       return { previousMessages };
     },
-    onSuccess: () => {
-      // 서버에서 최신 데이터 가져와서 optimistic update 덮어쓰기
-      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
-      
-      // 그룹 채팅 목록도 업데이트 (대화 목록 정렬을 위해)
-      queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
+    onSuccess: (response) => {
+      // 🎭 서버 응답이 새로운 한번 호출 시스템인지 확인
+      if (response?.scenarioTurns?.length > 0) {
+        // 새로운 시스템: 전체 대화를 한번에 받아서 순차 연출
+        console.log(`[🎭 순차 연출] ${response.scenarioTurns.length}명의 대화를 순차 표시`);
+        showTurnsSequentially(response.scenarioTurns);
+        
+        // 그룹 채팅 목록 업데이트
+        queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
+      } else {
+        // 기존 시스템: 개별 메시지들을 서버에서 받음
+        console.log(`[🔄 기존 시스템] 서버에서 개별 메시지 처리`);
+        
+        // 서버에서 최신 데이터 가져와서 optimistic update 덮어쓰기
+        queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
+        
+        // 그룹 채팅 목록도 업데이트 (대화 목록 정렬을 위해)
+        queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
+      }
       
       // 커서를 입력창으로 돌리기
       setTimeout(() => {

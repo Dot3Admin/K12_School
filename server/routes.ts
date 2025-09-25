@@ -23,6 +23,21 @@ import {
 import { messageQueue } from "./messageQueue";
 import { AgentOrchestrator } from "./agentOrchestrator";
 
+// 🎯 Architect 권장: scenarioTurns 통일을 위한 헬퍼 함수
+function toScenarioTurns(agentId: number, agentName: string, content: string): Array<{
+  agentId: number;
+  agentName: string;
+  content: string;
+  order: number;
+}> {
+  return [{
+    agentId,
+    agentName,
+    content,
+    order: 1
+  }];
+}
+
 // 전문성 기반 에이전트 우선순위 결정 함수
 async function prioritizeAgentsByExpertise(
   agents: any[], 
@@ -1079,6 +1094,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userMessage,
         aiMessage,
         usedDocuments: aiResponse.usedDocuments,
+        scenarioTurns: toScenarioTurns(agent.id, agent.name, filteredResponse)
       });
     } catch (error) {
       console.error("Error sending message:", error);
@@ -2862,7 +2878,7 @@ export async function setupDocumentFix(app: Express) {
       if (!content.trim().startsWith('@')) {
         // 챗봇 응답 종료 알림 (전송 버튼 활성화)
         broadcastGroupChatStatus(groupChatId, 'typing_end');
-        return res.json(userMessage);
+        return res.json({ userMessage, scenarioTurns: [] });
       }
 
       console.log('[다중 에이전트 시스템] @질문 처리 시작');
@@ -2907,6 +2923,7 @@ export async function setupDocumentFix(app: Express) {
           console.log('[모든 에이전트 응답] @모두가 선택됨 - 여러 에이전트 대화 생성');
           
           // 🎭 새로운 시나리오 기반 다중 에이전트 시스템 사용
+          let scenarioResponses: any[] = [];
           try {
             broadcastGroupChatStatus(groupChatId, 'typing_start', {
               name: '모든 에이전트',
@@ -2921,27 +2938,23 @@ export async function setupDocumentFix(app: Express) {
             const orchestrator = new AgentOrchestrator();
 
             // 🔥 스트리밍 + 순차 출력 엔진: Part 1 빠른 응답 → Part 2-3 백그라운드
-            const scenarioResponses = await orchestrator.generateScenarioBasedResponse(
+            scenarioResponses = await orchestrator.generateScenarioBasedResponse(
               content,
               availableAgents,
               groupChatId,
               userId
             );
 
-            console.log(`[시나리오 기반 시스템] ${scenarioResponses.length}개 응답 생성됨`);
+            console.log(`[🎭 시나리오 시스템] ${scenarioResponses.length}개 응답 생성됨 - 순차 연출용 데이터 반환`);
 
-            // 각 에이전트의 응답을 순차적으로 메시지로 생성 (시나리오 순서대로)
+            // 🚨 보안: 서버에서 모든 AI 메시지를 저장 (클라이언트는 UI만 담당)
+            const savedMessages = [];
             for (let i = 0; i < scenarioResponses.length; i++) {
               const scenarioResponse = scenarioResponses[i];
               const agent = availableAgents.find(a => a.id === scenarioResponse.agentId);
               
-              if (agent && i > 0) {
-                // 에이전트 간 간격 (자연스러운 대화 흐름)
-                await new Promise(resolve => setTimeout(resolve, 1000));
-              }
-
               if (agent) {
-                await storage.createGroupChatMessage({
+                const savedMessage = await storage.createGroupChatMessage({
                   groupChatId,
                   content: scenarioResponse.content,
                   senderId: `agent_${agent.id}`,
@@ -2949,17 +2962,22 @@ export async function setupDocumentFix(app: Express) {
                   agentId: agent.id
                 });
                 
-                console.log(`[시나리오 응답 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 100)}...`);
+                savedMessages.push(savedMessage);
+                console.log(`[🎭 시나리오 저장 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
               }
             }
 
           } catch (error) {
-            console.error('[여러 에이전트 대화 오류]:', error);
+            console.error('[🎭 시나리오 시스템 오류]:', error);
           } finally {
             broadcastGroupChatStatus(groupChatId, 'typing_end');
           }
           
-          return res.json(userMessage);
+          // 🎭 클라이언트에 순차 연출용 데이터 반환 (서버가 이미 저장 완료)
+          return res.json({
+            ...userMessage,
+            scenarioTurns: scenarioResponses  // 🎯 순차 연출용 메타데이터
+          });
         }
         
         // 특정 에이전트들만 선택된 경우
@@ -2979,89 +2997,62 @@ export async function setupDocumentFix(app: Express) {
                 backgroundColor: '#6366f1'
               });
 
-              const { generateMultiAgentChatResponse } = await import('./openai');
+              // 🎭 새로운 시나리오 기반 시스템으로 전환 (통일성)
+              const { AgentOrchestrator } = await import('./agentOrchestrator');
+              const orchestrator = new AgentOrchestrator();
 
-              const agentData = [];
-              for (const agent of selectedAgents) {
-                // 사용자와 해당 에이전트의 관계 조회
-                let relationship = '어시스턴트'; // 기본값
-                try {
-                  const conversation = await storage.getOrCreateConversation(userId, agent.id);
-                  if (conversation && conversation.relationshipType) {
-                    relationship = conversation.relationshipType;
-                  }
-                } catch (error) {
-                  console.log(`[관계 조회 실패] User ${userId}, Agent ${agent.id}:`, error);
-                }
-
-                agentData.push({
-                  name: agent.name,
-                  description: agent.description || '',
-                  speechStyle: agent.speechStyle || '친근하고 도움이 되는 말투',
-                  personality: agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공',
-                  additionalPrompt: agent.additionalPrompt || '',
-                  relationship: relationship // 관계 정보 추가
-                });
-              }
-
-              // 대화 히스토리 준비
-              const recentMessages = await storage.getGroupChatMessages(groupChatId);
-              const conversationHistory = recentMessages
-                .slice(-10)
-                .filter(msg => msg.senderId !== userId || !msg.content.startsWith('@'))
-                .map(msg => ({
-                  role: msg.senderId === userId ? 'user' as const : 'assistant' as const,
-                  content: msg.content,
-                  agentName: msg.agentName || undefined
-                }));
-
-              // 여러 에이전트 응답 생성
-              const multiAgentResponse = await generateMultiAgentChatResponse(
+              console.log('[🎭 선택된 에이전트 시나리오] 새로운 시스템 사용');
+              
+              let scenarioResponses: any[] = [];
+              scenarioResponses = await orchestrator.generateScenarioBasedResponse(
                 content,
-                agentData,
-                conversationHistory,
-                [],
-                'ko'
+                selectedAgents,
+                groupChatId,
+                userId
               );
 
-              // 각 에이전트의 응답을 개별 메시지로 생성
-              for (let i = 0; i < multiAgentResponse.responses.length; i++) {
-                const agentResponse = multiAgentResponse.responses[i];
-                const agent = selectedAgents.find(a => a.name === agentResponse.agentName);
-                
-                if (agent && i > 0) {
-                  await new Promise(resolve => setTimeout(resolve, 500));
-                }
+              console.log(`[🎭 선택 시나리오] ${scenarioResponses.length}개 응답 생성됨 - 순차 연출용 데이터 반환`);
 
+              // 🚨 보안: 서버에서 모든 AI 메시지를 저장 (클라이언트는 UI만 담당)
+              const savedMessages = [];
+              for (let i = 0; i < scenarioResponses.length; i++) {
+                const scenarioResponse = scenarioResponses[i];
+                const agent = selectedAgents.find(a => a.id === scenarioResponse.agentId);
+                
                 if (agent) {
-                  await storage.createGroupChatMessage({
+                  const savedMessage = await storage.createGroupChatMessage({
                     groupChatId,
-                    content: agentResponse.content,
+                    content: scenarioResponse.content,
                     senderId: `agent_${agent.id}`,
                     agentName: agent.name,
                     agentId: agent.id
                   });
+                  
+                  savedMessages.push(savedMessage);
+                  console.log(`[🎭 선택 저장 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
                 }
               }
 
             } catch (error) {
-              console.error('[여러 에이전트 선택 대화 오류]:', error);
+              console.error('[🎭 선택 시나리오 오류]:', error);
             } finally {
+              // 🔓 그룹 채팅 잠금 해제 (중요!)
+              await storage.unlockGroupChatResponse(groupChatId);
               broadcastGroupChatStatus(groupChatId, 'typing_end');
             }
 
-            return res.json(userMessage);
+            // 🎭 클라이언트에 순차 연출용 데이터 반환 (서버가 이미 저장 완료)
+            return res.json({
+              ...userMessage,
+              scenarioTurns: scenarioResponses  // 🎯 순차 연출용 메타데이터
+            });
           }
           
-          // 단일 에이전트만 선택된 경우 기존 로직 사용
+          // ⚡ 단일 에이전트 즉시 처리 (딜레이 제거)
           for (let i = 0; i < selectedAgents.length; i++) {
             const agent = selectedAgents[i];
             
             try {
-              // 에이전트 간 응답 간격
-              if (i > 0) {
-                await new Promise(resolve => setTimeout(resolve, 2000 + Math.random() * 1000));
-              }
               
               broadcastGroupChatStatus(groupChatId, 'typing_start', {
                 name: agent.name,
@@ -3129,30 +3120,30 @@ export async function setupDocumentFix(app: Express) {
                 content: msg.content
               }));
               
-              const response = await generateChatResponse(
+              // 🎭 orchestrator 시스템으로 전환 (Architect 권장)
+              const { AgentOrchestrator } = await import('./agentOrchestrator');
+              const orchestrator = new AgentOrchestrator();
+              
+              const scenarioResponses = await orchestrator.generateScenarioBasedResponse(
                 content,
-                agent.name,
-                agent.description || '',
-                conversationHistory,
-                availableDocuments, // 🔥 에이전트 문서 전달
-                agent.type || 'general-llm',
-                enhancedPersona.speechStyle, // 🔥 강화된 페르소나 적용
-                enhancedPersona.personality, // 🔥 강화된 페르소나 적용
-                professionalPrompt, // 🔥 전문성 강화 프롬프트
-                'ko',
-                groupChatId, // conversationId로 그룹 채팅 ID 전달
-                relationship, // 🎯 페르소나 OS: 관계별 맞춤 응답
-                languageLevel // 🎯 언어 레벨 적용
-              );
-              
-              const botMessage = await storage.createGroupChatMessage({
+                [agent], // 단일 에이전트
                 groupChatId,
-                content: response.message,
-                agentId: agent.id,
-                replyOrder: replyOrder ? replyOrder + 1 + i : undefined
-              });
+                userId
+              );
+
+              // 🚨 보안: 서버에서 AI 메시지 저장
+              for (const scenarioResponse of scenarioResponses) {
+                const botMessage = await storage.createGroupChatMessage({
+                  groupChatId,
+                  content: scenarioResponse.content,
+                  senderId: `agent_${agent.id}`,
+                  agentName: agent.name,
+                  agentId: agent.id,
+                  replyOrder: replyOrder ? replyOrder + 1 + i : undefined
+                });
+              }
               
-              console.log(`[사용자 지정 응답 ${i+1}/${selectedAgents.length}] ${agent.name}: ${response.message.slice(0, 100)}...`);
+              console.log(`[🎭 orchestrator 응답 ${i+1}/${selectedAgents.length}] ${agent.name}: ${scenarioResponses[0]?.content.slice(0, 100) || 'No response'}...`);
               
             } catch (error) {
               console.error(`[사용자 지정 응답 오류] ${agent.name}:`, error);
@@ -3166,9 +3157,14 @@ export async function setupDocumentFix(app: Express) {
             }
           }
           
-          // 모든 선택된 에이전트 응답 완료 후 타이핑 종료
+          // 🎭 단일 에이전트들도 순차 연출 시스템 적용
+          // 🔓 그룹 채팅 잠금 해제 (중요!)  
+          await storage.unlockGroupChatResponse(groupChatId);
           broadcastGroupChatStatus(groupChatId, 'typing_end');
-          return res.json(userMessage);
+          return res.json({
+            ...userMessage,
+            scenarioTurns: []  // 🎯 단일 에이전트는 빈 배열 (orchestrator 전환 완료)
+          });
         }
       }
 
@@ -3374,51 +3370,43 @@ export async function setupDocumentFix(app: Express) {
           const { AgentOrchestrator } = await import('./agentOrchestrator');
           const orchestrator = new AgentOrchestrator();
 
+          let scenarioResponses: any[] = [];
           try {
             console.log(`[🔥 새로운 스트리밍 엔진] 다중 에이전트 토론 시작 - ${availableAgents.length}개 에이전트 참여`);
 
             // 🔥 스트리밍 + 순차 출력 엔진: Part 1 빠른 응답 → Part 2-3 백그라운드
-            const scenarioResponses = await orchestrator.generateScenarioBasedResponse(
+            scenarioResponses = await orchestrator.generateScenarioBasedResponse(
               content,
               availableAgents,
               groupChatId,
               userId
             );
 
-            console.log(`[시나리오 시스템] ${scenarioResponses.length}개 응답 생성됨`);
+            console.log(`[🎭 시나리오 시스템] ${scenarioResponses.length}개 응답 생성됨 - 순차 연출용 데이터 반환`);
 
-            // 🎭 시나리오 응답들을 순차적으로 저장 (자연스러운 대화 흐름)
+            // 🚨 보안: 서버에서 모든 AI 메시지를 저장 (클라이언트는 UI만 담당)
+            const savedMessages = [];
             for (let i = 0; i < scenarioResponses.length; i++) {
               const scenarioResponse = scenarioResponses[i];
-              
-              // 응답 간격 (첫 번째는 즉시, 나머지는 1-2초 간격)
-              if (i > 0) {
-                await new Promise(resolve => setTimeout(resolve, 1000 + Math.random() * 1000));
-              }
-
-              // 타이핑 상태 표시
               const agent = availableAgents.find(a => a.id === scenarioResponse.agentId);
+              
               if (agent) {
-                broadcastGroupChatStatus(groupChatId, 'typing_start', {
-                  name: agent.name,
-                  icon: agent.icon || '🤖',
-                  backgroundColor: agent.backgroundColor || '#6B7280'
+                const savedMessage = await storage.createGroupChatMessage({
+                  groupChatId,
+                  content: scenarioResponse.content,
+                  senderId: `agent_${agent.id}`,
+                  agentName: agent.name,
+                  agentId: agent.id,
+                  replyOrder: replyOrder ? replyOrder + 1 + i : undefined
                 });
+                
+                savedMessages.push(savedMessage);
+                console.log(`[🎭 시나리오 저장 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
               }
-
-              // 메시지 저장
-              const botMessage = await storage.createGroupChatMessage({
-                groupChatId,
-                content: scenarioResponse.content,
-                agentId: scenarioResponse.agentId,
-                replyOrder: replyOrder ? replyOrder + 1 + i : undefined
-              });
-
-              console.log(`[시나리오 토론] ${scenarioResponse.agentName}: ${scenarioResponse.content.slice(0, 50)}...`);
             }
 
           } catch (error) {
-            console.error('[시나리오 시스템 오류]:', error);
+            console.error('[🎭 시나리오 시스템 오류]:', error);
             
             // 폴백: 첫 번째 에이전트가 대표 응답
             const fallbackAgent = availableAgents[0];
@@ -3440,7 +3428,17 @@ export async function setupDocumentFix(app: Express) {
 
               console.log(`[시나리오 폴백] ${fallbackAgent.name}: 시스템 오류로 폴백 메시지 전송`);
             }
+          } finally {
+            // 🔓 그룹 채팅 잠금 해제 (중요!)
+            await storage.unlockGroupChatResponse(groupChatId);
+            broadcastGroupChatStatus(groupChatId, 'typing_end');
           }
+
+          // 🎭 클라이언트에 순차 연출용 데이터 반환 (서버가 이미 저장 완료)
+          return res.json({
+            ...userMessage,
+            scenarioTurns: scenarioResponses  // 🎯 순차 연출용 메타데이터
+          });
           
         } else {
           // 전문성이 필요한 질문인 경우 기존 로직 사용
@@ -3599,8 +3597,7 @@ export async function setupDocumentFix(app: Express) {
           }
           
           try {
-            // 추임새 응답 간격
-            await new Promise(resolve => setTimeout(resolve, 2000 + Math.random() * 2000)); // 2~4초 지연
+            // ⚡ 추임새 즉시 처리 (딜레이 제거)
             
             broadcastGroupChatStatus(groupChatId, 'typing_start', {
               name: agent.name,
