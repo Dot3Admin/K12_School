@@ -8,6 +8,7 @@ import { storage } from './storage';
 import { generateChatResponse, generateSmartFallbackResponse, checkKnowledgeBoundary, generateCuriosityResponse, checkKnowledgeBoundaryBatch, BatchKnowledgeBoundaryCheck } from './openai';
 import { enhanceAgentPersona, generateProfessionalPrompt } from './personaEnhancer';
 import { analyzeAgentLanguage, generateLanguageInstruction, isForeignLanguageRelationship, getLangCode, getLanguageName } from './languageDetector';
+import { broadcastGroupChatStatus } from './index';
 
 export interface OrchestrationRequest {
   question: string;
@@ -647,6 +648,9 @@ ${characterBriefs}
           });
           
           console.log(`[🔄 Part 2 저장] ${resp.agentName}: ${resp.content.substring(0, 60)}...`);
+          
+          // 🔔 프론트엔드에 새 메시지 알림 (실시간 업데이트 트리거)
+          broadcastGroupChatStatus(groupChatId, 'typing_end');
         } catch (saveError) {
           console.error(`[🔄 Part 2 저장 오류] ${resp.agentName}:`, saveError);
         }
