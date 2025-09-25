@@ -37,9 +37,11 @@ export function setupAuth(app: Express) {
     resave: false,
     saveUninitialized: false,
     store: sessionStore,
+    name: 'connect.sid', // 명시적으로 쿠키 이름 설정
     cookie: {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: false, // 🔧 개발 환경에서 강제 false
+      sameSite: 'lax', // 🔧 CORS 문제 해결을 위해 추가
       maxAge: sessionTtl,
     },
   };
