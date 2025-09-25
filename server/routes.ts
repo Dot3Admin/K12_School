@@ -2970,6 +2970,8 @@ export async function setupDocumentFix(app: Express) {
           } catch (error) {
             console.error('[🎭 시나리오 시스템 오류]:', error);
           } finally {
+            // 🔓 그룹 채팅 잠금 해제 (중요! 이게 빠져있어서 오류 발생)
+            await storage.unlockGroupChatResponse(groupChatId);
             broadcastGroupChatStatus(groupChatId, 'typing_end');
           }
           
