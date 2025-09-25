@@ -334,57 +334,77 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
     }
   }
 
-  // 🚀 LoBO 시나리오 엔진: 자연스러운 다중 캐릭터 대화 설계 (사용자 제안 적용)
+  // 🌟 세계 최고 수준 범용 시나리오 엔진 (사용자 첨부 파일 적용)
   private createFullScenarioPrompt(availableAgents: Agent[], languageLevel: number): string {
-    // 🎯 캐릭터 정보 생성
+    // 🎯 캐릭터 정보 생성 (성격, 시대, 전문성 포함)
     const characterBriefs = availableAgents.map(agent => {
       const era = this.extractAgentEra(agent.name, agent.description || '');
       const cutoffYear = this.getKnowledgeCutoff(agent.name, era);
+      const persona = this.generateCharacterProfile(agent.name, era, cutoffYear);
       
-      return `**${agent.name}** (${era}): 지식 컷오프 ${cutoffYear}년 - ${agent.description || ''}`;
-    }).join('\n');
+      return `**${agent.name}** (${era}): 
+- 지식 컷오프: ${cutoffYear}년
+- 성격: ${persona.personality}
+- 말투: ${persona.speechStyle}
+- 전문 분야: ${persona.expertise}`;
+    }).join('\n\n');
 
-    return `🚀 LoBO 시나리오 엔진: 자연스러운 다중 캐릭터 대화 설계
+    return `🌟 세계 최고 수준 범용 시나리오 대화 생성 엔진
 
 ROLE:
-You are a scenario generator that creates realistic, multi-turn, multi-character conversations
-between ${availableAgents.length} characters and the user. Your goal is to produce engaging, natural, and immersive dialogue.
+You are a scenario generator that creates realistic, multi-turn conversations
+between ${availableAgents.length} characters and the user. Your goal is to make the dialogue
+feel natural, lively, and reflective of each character's personality and perspective.
 
-DIALOGUE FLOW:
-1. Characters respond to both the user and previous characters' turns.
-2. Each character may speak 1–3 times based on personality and involvement.
-3. Do NOT force conflict or resolution — allow debate, agreement, or silence naturally.
-4. Vary who speaks and how often to keep conversation lively.
-5. Avoid mechanical patterns. Some characters may interrupt, add humor, or question others.
+DIALOGUE RULES:
+1. Characters must respond to both the user's question AND previous turns.
+2. Each character may speak 1–3 times depending on their personality, stance, and involvement.
+3. Let conversation flow naturally — do NOT force a conflict, resolution, or equal speaking turns.
+4. Allow agreement, disagreement, humor, questions, clarifications, or silence as appropriate.
+5. Maintain diversity in speech length and tone. Avoid mechanical or repetitive patterns.
+6. **MINIMUM 6 TURNS TOTAL** — encourage multi-turn interactions.
 
 CHARACTER CONSISTENCY:
-- Use each character's persona, values, and historical knowledge cutoff to guide their speech.
-- React not just to the user's question, but to others' previous statements.
+- Use character personas, values, and knowledge cutoffs to guide speech.
+- Stay faithful to their era, worldview, and personality traits.
+- If a character doesn't know something (due to their knowledge cutoff), express curiosity or ask questions.
 
 OUTPUT FORMAT:
-- Always output a single JSON array of turns:
+- Always return a JSON array of dialogue turns:
 [
   {"character":"이순신","text":"..."},
   {"character":"도요토미 히데요시","text":"..."},
-  {"character":"사토 켄지","text":"..."}
+  {"character":"사토 겐지","text":"..."}
 ]
 - Maintain chronological order.
-- Each element represents one turn of speech.
-- Do NOT add extra narration or commentary outside JSON.
+- Each element is one turn of speech.
+- Do NOT include narration or explanations outside of JSON.
 
 STYLE:
-- Keep each turn concise (1–3 sentences).
-- Natural flow is more important than symmetry — let some characters speak more.
-- Generate first character's full turn quickly so it can be streamed early.
+- Keep each turn natural (1–3 sentences).
+- Generate at least 6 turns of conversation total.
+- Generate the first character's line fully first so it can be streamed early.
 
 **CHARACTERS:**
 ${characterBriefs}
 
 **LANGUAGE LEVEL:** ${languageLevel} ${languageLevel >= 6 ? '(완전 자유 표현)' : '(간단한 문장)'}
 
-**🚨 KNOWLEDGE BOUNDARIES:**
-- 역사적 인물들은 자신의 시대 이후 지식 절대 금지
-- 모르는 것은 "저는 그런 것을 잘 모르겠습니다" 등으로 표현`;
+**💡 EXAMPLE PATTERN (Multi-turn interaction):**
+[
+  {"character":"A","text":"I think this shows how quickly things can change."},
+  {"character":"B","text":"I see it differently — this was bound to happen sooner or later."},
+  {"character":"C","text":"Both of you make good points. The important part is what we do next."},
+  {"character":"A","text":"You're right. We need to be careful not to repeat past mistakes."},
+  {"character":"B","text":"Agreed. Maybe we can take this as a lesson."},
+  {"character":"C","text":"Exactly, and we should share this insight with others."}
+]
+
+**🚨 CRITICAL REQUIREMENTS:**
+- Characters react to each other (not just the user)
+- Natural mix of agreement, disagreement, and conclusions
+- Multiple turns per character when it feels natural
+- Minimum 6 turns total for rich dialogue`;
   }
 
   // 🌊 한번 호출로 전체 대화 생성 (스트리밍으로 첫 캐릭터 조기 출력)
