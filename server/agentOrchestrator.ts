@@ -847,7 +847,36 @@ ${languageConstrainedAgents.map(p =>
         { role: 'system', content: scenarioPrompt },
         { role: 'user', content: `위의 상황에서 ${participatingAgents.map(a => a.name).join(', ')}가 참여하는 토론 시나리오를 작성해주세요.` }
       ],
-      max_tokens: 1200 // 🎯 1500 → 1200으로 감소 (효율성 향상)
+      max_tokens: 2000, // 🎯 JSON 잘림 방지 - 구조화된 응답을 위해 확장
+      response_format: {
+        type: "json_schema",
+        json_schema: {
+          name: "discussion_scenario",
+          schema: {
+            type: "object",
+            properties: {
+              scenario: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    speaker: { type: "string" },
+                    text: { type: "string" },
+                    reactionType: { 
+                      type: "string", 
+                      enum: ["supportive", "questioning", "complementary"] 
+                    }
+                  },
+                  required: ["speaker", "text", "reactionType"],
+                  additionalProperties: false
+                }
+              }
+            },
+            required: ["scenario"],
+            additionalProperties: false
+          }
+        }
+      }
     });
 
     const scenario = response.choices[0].message.content || '';
@@ -969,7 +998,36 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
         { role: 'system', content: scenarioPrompt },
         { role: 'user', content: `위의 상황에서 ${participatingAgents.map(a => a.name).join(', ')}가 참여하는 토론 시나리오를 작성해주세요.` }
       ],
-      max_tokens: 1200 // 🎯 1500 → 1200으로 감소 (효율성 향상)
+      max_tokens: 2000, // 🎯 JSON 잘림 방지 - 구조화된 응답을 위해 확장
+      response_format: {
+        type: "json_schema",
+        json_schema: {
+          name: "discussion_scenario",
+          schema: {
+            type: "object",
+            properties: {
+              scenario: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    speaker: { type: "string" },
+                    text: { type: "string" },
+                    reactionType: { 
+                      type: "string", 
+                      enum: ["supportive", "questioning", "complementary"] 
+                    }
+                  },
+                  required: ["speaker", "text", "reactionType"],
+                  additionalProperties: false
+                }
+              }
+            },
+            required: ["scenario"],
+            additionalProperties: false
+          }
+        }
+      }
     });
 
     const scenario = response.choices[0].message.content || '';
