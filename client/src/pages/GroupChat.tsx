@@ -451,8 +451,12 @@ export default function GroupChat() {
         console.log(`[💾 시나리오 저장] localStorage에 ${response.scenarioTurns.length}개 턴 저장 완료`);
         
         // 새로운 시스템: 전체 대화를 한번에 받아서 순차 연출
-        console.log(`[🎭 순차 연출] ${response.scenarioTurns.length}명의 대화를 순차 표시`);
+        console.log(`[🎭 API 순차 연출] ${response.scenarioTurns.length}명의 대화를 순차 표시`);
         displayTurnsSequentially(response.scenarioTurns);
+        
+        // ✅ 시나리오 사용 후 즉시 정리하여 SSE 중복 호출 방지
+        localStorage.removeItem(`scenario_${groupChatId}`);
+        console.log(`[🧹 시나리오 정리] localStorage에서 시나리오 데이터 삭제 완료`);
         
         // 그룹 채팅 목록 업데이트
         queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
@@ -760,8 +764,14 @@ export default function GroupChat() {
             // 🚀 시나리오 시스템: 순차 연출용 턴 데이터가 있는지 먼저 확인
             const scenarioData = JSON.parse(localStorage.getItem(`scenario_${groupChatId}`) || 'null');
             if (scenarioData?.turns && scenarioData.turns.length > 1) {
+              // 🚨 이미 순차 연출이 진행 중이면 중복 실행 방지
+              if (sequenceInProgress) {
+                console.log(`[⚠️ SSE 중복 차단] 이미 순차 연출이 진행 중이므로 SSE 호출 무시`);
+                return;
+              }
+              
               // 🎭 순차 연출 시작 - 즉시 SSE 차단
-              console.log(`[🎭 순차 연출] ${scenarioData.turns.length}명의 대화를 순차 표시`);
+              console.log(`[🎭 SSE 순차 연출] ${scenarioData.turns.length}명의 대화를 순차 표시`);
               console.log(`[🚨 순차 연출 우선] SSE fetch 차단하고 즉시 순차 연출 시작`);
               
               // 기본 상태만 새로고침하고 메시지는 순차 연출로 처리
