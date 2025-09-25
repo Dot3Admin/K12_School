@@ -246,28 +246,30 @@ export default function GroupChat() {
       .slice(0, 5); // 최대 5개만 표시
   }, [userSearchInput, availableUsers, groupChat?.members]);
 
-  // 🎭 순차 연출 함수: UI 타이밍만 담당 (서버가 이미 저장 완료)
+  // 🚀 자연스러운 다중 턴 순차 출력 시스템 (사용자 제안 적용)
   const showTurnsSequentially = useCallback((turns: Array<{
     agentId: number;
     agentName: string;
     content: string;
     order: number;
   }>) => {
-    console.log(`[🎭 순차 연출 시작] ${turns.length}명의 캐릭터가 순차 등장 (UI만)`);
+    console.log(`[🎭 자연스러운 순차 연출 시작] ${turns.length}명의 캐릭터가 자연스러운 템포로 등장`);
     
     turns.forEach((turn, idx) => {
-      // 400ms * index + 랜덤 딜레이 (0-200ms)
-      const delay = 400 * idx + Math.random() * 200;
+      // 🚀 사용자 제안: 자연스러운 템포 (400ms + 랜덤 250ms)
+      const baseDelay = 400;
+      const randomVariation = 250;
+      const naturalDelay = idx * baseDelay + Math.random() * randomVariation;
       
       setTimeout(() => {
-        console.log(`[🎭 순차 등장] ${turn.agentName} (${delay.toFixed(0)}ms 후)`);
+        console.log(`[🎭 자연스러운 등장] ${turn.agentName} (${naturalDelay.toFixed(0)}ms 후)`);
         
-        // 🔔 캐시 새로고침으로 서버에서 저장된 메시지 표시
+        // 🔔 캐시 새로고침으로 서버에서 저장된 메시지를 실시간 대화처럼 표시
         queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
-      }, delay);
+      }, naturalDelay);
     });
     
-    console.log(`[🎭 순차 연출] ${turns.length}명의 UI 타이머 설정 완료`);
+    console.log(`[🎭 자연스러운 연출] ${turns.length}명의 자연스러운 UI 타이머 설정 완료`);
   }, [groupChatId, queryClient]);
 
   // 메시지 전송 뮤테이션

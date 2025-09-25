@@ -334,44 +334,57 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
     }
   }
 
-  // 🎭 전체 시나리오용 시스템 프롬프트 생성
+  // 🚀 LoBO 시나리오 엔진: 자연스러운 다중 캐릭터 대화 설계 (사용자 제안 적용)
   private createFullScenarioPrompt(availableAgents: Agent[], languageLevel: number): string {
-    // 🎯 핵심만 남긴 캐릭터 정보
+    // 🎯 캐릭터 정보 생성
     const characterBriefs = availableAgents.map(agent => {
       const era = this.extractAgentEra(agent.name, agent.description || '');
       const cutoffYear = this.getKnowledgeCutoff(agent.name, era);
       
-      return `**${agent.name}** (${era}): 지식 컷오프 ${cutoffYear}년 - ${cutoffYear < 2000 ? 'AI/스마트폰/인터넷 등 현대기술 절대 모름' : '현대 지식 허용'}`;
+      return `**${agent.name}** (${era}): 지식 컷오프 ${cutoffYear}년 - ${agent.description || ''}`;
     }).join('\n');
 
-    return `당신은 LoBO 대화 시나리오 엔진입니다. 자연스러운 그룹 대화를 생성하세요.
+    return `🚀 LoBO 시나리오 엔진: 자연스러운 다중 캐릭터 대화 설계
 
-🔥 **절대 규칙 (ABSOLUTE)**
-1. JSON 배열만 출력: [{"character":"이름","text":"..."}]  
-2. 캐릭터들이 **서로 이어받아 대화**하도록 구성
-3. 첫 번째→두 번째→세 번째→네 번째 순서로 자연스럽게 대화
-4. 각 캐릭터는 앞선 발언에 **반응하여** 말하기 (동의/반박/보완)
-5. 🚨 지식 컷오프 절대 준수: 모르는 개념은 절대 설명 금지
-6. 총 ${availableAgents.length}명이 각각 1번씩 순서대로 발언
-7. 마지막에 닫는 대괄호 ']' 필수
+ROLE:
+You are a scenario generator that creates realistic, multi-turn, multi-character conversations
+between ${availableAgents.length} characters and the user. Your goal is to produce engaging, natural, and immersive dialogue.
 
-**캐릭터 정보**
+DIALOGUE FLOW:
+1. Characters respond to both the user and previous characters' turns.
+2. Each character may speak 1–3 times based on personality and involvement.
+3. Do NOT force conflict or resolution — allow debate, agreement, or silence naturally.
+4. Vary who speaks and how often to keep conversation lively.
+5. Avoid mechanical patterns. Some characters may interrupt, add humor, or question others.
+
+CHARACTER CONSISTENCY:
+- Use each character's persona, values, and historical knowledge cutoff to guide their speech.
+- React not just to the user's question, but to others' previous statements.
+
+OUTPUT FORMAT:
+- Always output a single JSON array of turns:
+[
+  {"character":"이순신","text":"..."},
+  {"character":"도요토미 히데요시","text":"..."},
+  {"character":"사토 켄지","text":"..."}
+]
+- Maintain chronological order.
+- Each element represents one turn of speech.
+- Do NOT add extra narration or commentary outside JSON.
+
+STYLE:
+- Keep each turn concise (1–3 sentences).
+- Natural flow is more important than symmetry — let some characters speak more.
+- Generate first character's full turn quickly so it can be streamed early.
+
+**CHARACTERS:**
 ${characterBriefs}
 
-**🚨 역사적 정확성 강화**
-- 이순신: 조선 장군 (무사 아님), 임진왜란 = 조국 수호 전쟁
-- 도요토미: 일본 통일, 임진왜란 = 조선 침입 (위대한 전투 아님)  
-- 컷오프 이후 개념은 반드시 "[모름]"으로 시작
+**LANGUAGE LEVEL:** ${languageLevel} ${languageLevel >= 6 ? '(완전 자유 표현)' : '(간단한 문장)'}
 
-언어 레벨 ${languageLevel}: ${languageLevel >= 6 ? '자유 표현' : '간단한 문장'}
-
-**대화 예시** (서로 이어받는 자연스러운 흐름):
-[
-  {"character":"이순신","text":"안녕하십니다. 무엇을 도와드릴까요?"},
-  {"character":"도요토미","text":"저도 인사드리겠습니다. 이순신 장군께서 먼저 말씀해주셨군요."},
-  {"character":"사토 겐지","text":"두 분 모두 반갑습니다. 저도 도움이 되고 싶습니다."},
-  {"character":"판매 직원","text":"모든 분들께 환영의 인사를 드립니다! 어떤 서비스가 필요하신지요?"}
-]`;
+**🚨 KNOWLEDGE BOUNDARIES:**
+- 역사적 인물들은 자신의 시대 이후 지식 절대 금지
+- 모르는 것은 "저는 그런 것을 잘 모르겠습니다" 등으로 표현`;
   }
 
   // 🌊 한번 호출로 전체 대화 생성 (스트리밍으로 첫 캐릭터 조기 출력)
@@ -442,13 +455,15 @@ ${userPrompt}`
         firstChunkReceived = true;
       }
 
-      // 🎯 첫 캐릭터 대사 닫힘 패턴 감지 ("}," or "]")
-      if (!firstTurnDisplayed && buffer.match(/\}\s*,/)) {
-        const firstPart = buffer.split("},")[0] + "}";
-        try {
-          const firstTurn = JSON.parse(`[${firstPart}]`);
-          if (firstTurn.length > 0) {
-            console.log(`[🎯 첫 캐릭터 조기 출력] ${firstTurn[0].character}: ${firstTurn[0].text.substring(0, 60)}...`);
+      // 🚀 개선된 첫 캐릭터 대사 패턴 감지 (사용자 제안 적용)
+      const firstTurnPattern = /\{"character":"[^"]+","text":"[^"]*"\}/;
+      if (!firstTurnDisplayed && firstTurnPattern.test(buffer)) {
+        const match = buffer.match(firstTurnPattern);
+        if (match) {
+          try {
+            const firstTurn = JSON.parse(`[${match[0]}]`);
+            if (firstTurn.length > 0 && firstTurn[0].character && firstTurn[0].text) {
+              console.log(`[🎯 첫 캐릭터 조기 출력] ${firstTurn[0].character}: ${firstTurn[0].text.substring(0, 60)}...`);
             
             // 첫 캐릭터 응답을 DB에 즉시 저장
             const matchingAgent = availableAgents.find(agent => agent.name === firstTurn[0].character);
@@ -474,10 +489,11 @@ ${userPrompt}`
               console.log(`[🔥 첫 캐릭터 저장] ${matchingAgent.name} 메시지 저장 완료`);
             }
 
-            firstTurnDisplayed = true;
+              firstTurnDisplayed = true;
+            }
+          } catch (e) {
+            console.warn("⚠️ 첫 캐릭터 대사 파싱 실패, 계속 스트리밍 진행");
           }
-        } catch (e) {
-          console.warn("⚠️ 첫 캐릭터 대사 파싱 실패, 계속 스트리밍 진행");
         }
       }
     }

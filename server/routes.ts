@@ -3046,7 +3046,7 @@ export async function setupDocumentFix(app: Express) {
             // 🎭 클라이언트에 순차 연출용 데이터 반환 (서버가 이미 저장 완료)
             return res.json({
               ...userMessage,
-              scenarioTurns: scenarioResponses  // 🎯 순차 연출용 메타데이터
+              scenarioTurns: []  // 🎯 다중 선택은 빈 배열 (orchestrator 전환 완료)
             });
           }
           
