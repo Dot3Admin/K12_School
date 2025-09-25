@@ -37,6 +37,12 @@ export interface OrchestrationResponse {
 
 export class AgentOrchestrator {
   private openai: OpenAI;
+  private scenarioStatusMap = new Map<string, {
+    completed: boolean;
+    totalAgents: number;
+    processedAgents: number;
+    scenarioId: string;
+  }>();
 
   constructor() {
     this.openai = new OpenAI({
@@ -45,6 +51,56 @@ export class AgentOrchestrator {
   }
 
   // 🗑️ REMOVED: generateUnifiedResponse - unified to generateScenarioBasedResponse only
+
+  // 🎯 시나리오 상태 관리 메서드들
+  private initializeScenario(groupChatId: number, totalAgents: number): string {
+    const scenarioId = `scenario_${Date.now()}_${groupChatId}`;
+    this.scenarioStatusMap.set(scenarioId, {
+      completed: false,
+      totalAgents,
+      processedAgents: 0,
+      scenarioId
+    });
+    console.log(`[🎬 시나리오 초기화] ID: ${scenarioId}, 총 ${totalAgents}명 에이전트`);
+    return scenarioId;
+  }
+
+  private updateScenarioProgress(scenarioId: string, increment: number = 1): void {
+    // 직접 Map 조회로 안전한 시나리오 찾기
+    const status = this.scenarioStatusMap.get(scenarioId);
+    if (status && !status.completed) {
+      status.processedAgents += increment;
+      console.log(`[📊 진행률] ${scenarioId}: ${status.processedAgents}/${status.totalAgents} 완료`);
+      
+      // 모든 에이전트 처리 완료 시 시나리오 완료
+      if (status.processedAgents >= status.totalAgents) {
+        const groupChatId = parseInt(scenarioId.split('_').pop() || '0');
+        this.completeScenario(scenarioId, groupChatId);
+      }
+    }
+  }
+
+  private completeScenario(scenarioId: string, groupChatId: number): void {
+    const status = this.scenarioStatusMap.get(scenarioId);
+    if (status && !status.completed) {
+      status.completed = true;
+      console.log(`[🎉 시나리오 완료] ${scenarioId} - typing_end 발송`);
+      
+      // 전체 완료 시에만 typing_end 발송
+      broadcastGroupChatStatus(groupChatId, 'typing_end');
+      
+      // 5분 후 메모리에서 정리
+      setTimeout(() => {
+        this.scenarioStatusMap.delete(scenarioId);
+        console.log(`[🗑️ 시나리오 정리] ${scenarioId} 메모리에서 삭제`);
+      }, 5 * 60 * 1000);
+    }
+  }
+
+  // 🆔 통일된 메시지 ID 생성
+  private generateMessageId(scenarioId: string, agentId: number, turnIndex: number): string {
+    return `${scenarioId}_${agentId}_${turnIndex}`;
+  }
 
   // 🕰️ 에이전트 시대적 배경 추출
   private extractAgentEra(agentName: string, agentDescription: string): string {
@@ -293,28 +349,34 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
     content: string;
     reactionType: 'supportive' | 'questioning' | 'complementary';
     order: number;
+    messageId?: string; // 통일된 메시지 ID 추가
   }>> {
     console.log(`[🎭 대화 시나리오] 한번 호출로 전체 ${availableAgents.length}명 대화 생성`);
     const startTime = Date.now();
 
     try {
-      // 1. 🎯 기본 설정
+      // 1. 🎬 시나리오 초기화 (scenarioStatusMap 시스템)
+      const scenarioId = this.initializeScenario(groupChatId, availableAgents.length);
+
+      // 2. 🎯 기본 설정
       const groupChat = await storage.getGroupChatById(groupChatId);
       const languageLevel = groupChat?.languageLevel || 6;
 
-      // 2. 🎭 전체 시나리오용 시스템 프롬프트 생성
+      // 3. 🎭 전체 시나리오용 시스템 프롬프트 생성
       const systemPrompt = this.createFullScenarioPrompt(availableAgents, languageLevel);
 
-      // 3. 🌊 한번 호출로 전체 대화 생성 (스트리밍으로 첫 캐릭터 조기 출력)
+      // 4. 🌊 한번 호출로 전체 대화 생성 (스트리밍으로 첫 캐릭터 조기 출력)
       console.log(`[🎭 대화 스트리밍] ${availableAgents.length}명 전체 시나리오 생성 시작...`);
       const allTurns = await this.streamFullScenario({
         systemPrompt,
         userPrompt: question,
         availableAgents,
         groupChatId,
-        userId
+        userId,
+        scenarioId // 시나리오 ID 전달
       });
 
+      // 🆔 streamFullScenario에서 이미 설정된 messageId 사용 (중복 할당 제거)
       const elapsedTime = Date.now() - startTime;
       console.log(`[🎭 대화 완료] 전체 시나리오 생성 완료 - ${elapsedTime}ms, ${allTurns.length}명 참여`);
 
@@ -415,13 +477,15 @@ ${characterBriefs}
     userPrompt,
     availableAgents,
     groupChatId,
-    userId
+    userId,
+    scenarioId
   }: {
     systemPrompt: string;
     userPrompt: string;
     availableAgents: Agent[];
     groupChatId: number;
     userId: string;
+    scenarioId: string;
   }): Promise<Array<{
     agentId: number;
     agentName: string;
@@ -487,15 +551,18 @@ ${userPrompt}`
             if (firstTurn.length > 0 && firstTurn[0].character && firstTurn[0].text) {
               console.log(`[🎯 첫 캐릭터 조기 출력] ${firstTurn[0].character}: ${firstTurn[0].text.substring(0, 60)}...`);
             
-            // 첫 캐릭터 응답을 DB에 즉시 저장
+            // 첫 캐릭터 응답을 DB에 즉시 저장 (통일된 메시지 ID 포함)
             const matchingAgent = availableAgents.find(agent => agent.name === firstTurn[0].character);
             if (matchingAgent) {
+              const firstMessageId = this.generateMessageId(scenarioId, matchingAgent.id, 0);
+              
               firstCharacterResponse = {
                 agentId: matchingAgent.id,
                 agentName: matchingAgent.name,
                 content: firstTurn[0].text,
                 reactionType: 'supportive' as const,
-                order: 1
+                order: 1,
+                messageId: firstMessageId
               };
 
               await storage.createGroupChatMessage({
@@ -506,7 +573,8 @@ ${userPrompt}`
                 agentId: matchingAgent.id
               });
 
-              // 🔔 첫 캐릭터 저장 완료 (typing_end는 전체 완료 시에만 발송)
+              // 📊 시나리오 진행률 업데이트 (첫 캐릭터 처리 완료)
+              this.updateScenarioProgress(scenarioId, 1);
               console.log(`[🔥 첫 캐릭터 저장] ${matchingAgent.name} 메시지 저장 완료`);
             }
 
@@ -559,6 +627,7 @@ ${userPrompt}`
         content: string;
         reactionType: 'supportive' | 'questioning' | 'complementary';
         order: number;
+        messageId?: string;
       }> = [];
 
       // 첫 번째는 이미 저장했으므로 결과에만 추가
@@ -572,13 +641,29 @@ ${userPrompt}`
         const matchingAgent = availableAgents.find(agent => agent.name === turn.character);
         
         if (matchingAgent) {
+          const turnMessageId = this.generateMessageId(scenarioId, matchingAgent.id, i);
+          
           results.push({
             agentId: matchingAgent.id,
             agentName: matchingAgent.name,
             content: turn.text,
             reactionType: i % 3 === 0 ? 'supportive' : (i % 3 === 1 ? 'questioning' : 'complementary'),
-            order: i + 1
+            order: i + 1,
+            messageId: turnMessageId
           });
+        }
+      }
+
+      // 🏁 전체 결과 기반으로 시나리오 완료 처리
+      console.log(`[🏁 시나리오 완료] 총 ${results.length}개 턴 생성 완료`);
+      
+      // 진행률을 전체 대상으로 업데이트하여 완료 보장
+      const status = this.scenarioStatusMap.get(scenarioId);
+      if (status && !status.completed) {
+        // 첫 캐릭터 진행률 제외하고 나머지 완료 처리
+        const remainingProgress = status.totalAgents - status.processedAgents;
+        if (remainingProgress > 0) {
+          this.updateScenarioProgress(scenarioId, remainingProgress);
         }
       }
 
@@ -588,6 +673,13 @@ ${userPrompt}`
       console.error('🚨 전체 JSON 파싱 실패:', error);
       // 첫 캐릭터라도 있으면 반환
       return firstCharacterResponse ? [firstCharacterResponse] : [];
+    } finally {
+      // 🔒 완료 보장: 어떤 경우든 시나리오 완료 처리
+      const status = this.scenarioStatusMap.get(scenarioId);
+      if (status && !status.completed) {
+        console.log(`[🔒 비상 완료] 시나리오 ${scenarioId} 강제 완료 처리`);
+        this.completeScenario(scenarioId, groupChatId);
+      }
     }
   }
 
@@ -812,8 +904,11 @@ ${characterBriefs}
             
             console.log(`[🔄 Part ${partNumber} 저장] ${resp.agentName}: ${resp.content.substring(0, 60)}...`);
             
-            // 🔔 프론트엔드에 새 메시지 알림 (실시간 업데이트 트리거)
-            broadcastGroupChatStatus(groupChatId, 'typing_end');
+            // 🔔 개별 에이전트 완료 (typing_end는 전체 완료 시에만 발송)
+            console.log(`[🔄 Part ${partNumber} 완료] ${resp.agentName} - 개별 처리 완료`);
+            
+            // 시나리오 상태 업데이트 (scenarioId 필요하지만 여기서는 별도 추적 필요)
+            console.log(`[⚠️ 백그라운드 처리] Part ${partNumber} 완료 - 별도 typing_end 없음`);
           }
         } catch (partError) {
           console.error(`[🔄 Part ${partNumber} 오류] ${currentAgent.name}:`, partError);
