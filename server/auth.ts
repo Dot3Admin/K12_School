@@ -154,7 +154,18 @@ export function setupAuth(app: Express) {
   });
 
   app.get("/api/user", async (req, res) => {
-    if (!req.isAuthenticated()) return res.sendStatus(401);
+    console.log(`[🔍 USER API DEBUG] GET /api/user 요청 시작`);
+    console.log(`[🔍 USER API DEBUG] req.isAuthenticated(): ${req.isAuthenticated()}`);
+    console.log(`[🔍 USER API DEBUG] req.user:`, req.user ? { id: req.user.id, username: req.user.username } : 'undefined');
+    console.log(`[🔍 USER API DEBUG] req.sessionID:`, req.sessionID);
+    console.log(`[🔍 USER API DEBUG] req.session:`, req.session ? 'exists' : 'undefined');
+    
+    if (!req.isAuthenticated()) {
+      console.log(`[🚫 USER API DEBUG] 인증 실패 - 401 반환`);
+      return res.sendStatus(401);
+    }
+    
+    console.log(`[✅ USER API DEBUG] 인증 성공 - 사용자 정보 반환`);
     const userId = (req.user as SelectUser).id;
     try {
       // Get fresh user data from storage
