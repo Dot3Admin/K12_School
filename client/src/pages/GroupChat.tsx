@@ -164,6 +164,9 @@ export default function GroupChat() {
   const [selectedUserToAdd, setSelectedUserToAdd] = useState("");
   const [userSearchInput, setUserSearchInput] = useState("");
   const [showChatSettingsModal, setShowChatSettingsModal] = useState(false);
+  
+  // 🎭 순차 연출 중 SSE 업데이트 차단용 플래그  
+  const [revealInProgress, setRevealInProgress] = useState(false);
   const [newChatTitle, setNewChatTitle] = useState("");
   const [newLanguageLevel, setNewLanguageLevel] = useState<number>(3); // 언어 레벨 상태 추가
 
@@ -274,6 +277,9 @@ export default function GroupChat() {
   }>) => {
     console.log(`[🎭 텍스트 길이 기반 순차 연출] ${turns.length}명의 캐릭터가 자연스러운 템포로 등장`);
     
+    // 🚨 순차 연출 시작: SSE 업데이트 차단
+    setRevealInProgress(true);
+    
     let prevText = ""; // 이전 대사 추적용
     let cumulativeDelay = 0; // 누적 딜레이
     
@@ -321,13 +327,48 @@ export default function GroupChat() {
           prev.filter(indicator => indicator.id !== thinkingId)
         );
         
-        // 🔔 캐시 새로고침으로 서버에서 저장된 메시지를 실시간 대화처럼 표시
-        queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
+        // 🎯 핵심 수정: 개별 턴을 캐시에 직접 추가하여 진정한 순차 연출
+        const messagesQueryKey = [`/api/group-chats/${groupChatId}/messages`];
+        const currentMessages = queryClient.getQueryData(messagesQueryKey) as any[] || [];
+        
+        // 새 메시지 객체 생성 (서버에서 저장된 형태와 동일하게)
+        const newMessage = {
+          id: Date.now() + idx, // 임시 ID
+          groupChatId: Number(groupChatId),
+          content: turn.content,
+          userId: null,
+          agentId: turn.agentId,
+          agentName: turn.agentName,
+          createdAt: new Date().toISOString(),
+          isBot: true,
+          reactions: []
+        };
+        
+        // 캐시에 직접 추가 (순차적으로 하나씩)
+        queryClient.setQueryData(messagesQueryKey, [...currentMessages, newMessage]);
+        console.log(`[🎯 캐시 직접 추가] ${turn.agentName} 메시지 개별 추가 완료`);
       }, naturalDelay);
       
       // 🔄 다음 턴을 위해 이전 텍스트 업데이트
       prevText = turn.content;
     }
+    
+    // 🔄 마지막에 서버와 동기화 (모든 턴이 완료된 후)
+    const lastDelay = turns.length > 0 ? 
+      (turns.length === 1 ? 2000 + Math.random() * 2000 : 
+       turns.reduce((acc, turn, idx) => {
+         if (idx === 0) return 2000 + Math.random() * 2000;
+         const prevTurn = turns[idx - 1];
+         return acc + calculateNaturalDelay(prevTurn.content, turn.content);
+       }, 0)) : 0;
+    
+    setTimeout(() => {
+      console.log(`[🔄 최종 동기화] 모든 턴 완료 후 서버와 동기화`);
+      // 🚨 순차 연출 완료: SSE 업데이트 다시 허용
+      setRevealInProgress(false);
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
+    }, lastDelay + 1000); // 마지막 턴 후 1초 뒤
     
     console.log(`[🎭 텍스트 길이 기반 연출] ${turns.length}명의 자연스러운 UI 타이머 설정 완료`);
   }, [groupChatId, queryClient, calculateNaturalDelay]);
@@ -682,6 +723,18 @@ export default function GroupChat() {
             }
             console.log('그룹 채팅에서 챗봇이 응답 중입니다. 전송 버튼을 비활성화합니다.');
           } else if (data.status === 'typing_end') {
+            // 🚨 순차 연출 중이면 SSE 업데이트 차단
+            if (revealInProgress) {
+              console.log('🎭 순차 연출 중 - SSE 업데이트 차단됨');
+              // 기본 상태만 업데이트
+              setIsAnyBotTyping(false);
+              setIsGroupChatBusy(false);
+              setTypingBotInfo(null);
+              setIsSendingDisabled(false);
+              console.log('챗봇 응답이 완료되었습니다. 전송 버튼을 활성화합니다.');
+              return; // 메시지 fetch 건너뛰기
+            }
+            
             // 챗봇 응답이 완료되었으므로 메시지 캐시를 새로고침
             console.log('🔄 챗봇 응답 완료 - 메시지 캐시를 새로고침합니다.');
             
