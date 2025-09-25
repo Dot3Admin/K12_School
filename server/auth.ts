@@ -112,7 +112,14 @@ export function setupAuth(app: Express) {
   });
 
   app.post("/api/login", passport.authenticate("local"), (req, res) => {
+    console.log(`[🔐 LOGIN DEBUG] 로그인 성공 후 처리 시작`);
     const user = req.user as SelectUser;
+    
+    console.log(`[🔐 LOGIN DEBUG] req.isAuthenticated(): ${req.isAuthenticated()}`);
+    console.log(`[🔐 LOGIN DEBUG] req.user:`, user ? { id: user.id, username: user.username } : 'undefined');
+    console.log(`[🔐 LOGIN DEBUG] req.sessionID:`, req.sessionID);
+    console.log(`[🔐 LOGIN DEBUG] req.session:`, req.session ? 'exists' : 'undefined');
+    
     res.status(200).json({
       id: user.id,
       username: user.username,
@@ -122,6 +129,8 @@ export function setupAuth(app: Express) {
       userType: user.userType,
       role: user.role
     });
+    
+    console.log(`[✅ LOGIN DEBUG] 로그인 응답 전송 완료`);
   });
 
   app.post("/api/logout", (req, res, next) => {
