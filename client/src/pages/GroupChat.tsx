@@ -279,6 +279,7 @@ export default function GroupChat() {
     
     // 🚨 순차 연출 시작: SSE 업데이트 차단
     setRevealInProgress(true);
+    console.log(`[🚨 SSE 차단 시작] revealInProgress = true`);
     
     let prevText = ""; // 이전 대사 추적용
     let cumulativeDelay = 0; // 누적 딜레이
@@ -361,6 +362,7 @@ export default function GroupChat() {
       console.log(`[🔄 최종 동기화] 모든 턴 완료 후 서버와 동기화`);
       // 🚨 순차 연출 완료: SSE 업데이트 다시 허용
       setRevealInProgress(false);
+      console.log(`[🚨 SSE 차단 해제] revealInProgress = false`);
       queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
       queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
     }, lastDelay + 1000); // 마지막 턴 후 1초 뒤
@@ -726,6 +728,7 @@ export default function GroupChat() {
             console.log('챗봇 응답이 완료되었습니다. 전송 버튼을 활성화합니다.');
             
             // 🚨 순차 연출 중이면 SSE 메시지 업데이트 차단
+            console.log(`[🔍 SSE 차단 체크] revealInProgress = ${revealInProgress}`);
             if (revealInProgress) {
               console.log('🎭 순차 연출 중 - SSE 메시지 fetch 차단됨');
               return; // 메시지 fetch 건너뛰기
