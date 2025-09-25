@@ -506,8 +506,7 @@ ${userPrompt}`
                 agentId: matchingAgent.id
               });
 
-              // 🔔 프론트엔드에 첫 캐릭터 알림
-              broadcastGroupChatStatus(groupChatId, 'typing_end');
+              // 🔔 첫 캐릭터 저장 완료 (typing_end는 전체 완료 시에만 발송)
               console.log(`[🔥 첫 캐릭터 저장] ${matchingAgent.name} 메시지 저장 완료`);
             }
 
