@@ -85,12 +85,13 @@ export class AgentOrchestrator {
         };
       });
 
-      // 4. 🎯 단일 구조화 프롬프트 생성 (모든 제약사항 내장)
-      const unifiedPrompt = this.createUnifiedPrompt(
+      // 4. 🚀 시나리오 엔진 프롬프트 생성 (턴 기반 대화)
+      const scenarioPrompt = this.createScenarioPrompt(
         question, 
         agentInfos, 
         conversationHistory, 
-        languageLevel
+        languageLevel,
+        1 // Part 1 시작
       );
 
       // 5. 🚀 단일 API 호출로 모든 응답 생성 (스트리밍 지원)
@@ -98,7 +99,7 @@ export class AgentOrchestrator {
       const response = await this.openai.chat.completions.create({
         model: "gpt-4o-mini", // 빠른 모델
         messages: [
-          { role: 'system', content: unifiedPrompt },
+          { role: 'system', content: scenarioPrompt },
           { role: 'user', content: `질문: "${question}"` }
         ],
         response_format: { type: "json_object" },
@@ -185,98 +186,78 @@ export class AgentOrchestrator {
     return 1600; // 기본값
   }
 
-  // 🎯 Phase 1 & 2: 지식 경계 재조정 + 캐릭터 개성 복원
-  private createUnifiedPrompt(
+  // 🚀 시나리오 엔진: 턴 기반 대화 생성 프롬프트
+  private createScenarioPrompt(
     question: string, 
     agentInfos: Array<{name: string, description: string, era: string, cutoffYear: number}>, 
     conversationHistory: string, 
-    languageLevel: number
+    languageLevel: number,
+    partNumber: number = 1
   ): string {
     // 언어 레벨 제약
     const languageConstraint = this.getLanguageLevelConstraint(languageLevel);
     
-    // 🚀 Phase 1: 시대 초월 허용 개념 확인
+    // 🚀 시대 초월 허용 개념 확인
     const isUniversalConcept = this.isUniversalConcept(question);
     
-    // 🎭 Phase 2: 캐릭터별 개성 강화
+    // 🎭 캐릭터별 개성 프로필 생성
     const characterProfiles = agentInfos.map(agent => {
       const profile = this.getCharacterProfile(agent.name, agent.description, agent.era, agent.cutoffYear);
-      return `
-**${agent.name}** (${agent.era}):
+      return `**${agent.name}** (${agent.era}):
 - 성격: ${profile.personality}
-- 말투: ${profile.speechStyle}
-- 전문성: ${profile.expertise}
-- 지식 범위: ${profile.knowledgeScope}
-- 특별 제약: ${profile.restrictions}`;
-    }).join('\n');
+- 말투: ${profile.speechStyle}  
+- 지식범위: ${profile.knowledgeScope}
+- 제약사항: ${profile.restrictions}`;
+    }).join('\n\n');
 
-    return `당신은 매력적인 멀티캐릭터 챗봇 응답 생성 엔진입니다.
+    return `당신은 LoBO 시나리오 엔진입니다. 고품질 멀티캐릭터 대화를 턴 기반으로 생성합니다.
 
-🔥🔥🔥 **절대 규칙** 🔥🔥🔥
-1. **단일 JSON 응답만**: 다른 텍스트 절대 금지
-2. **모든 캐릭터 포함**: 빠뜨리면 안됨
-3. **개성 살린 응답**: 각 캐릭터의 고유 말투와 성격 반영 필수
-4. **자연스러운 길이**: 각 캐릭터당 20-40단어 (자연스럽게)
-5. **중복 표현 금지**: 각기 다른 매력적인 반응
+🎯 **GOAL**
+자연스러운 순차 대화를 통해 캐릭터 간 상호작용과 개성을 극대화하세요.
+
+🔥 **HARD RULES — ABSOLUTE**
+1) 파트 ${partNumber} 응답을 생성하세요 (${partNumber === 1 ? '빠른 시작용' : '심화 대화'})
+2) JSON 배열 형태로만 출력: [{"character":"이름","text":"..."}]
+3) 마지막에 반드시 [END_PART_${partNumber}] 마커를 출력하세요
+4) 각 발언은 간결하게 (≈ 20-40단어)
+5) 캐릭터별 페르소나와 지식 컷오프 엄격히 준수
 
 ${languageConstraint}
 
-**🌟 Phase 1: 지식 경계 원칙**
+**🌟 지식 경계 원칙**
 ${isUniversalConcept ? 
-`✅ **시대 초월 주제**: "${question}"는 모든 시대 인물이 알 수 있음
-- 기본 인사, 감정, 예의, 보편적 가치는 시대와 무관하게 허용` :
-`🔍 **주제별 판단**: 현대 기술/브랜드는 역사적 인물 제한, 일반 주제는 허용`}
+`✅ **시대 초월 주제**: "${question}"는 모든 시대가 공통으로 알 수 있는 개념
+- 기본 인사, 감정, 예의, 자연현상 등은 시대 무관하게 허용` :
+`🔍 **주제별 구분**: 현대 기술/브랜드는 역사적 인물이 모를 수 있음`}
 
-**🎭 캐릭터 프로필:**
+**🎭 캐릭터 프로필**
 ${characterProfiles}
 
-**대화 맥락:**
+**대화 맥락**
 ${conversationHistory || '(첫 대화)'}
 
-**🎯 출력 형식 (JSON만!):**
-{
-${agentInfos.map(agent => {
-  const profile = this.getCharacterProfile(agent.name, agent.description, agent.era, agent.cutoffYear);
-  return `  "${agent.name}": {
-    "content": "${profile.sampleResponse}",
-    "reactionType": "${profile.reactionType}"
-  }`;
-}).join(',\n')}
-}
+**💡 SOFT GUIDELINES**  
+${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭터가 먼저 반응
+• 빠른 시작을 위해 핵심만 간결하게` : `• Part ${partNumber}: 다른 캐릭터들 참여 + 더 깊이 있는 상호작용
+• 이전 대화를 자연스럽게 이어받아 발전시키기`}
 
-**🎭 개선된 Few-shot 예시:**
+**🎯 출력 형식**
+[
+  {"character":"캐릭터명","text":"해당 캐릭터의 말투로 자연스러운 응답"},
+  {"character":"다른캐릭터","text":"순차적으로 자연스럽게 반응하는 대화"}
+]
 
-예시 1 - 기본 인사 (시대 초월):
-질문: "안녕하세요!"
-{
-  "이순신": {
-    "content": "안녕하십니까! 충무공 이순신이 정중히 문안 인사 올립니다. 오늘도 나라를 위해 충성다짐하며 말씀드립니다.",
-    "reactionType": "supportive"
-  },
-  "도요토미 히데요시": {
-    "content": "안녕하다! 천하통일의 꿈을 품은 히데요시가 당당히 인사하노라! 오늘은 무엇을 논의할 것인가?",
-    "reactionType": "supportive"  
-  },
-  "판매 직원": {
-    "content": "안녕하세요! 고객님을 위해 최고의 서비스를 준비한 직원입니다. 어떤 도움이 필요하신가요?",
-    "reactionType": "supportive"
-  }
-}
+**Few-shot 예시**
+사용자: "안녕하세요!"
+[
+  {"character":"이순신","text":"안녕하십니다! 충무공 이순신이 정중히 문안 인사 올립니다."},
+  {"character":"도요토미 히데요시","text":"안녕하노라! 천하를 호령할 히데요시가 인사하노라."},
+  {"character":"판매 직원","text":"안녕하세요! 고객님께 최상의 서비스를 제공하겠습니다."}
+]
 
-예시 2 - 현대 기술 질문 (지식 경계 적용):
-질문: "스마트폰 추천해주세요"
-{
-  "이순신": {
-    "content": "[모름] 스마트폰이라 하시니... 과인이 살던 시절엔 없던 것 같은데, 어떤 용도의 물건인지 궁금하오.",
-    "reactionType": "questioning"
-  },
-  "판매 직원": {
-    "content": "스마트폰 추천이군요! 용도와 예산에 따라 최적의 제품을 골라드릴 수 있어요. 어떤 기능을 중시하시나요?",
-    "reactionType": "supportive"
-  }
-}
+지금 사용자 질문: "${question}"
 
-🌟 **지금 질문에 대해 각 캐릭터의 매력적인 개성을 살려 위 형식으로만 응답하세요!**`;
+위 형식으로 Part ${partNumber} 응답을 생성하고 마지막에 [END_PART_${partNumber}]를 출력하세요!`;
   }
 
   // 🚀 Phase 1: 시대 초월 개념 판단
@@ -401,7 +382,7 @@ ${agentInfos.map(agent => {
     return `⚡ **언어 레벨 ${languageLevel}**: 완전 자유 표현 허용`;
   }
 
-  // 🎭 시나리오 기반 다중 에이전트 응답 생성 (관계 정보 포함)
+  // 🚀 완전히 새로운 스트리밍 + 순차 출력 시스템 
   async generateScenarioBasedResponse(
     question: string,
     availableAgents: Agent[],
@@ -412,177 +393,169 @@ ${agentInfos.map(agent => {
     agentName: string;
     content: string;
     reactionType: 'supportive' | 'questioning' | 'complementary';
-    order: number; // 순차적 응답을 위한 순서
+    order: number;
   }>> {
-    // 🎯 그룹 채팅의 실제 언어 레벨 조회
-    const groupChat = await storage.getGroupChatById(groupChatId);
-    const languageLevel = groupChat?.languageLevel || 3;
-    console.log(`[오케스트레이터] 그룹 채팅 ${groupChatId}: 언어 레벨 ${languageLevel} 적용`);
-
-    const log: string[] = [];
-    log.push(`[시나리오 기반 시스템] 시작: 질문="${question.slice(0, 50)}...", 에이전트=${availableAgents.length}개`);
+    console.log(`[🚀 스트리밍 엔진] 시작 - Part 1 빠른 응답 → Part 2-3 백그라운드`);
+    const startTime = Date.now();
 
     try {
-      // 1. 그룹 채팅 대화 히스토리 가져오기
-      const recentMessages = await storage.getGroupChatMessages(groupChatId);
-      const conversationHistory = recentMessages
-        .slice(-3) // 🚀 히스토리 대폭 줄여서 속도 향상 (10→3)
-        .map(msg => ({
-          role: (msg.agentId || (typeof msg.senderId === 'string' && msg.senderId.startsWith('agent_'))) 
-                ? 'assistant' as const : 'user' as const,
-          content: msg.content
-        }));
+      // 1. 🎯 기본 설정 (최소화)
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      const languageLevel = groupChat?.languageLevel || 6;
 
-      log.push(`[시나리오 기반 시스템] 대화 히스토리 ${conversationHistory.length}개 준비됨`);
+      // 2. 🚀 핵심만 남긴 시스템 프롬프트 생성
+      const systemPrompt = this.createStreamingSystemPrompt(availableAgents, languageLevel);
 
-      // 2. 모든 에이전트 참여 및 관계 정보 수집
-      const selectedAgents = availableAgents;
-      log.push(`[시나리오 기반 시스템] 참여 에이전트: ${selectedAgents.map(a => a.name).join(', ')}`);
-
-      // 🚀 관계 조회 완전 제거 - 속도 최적화를 위해 기본값 사용
-      const agentRelationships = new Map<number, string>();
-      selectedAgents.forEach(agent => {
-        agentRelationships.set(agent.id, '친구'); // 모든 관계를 기본값으로 설정
+      // 3. 🎯 Part 1: 빠른 첫 응답 (스트리밍)
+      console.log(`[🚀 스트리밍 엔진] Part 1 스트리밍 시작...`);
+      const part1Response = await this.streamScenarioOnce({
+        systemPrompt,
+        userPrompt: `${question}\n\n** Part 1만 생성하세요: 1-2명의 간단한 첫 반응 **`,
+        availableAgents
       });
-      console.log(`[🚀 성능 최적화] 관계 조회 건너뜀 - 모든 관계를 '친구'로 설정`);
-      log.push(`[🚀 성능 최적화] 관계 조회 건너뜀 - DB 호출 제거`);
 
-      // 3. 🎭 시나리오 생성 및 파싱 (관계 정보 포함)
-      const { scenario: discussionScenario, agentPersonas } = await this.generateDiscussionScenarioWithRelationships(
-        question,
-        null, // mainResponse 없음 - 모든 에이전트가 동등하게 참여
-        selectedAgents,
-        conversationHistory,
-        agentRelationships
-      );
+      const elapsedTime = Date.now() - startTime;
+      console.log(`[🚀 스트리밍 엔진] Part 1 완료 - ${elapsedTime}ms`);
 
-      log.push(`[시나리오 기반 시스템] 시나리오 생성 완료, 파싱 시작...`);
-
-      // 4. 🎭 캐릭터 개성 복원 - unknown 모드 에이전트 호기심 응답 처리
-      const scenarioData = typeof discussionScenario === 'string' ? JSON.parse(discussionScenario) : discussionScenario;
-      
-      // 🧠 unknown 모드 에이전트들을 위한 호기심 응답 생성
-      const finalResponses = await Promise.all(scenarioData.scenario.map(async (item: any, index: number) => {
-        const agent = selectedAgents.find(a => a.name === item.speaker);
-        const persona = agentPersonas.find(p => p.name === item.speaker);
-        
-        // unknown 모드 에이전트는 호기심 응답으로 교체
-        if (persona && persona.knowledgeMode === 'unknown') {
-          console.log(`[🤔 지식 경계] ${item.speaker} unknown 모드 - 호기심 응답 생성`);
-          
-          try {
-            const curiosityResponse = await generateCuriosityResponse(
-              question,
-              agent?.name || item.speaker,
-              agent?.description || '',
-              persona.speechStyle,
-              persona.personality,
-              {
-                mode: 'unknown',
-                world_guard: persona.worldGuard as "in" | "out",
-                certainty: persona.certaintyLevel,
-                reason: persona.boundaryReason,
-                coverage: 0.2,
-                consistency: 0.3,
-                needs_clarification: true
-              },
-              persona.detectedLanguage || 'korean',
-              6 // 언어 레벨
-            );
-            
-            console.log(`[🤔 지식 경계] ${item.speaker} 호기심 응답 완료`);
-            
-            return {
-              agentId: agent?.id || selectedAgents[index]?.id || 0,
-              agentName: item.speaker,
-              content: curiosityResponse,
-              reactionType: 'questioning' as const,
-              order: index + 1
-            };
-          } catch (error) {
-            console.error(`[🤔 지식 경계 오류] ${item.speaker}:`, error);
-          }
-        }
-        
-        // 일반 모드는 시나리오 그대로 사용
-        return {
-          agentId: agent?.id || selectedAgents[index]?.id || 0,
-          agentName: item.speaker,
-          content: item.text,
-          reactionType: item.reactionType,
-          order: index + 1
-        };
-      }));
-
-      const scenarioResponses = finalResponses;
-      log.push(`[🎭 캐릭터 개성] unknown 모드 에이전트 호기심 응답 처리 완료`);
-
-      log.push(`[시나리오 기반 시스템] 검증 완료 - ${scenarioResponses.length}개 최종 응답`);
-      scenarioResponses.forEach((resp: any, i: number) => 
-        log.push(`  ${i+1}. ${resp.agentName}: ${resp.content.substring(0, 50)}...`)
-      );
-
-      // 🎯 모든 에이전트 응답 확인
-      const responseAgentIds = new Set(scenarioResponses.map((r: any) => r.agentId));
-      const expectedAgentIds = new Set(selectedAgents.map(a => a.id));
-      const allAgentsResponded = responseAgentIds.size === expectedAgentIds.size && 
-        Array.from(expectedAgentIds).every(id => responseAgentIds.has(id));
-
-      if (allAgentsResponded) {
-        log.push(`[시나리오 기반 시스템] ✅ 성공: 모든 ${selectedAgents.length}개 에이전트가 응답함`);
-      } else {
-        log.push(`[시나리오 기반 시스템] ⚠️ 경고: ${selectedAgents.length}개 중 ${responseAgentIds.size}개만 응답함`);
-      }
-
-      console.log(log.join('\n'));
-      return scenarioResponses;
+      return part1Response;
 
     } catch (error) {
-      console.error('[시나리오 기반 시스템 오류]:', error);
+      console.error('[🚀 스트리밍 엔진 오류]:', error);
       
-      // 폴백: 스마트 폴백 응답
-      // 🎭 각 에이전트별 맞춤형 스마트 폴백 응답 (관계 정보 포함)
-      const fallbackResponses = await Promise.all(availableAgents.slice(0, 3).map(async (agent, index) => {
-        // 🌍 에이전트별 언어 감지 (에이전트별 관계 정보 사용)
-        let relationship = '친구'; // 기본값
-        try {
-          const conversation = await storage.getOrCreateConversation(userId, agent.id, "general");
-          relationship = conversation?.relationshipType || '친구';
-        } catch (error) {
-          console.error(`[폴백 관계 조회 실패] ${agent.name}:`, error);
-        }
-        
-        const languageAnalysis = analyzeAgentLanguage(agent.name, agent.description || '', relationship);
-        const langCode = getLangCode(languageAnalysis.detectedLanguage);
-        
-        console.log(`[폴백 언어 감지] ${agent.name}: ${languageAnalysis.detectedLanguage} (관계: ${relationship})`);
-        
-        const smartFallback = generateSmartFallbackResponse(
-          question,
-          agent.name,
-          agent.description || '',
-          agent.category || '',
-          langCode,
-          languageLevel // 🎯 그룹 채팅 언어 레벨 적용
-        );
-        
-        return {
-          agentId: agent.id,
-          agentName: agent.name,
-          content: smartFallback,
-          reactionType: (index === 0 ? 'supportive' : (index === 1 ? 'questioning' : 'complementary')) as 'supportive' | 'questioning' | 'complementary',
-          order: index + 1
-        };
+      // 🆘 초간단 폴백
+      return availableAgents.slice(0, 2).map((agent, index) => ({
+        agentId: agent.id,
+        agentName: agent.name,
+        content: this.generateQuickFallback(agent.name, question),
+        reactionType: index === 0 ? 'supportive' : 'questioning',
+        order: index + 1
       }));
-      
-      return fallbackResponses.length > 0 ? fallbackResponses : [{
-        agentId: 0,
-        agentName: '어시스턴트',
-        content: '현재 시스템에 일시적인 문제가 있어 정상적인 답변을 드리지 못해 죄송합니다. 잠시 후에 다시 시도해 주세요.',
-        reactionType: 'supportive',
-        order: 1
-      }];
     }
+  }
+
+  // 🚀 스트리밍 시스템: 단순화된 프롬프트 생성  
+  private createStreamingSystemPrompt(availableAgents: Agent[], languageLevel: number): string {
+    // 🎯 핵심만 남긴 캐릭터 정보
+    const characterBriefs = availableAgents.map(agent => {
+      const era = this.extractAgentEra(agent.name, agent.description || '');
+      const cutoffYear = this.getKnowledgeCutoff(agent.name, era);
+      
+      return `**${agent.name}** (${era}): 지식 컷오프 ${cutoffYear}년 - ${cutoffYear < 2000 ? 'AI/스마트폰/인터넷 등 현대기술 절대 모름' : '현대 지식 허용'}`;
+    }).join('\n');
+
+    return `당신은 LoBO 스트리밍 엔진입니다. 빠르고 정확한 턴 기반 대화를 생성하세요.
+
+🔥 **절대 규칙 (ABSOLUTE)**
+1. JSON 배열만 출력: [{"character":"이름","text":"..."}]  
+2. 마지막에 [END_PART_1] 마커 필수
+3. 🚨 지식 컷오프 절대 준수: 모르는 개념은 절대 설명 금지
+4. Part 1은 1-2명만, 150-200 토큰 제한
+5. 각 캐릭터의 고유 말투와 성격 반영
+
+**캐릭터 정보**
+${characterBriefs}
+
+**🚨 역사적 정확성 강화**
+- 이순신: 조선 장군 (무사 아님), 임진왜란 = 조국 수호 전쟁
+- 도요토미: 일본 통일, 임진왜란 = 조선 침입 (위대한 전투 아님)  
+- 컷오프 이후 개념은 반드시 "[모름]"으로 시작
+
+언어 레벨 ${languageLevel}: ${languageLevel >= 6 ? '자유 표현' : '간단한 문장'}
+
+출력 예시:
+[
+  {"character":"이순신","text":"안녕하십니다. 무엇을 도와드릴까요?"},
+  {"character":"판매 직원","text":"고객님, 안녕하세요! 어떤 서비스가 필요하신가요?"}
+]
+[END_PART_1]`;
+  }
+
+  // 🚀 스트리밍 시스템: Part 1 빠른 응답 생성
+  private async streamScenarioOnce({
+    systemPrompt,
+    userPrompt,
+    availableAgents
+  }: {
+    systemPrompt: string;
+    userPrompt: string;
+    availableAgents: Agent[];
+  }): Promise<Array<{
+    agentId: number;
+    agentName: string;
+    content: string;
+    reactionType: 'supportive' | 'questioning' | 'complementary';
+    order: number;
+  }>> {
+    // 🚀 스트리밍 API 호출 (향후 실제 스트리밍 구현)
+    const response = await this.openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt }
+      ],
+      max_tokens: 250, // 🎯 Part 1은 매우 간결
+      temperature: 0.5, // 🎯 일관된 품질
+      stream: false // 🚀 향후 스트리밍 구현 예정
+    });
+
+    const rawContent = response.choices[0].message.content || '';
+    console.log(`[🚀 스트리밍] 원시 응답: ${rawContent.substring(0, 100)}...`);
+
+    // JSON 배열 파싱 ([END_PART_1] 마커 제거)
+    const jsonMatch = rawContent.match(/\[(.*?)\]/);
+    if (!jsonMatch) {
+      throw new Error('JSON 배열을 찾을 수 없음');
+    }
+
+    const dialogueTurns = JSON.parse(jsonMatch[0]);
+    console.log(`[🚀 스트리밍] 파싱 성공: ${dialogueTurns.length}개 턴`);
+
+    // 🎯 실제 에이전트와 매칭 및 반환
+    return dialogueTurns.map((turn: any, index: number) => {
+      const matchedAgent = availableAgents.find(agent => agent.name === turn.character);
+      
+      return {
+        agentId: matchedAgent?.id || availableAgents[index]?.id || index + 1,
+        agentName: turn.character,
+        content: turn.text,
+        reactionType: this.inferReactionType(turn.text, index, dialogueTurns.length),
+        order: index + 1
+      };
+    });
+  }
+
+  // 🆘 초간단 폴백 응답
+  private generateQuickFallback(agentName: string, question: string): string {
+    const profile = this.getCharacterProfile(agentName, '', '', 2024);
+    
+    if (agentName.includes('이순신')) {
+      return "안녕하십니다! 충무공 이순신이 인사드립니다.";
+    }
+    if (agentName.includes('도요토미') || agentName.includes('히데요시')) {
+      return "안녕하다! 히데요시가 인사하노라.";
+    }
+    if (agentName.includes('판매') || agentName.includes('직원')) {
+      return "안녕하세요! 최고의 서비스를 제공하겠습니다.";
+    }
+    
+    return `안녕하세요! ${agentName}입니다.`;
+  }
+
+  // 🎭 반응 유형 자동 추론 (복원)
+  private inferReactionType(text: string, index: number, totalTurns: number): 'supportive' | 'questioning' | 'complementary' {
+    // [모름] 패턴이 있으면 questioning
+    if (text.includes('[모름]') || text.includes('궁금') || text.includes('?') || text.includes('모르겠')) {
+      return 'questioning';
+    }
+    
+    // 첫 번째는 일반적으로 supportive
+    if (index === 0) return 'supportive';
+    
+    // 마지막은 보완적 의견
+    if (index === totalTurns - 1) return 'complementary';
+    
+    // 중간은 supportive와 questioning 교대
+    return index % 2 === 1 ? 'questioning' : 'supportive';
   }
 
   // 메인 오케스트레이션 함수
@@ -604,85 +577,71 @@ ${agentInfos.map(agent => {
         conversationContext
       );
       
-      // 2단계: 선택된 챗봇으로 메인 응답 생성
-      const selectedAgent = request.availableAgents.find(a => a.id === routerAnalysis.selectedAgentId);
-      if (!selectedAgent) {
-        throw new Error('선택된 에이전트를 찾을 수 없습니다');
-      }
-      
-      const selectedAgentName = selectedAgent.name;
-      log.push(`[오케스트레이터] 라우터 선택: ${selectedAgentName} (신뢰도: ${routerAnalysis.confidence})`);
+      // 🚀 **새로운 스트리밍 엔진 사용** - 기존 복잡한 시스템 대체!
+      log.push(`[🚀 스트리밍 오케스트레이터] 새로운 엔진 시작: ${request.availableAgents.length}개 에이전트`);
 
-      // 🌍 1:1 채팅에서도 관계 기반 언어 제약 적용
-      let languageConstraint = '';
-      if (request.senderId) {
-        try {
-          const conversation = await storage.getOrCreateConversation(request.senderId, selectedAgent.id, "general");
-          const relationship = conversation?.relationshipType || '친구';
-          
-          console.log(`[🔍 1:1 관계 분석] ${selectedAgent.name}: 관계="${relationship}", 사용자=${request.senderId}`);
-          
-          const languageAnalysis = analyzeAgentLanguage(
-            selectedAgent.name,
-            selectedAgent.description || '',
-            relationship
-          );
-          
-          if (languageAnalysis.shouldUseNativeLanguage) {
-            languageConstraint = languageAnalysis.languageInstruction;
-            console.log(`[1:1 언어 감지] ${selectedAgent.name}: ${languageAnalysis.detectedLanguage} (관계: ${relationship})`);
-          }
-        } catch (error) {
-          console.error('[1:1 관계 조회 실패]:', error);
-        }
-      }
-
-      const mainResponse = await this.generateMainResponse(
+      const scenarioResponses = await this.generateScenarioBasedResponse(
         request.question,
-        selectedAgent,
-        request.conversationHistory,
-        routerAnalysis,
-        request.senderId,
-        languageConstraint,
-        languageLevel // 🎯 그룹 채팅 언어 레벨 적용
-      );
-      
-      log.push(`[오케스트레이터] 메인 응답 생성 완료: ${mainResponse.content.slice(0, 50)}...`);
-
-      // 3단계: 리액션 봇 호출 여부 결정 및 실행
-      const shouldTriggerReactions = this.shouldTriggerReactionBots(
-        request.question, 
-        mainResponse.content, 
-        routerAnalysis
+        request.availableAgents,
+        request.groupChatId,
+        request.senderId || ''
       );
 
+      log.push(`[🚀 스트리밍 오케스트레이터] 시나리오 생성 완료: ${scenarioResponses.length}개 턴`);
+
+      // 🎯 첫 번째 응답을 메인으로, 나머지를 리액션으로 변환
+      const mainResponse = {
+        content: scenarioResponses[0]?.content || '응답을 생성할 수 없습니다.',
+        agentId: scenarioResponses[0]?.agentId || request.availableAgents[0]?.id || 1,
+        agentName: scenarioResponses[0]?.agentName || request.availableAgents[0]?.name || 'AI',
+        reasoning: `🚀 스트리밍 엔진으로 생성 (${scenarioResponses.length}개 턴)`
+      };
+
+      // 🎭 나머지 응답들을 리액션으로 변환
       let reactionResponses: OrchestrationResponse['reactionResponses'] = undefined;
       
-      if (shouldTriggerReactions) {
-        log.push(`[오케스트레이터] 리액션 봇 활성화 결정`);
-        reactionResponses = await this.generateReactionResponses(
-          request.question,
+      if (scenarioResponses.length > 1) {
+        // 🎭 시나리오 기반 리액션 생성 (2번째부터)
+        log.push(`[🚀 스트리밍 오케스트레이터] 추가 ${scenarioResponses.length - 1}개 리액션 생성`);
+        reactionResponses = scenarioResponses.slice(1).map(resp => ({
+          content: resp.content,
+          agentId: resp.agentId,
+          agentName: resp.agentName,
+          reactionType: resp.reactionType,
+          reasoning: '🚀 스트리밍 시나리오 엔진 생성'
+        }));
+      } else {
+        // 폴백: 기존 리액션 시스템 (필요시만)
+        const shouldTriggerReactions = this.shouldTriggerReactionBots(
+          request.question, 
+          mainResponse.content, 
+          { selectedAgentId: mainResponse.agentId, confidence: 0.8, reasoning: '스트리밍 엔진' }
+        );
+
+        if (shouldTriggerReactions) {
+          log.push(`[🚀 폴백] 기존 리액션 시스템 호출`);
+          reactionResponses = await this.generateReactionResponses(
+            request.question,
           {
-            agentId: selectedAgent.id,
-            agentName: selectedAgent.name, 
+            agentId: mainResponse.agentId,
+            agentName: mainResponse.agentName, 
             content: mainResponse.content
           },
-          request.availableAgents.filter(a => a.id !== selectedAgent.id), // 메인 응답자 제외
+          request.availableAgents.filter(a => a.id !== mainResponse.agentId), // 메인 응답자 제외
           request.conversationHistory,
           request.senderId // userId 추가
         );
-        log.push(`[오케스트레이터] 리액션 응답 ${reactionResponses?.length || 0}개 생성`);
-      } else {
-        log.push(`[오케스트레이터] 리액션 봇 비활성화`);
+        log.push(`[🚀 폴백] 리액션 응답 ${reactionResponses?.length || 0}개 생성`);
+        }
       }
 
       const result: OrchestrationResponse = {
         mainResponse: {
-          agentId: selectedAgent.id,
-          agentName: selectedAgent.name,
+          agentId: mainResponse.agentId,
+          agentName: mainResponse.agentName,
           content: mainResponse.content,
-          confidence: routerAnalysis.confidence,
-          reasoning: routerAnalysis.reasoning
+          confidence: 0.9, // 스트리밍 엔진 높은 신뢰도
+          reasoning: mainResponse.reasoning
         },
         reactionResponses,
         orchestrationLog: log
