@@ -2294,9 +2294,9 @@ export default function GroupChat() {
       >
         {/* 🚫 Phase 4 UX: 메시지와 thinking indicators 분리 렌더링 (복잡한 정렬 제거) */}
         {uniqueMessages.map((msg, index) => {
-          // 🔑 React Key 안정화: 임시/서버 모두 커버
-          const fp = makeFingerprint(msg);
-          const uniqueKey = isTempId(msg.id) ? `tmp_${fp}` : String(msg.id);
+          // 🔑 React Key 안정화: messageKey 기반 시스템 사용
+          const messageKey = makeMessageKey(msg);
+          const uniqueKey = isTempId(msg.id) ? `tmp_${messageKey}` : String(msg.id);
           
           // 🔍 사용자 메시지 렌더링 추적
           const isUser = msg.senderId && !msg.agentId;
