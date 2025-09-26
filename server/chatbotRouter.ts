@@ -22,6 +22,26 @@ export interface RouteAnalysis {
   specialization: 'specific' | 'none';
 }
 
+// 🎯 Phase 2: 멘션 컨텍스트 감지 함수들
+function hasMentionContext(question: string): boolean {
+  return question.includes('@') && question.match(/@[\w가-힣]+/) !== null;
+}
+
+function isSimpleGreeting(question: string): boolean {
+  const greetings = ['안녕', '반가', '하이', '헬로', '안녕하세요', '반갑습니다'];
+  return greetings.some(g => question.includes(g));
+}
+
+function extractMentionedAgentId(question: string, availableAgents: Agent[]): number | null {
+  const mentionMatch = question.match(/@([\w가-힣]+)/);
+  if (mentionMatch) {
+    const mentionedName = mentionMatch[1];
+    const agent = availableAgents.find(a => a.name.includes(mentionedName));
+    return agent ? agent.id : null;
+  }
+  return null;
+}
+
 /**
  * @mention 질문을 분석하여 가장 적합한 전문 에이전트를 선택하는 라우터
  * 전문성 기반으로 주도권을 가질 에이전트를 결정합니다.
@@ -33,6 +53,21 @@ export async function routeQuestion(
 ): Promise<RouteAnalysis> {
   
   try {
+    // 🎯 Phase 2: 멘션+인사 조합 우선 처리
+    if (hasMentionContext(question) && isSimpleGreeting(question)) {
+      const mentionedAgentId = extractMentionedAgentId(question, availableAgents);
+      if (mentionedAgentId) {
+        console.log(`[🎯 멘션+인사 감지] ${question} → 에이전트 ${mentionedAgentId} 단독 응답`);
+        return {
+          selectedAgentId: mentionedAgentId,
+          reasoning: "멘션된 에이전트와의 1:1 인사로 라우팅",
+          confidence: 95,
+          secondaryAgents: [],
+          specialization: "specific"
+        };
+      }
+    }
+
     // 에이전트 프로필 요약 생성
     const agentProfiles = availableAgents.map(agent => ({
       id: agent.id,
@@ -55,15 +90,16 @@ ${agentProfiles.map((agent, index) =>
 ).join('\n\n')}
 
 **라우팅 규칙:**
-1. **인사/일반 소통 질문** (안녕하세요, 안녕, 반가워요, 안녕하신가요, 어떻게 지내세요, 하이, 헬로, 좋은 아침, 좋은 저녁, 반갑습니다 등): 전문성이 필요하지 않은 일반적 소통이므로 모든 에이전트가 개성있게 응답하도록 반드시 specialization: "none" 반환
-2. **전공 선택/추천 질문** (전공을, 전공 선택, 어떤 전공, 전공 추천, 전공을 고르, 전공을 정하, 전공 선택하 등): 모든 전공 챗봇이 개인 경험을 바탕으로 응답해야 하므로 반드시 specialization: "none" 반환
-3. **단순 @멘션** (@만 있고 구체적 질문 없는 경우): specialization: "none" 반환
-4. 질문 내용과 가장 관련성이 높은 전문분야를 가진 에이전트를 선택
-5. 공학계열 질문: MSE(재료공학), CSE(컴퓨터공학), EE(전자공학) 등 해당 분야 우선
-6. 생명과학/의학 질문: 생명과학, 의학 관련 에이전트 우선
-7. 심리학 질문 (심리학, 학습지, 심리적, 정신, 인지, 행동, 상담심리, 임상심리 등): 심리학 관련 에이전트를 최우선 선택
-8. 학사행정 질문 (학사일정, 수강신청, 학점, 성적, 졸업, 등록, 휴학, 복학, 커리큘럼, 시간표, 학기 등): 학사행정 관련 에이전트를 최우선 선택
-9. 진로/학과 상담: 학생 상담 경험이 있는 에이전트 우선
+1. **멘션+인사 조합** (@캐릭터명 안녕, @캐릭터명 반가워요 등): 특정 에이전트와의 1:1 인사이므로 해당 에이전트만 응답하도록 specialization: "specific" 반환
+2. **일반 인사 질문** (멘션 없이 안녕하세요, 안녕, 반가워요, 안녕하신가요, 어떻게 지내세요, 하이, 헬로, 좋은 아침, 좋은 저녁, 반갑습니다 등): 전문성이 필요하지 않은 일반적 소통이므로 모든 에이전트가 개성있게 응답하도록 반드시 specialization: "none" 반환
+3. **전공 선택/추천 질문** (전공을, 전공 선택, 어떤 전공, 전공 추천, 전공을 고르, 전공을 정하, 전공 선택하 등): 모든 전공 챗봇이 개인 경험을 바탕으로 응답해야 하므로 반드시 specialization: "none" 반환
+4. **단순 @멘션** (@만 있고 구체적 질문 없는 경우): specialization: "none" 반환
+5. 질문 내용과 가장 관련성이 높은 전문분야를 가진 에이전트를 선택
+6. 공학계열 질문: MSE(재료공학), CSE(컴퓨터공학), EE(전자공학) 등 해당 분야 우선
+7. 생명과학/의학 질문: 생명과학, 의학 관련 에이전트 우선
+8. 심리학 질문 (심리학, 학습지, 심리적, 정신, 인지, 행동, 상담심리, 임상심리 등): 심리학 관련 에이전트를 최우선 선택
+9. 학사행정 질문 (학사일정, 수강신청, 학점, 성적, 졸업, 등록, 휴학, 복학, 커리큘럼, 시간표, 학기 등): 학사행정 관련 에이전트를 최우선 선택
+10. 진로/학과 상담: 학생 상담 경험이 있는 에이전트 우선
 
 신뢰도는 다음 기준으로 산정:
 - 90-100%: 명확한 전문분야 매칭

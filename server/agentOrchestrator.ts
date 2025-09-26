@@ -123,6 +123,141 @@ export class AgentOrchestrator {
     return "시대 불명";
   }
 
+  // 🎯 직접 멘션 처리: 시나리오 시스템 우회하여 간단한 1:1 응답 생성
+  async handleDirectMention(
+    mentionedAgents: Agent[],
+    userMessage: string,
+    groupChatId: number,
+    userId: string
+  ): Promise<{ responses: any[] }> {
+    
+    console.log(`[🎯 직접 멘션] ${mentionedAgents.length}명 에이전트 응답 생성`);
+    const responses = [];
+
+    for (const agent of mentionedAgents) {
+      try {
+        console.log(`[🎯 멘션 응답] ${agent.name} 처리 시작`);
+        
+        // 기본 typing 상태 브로드캐스트
+        broadcastGroupChatStatus(groupChatId, 'typing_start', {
+          name: agent.name,
+          icon: (agent as any).icon ?? '🤖',
+          backgroundColor: (agent as any).backgroundColor ?? '#6B7280'
+        });
+
+        // 간소화된 단일 에이전트 응답 생성
+        const response = await this.generateSingleAgentResponse(
+          agent,
+          userMessage,
+          groupChatId,
+          userId
+        );
+        
+        responses.push(response);
+        console.log(`[🎯 멘션 완료] ${agent.name}: ${response.content.slice(0, 50)}...`);
+
+      } catch (error) {
+        console.error(`[🎯 멘션 오류] ${agent.name}:`, error);
+        // 오류 시에도 기본 응답 제공
+        responses.push({
+          agentId: agent.id,
+          agentName: agent.name,
+          content: "죄송합니다. 일시적인 문제가 발생했습니다. 다시 시도해 주세요.",
+          timestamp: new Date().toISOString()
+        });
+      }
+    }
+
+    // typing 종료 브로드캐스트
+    broadcastGroupChatStatus(groupChatId, 'typing_end');
+    
+    return { responses };
+  }
+
+  // 🔧 단일 에이전트 응답 생성 (멘션용 간소화 버전)
+  private async generateSingleAgentResponse(
+    agent: Agent,
+    userMessage: string,
+    groupChatId: number,
+    userId: string
+  ): Promise<any> {
+    
+    const { generateChatResponse } = await import('./openai');
+    const { enhanceAgentPersona, generateProfessionalPrompt } = await import('./personaEnhancer');
+    
+    // 기본 페르소나 강화
+    const enhancedPersona = enhanceAgentPersona(
+      agent.name,
+      agent.description || '',
+      agent.category || '',
+      agent.upperCategory || '',
+      agent.lowerCategory || '',
+      agent.speechStyle || '친근하고 도움이 되는 말투',
+      agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
+    );
+
+    // 전문성 프롬프트 생성
+    const professionalPrompt = generateProfessionalPrompt(enhancedPersona) || '';
+    
+    // 사용자 관계 조회 (간소화)
+    let relationship = undefined;
+    try {
+      const conversation = await storage.getOrCreateConversation(userId, agent.id);
+      relationship = conversation?.relationshipType;
+    } catch (error) {
+      console.log(`[관계 조회 실패] ${agent.name}:`, error);
+    }
+    
+    // 에이전트 문서 조회 (간소화)
+    let agentDocuments: any[] = [];
+    try {
+      agentDocuments = await storage.getAgentDocuments(agent.id);
+    } catch (error) {
+      console.log(`[문서 조회 실패] ${agent.name}:`, error);
+    }
+
+    const availableDocuments = agentDocuments
+      .filter(doc => doc.content !== null)
+      .map(doc => ({ filename: doc.filename, content: doc.content as string }));
+
+    // 최근 대화 히스토리 (최소한만)
+    const recentMessages = await storage.getGroupChatMessages(groupChatId);
+    const conversationHistory = recentMessages.slice(-5).map(msg => ({
+      role: msg.senderId ? 'user' as const : 'assistant' as const,
+      content: msg.content
+    }));
+
+    // 그룹 채팅 언어 레벨
+    const groupChat = await storage.getGroupChatById(groupChatId);
+    const languageLevel = groupChat?.languageLevel || 3;
+
+    // 🔥 직접 응답 생성 (복잡한 라우팅 없이)
+    const chatResponse = await generateChatResponse(
+      userMessage,
+      agent.name,
+      agent.description || '',
+      conversationHistory,
+      availableDocuments,
+      'general', // 간단한 chatbotType
+      agent.speechStyle || '친근하고 도움이 되는 말투',
+      agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공',
+      String(professionalPrompt || ''),
+      'ko', // userLanguage
+      undefined, // conversationId
+      relationship,
+      languageLevel
+    );
+
+    // 응답 데이터 구성
+    return {
+      agentId: agent.id,
+      agentName: agent.name,
+      content: chatResponse.message,
+      timestamp: new Date().toISOString(),
+      usedDocuments: chatResponse.usedDocuments || []
+    };
+  }
+
   // 📅 지식 컷오프 연도 계산
   private getKnowledgeCutoff(agentName: string, era: string): number {
     const name = agentName.toLowerCase();

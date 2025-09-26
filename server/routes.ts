@@ -2916,7 +2916,59 @@ export async function setupDocumentFix(app: Express) {
         return res.json({ error: '사용 가능한 에이전트가 없습니다.' });
       }
 
-      // 0단계: targetAgentIds 처리 - @모두(-1) 또는 특정 에이전트 선택
+      // 🎯 Phase 1: targetAgentIds 우선 처리 - 멘션된 특정 에이전트만 응답
+      if (targetAgentIds && targetAgentIds.length > 0) {
+        // @모두가 아닌 특정 에이전트 멘션 처리
+        if (!targetAgentIds.some((id: any) => Number(id) === -1)) {
+          console.log(`[🎯 MENTION MODE] 타겟 에이전트: ${targetAgentIds.join(',')}`);
+          
+          // 멘션된 에이전트만 필터링
+          const mentionedAgents = availableAgents.filter(agent =>
+            targetAgentIds.includes(agent.id)
+          );
+
+          if (mentionedAgents.length > 0) {
+            try {
+              // ✅ 시나리오 스킵 & 직접 응답 생성
+              const { AgentOrchestrator } = await import('./agentOrchestrator');
+              const orchestrator = new AgentOrchestrator();
+              
+              const directResponse = await orchestrator.handleDirectMention(
+                mentionedAgents,
+                content,
+                groupChatId,
+                userId
+              );
+
+              // 🚨 보안: 서버에서 멘션 응답 저장
+              for (const response of directResponse.responses) {
+                await storage.createGroupChatMessage({
+                  groupChatId,
+                  content: response.content,
+                  senderId: `agent_${response.agentId}`,
+                  agentName: response.agentName,
+                  agentId: response.agentId
+                });
+              }
+
+              console.log(`[🎯 멘션 완료] ${mentionedAgents.length}개 에이전트 직접 응답`);
+              
+              return res.json({
+                userMessage,
+                scenarioTurns: directResponse.responses
+              });
+
+            } catch (error) {
+              console.error('[🎯 멘션 처리 오류]:', error);
+            } finally {
+              // 🔓 그룹 채팅 잠금 해제
+              await storage.unlockGroupChatResponse(groupChatId);
+            }
+          }
+        }
+      }
+
+      // 0단계: targetAgentIds 처리 - @모두(-1) 또는 특정 에이전트 선택 (기존 로직)
       if (targetAgentIds && targetAgentIds.length > 0) {
         // @모두 선택된 경우 (-1이 포함된 경우) - 문자열과 숫자 모두 처리
         if (targetAgentIds.some((id: any) => Number(id) === -1)) {
