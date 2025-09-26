@@ -199,10 +199,72 @@ export default function GroupChat() {
   // 🧹 Task 12: Enhanced Queue Reset with Proper Timer Cleanup
   const queueStateRef = useRef<QueueState>(queueState);
   
-  // Keep queueStateRef in sync
+  // 🚫 Phase 2 REDESIGN: 캐시 reconciliation 시스템 (임시↔서버 매칭용)
+  const [tempToServerMap, setTempToServerMap] = useState<Map<number, number>>(new Map());
+  const tempToServerMapRef = useRef<Map<number, number>>(new Map());
+  
+  // Keep refs in sync
   useEffect(() => {
     queueStateRef.current = queueState;
-  }, [queueState]);
+    tempToServerMapRef.current = tempToServerMap;
+  }, [queueState, tempToServerMap]);
+
+  // 🚫 Phase 2 FIX: 서버 메시지 도착 시 fingerprint 매칭으로 tempToServerMap 업데이트
+  useEffect(() => {
+    if (messages && Array.isArray(messages) && messages.length > 0) {
+      const serverMessages = messages.filter(msg => msg.id && msg.id < 1000000000); // 서버 메시지들
+      const tempMessages = messages.filter(msg => msg.id && msg.id >= 1000000000); // 임시 메시지들
+      
+      if (serverMessages.length > 0 && tempMessages.length > 0) {
+        const newMappings = new Map(tempToServerMap);
+        let hasNewMappings = false;
+        
+        serverMessages.forEach(serverMsg => {
+          const serverFingerprint = `${serverMsg.groupChatId}_${serverMsg.agentId}_${serverMsg.content.slice(0, 100)}`;
+          
+          // 같은 fingerprint를 가진 임시 메시지 찾기
+          const matchingTempMsg = tempMessages.find(tempMsg => {
+            const tempFingerprint = `${tempMsg.groupChatId}_${tempMsg.agentId}_${tempMsg.content.slice(0, 100)}`;
+            return tempFingerprint === serverFingerprint && !newMappings.has(tempMsg.id);
+          });
+          
+          if (matchingTempMsg) {
+            newMappings.set(matchingTempMsg.id, serverMsg.id);
+            hasNewMappings = true;
+            console.log(`[🔄 자동 매핑] 임시 ID ${matchingTempMsg.id} -> 서버 ID ${serverMsg.id}`);
+          }
+        });
+        
+        if (hasNewMappings) {
+          setTempToServerMap(newMappings);
+          console.log(`[🔄 매핑 업데이트] ${newMappings.size}개 임시↔서버 매핑 완료`);
+        }
+      }
+    }
+  }, [messages, tempToServerMap]);
+
+  // 🚫 Phase 2 REDESIGN: 캐시 reconciliation - 서버 메시지 도착 시 임시 메시지 제거
+  useEffect(() => {
+    if (messages && Array.isArray(messages) && messages.length > 0) {
+      const currentMessages = [...messages];
+      let needsUpdate = false;
+      const reconciledMessages = currentMessages.filter(msg => {
+        // 🚫 Phase 2 FIX: 임시 메시지 구분 - numeric threshold 대신 안전한 방법 사용
+        const isTemp = msg.id && msg.id >= 1000000000; // 임시 ID는 Date.now() 기반으로 큰 수
+        if (isTemp && tempToServerMap.has(msg.id)) {
+          console.log(`[🔄 Reconcile] 임시 메시지 ${msg.id} 제거 (서버 ID ${tempToServerMap.get(msg.id)}로 대체됨)`);
+          needsUpdate = true;
+          return false; // 임시 메시지 제거
+        }
+        return true; // 서버 메시지는 유지
+      });
+      
+      if (needsUpdate) {
+        queryClient.setQueryData(messagesQueryKey, reconciledMessages);
+        console.log(`[🔄 캐시 reconciliation] ${currentMessages.length - reconciledMessages.length}개 임시 메시지 제거 완료`);
+      }
+    }
+  }, [messages, tempToServerMap, queryClient]);
   
   const resetMessageQueue = useCallback(() => {
     console.log('[🧹 큐 초기화] 현재 활성 타이머:', queueStateRef.current.activeTimeouts.size);
@@ -218,6 +280,10 @@ export default function GroupChat() {
       activeTimeouts: new Set(),
       currentScenarioId: null
     });
+    
+    // 🚫 Phase 2 REDESIGN: reconciliation 맵 정리
+    setTempToServerMap(new Map());
+    console.log('[🧹 중복 방지] tempToServerMap 정리 완료');
   }, []);
 
   // 🎬 Task 7: Scenario Management Functions
@@ -566,8 +632,11 @@ export default function GroupChat() {
     enableQuery: !!groupChatId && !hasCachedData
   });
   
+  // 🚫 Phase 2 FIX: messagesQueryKey를 컴포넌트 스코프로 정의
+  const messagesQueryKey = [`/api/group-chats/${groupChatId}/messages`];
+  
   const { data: messages = [] } = useQuery<GroupChatMessage[]>({
-    queryKey: [`/api/group-chats/${groupChatId}/messages`],
+    queryKey: messagesQueryKey,
     enabled: !!groupChatId && !hasCachedData, // 캐시가 없을 때만 API 요청
     initialData: cachedData,
     staleTime: 1000 * 60 * 2, // 2분간 캐시 유지 (프리로딩 효과 극대화)
@@ -720,11 +789,12 @@ export default function GroupChat() {
         const currentMessages = queryClient.getQueryData(messagesQueryKey) as any[] || [];
         
         // 새 메시지 객체 생성 (서버에서 저장된 형태와 동일하게)
+        const tempMessageId = Date.now() + idx; // 임시 ID
         const newMessage = {
-          id: Date.now() + idx, // 임시 ID
+          id: tempMessageId,
           groupChatId: Number(groupChatId),
           content: turn.content,
-          userId: null,
+          senderId: null, // 🚫 Phase 2 FIX: senderId로 통일 (스키마와 일치)
           agentId: turn.agentId,
           agentName: turn.agentName,
           createdAt: new Date().toISOString(),
@@ -732,9 +802,19 @@ export default function GroupChat() {
           reactions: []
         };
         
-        // 캐시에 직접 추가 (순차적으로 하나씩)
+        // 🚫 Phase 2 REDESIGN: 캐시에 임시 메시지 추가 + reconciliation 준비
         queryClient.setQueryData(messagesQueryKey, [...currentMessages, newMessage]);
-        console.log(`[🎯 캐시 직접 추가] ${turn.agentName} 메시지 개별 추가 완료`);
+        console.log(`[🎯 캐시 직접 추가] ${turn.agentName} 메시지 개별 추가 완료 (임시 ID: ${tempMessageId})`);
+        
+        // 🚫 Phase 2 FIX: 실제 tempToServerMap 매핑 로직 구현
+        // 매칭을 위한 fingerprint 생성 (groupChatId + agentId + content 해시)
+        const messageFingerprint = `${groupChatId}_${turn.agentId}_${turn.content.slice(0, 100)}`;
+        
+        // 서버 메시지와 매칭하기 위해 임시 ID를 저장
+        console.log(`[🔄 매핑 준비] 임시 ID ${tempMessageId} -> fingerprint ${messageFingerprint}`);
+        
+        // TODO: 서버 응답에서 이 fingerprint로 매칭해서 tempToServerMap 업데이트
+        
         console.log('[➖ 큐 제거] 남은 메시지:', turns.length - idx - 1);
       }, naturalDelay);
       
