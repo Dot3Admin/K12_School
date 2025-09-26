@@ -32,16 +32,15 @@ export function setupAuth(app: Express) {
     checkPeriod: 86400000, // prune expired entries every 24h
   });
 
+  // 🛠️ 쿠키 문제 해결을 위한 최소한의 세션 설정
   const sessionSettings: session.SessionOptions = {
     secret: process.env.SESSION_SECRET || "your-secret-key",
     resave: false,
-    saveUninitialized: false,
+    saveUninitialized: true, // 🔧 true로 변경하여 빈 세션도 저장
     store: sessionStore,
-    name: 'connect.sid', // 명시적으로 쿠키 이름 설정
     cookie: {
-      httpOnly: true,
-      secure: false, // 🔧 개발 환경에서 강제 false
-      sameSite: 'lax', // 🔧 CORS 문제 해결을 위해 추가
+      httpOnly: false, // 🔧 디버깅을 위해 임시로 false
+      secure: false,   // 🔧 개발 환경이므로 false
       maxAge: sessionTtl,
     },
   };
@@ -133,6 +132,12 @@ export function setupAuth(app: Express) {
     console.log(`[🔐 LOGIN DEBUG] req.user:`, user ? { id: user.id, username: user.username } : 'undefined');
     console.log(`[🔐 LOGIN DEBUG] req.sessionID:`, req.sessionID);
     console.log(`[🔐 LOGIN DEBUG] req.session:`, req.session ? 'exists' : 'undefined');
+    
+    // 🍪 응답 헤더에 쿠키가 설정되는지 확인
+    res.on('finish', () => {
+      console.log(`[🍪 COOKIE DEBUG] 응답 헤더 Set-Cookie:`, res.getHeaders()['set-cookie']);
+      console.log(`[🍪 COOKIE DEBUG] 모든 응답 헤더:`, Object.keys(res.getHeaders()));
+    });
     
     res.status(200).json({
       id: user.id,
