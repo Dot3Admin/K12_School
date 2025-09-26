@@ -2305,6 +2305,13 @@ export default function GroupChat() {
           const fp = makeFingerprint(msg);
           const uniqueKey = isTempId(msg.id) ? `tmp_${fp}` : String(msg.id);
           
+          // 🔍 사용자 메시지 렌더링 추적
+          const isUser = msg.senderId && !msg.agentId;
+          const isMy = isMyMessage(msg);
+          if (isUser) {
+            console.log(`[🎨 RENDER] 사용자 메시지 렌더링: id=${msg.id}, content="${msg.content}", isMyMessage=${isMy}`);
+          }
+          
           // 🚫 Phase 4 UX: 시스템 메시지 확인 (senderId와 agentId가 모두 null)
           const isSystemMessage = !msg.senderId && !msg.agentId;
           
