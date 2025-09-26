@@ -813,7 +813,7 @@ export default function GroupChat() {
         // 서버 메시지와 매칭하기 위해 임시 ID를 저장
         console.log(`[🔄 매핑 준비] 임시 ID ${tempMessageId} -> fingerprint ${messageFingerprint}`);
         
-        // TODO: 서버 응답에서 이 fingerprint로 매칭해서 tempToServerMap 업데이트
+        // ✅ Phase 2에서 완료: fingerprint 매칭은 useEffect에서 자동 처리됨
         
         console.log('[➖ 큐 제거] 남은 메시지:', turns.length - idx - 1);
       }, naturalDelay);
@@ -1477,10 +1477,10 @@ export default function GroupChat() {
     setIsTyping(sendMessageMutation.isPending);
   }, [sendMessageMutation.isPending]);
 
-  // 타이핑 상태가 변경될 때 부드럽게 스크롤
+  // 🚫 Phase 4 UX: 타이핑 상태가 변경될 때 부드럽게 스크롤 (SSE 봇 타이핑도 포함)
   useEffect(() => {
-    if (isTyping) {
-      // 타이핑 인디케이터가 나타날 때 부드럽게 스크롤
+    if (isTyping || isAnyBotTyping) {
+      // 타이핑 인디케이터가 나타날 때 부드럽게 스크롤 (사용자 입력 + SSE 봇 타이핑)
       setTimeout(() => {
         messagesEndRef.current?.scrollIntoView({ 
           behavior: "smooth",
@@ -1489,7 +1489,7 @@ export default function GroupChat() {
         });
       }, 100);
     }
-  }, [isTyping]);
+  }, [isTyping, isAnyBotTyping]);
 
   // 입력창에서 @멘션을 볼드체로 표시하는 함수
   const formatInputContent = (content: string) => {
@@ -2229,72 +2229,12 @@ export default function GroupChat() {
         className={`flex-1 overflow-y-auto p-4 space-y-2 ${!isTablet ? 'pt-20 pb-32' : 'pb-8'} max-w-4xl mx-auto w-full`} 
         style={{ minHeight: 0 }}
       >
-        {/* 💭 실제 메시지와 "생각 중" 인디케이터를 함께 표시 */}
-        {[...messages, ...thinkingIndicators.map(indicator => ({
-          id: indicator.id,
-          content: `💭 ${indicator.agentName} 생각 중...`,
-          isThinking: true,
-          agentId: null,
-          senderId: null,
-          createdAt: new Date().toISOString(),
-          groupChatId: parseInt(groupChatId),
-          isBot: true,
-          order: indicator.order
-        }))].sort((a, b) => {
-          // 생각 중 메시지는 order를 기준으로, 일반 메시지는 시간 순으로 정렬
-          if ('isThinking' in a && a.isThinking) return a.order || 999;
-          if ('isThinking' in b && b.isThinking) return -(b.order || 999);
-          return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-        }).map((msg, index) => {
+        {/* 🚫 Phase 4 UX: 메시지와 thinking indicators 분리 렌더링 (복잡한 정렬 제거) */}
+        {messages.map((msg, index) => {
           // 🔑 Task 9: React Key Optimization  
           const uniqueKey = `${msg.id || 'temp'}-${msg.agentId || 'user'}-${msg.createdAt}-${index}`;
-          // 💭 "생각 중" 인디케이터 렌더링 (Task 4: Enhanced Thinking Indicators)
-          if ('isThinking' in msg && msg.isThinking) {
-            // 🎯 에이전트별 thinking 스타일 결정
-            const getThinkingStyle = (agentName: string): string => {
-              const name = agentName.toLowerCase();
-              
-              // 역사적 인물 스타일
-              if (name.includes('셰익스피어') || name.includes('이순신') || name.includes('세종') || 
-                  name.includes('다윈') || name.includes('아인슈타인') || name.includes('소크라테스')) {
-                return 'thinking-style-historical thinking-calm';
-              }
-              
-              // 현대적/기술적 스타일
-              if (name.includes('개발자') || name.includes('프로그래머') || name.includes('엔지니어') || 
-                  name.includes('디자이너') || name.includes('ai') || name.includes('로봇')) {
-                return 'thinking-style-modern thinking-excited';
-              }
-              
-              // 학술적 스타일
-              if (name.includes('교수') || name.includes('학자') || name.includes('연구') || 
-                  name.includes('박사') || name.includes('철학') || name.includes('수학')) {
-                return 'thinking-style-academic thinking-intense';
-              }
-              
-              // 기본 스타일
-              return 'thinking-bubble thinking-calm';
-            };
-            
-            const thinkingStyle = getThinkingStyle(msg.content.replace('💭 ', '').replace(' 생각 중...', ''));
-            
-            return (
-              <div key={uniqueKey} className="flex justify-start mb-4">
-                <div className={`${thinkingStyle} relative`}>
-                  <div className="flex items-center">
-                    <span className="mr-2">{msg.content}</span>
-                    <div className="thinking-dots">
-                      <div className="thinking-dot"></div>
-                      <div className="thinking-dot"></div>
-                      <div className="thinking-dot"></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          }
           
-          // 시스템 메시지 확인 (senderId와 agentId가 모두 null)
+          // 🚫 Phase 4 UX: 시스템 메시지 확인 (senderId와 agentId가 모두 null)
           const isSystemMessage = !msg.senderId && !msg.agentId;
           
           if (isSystemMessage) {
@@ -2402,6 +2342,22 @@ export default function GroupChat() {
             </div>
           </div>
         )}
+        
+        {/* 🚫 Phase 4 UX: Thinking Indicators 별도 렌더링 (간소화) */}
+        {thinkingIndicators.map((indicator) => (
+          <div key={indicator.id} className="flex justify-start mb-4">
+            <div className="thinking-bubble thinking-calm relative">
+              <div className="flex items-center">
+                <span className="mr-2 text-sm text-gray-600">💭 {indicator.agentName} 생각 중...</span>
+                <div className="thinking-dots">
+                  <div className="thinking-dot"></div>
+                  <div className="thinking-dot"></div>
+                  <div className="thinking-dot"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
         
         <div ref={messagesEndRef} className="h-8" />
       </div>
