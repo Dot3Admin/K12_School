@@ -920,12 +920,20 @@ ${userPrompt}`
         results.push(firstCharacterResponse);
       }
 
-      // 나머지 캐릭터들은 순차 연출을 위해 메타데이터만 반환 (DB 저장은 프론트엔드에서 처리)
+      // 🚫 중복 에이전트 추적을 위한 Set
+      const processedAgents = new Set<number>();
+      
+      // 첫 번째 에이전트가 이미 처리된 경우 추가
+      if (firstCharacterResponse) {
+        processedAgents.add(firstCharacterResponse.agentId);
+      }
+
+      // 나머지 캐릭터들은 순차 연출을 위해 메타데이터만 반환 (중복 에이전트 필터링)
       for (let i = firstTurnDisplayed ? 1 : 0; i < allTurns.length; i++) {
         const turn = allTurns[i];
         const matchingAgent = availableAgents.find(agent => agent.name === turn.character);
         
-        if (matchingAgent) {
+        if (matchingAgent && !processedAgents.has(matchingAgent.id)) {
           const turnMessageId = this.generateMessageId(scenarioId, matchingAgent.id, i);
           
           results.push({
@@ -936,6 +944,12 @@ ${userPrompt}`
             order: i + 1,
             messageId: turnMessageId
           });
+          
+          // 🚫 중복 방지: 처리된 에이전트 기록
+          processedAgents.add(matchingAgent.id);
+          console.log(`[🚫 중복 방지] ${matchingAgent.name} (ID: ${matchingAgent.id}) 응답 등록`);
+        } else if (matchingAgent && processedAgents.has(matchingAgent.id)) {
+          console.log(`[🚫 중복 차단] ${matchingAgent.name} (ID: ${matchingAgent.id}) 중복 응답 무시`);
         }
       }
 
