@@ -80,19 +80,21 @@ const hash = (s: string) => {
   return (h >>> 0).toString(36);
 };
 
-const makeFingerprint = (m: Msg) => {
-  const gid = m.groupChatId ?? 0;
-  const aid = m.agentId || 'user'; // 사용자 메시지 구분
-  const createdAt = m.createdAt || Date.now();
-  const text = (m.content ?? '').slice(0, 100).replace(/\s+/g, ' ').trim();
-  const fp = `${gid}_${aid}_${createdAt}_${text}`;
-  
-  // 🔍 중복 메시지 디버깅 로그
-  if (text.includes('안녕하세요') && aid !== 'user') {
-    console.log(`[🔍 FINGERPRINT] aid=${aid}, content="${text.substring(0, 30)}...", createdAt=${createdAt}, fp=${fp.substring(0, 50)}...`);
+// 🎯 messageKey 기반 시스템 (Architect 권장)
+const makeMessageKey = (m: Msg) => {
+  // 사용자 메시지: 고유 ID 기반
+  if (isUserMessage(m as GroupChatMessage)) {
+    return `user_${m.id}`;
   }
   
-  return fp;
+  // 챗봇 메시지: messageKey 또는 ID 기반 (userTurnId 포함 시 우선 사용)
+  if (m.userTurnId && m.agentId) {
+    const turnIndex = m.replyOrder || 0;
+    return `${m.groupChatId}_${m.userTurnId}_${m.agentId}_${turnIndex}`;
+  }
+  
+  // 폴백: 기존 ID 기반
+  return `msg_${m.id}`;
 };
 
 // 사용자 메시지 판별 함수
@@ -100,54 +102,38 @@ const isUserMessage = (msg: GroupChatMessage) =>
   msg.senderId && !msg.agentId;
 
 /**
- * 순수 렌더링용 정규화:
- * - 사용자 메시지는 fingerprint 필터링 예외 (무조건 보존)
- * - 동일 fingerprint가 임시/서버 둘 다 있으면 서버 메시지 선택  
- * - O(n) 최적화: Set 기반 중복 검사
- * - 최종 리스트 순서는 rawMessages의 "첫 출현 fingerprint" 순서 보존
+ * 🎯 messageKey 기반 중복 제거 시스템 (Architect 권장)
+ * - 사용자 메시지: ID 기반 고유성 보장
+ * - 챗봇 메시지: messageKey (userTurnId + agentId + turnIndex) 기반
+ * - upsert 방식: 동일 messageKey면 최신으로 교체, 없으면 추가
+ * - 원본 순서 보존: 첫 출현 순서 기준
  */
 const normalizeMessages = (raw: Msg[]): Msg[] => {
-  const serverByFp = new Map<string, Msg>();
-  const tempByFp = new Map<string, Msg>();
-  const orderSeen = new Set<string>();
-  const order: string[] = [];
-  const userMessages: Msg[] = []; // 사용자 메시지 별도 보관
+  const messageMap = new Map<string, Msg>();
+  const keyOrder: string[] = [];
 
   for (const m of raw) {
-    // ✅ 사용자 메시지 예외 처리
-    if (isUserMessage(m as GroupChatMessage)) {
-      userMessages.push(m);
-      continue; // fingerprint 중복 필터링 완전 제외
-    }
-
-    const fp = makeFingerprint(m);
+    const messageKey = makeMessageKey(m);
     
-    // ✅ O(n) 최적화: Set 기반 중복 검사
-    if (!orderSeen.has(fp)) {
-      orderSeen.add(fp);
-      order.push(fp);
+    // ✅ upsert 방식: 동일 key면 최신으로 교체
+    if (!messageMap.has(messageKey)) {
+      keyOrder.push(messageKey); // 첫 출현 순서 기록
     }
-
-    if (isTempId(m.id)) {
-      if (!tempByFp.has(fp)) tempByFp.set(fp, m);
-    } else {
-      // 서버 응답이 도착하면 항상 서버가 승
-      serverByFp.set(fp, m);
-    }
+    messageMap.set(messageKey, m);
+    
+    // 🔍 중복 제거 디버깅
+    console.log(`[🔑 MESSAGE KEY] id=${m.id}, messageKey=${messageKey}, content="${(m.content || '').substring(0, 30)}..."`);
   }
 
-  // ✅ 사용자 메시지 + 정규화된 봇 메시지 합병
-  const botMessages: Msg[] = [];
-  for (const fp of order) {
-    const msg = serverByFp.get(fp) ?? tempByFp.get(fp);
-    if (msg) botMessages.push(msg);
+  // ✅ 순서 보존하면서 최종 메시지 배열 구성
+  const normalizedMessages: Msg[] = [];
+  for (const key of keyOrder) {
+    const msg = messageMap.get(key);
+    if (msg) normalizedMessages.push(msg);
   }
-
-  // 원본 순서 기준으로 사용자/봇 메시지 정렬
-  const allMessages = [...userMessages, ...botMessages];
-  allMessages.sort((a, b) => raw.indexOf(a) - raw.indexOf(b));
   
-  return allMessages;
+  console.log(`[🎯 정규화 완료] 원본 ${raw.length}개 → 정규화 ${normalizedMessages.length}개`);
+  return normalizedMessages;
 };
 
 // Icon mapping for agent icons

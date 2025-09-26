@@ -3049,13 +3049,18 @@ export async function setupDocumentFix(app: Express) {
         senderId: userId
       });
 
+      // 🎯 userTurnId 생성 (안정적인 messageKey 시스템)
+      const userTurnId = `${Date.now()}_${userId}_${Math.random().toString(36).substring(2, 8)}`;
+      console.log(`[🔑 MESSAGE KEY] userTurnId 생성: ${userTurnId}`);
+
       // 사용자 메시지 생성
       const userMessage = await storage.createGroupChatMessage({
         groupChatId,
         content,
         senderId: userId,
         targetAgentIds,
-        replyOrder
+        replyOrder,
+        userTurnId // 🎯 userTurnId 추가
       });
 
       // "@"으로 시작하는 메시지만 챗봇 응답 처리 (협업형 다중 에이전트 시스템)
@@ -3124,7 +3129,8 @@ export async function setupDocumentFix(app: Express) {
                 mentionedAgents,
                 content,
                 groupChatId,
-                userId
+                userId,
+                userTurnId // 🎯 userTurnId 전달
               );
 
               // 🚨 이전 방식 복원: 멘션 응답도 첫 답변 즉시, 나머지는 백그라운드
@@ -3227,7 +3233,8 @@ export async function setupDocumentFix(app: Express) {
               content,
               availableAgents,
               groupChatId,
-              userId
+              userId,
+              userTurnId // 🎯 userTurnId 전달
             );
 
             console.log(`[🎭 시나리오 시스템] ${scenarioResponses.length}개 응답 생성됨 - 순차 연출용 데이터 반환`);
@@ -3340,7 +3347,8 @@ export async function setupDocumentFix(app: Express) {
                 content,
                 selectedAgents,
                 groupChatId,
-                userId
+                userId,
+                userTurnId // 🎯 userTurnId 전달
               );
 
               console.log(`[🎭 선택 시나리오] ${scenarioResponses.length}개 응답 생성됨 - 순차 연출용 데이터 반환`);
@@ -3496,7 +3504,8 @@ export async function setupDocumentFix(app: Express) {
                 content,
                 [agent], // 단일 에이전트
                 groupChatId,
-                userId
+                userId,
+                userTurnId // 🎯 userTurnId 전달
               );
 
               // 🚨 이전 방식 복원: 단일 에이전트도 첫 답변 즉시, 나머지는 백그라운드
@@ -3786,7 +3795,8 @@ export async function setupDocumentFix(app: Express) {
               content,
               availableAgents,
               groupChatId,
-              userId
+              userId,
+              userTurnId // 🎯 userTurnId 전달
             );
 
             console.log(`[🎭 시나리오 시스템] ${scenarioResponses.length}개 응답 생성됨 - 순차 연출용 데이터 반환`);

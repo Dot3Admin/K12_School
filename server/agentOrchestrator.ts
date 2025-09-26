@@ -229,7 +229,8 @@ export class AgentOrchestrator {
     mentionedAgents: Agent[],
     userMessage: string,
     groupChatId: number,
-    userId: string
+    userId: string,
+    userTurnId?: string // 🎯 messageKey 시스템용 userTurnId 추가
   ): Promise<{ responses: any[] }> {
     
     console.log(`[🎯 직접 멘션] ${mentionedAgents.length}명 에이전트 응답 생성`);
@@ -587,7 +588,8 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
     question: string,
     availableAgents: Agent[],
     groupChatId: number,
-    userId: string
+    userId: string,
+    userTurnId?: string // 🎯 messageKey 시스템용 userTurnId 추가
   ): Promise<Array<{
     agentId: number;
     agentName: string;
