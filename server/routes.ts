@@ -2960,29 +2960,50 @@ export async function setupDocumentFix(app: Express) {
                 userId
               );
 
-              // 🚨 보안: 서버에서 멘션 응답 저장 (자연스러운 순차 출력)
-              for (let i = 0; i < directResponse.responses.length; i++) {
-                const response = directResponse.responses[i];
-                
-                // 🕐 첫 번째 메시지가 아니라면 자연스러운 시간 간격 대기
-                if (i > 0) {
-                  const messageLength = response.content.length;
-                  // 📐 현실적인 읽기+타이핑 시간: 기본 2초 + (글자수/25)초, 최소 2초-최대 5초
-                  const naturalDelay = Math.max(2000, Math.min(5000, 2000 + (messageLength / 25) * 1000));
-                  
-                  console.log(`[⏱️ 멘션 대기] ${response.agentName} 응답까지 ${naturalDelay/1000}초 대기 (${messageLength}자)`);
-                  await new Promise(resolve => setTimeout(resolve, naturalDelay));
-                }
-                
+              // 🚨 이전 방식 복원: 멘션 응답도 첫 답변 즉시, 나머지는 백그라운드
+              
+              // ⚡ PHASE 1: 첫 번째 멘션 응답 즉시 저장
+              if (directResponse.responses.length > 0) {
+                const firstResponse = directResponse.responses[0];
                 await storage.createGroupChatMessage({
                   groupChatId,
-                  content: response.content,
-                  senderId: `agent_${response.agentId}`,
-                  agentName: response.agentName,
-                  agentId: response.agentId
+                  content: firstResponse.content,
+                  senderId: `agent_${firstResponse.agentId}`,
+                  agentName: firstResponse.agentName,
+                  agentId: firstResponse.agentId
                 });
                 
-                console.log(`[🎯 순차 멘션 저장 ${i+1}/${directResponse.responses.length}] ${response.agentName}: ${response.content.slice(0, 60)}...`);
+                console.log(`[⚡ 즉시 멘션 저장] 첫 번째: ${firstResponse.agentName}: ${firstResponse.content.slice(0, 60)}...`);
+              }
+              
+              // 🚀 PHASE 2: 나머지 멘션 응답들은 백그라운드에서 순차 처리
+              if (directResponse.responses.length > 1) {
+                setImmediate(async () => {
+                  try {
+                    for (let i = 1; i < directResponse.responses.length; i++) {
+                      const response = directResponse.responses[i];
+                      
+                      // 자연스러운 시간 간격 대기
+                      const messageLength = response.content.length;
+                      const naturalDelay = Math.max(2000, Math.min(5000, 2000 + (messageLength / 25) * 1000));
+                      
+                      console.log(`[⏱️ 백그라운드 멘션 대기] ${response.agentName} 응답까지 ${naturalDelay/1000}초 대기 (${messageLength}자)`);
+                      await new Promise(resolve => setTimeout(resolve, naturalDelay));
+                      
+                      await storage.createGroupChatMessage({
+                        groupChatId,
+                        content: response.content,
+                        senderId: `agent_${response.agentId}`,
+                        agentName: response.agentName,
+                        agentId: response.agentId
+                      });
+                      
+                      console.log(`[🎯 백그라운드 멘션 저장 ${i+1}/${directResponse.responses.length}] ${response.agentName}: ${response.content.slice(0, 60)}...`);
+                    }
+                  } catch (error) {
+                    console.error('[🎯 백그라운드 멘션 처리 오류]:', error);
+                  }
+                });
               }
 
               console.log(`[🎯 멘션 완료] ${mentionedAgents.length}개 에이전트 직접 응답`);
@@ -3037,50 +3058,69 @@ export async function setupDocumentFix(app: Express) {
 
             console.log(`[🎭 시나리오 시스템] ${scenarioResponses.length}개 응답 생성됨 - 순차 연출용 데이터 반환`);
 
-            // 🚨 보안: 서버에서 모든 AI 메시지를 저장 (클라이언트는 UI만 담당)
-            // 🚫 Phase 1: 중복 응답 차단 시스템 적용 (강건한 키 시스템)
+            // 🚨 이전 방식 복원: 첫 번째 응답 즉시 저장 → 빠른 응답, 나머지는 백그라운드 처리
             const scenarioRunId = `scenario_${groupChatId}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
             const savedMessages = [];
             
-            // 🕐 자연스러운 순차 출력 시스템: 현실적인 시간 간격으로 메시지 저장
-            for (let i = 0; i < scenarioResponses.length; i++) {
-              const scenarioResponse = scenarioResponses[i];
-              const agent = availableAgents.find(a => a.id === scenarioResponse.agentId);
+            // ⚡ PHASE 1: 첫 번째 응답만 즉시 저장 (빠른 첫 답변)
+            if (scenarioResponses.length > 0) {
+              const firstResponse = scenarioResponses[0];
+              const firstAgent = availableAgents.find(a => a.id === firstResponse.agentId);
               
-              if (agent) {
-                // 🚫 Phase 1: 이중 중복 방지 - shouldProcessTurn + broadcastTurn 조합
-                if (orchestrator.shouldProcessTurn(groupChatId, scenarioRunId, agent.id, i)) {
-                  // 🚫 Phase 1: 추가 중복 방지 - broadcastTurn 체크 (강화된 키)
-                  const canBroadcast = await orchestrator.broadcastTurn(groupChatId, scenarioRunId, agent.id, i);
+              if (firstAgent && orchestrator.shouldProcessTurn(groupChatId, scenarioRunId, firstAgent.id, 0)) {
+                const canBroadcast = await orchestrator.broadcastTurn(groupChatId, scenarioRunId, firstAgent.id, 0);
+                
+                if (canBroadcast) {
+                  const firstMessage = await storage.createGroupChatMessage({
+                    groupChatId,
+                    content: firstResponse.content,
+                    senderId: `agent_${firstAgent.id}`,
+                    agentName: firstAgent.name,
+                    agentId: firstAgent.id
+                  });
                   
-                  if (canBroadcast) {
-                    // 🕐 첫 번째 메시지가 아니라면 자연스러운 시간 간격 대기
-                    if (i > 0) {
-                      const messageLength = scenarioResponse.content.length;
-                      // 📐 현실적인 읽기+타이핑 시간: 기본 2초 + (글자수/25)초, 최소 2초-최대 5초
-                      const naturalDelay = Math.max(2000, Math.min(5000, 2000 + (messageLength / 25) * 1000));
-                      
-                      console.log(`[⏱️ 자연스러운 대기] ${agent.name} 응답까지 ${naturalDelay/1000}초 대기 (${messageLength}자)`);
-                      await new Promise(resolve => setTimeout(resolve, naturalDelay));
-                    }
-                    
-                    const savedMessage = await storage.createGroupChatMessage({
-                      groupChatId,
-                      content: scenarioResponse.content,
-                      senderId: `agent_${agent.id}`,
-                      agentName: agent.name,
-                      agentId: agent.id
-                    });
-                    
-                    savedMessages.push(savedMessage);
-                    console.log(`[🎭 순차 저장 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
-                  } else {
-                    console.log(`[🚫 DUPLICATE BLOCKED] Agent ${agent.name} 브로드캐스트 차단`);
-                  }
-                } else {
-                  console.log(`[🚫 중복 차단] Agent ${agent.name} Turn ${i} 저장 스킵`);
+                  savedMessages.push(firstMessage);
+                  console.log(`[⚡ 즉시 저장] 첫 번째 응답: ${firstAgent.name}: ${firstResponse.content.slice(0, 60)}...`);
                 }
               }
+            }
+            
+            // 🚀 PHASE 2: 나머지 응답들은 백그라운드에서 순차 처리 (HTTP 응답 반환 후)
+            if (scenarioResponses.length > 1) {
+              // 백그라운드 비동기 처리 - HTTP 응답을 먼저 반환하고 나서 처리
+              setImmediate(async () => {
+                try {
+                  for (let i = 1; i < scenarioResponses.length; i++) {
+                    const scenarioResponse = scenarioResponses[i];
+                    const agent = availableAgents.find(a => a.id === scenarioResponse.agentId);
+                    
+                    if (agent && orchestrator.shouldProcessTurn(groupChatId, scenarioRunId, agent.id, i)) {
+                      const canBroadcast = await orchestrator.broadcastTurn(groupChatId, scenarioRunId, agent.id, i);
+                      
+                      if (canBroadcast) {
+                        // 자연스러운 시간 간격 대기
+                        const messageLength = scenarioResponse.content.length;
+                        const naturalDelay = Math.max(2000, Math.min(5000, 2000 + (messageLength / 25) * 1000));
+                        
+                        console.log(`[⏱️ 백그라운드 대기] ${agent.name} 응답까지 ${naturalDelay/1000}초 대기 (${messageLength}자)`);
+                        await new Promise(resolve => setTimeout(resolve, naturalDelay));
+                        
+                        await storage.createGroupChatMessage({
+                          groupChatId,
+                          content: scenarioResponse.content,
+                          senderId: `agent_${agent.id}`,
+                          agentName: agent.name,
+                          agentId: agent.id
+                        });
+                        
+                        console.log(`[🎭 백그라운드 저장 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
+                      }
+                    }
+                  }
+                } catch (error) {
+                  console.error('[🎭 백그라운드 처리 오류]:', error);
+                }
+              });
             }
 
           } catch (error) {
@@ -3131,43 +3171,60 @@ export async function setupDocumentFix(app: Express) {
 
               console.log(`[🎭 선택 시나리오] ${scenarioResponses.length}개 응답 생성됨 - 순차 연출용 데이터 반환`);
 
-              // 🚨 보안: 서버에서 모든 AI 메시지를 저장 (클라이언트는 UI만 담당)
-              // 🚫 Phase 1: 중복 응답 차단 시스템 적용 (선택된 에이전트, 강건한 키 시스템)
+              // 🚨 이전 방식 복원: 선택된 에이전트도 첫 답변 즉시, 나머지는 백그라운드
               const selectedScenarioRunId = `selected_${groupChatId}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
               const savedMessages = [];
               
-              // 🕐 자연스러운 순차 출력 시스템 적용
-              for (let i = 0; i < scenarioResponses.length; i++) {
-                const scenarioResponse = scenarioResponses[i];
-                const agent = selectedAgents.find(a => a.id === scenarioResponse.agentId);
+              // ⚡ PHASE 1: 첫 번째 선택 응답 즉시 저장
+              if (scenarioResponses.length > 0) {
+                const firstResponse = scenarioResponses[0];
+                const firstAgent = selectedAgents.find(a => a.id === firstResponse.agentId);
                 
-                if (agent) {
-                  // 🚫 중복 턴 체크: groupChatId + scenarioRunId + agentId + turnIndex 조합으로 고유성 보장
-                  if (orchestrator.shouldProcessTurn(groupChatId, selectedScenarioRunId, agent.id, i)) {
-                    // 🕐 첫 번째 메시지가 아니라면 자연스러운 시간 간격 대기
-                    if (i > 0) {
-                      const messageLength = scenarioResponse.content.length;
-                      // 📐 현실적인 읽기+타이핑 시간: 기본 2초 + (글자수/25)초, 최소 2초-최대 5초
-                      const naturalDelay = Math.max(2000, Math.min(5000, 2000 + (messageLength / 25) * 1000));
-                      
-                      console.log(`[⏱️ 선택 대기] ${agent.name} 응답까지 ${naturalDelay/1000}초 대기 (${messageLength}자)`);
-                      await new Promise(resolve => setTimeout(resolve, naturalDelay));
-                    }
-                    
-                    const savedMessage = await storage.createGroupChatMessage({
-                      groupChatId,
-                      content: scenarioResponse.content,
-                      senderId: `agent_${agent.id}`,
-                      agentName: agent.name,
-                      agentId: agent.id
-                    });
-                    
-                    savedMessages.push(savedMessage);
-                    console.log(`[🎭 순차 선택 저장 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
-                  } else {
-                    console.log(`[🚫 중복 차단] 선택 Agent ${agent.name} Turn ${i} 저장 스킵`);
-                  }
+                if (firstAgent && orchestrator.shouldProcessTurn(groupChatId, selectedScenarioRunId, firstAgent.id, 0)) {
+                  const firstMessage = await storage.createGroupChatMessage({
+                    groupChatId,
+                    content: firstResponse.content,
+                    senderId: `agent_${firstAgent.id}`,
+                    agentName: firstAgent.name,
+                    agentId: firstAgent.id
+                  });
+                  
+                  savedMessages.push(firstMessage);
+                  console.log(`[⚡ 즉시 선택 저장] 첫 번째: ${firstAgent.name}: ${firstResponse.content.slice(0, 60)}...`);
                 }
+              }
+              
+              // 🚀 PHASE 2: 나머지 선택 응답들은 백그라운드에서 순차 처리
+              if (scenarioResponses.length > 1) {
+                setImmediate(async () => {
+                  try {
+                    for (let i = 1; i < scenarioResponses.length; i++) {
+                      const scenarioResponse = scenarioResponses[i];
+                      const agent = selectedAgents.find(a => a.id === scenarioResponse.agentId);
+                      
+                      if (agent && orchestrator.shouldProcessTurn(groupChatId, selectedScenarioRunId, agent.id, i)) {
+                        // 자연스러운 시간 간격 대기
+                        const messageLength = scenarioResponse.content.length;
+                        const naturalDelay = Math.max(2000, Math.min(5000, 2000 + (messageLength / 25) * 1000));
+                        
+                        console.log(`[⏱️ 백그라운드 선택 대기] ${agent.name} 응답까지 ${naturalDelay/1000}초 대기 (${messageLength}자)`);
+                        await new Promise(resolve => setTimeout(resolve, naturalDelay));
+                        
+                        await storage.createGroupChatMessage({
+                          groupChatId,
+                          content: scenarioResponse.content,
+                          senderId: `agent_${agent.id}`,
+                          agentName: agent.name,
+                          agentId: agent.id
+                        });
+                        
+                        console.log(`[🎭 백그라운드 선택 저장 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
+                      }
+                    }
+                  } catch (error) {
+                    console.error('[🎭 백그라운드 선택 처리 오류]:', error);
+                  }
+                });
               }
 
             } catch (error) {
@@ -3268,30 +3325,52 @@ export async function setupDocumentFix(app: Express) {
                 userId
               );
 
-              // 🚨 보안: 서버에서 AI 메시지 저장 (자연스러운 순차 출력)
-              for (let j = 0; j < scenarioResponses.length; j++) {
-                const scenarioResponse = scenarioResponses[j];
-                
-                // 🕐 첫 번째 메시지가 아니라면 자연스러운 시간 간격 대기
-                if (j > 0) {
-                  const messageLength = scenarioResponse.content.length;
-                  // 📐 현실적인 읽기+타이핑 시간: 기본 2초 + (글자수/25)초, 최소 2초-최대 5초
-                  const naturalDelay = Math.max(2000, Math.min(5000, 2000 + (messageLength / 25) * 1000));
-                  
-                  console.log(`[⏱️ 단일 대기] ${agent.name} 추가 응답까지 ${naturalDelay/1000}초 대기 (${messageLength}자)`);
-                  await new Promise(resolve => setTimeout(resolve, naturalDelay));
-                }
-                
-                const botMessage = await storage.createGroupChatMessage({
+              // 🚨 이전 방식 복원: 단일 에이전트도 첫 답변 즉시, 나머지는 백그라운드
+              
+              // ⚡ PHASE 1: 첫 번째 단일 응답 즉시 저장
+              if (scenarioResponses.length > 0) {
+                const firstResponse = scenarioResponses[0];
+                const firstMessage = await storage.createGroupChatMessage({
                   groupChatId,
-                  content: scenarioResponse.content,
+                  content: firstResponse.content,
                   senderId: `agent_${agent.id}`,
                   agentName: agent.name,
                   agentId: agent.id,
                   replyOrder: replyOrder ? replyOrder + 1 + i : undefined
                 });
                 
-                console.log(`[🎭 순차 단일 저장 ${j+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
+                console.log(`[⚡ 즉시 단일 저장] 첫 번째: ${agent.name}: ${firstResponse.content.slice(0, 60)}...`);
+              }
+              
+              // 🚀 PHASE 2: 나머지 단일 응답들은 백그라운드에서 순차 처리
+              if (scenarioResponses.length > 1) {
+                setImmediate(async () => {
+                  try {
+                    for (let j = 1; j < scenarioResponses.length; j++) {
+                      const scenarioResponse = scenarioResponses[j];
+                      
+                      // 자연스러운 시간 간격 대기
+                      const messageLength = scenarioResponse.content.length;
+                      const naturalDelay = Math.max(2000, Math.min(5000, 2000 + (messageLength / 25) * 1000));
+                      
+                      console.log(`[⏱️ 백그라운드 단일 대기] ${agent.name} 추가 응답까지 ${naturalDelay/1000}초 대기 (${messageLength}자)`);
+                      await new Promise(resolve => setTimeout(resolve, naturalDelay));
+                      
+                      await storage.createGroupChatMessage({
+                        groupChatId,
+                        content: scenarioResponse.content,
+                        senderId: `agent_${agent.id}`,
+                        agentName: agent.name,
+                        agentId: agent.id,
+                        replyOrder: replyOrder ? replyOrder + 1 + i : undefined
+                      });
+                      
+                      console.log(`[🎭 백그라운드 단일 저장 ${j+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
+                    }
+                  } catch (error) {
+                    console.error('[🎭 백그라운드 단일 처리 오류]:', error);
+                  }
+                });
               }
               
               console.log(`[🎭 orchestrator 응답 ${i+1}/${selectedAgents.length}] ${agent.name}: ${scenarioResponses[0]?.content.slice(0, 100) || 'No response'}...`);
@@ -3535,46 +3614,70 @@ export async function setupDocumentFix(app: Express) {
 
             console.log(`[🎭 시나리오 시스템] ${scenarioResponses.length}개 응답 생성됨 - 순차 연출용 데이터 반환`);
 
-            // 🚨 보안: 서버에서 모든 AI 메시지를 저장 (클라이언트는 UI만 담당)
-            // 🚫 Phase 1: 일관된 scenarioRunId 사용 (모든 경로에서 동일 ID)
+            // 🚨 이전 방식 복원: 전체 에이전트도 첫 답변 즉시, 나머지는 백그라운드
             const scenarioRunIdShared = `scenario_${groupChatId}_all_agents_${Date.now()}`;
             const savedMessages = [];
             
-            // 🕐 자연스러운 순차 출력 시스템 적용
-            for (let i = 0; i < scenarioResponses.length; i++) {
-              const scenarioResponse = scenarioResponses[i];
-              const agent = availableAgents.find(a => a.id === scenarioResponse.agentId);
+            // ⚡ PHASE 1: 첫 번째 전체 응답 즉시 저장
+            if (scenarioResponses.length > 0) {
+              const firstResponse = scenarioResponses[0];
+              const firstAgent = availableAgents.find(a => a.id === firstResponse.agentId);
               
-              if (agent) {
-                // 🚫 Phase 1: 이중 중복 방지 - broadcastTurn 체크 (일관된 scenarioRunId 사용)
-                const canBroadcast = await orchestrator.broadcastTurn(groupChatId, scenarioRunIdShared, agent.id, i);
+              if (firstAgent) {
+                const canBroadcast = await orchestrator.broadcastTurn(groupChatId, scenarioRunIdShared, firstAgent.id, 0);
                 
                 if (canBroadcast) {
-                  // 🕐 첫 번째 메시지가 아니라면 자연스러운 시간 간격 대기
-                  if (i > 0) {
-                    const messageLength = scenarioResponse.content.length;
-                    // 📐 현실적인 읽기+타이핑 시간: 기본 2초 + (글자수/25)초, 최소 2초-최대 5초
-                    const naturalDelay = Math.max(2000, Math.min(5000, 2000 + (messageLength / 25) * 1000));
-                    
-                    console.log(`[⏱️ 전체 대기] ${agent.name} 응답까지 ${naturalDelay/1000}초 대기 (${messageLength}자)`);
-                    await new Promise(resolve => setTimeout(resolve, naturalDelay));
-                  }
-                  
-                  const savedMessage = await storage.createGroupChatMessage({
+                  const firstMessage = await storage.createGroupChatMessage({
                     groupChatId,
-                    content: scenarioResponse.content,
-                    senderId: `agent_${agent.id}`,
-                    agentName: agent.name,
-                    agentId: agent.id,
-                    replyOrder: replyOrder ? replyOrder + 1 + i : undefined
+                    content: firstResponse.content,
+                    senderId: `agent_${firstAgent.id}`,
+                    agentName: firstAgent.name,
+                    agentId: firstAgent.id,
+                    replyOrder: replyOrder ? replyOrder + 1 : undefined
                   });
                   
-                  savedMessages.push(savedMessage);
-                  console.log(`[🎭 순차 전체 저장 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
-                } else {
-                  console.log(`[🚫 DUPLICATE BLOCKED] Agent ${agent.name} 브로드캐스트 차단`);
+                  savedMessages.push(firstMessage);
+                  console.log(`[⚡ 즉시 전체 저장] 첫 번째: ${firstAgent.name}: ${firstResponse.content.slice(0, 60)}...`);
                 }
               }
+            }
+            
+            // 🚀 PHASE 2: 나머지 전체 응답들은 백그라운드에서 순차 처리
+            if (scenarioResponses.length > 1) {
+              setImmediate(async () => {
+                try {
+                  for (let i = 1; i < scenarioResponses.length; i++) {
+                    const scenarioResponse = scenarioResponses[i];
+                    const agent = availableAgents.find(a => a.id === scenarioResponse.agentId);
+                    
+                    if (agent) {
+                      const canBroadcast = await orchestrator.broadcastTurn(groupChatId, scenarioRunIdShared, agent.id, i);
+                      
+                      if (canBroadcast) {
+                        // 자연스러운 시간 간격 대기
+                        const messageLength = scenarioResponse.content.length;
+                        const naturalDelay = Math.max(2000, Math.min(5000, 2000 + (messageLength / 25) * 1000));
+                        
+                        console.log(`[⏱️ 백그라운드 전체 대기] ${agent.name} 응답까지 ${naturalDelay/1000}초 대기 (${messageLength}자)`);
+                        await new Promise(resolve => setTimeout(resolve, naturalDelay));
+                        
+                        await storage.createGroupChatMessage({
+                          groupChatId,
+                          content: scenarioResponse.content,
+                          senderId: `agent_${agent.id}`,
+                          agentName: agent.name,
+                          agentId: agent.id,
+                          replyOrder: replyOrder ? replyOrder + 1 + i : undefined
+                        });
+                        
+                        console.log(`[🎭 백그라운드 전체 저장 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
+                      }
+                    }
+                  }
+                } catch (error) {
+                  console.error('[🎭 백그라운드 전체 처리 오류]:', error);
+                }
+              });
             }
 
           } catch (error) {
