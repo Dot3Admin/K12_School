@@ -2157,7 +2157,12 @@ export default function GroupChat() {
   };
 
   const isMyMessage = (msg: GroupChatMessage) => {
-    return msg.senderId === user?.id;
+    const result = msg.senderId === user?.id;
+    // 🔍 사용자 메시지 디버깅
+    if (msg.senderId && !msg.agentId) {
+      console.log(`[🔍 USER CHECK] senderId=${msg.senderId}, user.id=${user?.id}, isMyMessage=${result}`);
+    }
+    return result;
   };
 
   // 🚫 Phase 3: agentId로 에이전트 이름 찾기 (강건한 fallback 시스템)
