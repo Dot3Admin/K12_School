@@ -637,17 +637,19 @@ export default function GroupChat() {
         return false;
       }
       
-      // 🔥 봇 메시지에 대해서만 콘텐츠 기반 중복 제거
-      const contentFingerprint = `${groupChatId}_${msg.agentId || 'bot'}_${msg.content?.slice(0, 100)}`;
+      // 🔥 봇 메시지에 대해서만 정밀한 중복 제거 (ID + 콘텐츠)
+      const messageId = msg.id;
+      const exactContent = msg.content;
+      const exactFingerprint = `${groupChatId}_${msg.agentId || 'bot'}_${messageId}_${exactContent}`;
       
-      // 🔥 중복 체크 (봇 메시지만)
-      if (seenIds.has(contentFingerprint)) {
-        console.log(`[🚫 RENDER SKIP DUPLICATE] 중복 제거: ${contentFingerprint}`);
+      // 🔥 정확히 동일한 메시지만 중복으로 판단
+      if (seenIds.has(exactFingerprint)) {
+        console.log(`[🚫 RENDER SKIP DUPLICATE] 정확한 중복 제거: ${messageId} - ${msg.content?.slice(0, 50)}...`);
         return false;
       }
       
       // 🔥 fingerprint 등록
-      seenIds.add(contentFingerprint);
+      seenIds.add(exactFingerprint);
       
       return true;
     });
