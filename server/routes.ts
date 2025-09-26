@@ -3286,7 +3286,7 @@ export async function setupDocumentFix(app: Express) {
                         console.log(`[⏱️ 백그라운드 대기] ${agent.name} 응답까지 ${naturalDelay/1000}초 대기 (${messageLength}자)`);
                         await new Promise(resolve => setTimeout(resolve, naturalDelay));
                         
-                        await storage.createGroupChatMessage({
+                        const savedMessage = await storage.createGroupChatMessage({
                           groupChatId,
                           content: scenarioResponse.content,
                           senderId: `agent_${agent.id}`,

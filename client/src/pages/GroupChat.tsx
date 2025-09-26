@@ -136,17 +136,31 @@ const isUserMessage = (msg: GroupChatMessage) =>
   msg.senderId && !msg.agentId;
 
 /**
- * 🎯 messageKey 기반 중복 제거 시스템 (Architect 권장)
+ * 🎯 messageKey + turnId 기반 이중 중복 제거 시스템
  * - 사용자 메시지: ID 기반 고유성 보장
  * - 챗봇 메시지: messageKey (userTurnId + agentId + turnIndex) 기반
+ * - 💡 추가: turnId 레벨 dedup (사용자 제안)
  * - upsert 방식: 동일 messageKey면 최신으로 교체, 없으면 추가
  * - 원본 순서 보존: 첫 출현 순서 기준
  */
 const normalizeMessages = (raw: Msg[]): Msg[] => {
+  // 💡 Step 1: turnId 레벨 dedup (사용자 제안)
+  const seenTurnIds = new Set();
+  const turnIdFilteredMessages = raw.filter(msg => {
+    if (!msg.userTurnId) return true; // userTurnId가 없으면 통과
+    if (seenTurnIds.has(msg.userTurnId)) {
+      console.log(`[🚫 TURN ID DEDUP] 중복 turnId 제거: ${msg.userTurnId}, content="${(msg.content || '').substring(0, 30)}..."`);
+      return false;
+    }
+    seenTurnIds.add(msg.userTurnId);
+    return true;
+  });
+
+  // 💡 Step 2: messageKey 기반 dedup
   const messageMap = new Map<string, Msg>();
   const keyOrder: string[] = [];
 
-  for (const m of raw) {
+  for (const m of turnIdFilteredMessages) {
     const messageKey = makeMessageKey(m);
     
     // ✅ upsert 방식: 동일 key면 최신으로 교체
@@ -166,7 +180,7 @@ const normalizeMessages = (raw: Msg[]): Msg[] => {
     if (msg) normalizedMessages.push(msg);
   }
   
-  console.log(`[🎯 정규화 완료] 원본 ${raw.length}개 → 정규화 ${normalizedMessages.length}개`);
+  console.log(`[🎯 이중 정규화 완료] 원본 ${raw.length}개 → turnId 필터 ${turnIdFilteredMessages.length}개 → 최종 ${normalizedMessages.length}개`);
   return normalizedMessages;
 };
 
@@ -1441,11 +1455,14 @@ export default function GroupChat() {
                     });
                       
                     console.log(`📨 최종 업데이트: ${uniqueNewMessages.length}개 새 메시지 추가 (전체 ${finalMessages.length}개)`);
-                    // 🔄 Step 2: merge 방식으로 SSE 메시지 업데이트 (중복 방지)
+                    // 💡 Step 3: Phase 3 append-only에 깊은 비교 추가 (사용자 제안)
                     queryClient.setQueryData([`/api/group-chats/${groupChatId}/messages`], (oldMessages: any[]) => {
-                      const merged = mergeMessages(oldMessages, uniqueNewMessages);
-                      console.log(`[📊 Step 2] SSE 메시지 merge 완료: ${merged.length}개 총 메시지`);
-                      return merged;
+                      const existing = oldMessages || [];
+                      // 깊은 비교: ID 기준으로 이미 존재하는 메시지 제외
+                      const filtered = uniqueNewMessages.filter(nm => !existing.some(em => em.id === nm.id));
+                      const combined = [...existing, ...filtered];
+                      console.log(`[📊 Step 3 깊은 비교] 기존 ${existing.length}개 + 필터링된 신규 ${filtered.length}개 = 총 ${combined.length}개`);
+                      return combined;
                     });
                   }
                 }
@@ -1457,11 +1474,14 @@ export default function GroupChat() {
                   .then(response => response.json())
                   .then(freshMessages => {
                     console.log(`📨 폴백: 전체 ${freshMessages.length}개 메시지로 캐시 업데이트`);
-                    // 🔄 Step 2: merge 방식으로 폴백 메시지 업데이트 (완전 중복 방지)
+                    // 💡 Step 3: 폴백도 깊은 비교 적용 (사용자 제안)
                     queryClient.setQueryData([`/api/group-chats/${groupChatId}/messages`], (oldMessages: any[]) => {
-                      const merged = mergeMessages(oldMessages, freshMessages);
-                      console.log(`[📊 Step 2 폴백] merge 완료: ${merged.length}개 총 메시지`);
-                      return merged;
+                      const existing = oldMessages || [];
+                      // 깊은 비교: ID 기준으로 이미 존재하는 메시지 제외
+                      const filtered = freshMessages.filter(nm => !existing.some(em => em.id === nm.id));
+                      const combined = [...existing, ...filtered];
+                      console.log(`[📊 Step 3 폴백 깊은 비교] 기존 ${existing.length}개 + 필터링된 신규 ${filtered.length}개 = 총 ${combined.length}개`);
+                      return combined;
                     });
                   });
               });
