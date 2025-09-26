@@ -95,13 +95,13 @@ export class AgentOrchestrator {
     
     this.processedMessageIds.add(messageId);
     
-    // 🔍 [STEP 1] 브로드캐스트 디버깅 로그 추가
-    const parts = messageId.split('_');
-    const groupChatId = parts[0];
-    const agentId = parts[parts.length - 2];
-    const turnIndex = parts[parts.length - 1];
+    // 🔍 [STEP 1] 브로드캐스트 디버깅 로그 추가 (변수명 충돌 방지)
+    const msgParts = messageId.split('_');
+    const debugGroupChatId = msgParts[0];
+    const debugAgentId = msgParts[msgParts.length - 2];
+    const debugTurnIndex = msgParts[msgParts.length - 1];
     console.log(`[✅ BROADCAST APPROVED] messageId=${messageId}`);
-    console.log(`[🔍 BROADCAST DEBUG] groupChatId=${groupChatId}, agentId=${agentId}, turnIndex=${turnIndex}, 브로드캐스트 횟수=${this.processedMessageIds.size}`);
+    console.log(`[🔍 BROADCAST DEBUG] groupChatId=${debugGroupChatId}, agentId=${debugAgentId}, turnIndex=${debugTurnIndex}, 브로드캐스트 횟수=${this.processedMessageIds.size}`);
     
     return true;
   }
