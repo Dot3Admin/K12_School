@@ -367,9 +367,8 @@
   color: #ffffff !important;
   margin-left: auto;
   margin-right: 8px;
-  float: right;
-  clear: both;
   border-radius: 20px 20px 4px 20px;
+  /* float과 clear 제거 - flexbox와 충돌 방지 */
 }
 
 /* 사용자 메시지 말풍선 tail - 오른쪽 하단 */
