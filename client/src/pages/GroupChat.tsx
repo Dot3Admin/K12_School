@@ -617,13 +617,19 @@ export default function GroupChat() {
     order: number;
   }>>([]);
   
-  // 🚫 Phase 2: 클라이언트 사이드 중복 방지 시스템 (optimistic update 지원)
+  // 🚫 Phase 2: 클라이언트 사이드 중복 방지 시스템 (사용자 메시지 보호)
   const uniqueMessages = useMemo(() => {
     const seenIds = new Set<string>();
     const result = messages.filter(msg => {
+      // 🔥 사용자 메시지는 중복 제거에서 제외 (optimistic update 보호)
+      const isUserMessage = !msg.isBot && !msg.agentId;
+      if (isUserMessage) {
+        console.log(`[✅ 사용자 메시지 보호] ${msg.content?.slice(0, 50)}...`);
+        return true; // 사용자 메시지는 항상 표시
+      }
+      
       // 🔥 임시 메시지 여부 판단
       const isOptimisticMessage = msg.id && typeof msg.id === 'number' && msg.id >= 1700000000000;
-      const isServerMessage = msg.id && typeof msg.id === 'number' && msg.id < 1700000000000;
       
       // 🔥 임시 메시지가 서버 메시지로 매핑되었다면 임시 메시지는 제거
       if (isOptimisticMessage && tempToServerMap.has(msg.id)) {
@@ -631,10 +637,10 @@ export default function GroupChat() {
         return false;
       }
       
-      // 🔥 콘텐츠 기반 fingerprint 생성 (임시와 서버 메시지 구분 없이)
-      const contentFingerprint = `${groupChatId}_${msg.agentId || 'user'}_${msg.senderId || 'bot'}_${msg.content?.slice(0, 100)}`;
+      // 🔥 봇 메시지에 대해서만 콘텐츠 기반 중복 제거
+      const contentFingerprint = `${groupChatId}_${msg.agentId || 'bot'}_${msg.content?.slice(0, 100)}`;
       
-      // 🔥 중복 체크
+      // 🔥 중복 체크 (봇 메시지만)
       if (seenIds.has(contentFingerprint)) {
         console.log(`[🚫 RENDER SKIP DUPLICATE] 중복 제거: ${contentFingerprint}`);
         return false;
