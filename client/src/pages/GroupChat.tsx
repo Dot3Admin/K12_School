@@ -231,11 +231,11 @@ export default function GroupChat() {
   
   const { data: messages = [] } = useQuery<GroupChatMessage[]>({
     queryKey: messagesQueryKey,
-    enabled: !!groupChatId && !hasCachedData, // 캐시가 없을 때만 API 요청
+    enabled: !!groupChatId, // 항상 활성화 (optimistic update를 위해)
     initialData: cachedData,
-    staleTime: 1000 * 60 * 2, // 2분간 캐시 유지 (프리로딩 효과 극대화)
+    staleTime: hasCachedData ? 1000 * 60 * 2 : 0, // 캐시가 있으면 2분간 유지, 없으면 즉시 재요청
     refetchInterval: hasCachedData ? 10000 : false, // 캐시가 있으면 백그라운드 업데이트
-    refetchOnMount: false, // 캐시된 데이터 즉시 표시, 백그라운드에서만 업데이트
+    refetchOnMount: !hasCachedData, // 캐시가 없을 때만 마운트 시 재요청
     refetchOnWindowFocus: false, // 윈도우 포커스 시 자동 재요청 비활성화
   });
 
