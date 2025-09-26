@@ -2015,6 +2015,12 @@ export default function GroupChat() {
     return msg.senderId === user?.id;
   };
 
+  // 🚫 Phase 3: agentId로 에이전트 이름 찾기 (강건한 fallback 시스템)
+  const findAgentNameById = (agentId: number): string => {
+    const agent = groupChat?.agents.find(a => a.agent?.id === agentId || (a as any).agentId === agentId);
+    return agent?.agent?.name || `에이전트 ${agentId}`;
+  };
+
   return (
     <div className="h-screen bg-white flex flex-col">
       {/* 헤더 */}
@@ -2240,7 +2246,13 @@ export default function GroupChat() {
                 {!isMyMessage(msg) && (msg.agentId || msg.agent) && (
                   <div className="flex items-center gap-2 mb-1 px-2">
                     <span className="text-xs font-medium text-muted-foreground korean-text">
-                      {msg.agent?.name || msg.sender?.name || msg.sender?.username}
+                      {/* 🚫 Phase 3: 강건한 agentName fallback 시스템 */}
+                      {msg.agent?.name || 
+                       (msg as any).agentName || 
+                       (msg.agentId ? findAgentNameById(msg.agentId) : null) ||
+                       msg.sender?.name || 
+                       msg.sender?.username ||
+                       "알 수 없는 챗봇"}
                     </span>
                     <span className="text-xs text-muted-foreground">
                       {formatMessageTime(msg.createdAt)}

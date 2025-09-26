@@ -43,6 +43,40 @@ export class AgentOrchestrator {
     processedAgents: number;
     scenarioId: string;
   }>();
+  
+  // 🚫 Phase 1: 중복 응답 차단 시스템
+  private processedTurnIds = new Set<string>();
+
+  // 🚫 중복 턴 체크 메서드 (강건한 키 시스템)
+  private isUniqueTurn(groupChatId: number, scenarioRunId: string, agentId: number, turnIndex: number): boolean {
+    const turnKey = `${groupChatId}_${scenarioRunId}_${agentId}_${turnIndex}`;
+    return !this.processedTurnIds.has(turnKey);
+  }
+
+  // 🚫 턴 처리 완료 표시 (강건한 키 시스템)
+  private markTurnProcessed(groupChatId: number, scenarioRunId: string, agentId: number, turnIndex: number): void {
+    const turnKey = `${groupChatId}_${scenarioRunId}_${agentId}_${turnIndex}`;
+    this.processedTurnIds.add(turnKey);
+    console.log(`[🚫 턴 처리] ${turnKey} 중복 방지 등록`);
+  }
+
+  // 🚫 시나리오 완료 후 Set 초기화
+  private clearProcessedTurns(): void {
+    const clearedCount = this.processedTurnIds.size;
+    this.processedTurnIds.clear();
+    console.log(`[🧹 턴 정리] ${clearedCount}개 processedTurnIds 정리 완료`);
+  }
+
+  // 🚫 Phase 1: Public API - 시나리오 턴 중복 체크 및 처리 (강건한 키 시스템)
+  public shouldProcessTurn(groupChatId: number, scenarioRunId: string, agentId: number, turnIndex: number): boolean {
+    if (this.isUniqueTurn(groupChatId, scenarioRunId, agentId, turnIndex)) {
+      this.markTurnProcessed(groupChatId, scenarioRunId, agentId, turnIndex);
+      return true;
+    } else {
+      console.log(`[🚫 SKIP] 중복 턴 차단: Group ${groupChatId}, Scenario ${scenarioRunId}, Agent ${agentId}, Turn ${turnIndex}`);
+      return false;
+    }
+  }
 
   constructor() {
     this.openai = new OpenAI({
@@ -87,6 +121,9 @@ export class AgentOrchestrator {
       console.log(`[🎉 시나리오 완료] ${scenarioId} - typing_end는 routes.ts에서 처리`);
       
       // 🚫 typing_end는 routes.ts에서 통합 처리 (중복 발송 방지)
+      
+      // 🧹 Phase 1: 시나리오 완료 시 processedTurnIds 초기화
+      this.clearProcessedTurns();
       
       // 5분 후 메모리에서 정리
       setTimeout(() => {

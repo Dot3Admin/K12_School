@@ -3024,22 +3024,29 @@ export async function setupDocumentFix(app: Express) {
             console.log(`[🎭 시나리오 시스템] ${scenarioResponses.length}개 응답 생성됨 - 순차 연출용 데이터 반환`);
 
             // 🚨 보안: 서버에서 모든 AI 메시지를 저장 (클라이언트는 UI만 담당)
+            // 🚫 Phase 1: 중복 응답 차단 시스템 적용 (강건한 키 시스템)
+            const scenarioRunId = `scenario_${groupChatId}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
             const savedMessages = [];
             for (let i = 0; i < scenarioResponses.length; i++) {
               const scenarioResponse = scenarioResponses[i];
               const agent = availableAgents.find(a => a.id === scenarioResponse.agentId);
               
               if (agent) {
-                const savedMessage = await storage.createGroupChatMessage({
-                  groupChatId,
-                  content: scenarioResponse.content,
-                  senderId: `agent_${agent.id}`,
-                  agentName: agent.name,
-                  agentId: agent.id
-                });
-                
-                savedMessages.push(savedMessage);
-                console.log(`[🎭 시나리오 저장 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
+                // 🚫 중복 턴 체크: groupChatId + scenarioRunId + agentId + turnIndex 조합으로 고유성 보장
+                if (orchestrator.shouldProcessTurn(groupChatId, scenarioRunId, agent.id, i)) {
+                  const savedMessage = await storage.createGroupChatMessage({
+                    groupChatId,
+                    content: scenarioResponse.content,
+                    senderId: `agent_${agent.id}`,
+                    agentName: agent.name,
+                    agentId: agent.id
+                  });
+                  
+                  savedMessages.push(savedMessage);
+                  console.log(`[🎭 시나리오 저장 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
+                } else {
+                  console.log(`[🚫 중복 차단] Agent ${agent.name} Turn ${i} 저장 스킵`);
+                }
               }
             }
 
@@ -3092,22 +3099,29 @@ export async function setupDocumentFix(app: Express) {
               console.log(`[🎭 선택 시나리오] ${scenarioResponses.length}개 응답 생성됨 - 순차 연출용 데이터 반환`);
 
               // 🚨 보안: 서버에서 모든 AI 메시지를 저장 (클라이언트는 UI만 담당)
+              // 🚫 Phase 1: 중복 응답 차단 시스템 적용 (선택된 에이전트, 강건한 키 시스템)
+              const selectedScenarioRunId = `selected_${groupChatId}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
               const savedMessages = [];
               for (let i = 0; i < scenarioResponses.length; i++) {
                 const scenarioResponse = scenarioResponses[i];
                 const agent = selectedAgents.find(a => a.id === scenarioResponse.agentId);
                 
                 if (agent) {
-                  const savedMessage = await storage.createGroupChatMessage({
-                    groupChatId,
-                    content: scenarioResponse.content,
-                    senderId: `agent_${agent.id}`,
-                    agentName: agent.name,
-                    agentId: agent.id
-                  });
-                  
-                  savedMessages.push(savedMessage);
-                  console.log(`[🎭 선택 저장 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
+                  // 🚫 중복 턴 체크: groupChatId + scenarioRunId + agentId + turnIndex 조합으로 고유성 보장
+                  if (orchestrator.shouldProcessTurn(groupChatId, selectedScenarioRunId, agent.id, i)) {
+                    const savedMessage = await storage.createGroupChatMessage({
+                      groupChatId,
+                      content: scenarioResponse.content,
+                      senderId: `agent_${agent.id}`,
+                      agentName: agent.name,
+                      agentId: agent.id
+                    });
+                    
+                    savedMessages.push(savedMessage);
+                    console.log(`[🎭 선택 저장 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
+                  } else {
+                    console.log(`[🚫 중복 차단] 선택 Agent ${agent.name} Turn ${i} 저장 스킵`);
+                  }
                 }
               }
 
