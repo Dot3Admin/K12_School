@@ -38,6 +38,137 @@ function toScenarioTurns(agentId: number, agentName: string, content: string): A
   }];
 }
 
+// 언어 코드를 LLM 호환 형식으로 정규화하는 함수
+function normalizeLanguageCode(languageCode: string): string {
+  const normalizedMap: Record<string, string> = {
+    'ko': 'ko',
+    'korean': 'ko',
+    'en': 'en', 
+    'english': 'en',
+    'zh': 'zh',
+    'chinese': 'zh', 
+    'zh-cn': 'zh',
+    'zh-hans': 'zh',
+    'zh-hant': 'zh',
+    'es': 'es',
+    'spanish': 'es',
+    'hi': 'hi',
+    'hindi': 'hi',
+    'ar': 'ar',
+    'arabic': 'ar',
+    'pt': 'pt',
+    'portuguese': 'pt',
+    'bn': 'bn',
+    'bengali': 'bn',
+    'ru': 'ru',
+    'russian': 'ru',
+    'ja': 'ja',
+    'japanese': 'ja',
+    'fr': 'fr',
+    'french': 'fr',
+    'de': 'de',
+    'german': 'de'
+  };
+  
+  return normalizedMap[languageCode.toLowerCase()] || 'ko';
+}
+
+// 중앙화된 언어 해결 함수
+export async function resolveUserLanguage(
+  groupChatId: number, 
+  userId: string, 
+  agentId: number, 
+  userMessage: string,
+  storage: any
+): Promise<string> {
+  let resolvedLanguage = 'ko'; // 최종 fallback
+  let detectionMethod = 'default';
+  
+  // 빈 메시지 가드
+  if (!userMessage || userMessage.trim().length === 0) {
+    console.log(`[언어 해결] 빈 메시지 - 기본값 'ko' 사용`);
+    return 'ko';
+  }
+  
+  try {
+    // 1. 사용자별 에이전트 설정 조회
+    const userSettings = await storage.getUserAgentSetting(groupChatId, userId, agentId);
+    
+    // 설정이 없으면 기본적으로 질문 언어 감지 동작
+    const languagePreference = userSettings?.languagePreference || "question_language";
+    
+    if (languagePreference === "question_language") {
+      // 2. 질문 언어 감지 (AI 기반)
+      try {
+        const { detectLanguage } = await import('./ai-services');
+        const detected = await detectLanguage(userMessage);
+        
+        if (detected.confidence > 0.7) {
+          resolvedLanguage = normalizeLanguageCode(detected.language);
+          detectionMethod = `ai_detected_${detected.language}_${detected.confidence}`;
+        } else {
+          resolvedLanguage = 'ko'; // 낮은 신뢰도는 기본값 사용
+          detectionMethod = `ai_low_confidence_${detected.confidence}`;
+        }
+      } catch (error) {
+        console.error('[AI 언어 감지 오류]:', error);
+        resolvedLanguage = 'ko';
+        detectionMethod = 'ai_fallback';
+      }
+    } else if (languagePreference === "native_language") {
+      // 3. 사용자 모국어 (사용자 프로필에서 조회 시도)
+      try {
+        // TODO: 실제 사용자 프로필에 native_language 필드 추가 필요
+        // const user = await storage.getUser(userId);
+        // resolvedLanguage = normalizeLanguageCode(user.nativeLanguage || 'ko');
+        
+        // 임시 구현: 질문 언어 감지로 대체
+        const { detectLanguage } = await import('./ai-services');
+        const detected = await detectLanguage(userMessage);
+        
+        if (detected.confidence > 0.6) { // native_language는 더 낮은 임계값 사용
+          resolvedLanguage = normalizeLanguageCode(detected.language);
+          detectionMethod = `native_via_detection_${detected.language}_${detected.confidence}`;
+        } else {
+          resolvedLanguage = 'ko';
+          detectionMethod = 'native_fallback_ko';
+        }
+      } catch (error) {
+        console.error('[Native 언어 처리 오류]:', error);
+        resolvedLanguage = 'ko';
+        detectionMethod = 'native_error_fallback';
+      }
+    } else {
+      // 4. 명시적 언어 선택
+      resolvedLanguage = normalizeLanguageCode(languagePreference);
+      detectionMethod = `explicit_${languagePreference}`;
+    }
+    
+    console.log(`[언어 해결] 사용자: ${userId}, 에이전트: ${agentId}, 설정: ${languagePreference}, 결과: ${resolvedLanguage}, 방법: ${detectionMethod}`);
+    
+  } catch (error) {
+    console.error('[언어 설정 조회 오류]:', error);
+    // 오류시에도 질문 언어 감지 시도
+    try {
+      const { detectLanguage } = await import('./ai-services');
+      const detected = await detectLanguage(userMessage);
+      
+      if (detected.confidence > 0.7) {
+        resolvedLanguage = normalizeLanguageCode(detected.language);
+        detectionMethod = `error_recovery_detected_${detected.language}`;
+      } else {
+        resolvedLanguage = 'ko';
+        detectionMethod = 'error_final_fallback';
+      }
+    } catch (detectionError) {
+      resolvedLanguage = 'ko';
+      detectionMethod = 'complete_error_fallback';
+    }
+  }
+  
+  return resolvedLanguage;
+}
+
 // 전문성 기반 에이전트 우선순위 결정 함수
 async function prioritizeAgentsByExpertise(
   agents: any[], 
@@ -3542,6 +3673,9 @@ export async function setupDocumentFix(app: Express) {
             content: msg.content
           }));
           
+          // 사용자별 언어 설정 해결
+          const userLanguage = await resolveUserLanguage(groupChatId, userId, targetAgent.id, content, storage);
+          
           const response = await generateChatResponse(
             content,
             targetAgent.name,
@@ -3552,7 +3686,7 @@ export async function setupDocumentFix(app: Express) {
             enhancedPersona.speechStyle, // 🔥 강화된 페르소나 적용
             enhancedPersona.personality, // 🔥 강화된 페르소나 적용
             professionalPrompt, // 🔥 전문성 강화 프롬프트
-            'ko',
+            userLanguage, // 🌍 사용자별 언어 설정 적용
             groupChatId,
             relationship, // 🎯 페르소나 OS: 관계별 맞춤 응답
             languageLevel // 🎯 언어 레벨 적용
@@ -3794,6 +3928,9 @@ export async function setupDocumentFix(app: Express) {
             content: msg.content
           }));
           
+          // 사용자별 언어 설정 해결
+          const userLanguage = await resolveUserLanguage(groupChatId, userId, primaryAgent.id, content, storage);
+          
           const response = await generateChatResponse(
             content,
             primaryAgent.name,
@@ -3804,7 +3941,7 @@ export async function setupDocumentFix(app: Express) {
             enhancedPersona.speechStyle, // 🔥 강화된 페르소나 적용
             enhancedPersona.personality, // 🔥 강화된 페르소나 적용
             professionalPrompt, // 🔥 전문성 강화 프롬프트
-            'ko',
+            userLanguage, // 🌍 사용자별 언어 설정 적용
             groupChatId,
             relationship, // 🎯 페르소나 OS: 관계별 맞춤 응답
             languageLevel // 🎯 언어 레벨 적용
@@ -4009,6 +4146,9 @@ export async function setupDocumentFix(app: Express) {
             content: msg.content
           }));
           
+          // 사용자별 언어 설정 해결
+          const userLanguage = await resolveUserLanguage(groupChatId, userId, selectedAgent.id, content, storage);
+          
           const response = await generateChatResponse(
             content,
             selectedAgent.name,
@@ -4019,7 +4159,7 @@ export async function setupDocumentFix(app: Express) {
             enhancedPersona.speechStyle, // 🔥 강화된 페르소나 적용
             enhancedPersona.personality, // 🔥 강화된 페르소나 적용
             professionalPrompt, // 🔥 전문성 강화 프롬프트
-            'ko',
+            userLanguage, // 🌍 사용자별 언어 설정 적용
             groupChatId,
             relationship, // 🎯 페르소나 OS: 관계별 맞춤 응답
             languageLevel // 🎯 언어 레벨 적용

@@ -607,10 +607,25 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
       const groupChat = await storage.getGroupChatById(groupChatId);
       const languageLevel = groupChat?.languageLevel || 6;
 
-      // 3. 🎭 전체 시나리오용 시스템 프롬프트 생성
-      const systemPrompt = this.createFullScenarioPrompt(availableAgents, languageLevel);
+      // 3. 🌍 사용자별 에이전트 언어 설정 해결
+      const agentLanguageMap = new Map<number, string>();
+      const { resolveUserLanguage } = await import('./routes');
+      
+      for (const agent of availableAgents) {
+        try {
+          const resolvedLanguage = await resolveUserLanguage(groupChatId, userId, agent.id, question, storage);
+          agentLanguageMap.set(agent.id, resolvedLanguage);
+          console.log(`[🌍 언어 설정 적용] ${agent.name}: ${resolvedLanguage}`);
+        } catch (error) {
+          console.error(`[🌍 언어 설정 오류] ${agent.name}:`, error);
+          agentLanguageMap.set(agent.id, 'ko'); // 기본값
+        }
+      }
 
-      // 4. 🌊 한번 호출로 전체 대화 생성 (스트리밍으로 첫 캐릭터 조기 출력)
+      // 4. 🎭 전체 시나리오용 시스템 프롬프트 생성 (언어 설정 포함)
+      const systemPrompt = await this.createFullScenarioPrompt(availableAgents, languageLevel, agentLanguageMap);
+
+      // 5. 🌊 한번 호출로 전체 대화 생성 (스트리밍으로 첫 캐릭터 조기 출력)
       console.log(`[🎭 대화 스트리밍] ${availableAgents.length}명 전체 시나리오 생성 시작...`);
       const allTurns = await this.streamFullScenario({
         systemPrompt,
@@ -642,18 +657,43 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
   }
 
   // 🌟 세계 최고 수준 범용 시나리오 엔진 (사용자 첨부 파일 적용)
-  private createFullScenarioPrompt(availableAgents: Agent[], languageLevel: number): string {
-    // 🎯 캐릭터 정보 생성 (성격, 시대, 전문성 포함)
+  private async createFullScenarioPrompt(availableAgents: Agent[], languageLevel: number, agentLanguageMap?: Map<number, string>): Promise<string> {
+    // 🌍 언어별 지시사항 미리 로드
+    let SUPPORTED_LANGUAGES: any = {};
+    try {
+      const languageModule = await import('./languageDetector');
+      SUPPORTED_LANGUAGES = languageModule.SUPPORTED_LANGUAGES;
+    } catch (error) {
+      console.error('[언어 모듈 로드 오류]:', error);
+    }
+
+    // 🎯 캐릭터 정보 생성 (성격, 시대, 전문성, 언어 설정 포함)
     const characterBriefs = availableAgents.map(agent => {
       const era = this.extractAgentEra(agent.name, agent.description || '');
       const cutoffYear = this.getKnowledgeCutoff(agent.name, era);
       const persona = this.getCharacterProfile(agent.name, agent.description || '', era, cutoffYear);
       
+      // 🌍 사용자별 언어 설정 적용
+      let languageInstruction = '';
+      if (agentLanguageMap) {
+        const userLanguage = agentLanguageMap.get(agent.id);
+        if (userLanguage && userLanguage !== 'ko') {
+          // 언어별 지시사항 가져오기
+          const languageKey = Object.keys(SUPPORTED_LANGUAGES).find(key => 
+            SUPPORTED_LANGUAGES[key].code === userLanguage
+          );
+          
+          if (languageKey && SUPPORTED_LANGUAGES[languageKey]) {
+            languageInstruction = `\n- 🌍 언어 지시: ${SUPPORTED_LANGUAGES[languageKey].instruction}`;
+          }
+        }
+      }
+      
       return `**${agent.name}** (${era}): 
 - 지식 컷오프: ${cutoffYear}년
 - 성격: ${persona.personality}
 - 말투: ${persona.speechStyle}
-- 전문 분야: ${persona.expertise}`;
+- 전문 분야: ${persona.expertise}${languageInstruction}`;
     }).join('\n\n');
 
     return `🌟 세계 최고 수준 범용 시나리오 대화 생성 엔진
