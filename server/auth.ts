@@ -71,18 +71,19 @@ export function setupAuth(app: Express) {
   
   passport.deserializeUser(async (id: string, done) => {
     console.log(`[🔍 DESERIALIZE] 사용자 역직렬화 시도: ${id}`);
+    console.log(`[🔍 DESERIALIZE] typeof id: ${typeof id}`);
     try {
       const user = await storage.getUser(id);
       if (user) {
         console.log(`[✅ DESERIALIZE] 사용자 찾음: ${user.username}`);
-        done(null, user);
+        return done(null, user);
       } else {
         console.log(`[❌ DESERIALIZE] 사용자 없음: ${id}`);
-        done(null, false);
+        return done(null, false);
       }
     } catch (error) {
-      console.log(`[🚫 DESERIALIZE] 에러:`, error);
-      done(error);
+      console.error(`[💥 DESERIALIZE] 오류:`, error);
+      return done(error);
     }
   });
 
