@@ -85,7 +85,14 @@ const makeFingerprint = (m: Msg) => {
   const aid = m.agentId || 'user'; // 사용자 메시지 구분
   const createdAt = m.createdAt || Date.now();
   const text = (m.content ?? '').slice(0, 100).replace(/\s+/g, ' ').trim();
-  return `${gid}_${aid}_${createdAt}_${text}`;
+  const fp = `${gid}_${aid}_${createdAt}_${text}`;
+  
+  // 🔍 중복 메시지 디버깅 로그
+  if (text.includes('안녕하세요') && aid !== 'user') {
+    console.log(`[🔍 FINGERPRINT] aid=${aid}, content="${text.substring(0, 30)}...", createdAt=${createdAt}, fp=${fp.substring(0, 50)}...`);
+  }
+  
+  return fp;
 };
 
 // 사용자 메시지 판별 함수
