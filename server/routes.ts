@@ -3294,7 +3294,9 @@ export async function setupDocumentFix(app: Express) {
                           agentId: agent.id
                         });
                         
+                        // 🔍 [STEP 1] 백그라운드 저장 디버깅 로그 추가
                         console.log(`[🎭 백그라운드 저장 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
+                        console.log(`[🔍 SAVE DEBUG] agentId=${agent.id}, messageId=${savedMessage.id}, 저장 순서=${i+1}`);
                       }
                     }
                   }

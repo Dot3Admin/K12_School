@@ -95,8 +95,14 @@ export class AgentOrchestrator {
     
     this.processedMessageIds.add(messageId);
     
-    // 기존 브로드캐스트 로직은 routes.ts에서 처리
+    // 🔍 [STEP 1] 브로드캐스트 디버깅 로그 추가
+    const parts = messageId.split('_');
+    const groupChatId = parts[0];
+    const agentId = parts[parts.length - 2];
+    const turnIndex = parts[parts.length - 1];
     console.log(`[✅ BROADCAST APPROVED] messageId=${messageId}`);
+    console.log(`[🔍 BROADCAST DEBUG] groupChatId=${groupChatId}, agentId=${agentId}, turnIndex=${turnIndex}, 브로드캐스트 횟수=${this.processedMessageIds.size}`);
+    
     return true;
   }
 

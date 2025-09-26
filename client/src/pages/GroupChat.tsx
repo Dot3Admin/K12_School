@@ -97,6 +97,40 @@ const makeMessageKey = (m: Msg) => {
   return `msg_${m.id}`;
 };
 
+// 🛠️ Step 2: messageKey 기반 merge 시스템 (append-only → upsert)
+const mergeMessages = (existing: Msg[], newMessages: Msg[]): Msg[] => {
+  const messageMap = new Map<string, Msg>();
+  const keyOrder: string[] = [];
+
+  // 기존 메시지 먼저 추가
+  for (const msg of existing || []) {
+    const key = makeMessageKey(msg);
+    if (!messageMap.has(key)) {
+      keyOrder.push(key);
+    }
+    messageMap.set(key, msg);
+  }
+
+  // 새 메시지 upsert (동일 key면 최신으로 교체)
+  for (const msg of newMessages || []) {
+    const key = makeMessageKey(msg);
+    if (!messageMap.has(key)) {
+      keyOrder.push(key); // 새로운 메시지면 순서에 추가
+    }
+    messageMap.set(key, msg); // 기존 메시지면 교체, 새 메시지면 추가
+  }
+
+  // 순서 보존하며 최종 배열 구성
+  const mergedMessages: Msg[] = [];
+  for (const key of keyOrder) {
+    const msg = messageMap.get(key);
+    if (msg) mergedMessages.push(msg);
+  }
+  
+  console.log(`[🔄 MERGE] 기존 ${existing?.length || 0}개 + 신규 ${newMessages?.length || 0}개 → 최종 ${mergedMessages.length}개`);
+  return mergedMessages;
+};
+
 // 사용자 메시지 판별 함수
 const isUserMessage = (msg: GroupChatMessage) => 
   msg.senderId && !msg.agentId;
@@ -850,8 +884,8 @@ export default function GroupChat() {
           reactions: []
         };
         
-        // 🚫 Phase 2 REDESIGN: 캐시에 임시 메시지 추가 + reconciliation 준비
-        queryClient.setQueryData(messagesQueryKey, [...currentMessages, newMessage]);
+        // 🔄 Step 2: merge 방식으로 임시 메시지 추가 (중복 방지)
+        queryClient.setQueryData(messagesQueryKey, (oldMessages: Msg[]) => mergeMessages(oldMessages, [newMessage]));
         console.log(`[🎯 캐시 직접 추가] ${turn.agentName} 메시지 개별 추가 완료 (임시 ID: ${tempMessageId})`);
         
         // ✅ normalizeMessages가 모든 fingerprint 기반 매칭을 순수 계산으로 처리
@@ -960,11 +994,10 @@ export default function GroupChat() {
         replyOrder: variables.replyOrder || null,
       };
 
+      // 🔄 Step 2: merge 방식으로 사용자 메시지 낙관적 업데이트
       queryClient.setQueryData(
         [`/api/group-chats/${groupChatId}/messages`],
-        (oldMessages: any) => {
-          return [...(oldMessages || []), optimisticUserMessage];
-        }
+        (oldMessages: any) => mergeMessages(oldMessages, [optimisticUserMessage])
       );
 
       return { previousMessages };
@@ -1408,12 +1441,11 @@ export default function GroupChat() {
                     });
                       
                     console.log(`📨 최종 업데이트: ${uniqueNewMessages.length}개 새 메시지 추가 (전체 ${finalMessages.length}개)`);
-                    // 🚫 Phase 3: Append-Only 메시지 스토어 (덮어쓰기 → append-only)
+                    // 🔄 Step 2: merge 방식으로 SSE 메시지 업데이트 (중복 방지)
                     queryClient.setQueryData([`/api/group-chats/${groupChatId}/messages`], (oldMessages: any[]) => {
-                      const existing = oldMessages || [];
-                      const combined = [...existing, ...uniqueNewMessages];
-                      console.log(`[📊 Phase 3] ${existing.length}개 기존 + ${uniqueNewMessages.length}개 신규 = ${combined.length}개 총 메시지`);
-                      return combined;
+                      const merged = mergeMessages(oldMessages, uniqueNewMessages);
+                      console.log(`[📊 Step 2] SSE 메시지 merge 완료: ${merged.length}개 총 메시지`);
+                      return merged;
                     });
                   }
                 }
@@ -1425,16 +1457,11 @@ export default function GroupChat() {
                   .then(response => response.json())
                   .then(freshMessages => {
                     console.log(`📨 폴백: 전체 ${freshMessages.length}개 메시지로 캐시 업데이트`);
-                    // 🚫 Phase 3: 폴백도 Append-Only 방식 적용 (메시지 보존)
+                    // 🔄 Step 2: merge 방식으로 폴백 메시지 업데이트 (완전 중복 방지)
                     queryClient.setQueryData([`/api/group-chats/${groupChatId}/messages`], (oldMessages: any[]) => {
-                      const existing = oldMessages || [];
-                      // 새로운 메시지만 추가 (중복 방지)
-                      const newMessages = freshMessages.filter((msg: any) => 
-                        !existing.some((existingMsg: any) => existingMsg.id === msg.id)
-                      );
-                      const combined = [...existing, ...newMessages];
-                      console.log(`[📊 Phase 3 폴백] ${existing.length}개 기존 + ${newMessages.length}개 신규 = ${combined.length}개 총 메시지`);
-                      return combined;
+                      const merged = mergeMessages(oldMessages, freshMessages);
+                      console.log(`[📊 Step 2 폴백] merge 완료: ${merged.length}개 총 메시지`);
+                      return merged;
                     });
                   });
               });
