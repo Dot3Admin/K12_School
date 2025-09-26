@@ -86,32 +86,57 @@ class MessageQueue {
       // 그룹 채팅의 모든 메시지 가져오기
       const allMessages = await storage.getGroupChatMessages(message.groupChatId);
       
-      // 🔍 토픽 경계 찾기: 최신 @모두 멘션부터 시작 (단, 최소 3개 이전 메시지 포함)
+      // 🎯 엄격한 주제별 토픽 경계 찾기: 최신 @모두/@all 멘션부터만 시작
       let topicStartIndex = -1;
+      let currentTopicContent = '';
+      
       for (let i = allMessages.length - 1; i >= 0; i--) {
         const msg = allMessages[i];
         if (!msg.isBot && (msg.content.includes('@모두') || msg.content.includes('@all'))) {
           topicStartIndex = i;
-          console.log(`[📍 토픽 경계] ${topicStartIndex}번째 메시지부터 현재 토픽 시작: "${msg.content.substring(0, 30)}..."`);
+          currentTopicContent = msg.content;
+          console.log(`[🎯 주제별 토픽 경계] ${topicStartIndex}번째 메시지부터 현재 주제 시작: "${msg.content.substring(0, 30)}..."`);
           break;
         }
       }
       
-      // 🎯 토픽 시작점을 최소 3개 이전 메시지로 확장 (컨텍스트 확보)
-      if (topicStartIndex !== -1) {
-        topicStartIndex = Math.max(0, topicStartIndex - 3);
-        console.log(`[📍 컨텍스트 확장] 토픽 시작을 ${topicStartIndex}번째로 확장하여 충분한 컨텍스트 확보`);
-      }
-      
-      // 토픽 경계가 없으면 최근 15개 메시지 사용 (폴백)
       let recentMessages;
+      
       if (topicStartIndex === -1) {
-        recentMessages = allMessages.slice(-15);
-        console.log(`[📍 폴백] @모두 토픽이 없어 최근 ${recentMessages.length}개 메시지 사용`);
+        // 📍 @모두 토픽이 없는 경우: 최근 10개 메시지만 사용 (주제 혼재 방지)
+        recentMessages = allMessages.slice(-10);
+        console.log(`[📍 단일 주제] @모두 멘션이 없어 최근 ${recentMessages.length}개 메시지만 사용 (주제 혼재 방지)`);
       } else {
-        const topicMessages = allMessages.slice(topicStartIndex);
-        recentMessages = topicMessages.slice(-15);
-        console.log(`[📍 토픽] ${topicMessages.length}개 메시지 중 최근 ${recentMessages.length}개 사용`);
+        // 🔍 주제별 엄격한 분리: 현재 @모두 멘션부터만 사용, 이전 주제 제외
+        const currentTopicMessages = allMessages.slice(topicStartIndex);
+        
+        // 📊 키워드 기반 주제 일관성 검증
+        const topicKeywords = this.extractTopicKeywords(currentTopicContent);
+        const filteredMessages = currentTopicMessages.filter((msg, index) => {
+          if (index === 0) return true; // 첫 번째 @모두 메시지는 항상 포함
+          
+          // 봇 응답이면 포함 (사용자 질문에 대한 답변)
+          if (msg.isBot || msg.agentId) return true;
+          
+          // 사용자 메시지면 주제 관련성 검증
+          if (!msg.isBot) {
+            // 새로운 @모두 멘션이면 주제 변경으로 간주
+            if (msg.content.includes('@모두') || msg.content.includes('@all')) {
+              return index === 0; // 첫 번째만 허용, 나머지는 새 주제로 분리
+            }
+            
+            // 개별 멘션은 현재 주제와 관련있으면 포함
+            return this.isRelatedToTopic(msg.content, topicKeywords);
+          }
+          
+          return true;
+        });
+        
+        // 최근 12개 메시지로 제한 (컨텍스트 창 관리)
+        recentMessages = filteredMessages.slice(-12);
+        
+        console.log(`[🎯 주제별 분리] 원본 ${currentTopicMessages.length}개 → 필터링 ${filteredMessages.length}개 → 최종 ${recentMessages.length}개 메시지`);
+        console.log(`[🎯 주제 키워드] "${topicKeywords.join(', ')}" 기준으로 관련 메시지만 선별`);
       }
       
       // 메시지를 역할별로 변환
@@ -294,6 +319,69 @@ class MessageQueue {
         console.log(`대화 맥락 정리: ${groupChatId}`);
       }
     }
+  }
+
+  // 🎯 주제 키워드 추출 (주제 일관성 유지용)
+  private extractTopicKeywords(content: string): string[] {
+    // @멘션과 특수문자 제거
+    const cleanContent = content
+      .replace(/@[^\s]+/g, '') // @멘션 제거
+      .replace(/[?!.,;:()\[\]{}"']/g, ' ') // 특수문자 공백 변환
+      .toLowerCase()
+      .trim();
+    
+    // 의미있는 단어 추출 (2글자 이상)
+    const words = cleanContent
+      .split(/\s+/)
+      .filter(word => word.length >= 2)
+      .filter(word => !this.isStopWord(word));
+    
+    // 중복 제거 후 최대 5개 키워드 반환
+    const uniqueWords = [...new Set(words)].slice(0, 5);
+    
+    return uniqueWords;
+  }
+
+  // 🚫 불용어 검사 (의미없는 단어 필터링)
+  private isStopWord(word: string): boolean {
+    const stopWords = [
+      // 한국어 불용어
+      '그', '것', '이', '그것', '저', '저것', '이것', '그런', '저런', '이런',
+      '있다', '없다', '이다', '아니다', '하다', '되다', '같다', '다른', '많다',
+      '좋다', '나쁘다', '크다', '작다', '높다', '낮다', '빠르다', '느리다',
+      '우리', '나', '너', '그녀', '그들', '여러분', '모두', 'all',
+      '때문', '경우', '정도', '처럼', '같이', '함께', '또한', '그리고',
+      '하지만', '그러나', '그런데', '따라서', '즉', '예를들어',
+      // 영어 불용어
+      'the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for',
+      'of', 'with', 'by', 'is', 'are', 'was', 'were', 'be', 'been', 'have',
+      'has', 'had', 'do', 'does', 'did', 'will', 'would', 'could', 'should',
+      'can', 'may', 'might', 'this', 'that', 'these', 'those'
+    ];
+    
+    return stopWords.includes(word);
+  }
+
+  // 🔍 메시지 주제 관련성 검증
+  private isRelatedToTopic(messageContent: string, topicKeywords: string[]): boolean {
+    if (topicKeywords.length === 0) return true; // 키워드가 없으면 모든 메시지 허용
+    
+    const messageKeywords = this.extractTopicKeywords(messageContent);
+    
+    // 키워드 교집합 확인 (최소 1개 공통 키워드 필요)
+    const commonKeywords = messageKeywords.filter(keyword => 
+      topicKeywords.some(topicKeyword => 
+        topicKeyword.includes(keyword) || keyword.includes(topicKeyword)
+      )
+    );
+    
+    const isRelated = commonKeywords.length > 0;
+    
+    if (!isRelated) {
+      console.log(`[🚫 주제 불일치] "${messageContent.substring(0, 30)}..." - 키워드: ${messageKeywords.join(', ')}`);
+    }
+    
+    return isRelated;
   }
 }
 

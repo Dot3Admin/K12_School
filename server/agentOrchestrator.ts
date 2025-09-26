@@ -920,36 +920,74 @@ ${userPrompt}`
         results.push(firstCharacterResponse);
       }
 
-      // 🚫 중복 에이전트 추적을 위한 Set
+      // 🎯 강화된 에이전트 중복 방지 시스템
+      console.log(`[🎯 중복 방지 시스템] 원본 턴: ${allTurns.length}개, 타겟 에이전트: ${availableAgents.length}개`);
+      
+      // 🚫 멱등성을 위한 에이전트별 첫 번째 턴만 추출
+      const uniqueTurnsByAgent = new Map<number, any>();
       const processedAgents = new Set<number>();
       
       // 첫 번째 에이전트가 이미 처리된 경우 추가
       if (firstCharacterResponse) {
         processedAgents.add(firstCharacterResponse.agentId);
+        uniqueTurnsByAgent.set(firstCharacterResponse.agentId, {
+          character: firstCharacterResponse.agentName,
+          text: firstCharacterResponse.content,
+          agentId: firstCharacterResponse.agentId
+        });
       }
 
-      // 나머지 캐릭터들은 순차 연출을 위해 메타데이터만 반환 (중복 에이전트 필터링)
+      // 🔍 모든 턴을 순회하며 에이전트별 첫 번째 턴만 수집
       for (let i = firstTurnDisplayed ? 1 : 0; i < allTurns.length; i++) {
         const turn = allTurns[i];
         const matchingAgent = availableAgents.find(agent => agent.name === turn.character);
         
-        if (matchingAgent && !processedAgents.has(matchingAgent.id)) {
-          const turnMessageId = this.generateMessageId(scenarioId, matchingAgent.id, i);
+        if (matchingAgent && !uniqueTurnsByAgent.has(matchingAgent.id)) {
+          uniqueTurnsByAgent.set(matchingAgent.id, {
+            ...turn,
+            agentId: matchingAgent.id,
+            originalIndex: i
+          });
+          console.log(`[✅ 첫 턴 수집] ${matchingAgent.name} (ID: ${matchingAgent.id})`);
+        } else if (matchingAgent && uniqueTurnsByAgent.has(matchingAgent.id)) {
+          console.log(`[🚫 중복 차단] ${matchingAgent.name} (ID: ${matchingAgent.id}) 추가 턴 무시`);
+        }
+      }
+
+      // 🎯 수집된 고유 턴들을 results에 추가
+      let orderCounter = firstCharacterResponse ? 2 : 1;
+      
+      for (const [agentId, turn] of uniqueTurnsByAgent.entries()) {
+        if (!processedAgents.has(agentId)) { // 첫 캐릭터는 이미 추가됨
+          const turnMessageId = this.generateMessageId(scenarioId, agentId, turn.originalIndex || 0);
           
           results.push({
-            agentId: matchingAgent.id,
-            agentName: matchingAgent.name,
+            agentId,
+            agentName: turn.character,
             content: turn.text,
-            reactionType: i % 3 === 0 ? 'supportive' : (i % 3 === 1 ? 'questioning' : 'complementary'),
-            order: i + 1,
+            reactionType: orderCounter % 3 === 0 ? 'supportive' : (orderCounter % 3 === 1 ? 'questioning' : 'complementary'),
+            order: orderCounter,
             messageId: turnMessageId
           });
           
-          // 🚫 중복 방지: 처리된 에이전트 기록
-          processedAgents.add(matchingAgent.id);
-          console.log(`[🚫 중복 방지] ${matchingAgent.name} (ID: ${matchingAgent.id}) 응답 등록`);
-        } else if (matchingAgent && processedAgents.has(matchingAgent.id)) {
-          console.log(`[🚫 중복 차단] ${matchingAgent.name} (ID: ${matchingAgent.id}) 중복 응답 무시`);
+          processedAgents.add(agentId);
+          orderCounter++;
+          console.log(`[✅ 고유 응답 등록] ${turn.character} (ID: ${agentId}) - Order: ${orderCounter-1}`);
+        }
+      }
+
+      console.log(`[🎯 중복 방지 완료] 원본 ${allTurns.length}개 턴 → 최종 ${results.length}개 고유 응답`);
+      
+      // 🚨 검증: 모든 에이전트가 정확히 1번씩만 응답했는지 확인
+      if (results.length !== availableAgents.length) {
+        console.warn(`[⚠️ 불일치 발견] 예상: ${availableAgents.length}개, 실제: ${results.length}개`);
+        
+        // 누락된 에이전트 확인
+        const responseAgentIds = new Set(results.map(r => r.agentId));
+        const missingAgents = availableAgents.filter(agent => !responseAgentIds.has(agent.id));
+        
+        if (missingAgents.length > 0) {
+          console.error(`[🚨 누락된 에이전트] ${missingAgents.map(a => a.name).join(', ')}`);
         }
       }
 
