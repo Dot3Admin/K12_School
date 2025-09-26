@@ -2913,6 +2913,9 @@ export async function setupDocumentFix(app: Express) {
       }
       
       if (availableAgents.length === 0) {
+        // 🔓 Lock 해제 필수 (lock leak 방지)
+        await storage.unlockGroupChatResponse(groupChatId);
+        broadcastGroupChatStatus(groupChatId, 'typing_end');
         return res.json({ error: '사용 가능한 에이전트가 없습니다.' });
       }
 
@@ -2953,6 +2956,10 @@ export async function setupDocumentFix(app: Express) {
 
               console.log(`[🎯 멘션 완료] ${mentionedAgents.length}개 에이전트 직접 응답`);
               
+              // 🔓 그룹 채팅 잠금 해제 및 typing_end 발송
+              await storage.unlockGroupChatResponse(groupChatId);
+              broadcastGroupChatStatus(groupChatId, 'typing_end');
+              
               return res.json({
                 userMessage,
                 scenarioTurns: directResponse.responses
@@ -2960,9 +2967,9 @@ export async function setupDocumentFix(app: Express) {
 
             } catch (error) {
               console.error('[🎯 멘션 처리 오류]:', error);
-            } finally {
-              // 🔓 그룹 채팅 잠금 해제
+              // 오류 시에도 정리 작업 수행
               await storage.unlockGroupChatResponse(groupChatId);
+              broadcastGroupChatStatus(groupChatId, 'typing_end');
             }
           }
         }

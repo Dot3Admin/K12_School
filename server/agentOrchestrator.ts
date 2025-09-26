@@ -123,6 +123,37 @@ export class AgentOrchestrator {
     return "시대 불명";
   }
 
+  // 🏛️ 역사적 인물 감지 (강건한 방식)
+  private isHistoricalFigure(agentName: string, agentDescription: string): boolean {
+    const name = agentName.toLowerCase();
+    const desc = agentDescription.toLowerCase();
+    
+    // 알려진 역사적 인물들
+    const historicalNames = [
+      '이순신', '도요토미 히데요시', 'toyotomi hideyoshi', '세종', '정약용',
+      '소크라테스', 'socrates', '나폴레옹', 'napoleon', '셰익스피어', 'shakespeare',
+      '김소월', '윤동주', '이황', '이이', '장영실', '김정호', '대조영', '을지문덕',
+      '연개소문', '광개토대왕', '단군', '고구려', '백제', '신라'
+    ];
+    
+    // 이름 기반 검사
+    for (const historicalName of historicalNames) {
+      if (name.includes(historicalName)) {
+        return true;
+      }
+    }
+    
+    // 시대 기반 검사
+    const era = this.extractAgentEra(agentName, agentDescription);
+    if (era !== '시대 불명' && !era.includes('현대') && !era.includes('1980') && !era.includes('1990')) {
+      return true;
+    }
+    
+    // 설명 기반 검사
+    const historicalKeywords = ['임진왜란', '조선', '전국시대', '고대', '중세', '근세', '왕조', '황제', '장군'];
+    return historicalKeywords.some(keyword => desc.includes(keyword));
+  }
+
   // 🎯 직접 멘션 처리: 시나리오 시스템 우회하여 간단한 1:1 응답 생성
   async handleDirectMention(
     mentionedAgents: Agent[],
@@ -168,8 +199,8 @@ export class AgentOrchestrator {
       }
     }
 
-    // typing 종료 브로드캐스트
-    broadcastGroupChatStatus(groupChatId, 'typing_end');
+    // 🚫 typing_end는 routes.ts에서 처리하도록 위임 (중복 발송 방지)
+    console.log(`[🎯 직접 멘션 완료] ${responses.length}개 응답 생성 (typing_end는 routes.ts에서 처리)`);
     
     return { responses };
   }
@@ -185,19 +216,28 @@ export class AgentOrchestrator {
     const { generateChatResponse } = await import('./openai');
     const { enhanceAgentPersona, generateProfessionalPrompt } = await import('./personaEnhancer');
     
-    // 기본 페르소나 강화
-    const enhancedPersona = enhanceAgentPersona(
-      agent.name,
-      agent.description || '',
-      agent.category || '',
-      agent.upperCategory || '',
-      agent.lowerCategory || '',
-      agent.speechStyle || '친근하고 도움이 되는 말투',
-      agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
-    );
-
-    // 전문성 프롬프트 생성
-    const professionalPrompt = generateProfessionalPrompt(enhancedPersona) || '';
+    // 🎭 역사적 인물 우선 처리: 강건한 감지 로직
+    let professionalPrompt = '';
+    const agentAny = agent as any;
+    const isHistoricalFigure = this.isHistoricalFigure(agent.name, agent.description || '');
+    
+    if (isHistoricalFigure && agentAny.additionalPrompt) {
+      // 역사적 인물의 경우 기존 additional_prompt + extra_prompt 조합 사용
+      professionalPrompt = `${agentAny.additionalPrompt}\n${agentAny.extraPrompt || ''}`;
+      console.log(`[🎭 역사 인물] ${agent.name}: additional_prompt 우선 사용 (era based detection)`);
+    } else {
+      // 일반 에이전트는 기존 페르소나 강화 시스템 사용
+      const enhancedPersona = enhanceAgentPersona(
+        agent.name,
+        agent.description || '',
+        agent.category || '',
+        agent.upperCategory || '',
+        agent.lowerCategory || '',
+        agent.speechStyle || '친근하고 도움이 되는 말투',
+        agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
+      );
+      professionalPrompt = generateProfessionalPrompt(enhancedPersona) || '';
+    }
     
     // 사용자 관계 조회 (간소화)
     let relationship = undefined;
@@ -241,10 +281,10 @@ export class AgentOrchestrator {
       'general', // 간단한 chatbotType
       agent.speechStyle || '친근하고 도움이 되는 말투',
       agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공',
-      String(professionalPrompt || ''),
+      professionalPrompt || '',
       'ko', // userLanguage
       undefined, // conversationId
-      relationship,
+      relationship || undefined,
       languageLevel
     );
 
