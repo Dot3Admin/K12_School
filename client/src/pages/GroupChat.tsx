@@ -209,6 +209,36 @@ export default function GroupChat() {
     tempToServerMapRef.current = tempToServerMap;
   }, [queueState, tempToServerMap]);
 
+  // 그룹 채팅 정보 조회
+  const { data: groupChat, isLoading } = useQuery<GroupChatWithDetails>({
+    queryKey: [`/api/group-chats/${groupChatId}`],
+    enabled: !!groupChatId,
+  });
+
+  // 그룹 채팅 메시지 조회 (프리로딩된 캐시 즉시 활용)
+  const cachedData = queryClient.getQueryData([`/api/group-chats/${groupChatId}/messages`]) as GroupChatMessage[] | undefined;
+  const hasCachedData = !!cachedData && cachedData.length > 0;
+  
+  console.log(`🚀 [PRELOAD DEBUG] GroupChat ${groupChatId} 캐시 확인:`, {
+    groupChatId,
+    hasCachedData,
+    messageCount: cachedData?.length || 0,
+    enableQuery: !!groupChatId && !hasCachedData
+  });
+  
+  // 🚫 Phase 2 FIX: messagesQueryKey를 컴포넌트 스코프로 정의
+  const messagesQueryKey = [`/api/group-chats/${groupChatId}/messages`];
+  
+  const { data: messages = [] } = useQuery<GroupChatMessage[]>({
+    queryKey: messagesQueryKey,
+    enabled: !!groupChatId && !hasCachedData, // 캐시가 없을 때만 API 요청
+    initialData: cachedData,
+    staleTime: 1000 * 60 * 2, // 2분간 캐시 유지 (프리로딩 효과 극대화)
+    refetchInterval: hasCachedData ? 10000 : false, // 캐시가 있으면 백그라운드 업데이트
+    refetchOnMount: false, // 캐시된 데이터 즉시 표시, 백그라운드에서만 업데이트
+    refetchOnWindowFocus: false, // 윈도우 포커스 시 자동 재요청 비활성화
+  });
+
   // 🚫 Phase 2 FIX: 서버 메시지 도착 시 fingerprint 매칭으로 tempToServerMap 업데이트
   useEffect(() => {
     if (messages && Array.isArray(messages) && messages.length > 0) {
@@ -612,38 +642,6 @@ export default function GroupChat() {
   useEffect(() => {
     messageRef.current = message;
   }, [message]);
-  
-  
-
-  // 그룹 채팅 정보 조회
-  const { data: groupChat, isLoading } = useQuery<GroupChatWithDetails>({
-    queryKey: [`/api/group-chats/${groupChatId}`],
-    enabled: !!groupChatId,
-  });
-
-  // 그룹 채팅 메시지 조회 (프리로딩된 캐시 즉시 활용)
-  const cachedData = queryClient.getQueryData([`/api/group-chats/${groupChatId}/messages`]) as GroupChatMessage[] | undefined;
-  const hasCachedData = !!cachedData && cachedData.length > 0;
-  
-  console.log(`🚀 [PRELOAD DEBUG] GroupChat ${groupChatId} 캐시 확인:`, {
-    groupChatId,
-    hasCachedData,
-    messageCount: cachedData?.length || 0,
-    enableQuery: !!groupChatId && !hasCachedData
-  });
-  
-  // 🚫 Phase 2 FIX: messagesQueryKey를 컴포넌트 스코프로 정의
-  const messagesQueryKey = [`/api/group-chats/${groupChatId}/messages`];
-  
-  const { data: messages = [] } = useQuery<GroupChatMessage[]>({
-    queryKey: messagesQueryKey,
-    enabled: !!groupChatId && !hasCachedData, // 캐시가 없을 때만 API 요청
-    initialData: cachedData,
-    staleTime: 1000 * 60 * 2, // 2분간 캐시 유지 (프리로딩 효과 극대화)
-    refetchInterval: hasCachedData ? 10000 : false, // 캐시가 있으면 백그라운드 업데이트
-    refetchOnMount: false, // 캐시된 데이터 즉시 표시, 백그라운드에서만 업데이트
-    refetchOnWindowFocus: false, // 윈도우 포커스 시 자동 재요청 비활성화
-  });
 
   // 🎯 Task 4: Real-time Discussion Metrics
   useEffect(() => {
