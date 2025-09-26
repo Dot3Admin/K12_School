@@ -98,18 +98,32 @@ export async function resolveUserLanguage(
     const languagePreference = userSettings?.languagePreference || "question_language";
     
     if (languagePreference === "question_language") {
-      // 2. 질문 언어 감지 (AI 기반)
+      // 2. 질문 언어 감지 (AI 기반) - @모두, @에이전트명 등 시스템 태그 제거
       try {
-        const { detectLanguage } = await import('./ai-services');
-        const detected = await detectLanguage(userMessage);
+        // 시스템 태그 제거하여 순수한 사용자 메시지만 추출
+        let cleanMessage = userMessage.replace(/@(모두|모든|everyone|all)\s*/gi, '').trim();
+        cleanMessage = cleanMessage.replace(/@[가-힣\w\s]+\s*/g, '').trim(); // @에이전트명 제거
         
-        if (detected.confidence > 0.7) {
+        // 빈 메시지가 되면 원본 메시지 사용
+        if (!cleanMessage) {
+          cleanMessage = userMessage;
+        }
+        
+        const { detectLanguage } = await import('./ai-services');
+        const detected = await detectLanguage(cleanMessage);
+        
+        // 짧은 메시지는 더 낮은 임계값 사용
+        const confidenceThreshold = cleanMessage.length <= 5 ? 0.6 : 0.7;
+        
+        if (detected.confidence > confidenceThreshold) {
           resolvedLanguage = normalizeLanguageCode(detected.language);
-          detectionMethod = `ai_detected_${detected.language}_${detected.confidence}`;
+          detectionMethod = `ai_detected_${detected.language}_${detected.confidence}_cleaned`;
         } else {
           resolvedLanguage = 'ko'; // 낮은 신뢰도는 기본값 사용
-          detectionMethod = `ai_low_confidence_${detected.confidence}`;
+          detectionMethod = `ai_low_confidence_${detected.confidence}_cleaned`;
         }
+        
+        console.log(`[언어 감지 디버그] 원본: "${userMessage}" → 정제: "${cleanMessage}" → 결과: ${detected.language}(${detected.confidence})`);
       } catch (error) {
         console.error('[AI 언어 감지 오류]:', error);
         resolvedLanguage = 'ko';
