@@ -2949,9 +2949,9 @@ export async function setupDocumentFix(app: Express) {
 
           if (mentionedAgents.length > 0) {
             try {
-              // ✅ 시나리오 스킵 & 직접 응답 생성
+              // ✅ 시나리오 스킵 & 직접 응답 생성 (싱글톤 사용)
               const { AgentOrchestrator } = await import('./agentOrchestrator');
-              const orchestrator = new AgentOrchestrator();
+              const orchestrator = AgentOrchestrator.getInstance();
               
               const directResponse = await orchestrator.handleDirectMention(
                 mentionedAgents,
@@ -3009,9 +3009,9 @@ export async function setupDocumentFix(app: Express) {
 
             console.log('[🔥 새로운 스트리밍 엔진] @모두 메시지 처리 시작');
 
-            // 🔥 새로운 스트리밍 + 순차 출력 시스템 사용
+            // 🔥 새로운 스트리밍 + 순차 출력 시스템 사용 (싱글톤 사용)
             const { AgentOrchestrator } = await import('./agentOrchestrator');
-            const orchestrator = new AgentOrchestrator();
+            const orchestrator = AgentOrchestrator.getInstance();
 
             // 🔥 스트리밍 + 순차 출력 엔진: Part 1 빠른 응답 → Part 2-3 백그라운드
             scenarioResponses = await orchestrator.generateScenarioBasedResponse(
@@ -3034,13 +3034,8 @@ export async function setupDocumentFix(app: Express) {
               if (agent) {
                 // 🚫 Phase 1: 이중 중복 방지 - shouldProcessTurn + broadcastTurn 조합
                 if (orchestrator.shouldProcessTurn(groupChatId, scenarioRunId, agent.id, i)) {
-                  // 🚫 Phase 1: 추가 중복 방지 - broadcastTurn 체크
-                  const canBroadcast = await orchestrator.broadcastTurn({
-                    agentId: agent.id,
-                    turnIndex: i,
-                    order: i,
-                    content: scenarioResponse.content
-                  });
+                  // 🚫 Phase 1: 추가 중복 방지 - broadcastTurn 체크 (강화된 키)
+                  const canBroadcast = await orchestrator.broadcastTurn(groupChatId, scenarioRunId, agent.id, i);
                   
                   if (canBroadcast) {
                     const savedMessage = await storage.createGroupChatMessage({
@@ -3094,9 +3089,9 @@ export async function setupDocumentFix(app: Express) {
                 backgroundColor: '#6366f1'
               });
 
-              // 🎭 새로운 시나리오 기반 시스템으로 전환 (통일성)
+              // 🎭 새로운 시나리오 기반 시스템으로 전환 (통일성, 싱글톤 사용)
               const { AgentOrchestrator } = await import('./agentOrchestrator');
-              const orchestrator = new AgentOrchestrator();
+              const orchestrator = AgentOrchestrator.getInstance();
 
               console.log('[🎭 선택된 에이전트 시나리오] 새로운 시스템 사용');
               
@@ -3224,9 +3219,9 @@ export async function setupDocumentFix(app: Express) {
                 content: msg.content
               }));
               
-              // 🎭 orchestrator 시스템으로 전환 (Architect 권장)
+              // 🎭 orchestrator 시스템으로 전환 (Architect 권장, 싱글톤 사용)
               const { AgentOrchestrator } = await import('./agentOrchestrator');
-              const orchestrator = new AgentOrchestrator();
+              const orchestrator = AgentOrchestrator.getInstance();
               
               const scenarioResponses = await orchestrator.generateScenarioBasedResponse(
                 content,
@@ -3470,9 +3465,9 @@ export async function setupDocumentFix(app: Express) {
         if (routerAnalysis.specialization === 'none' || shouldAllMajorsRespond) {
           console.log(shouldAllMajorsRespond ? '[전공 상담] 모든 전공 챗봇이 개인 경험으로 응답' : '[일반 소통] 모든 챗봇이 응답');
           
-          // 🎭 시나리오 기반 다중 에이전트 응답 시스템 사용
+          // 🎭 시나리오 기반 다중 에이전트 응답 시스템 사용 (싱글톤 사용)
           const { AgentOrchestrator } = await import('./agentOrchestrator');
-          const orchestrator = new AgentOrchestrator();
+          const orchestrator = AgentOrchestrator.getInstance();
 
           let scenarioResponses: any[] = [];
           try {
@@ -3489,19 +3484,16 @@ export async function setupDocumentFix(app: Express) {
             console.log(`[🎭 시나리오 시스템] ${scenarioResponses.length}개 응답 생성됨 - 순차 연출용 데이터 반환`);
 
             // 🚨 보안: 서버에서 모든 AI 메시지를 저장 (클라이언트는 UI만 담당)
+            // 🚫 Phase 1: 일관된 scenarioRunId 사용 (모든 경로에서 동일 ID)
+            const scenarioRunIdShared = `scenario_${groupChatId}_all_agents_${Date.now()}`;
             const savedMessages = [];
             for (let i = 0; i < scenarioResponses.length; i++) {
               const scenarioResponse = scenarioResponses[i];
               const agent = availableAgents.find(a => a.id === scenarioResponse.agentId);
               
               if (agent) {
-                // 🚫 Phase 1: 이중 중복 방지 - broadcastTurn 체크
-                const canBroadcast = await orchestrator.broadcastTurn({
-                  agentId: agent.id,
-                  turnIndex: i,
-                  order: i,
-                  content: scenarioResponse.content
-                });
+                // 🚫 Phase 1: 이중 중복 방지 - broadcastTurn 체크 (일관된 scenarioRunId 사용)
+                const canBroadcast = await orchestrator.broadcastTurn(groupChatId, scenarioRunIdShared, agent.id, i);
                 
                 if (canBroadcast) {
                   const savedMessage = await storage.createGroupChatMessage({

@@ -44,9 +44,21 @@ export class AgentOrchestrator {
     scenarioId: string;
   }>();
   
-  // 🚫 Phase 1: 중복 응답 차단 시스템
+  // 🚫 Phase 3: 싱글톤 인스턴스를 위한 정적 프로퍼티
+  private static instance: AgentOrchestrator | null = null;
+  
+  // 🚫 Phase 1: 중복 응답 차단 시스템 (싱글톤으로 공유됨)
   private processedTurnIds = new Set<string>();
   private processedMessageIds = new Set<string>(); // 🚫 Phase 1: 메시지 ID 기반 중복 방지
+  
+  // 🚫 Phase 3: 싱글톤 패턴 - 단일 인스턴스만 생성
+  public static getInstance(): AgentOrchestrator {
+    if (!AgentOrchestrator.instance) {
+      AgentOrchestrator.instance = new AgentOrchestrator();
+      console.log('[🏗️ SINGLETON] AgentOrchestrator 싱글톤 인스턴스 생성');
+    }
+    return AgentOrchestrator.instance;
+  }
 
   // 🚫 중복 턴 체크 메서드 (강건한 키 시스템)
   private isUniqueTurn(groupChatId: number, scenarioRunId: string, agentId: number, turnIndex: number): boolean {
@@ -71,8 +83,9 @@ export class AgentOrchestrator {
   }
 
   // 🚫 Phase 1: 사용자 제안 - broadcastTurn 함수 (중복 브로드캐스트 차단)
-  public async broadcastTurn(turn: any): Promise<boolean> {
-    const messageId = `${turn.agentId}_${turn.turnIndex || turn.order}`;
+  public async broadcastTurn(groupChatId: number, scenarioRunId: string, agentId: number, turnIndex: number): Promise<boolean> {
+    // 🔥 강화된 키 시스템: shouldProcessTurn과 동일한 키 사용
+    const messageId = `${groupChatId}_${scenarioRunId}_${agentId}_${turnIndex}`;
     
     // 🔥 이미 처리된 메시지라면 브로드캐스트 중단
     if (this.processedMessageIds.has(messageId)) {
@@ -98,7 +111,8 @@ export class AgentOrchestrator {
     }
   }
 
-  constructor() {
+  // 🚫 Phase 3: private 생성자로 직접 인스턴스화 방지
+  private constructor() {
     this.openai = new OpenAI({
       apiKey: process.env.OPENAI_API_KEY,
     });

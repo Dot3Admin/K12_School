@@ -629,8 +629,34 @@ export default function GroupChat() {
     order: number;
   }>>([]);
   
-  // 🚫 Phase 2: 클라이언트 사이드 중복 방지 시스템
-  const renderedMessageIds = useRef<Set<string>>(new Set());
+  // 🚫 Phase 2: 클라이언트 사이드 중복 방지 시스템 (아키텍트 최종 수정: 통일된 fingerprint)
+  const uniqueMessages = useMemo(() => {
+    const seenIds = new Set<string>();
+    const result = messages.filter(msg => {
+      // 🔥 통일된 fingerprint: 임시/서버 메시지 모두 동일한 키 시스템 사용
+      const stableFingerprint = `${groupChatId}_${msg.agentId || 'user'}_${msg.senderId || 'bot'}_${msg.content?.slice(0, 100)}`;
+      
+      // 🔥 서버 ID도 체크 (완전 중복 방지)
+      const serverFingerprint = (msg.id && typeof msg.id === 'number' && msg.id < 1700000000000) ? `server_${msg.id}` : null;
+      
+      // 🔥 이중 체크: 안정된 fingerprint 또는 서버 fingerprint 중 하나라도 중복이면 제거
+      const hasDuplicate = seenIds.has(stableFingerprint) || (serverFingerprint && seenIds.has(serverFingerprint));
+      
+      if (hasDuplicate) {
+        console.log(`[🚫 RENDER SKIP DUPLICATE] 통일된 중복 제거: ${stableFingerprint}${serverFingerprint ? ` | ${serverFingerprint}` : ''}`);
+        return false;
+      }
+      
+      // 🔥 두 키 모두 등록하여 향후 중복 방지
+      seenIds.add(stableFingerprint);
+      if (serverFingerprint) seenIds.add(serverFingerprint);
+      
+      return true;
+    });
+    
+    console.log(`[✅ 중복 제거 완료] ${messages.length}개 → ${result.length}개 메시지`);
+    return result;
+  }, [messages, groupChatId]);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
@@ -791,14 +817,7 @@ export default function GroupChat() {
         // 새 메시지 객체 생성 (서버에서 저장된 형태와 동일하게)
         const tempMessageId = Date.now() + idx; // 임시 ID
         
-        // 🚫 Phase 2: 클라이언트 중복 방지 - messageId 기반 체크
-        const messageId = `${turn.agentId}_${turn.order}_${turn.content.slice(0, 50)}`;
-        if (renderedMessageIds.current.has(messageId)) {
-          console.log(`[🚫 DUPLICATE SKIPPED] messageId=${messageId}`);
-          return;
-        }
-        
-        renderedMessageIds.current.add(messageId);
+        // 🚫 Phase 2 제거: 중복 방지는 useMemo uniqueMessages에서만 처리
         
         const newMessage = {
           id: tempMessageId,
@@ -2240,7 +2259,7 @@ export default function GroupChat() {
         style={{ minHeight: 0 }}
       >
         {/* 🚫 Phase 4 UX: 메시지와 thinking indicators 분리 렌더링 (복잡한 정렬 제거) */}
-        {messages.map((msg, index) => {
+        {uniqueMessages.map((msg, index) => {
           // 🔑 Task 9: React Key Optimization  
           const uniqueKey = `${msg.id || 'temp'}-${msg.agentId || 'user'}-${msg.createdAt}-${index}`;
           
