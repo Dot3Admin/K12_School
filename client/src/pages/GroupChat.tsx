@@ -61,7 +61,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { RELATIONSHIP_TYPES, RelationshipType } from "@shared/schema";
+import { RELATIONSHIP_TYPES, RelationshipType, LANGUAGE_OPTIONS, type LanguageOption, LANGUAGE_LABELS } from "@shared/schema";
 
 // Icon mapping for agent icons
 const iconMap: Record<string, any> = {
@@ -617,6 +617,7 @@ export default function GroupChat() {
   const [suggestedCharacters, setSuggestedCharacters] = useState<CharacterSuggestion[]>([]);
   const [characterTopic, setCharacterTopic] = useState("");
   const [characterRelationships, setCharacterRelationships] = useState<Record<number, RelationshipType>>({});
+  const [characterLanguages, setCharacterLanguages] = useState<Record<number, LanguageOption>>({});
   
   // 복수 캐릭터 선택 관련 상태
   const [selectedCharacters, setSelectedCharacters] = useState<{character: any, index: number}[]>([]);
@@ -1794,10 +1795,11 @@ export default function GroupChat() {
       for (const { character, index } of selectedCharacters) {
         try {
           const relationship = characterRelationships[index] || "친구";
+          const languagePreference = characterLanguages[index] || "question_language";
           const response = await fetch(`/api/group-chats/${groupChatId}/character-agent`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ character, relationship }),
+            body: JSON.stringify({ character, relationship, languagePreference }),
             credentials: 'include',
           });
 
@@ -2974,6 +2976,33 @@ export default function GroupChat() {
                             {RELATIONSHIP_TYPES.map((relationship) => (
                               <SelectItem key={relationship} value={relationship}>
                                 {relationship}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      {/* 사용 언어 선택 드롭다운 */}
+                      <div className="mt-4">
+                        <label className="text-sm font-medium text-gray-700 mb-2 block">
+                          사용 언어 설정
+                        </label>
+                        <Select 
+                          value={characterLanguages[index] || "question_language"} 
+                          onValueChange={(value: LanguageOption) => {
+                            setCharacterLanguages(prev => ({
+                              ...prev,
+                              [index]: value
+                            }));
+                          }}
+                        >
+                          <SelectTrigger className="w-full">
+                            <SelectValue placeholder="언어를 선택하세요" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {LANGUAGE_OPTIONS.map((option) => (
+                              <SelectItem key={option} value={option}>
+                                {LANGUAGE_LABELS[option]}
                               </SelectItem>
                             ))}
                           </SelectContent>

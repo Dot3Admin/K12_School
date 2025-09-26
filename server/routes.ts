@@ -4185,10 +4185,10 @@ export async function setupDocumentFix(app: Express) {
   app.post('/api/group-chats/:groupChatId/character-agent', isAuthenticated, async (req: any, res) => {
     try {
       const groupChatId = parseInt(req.params.groupChatId);
-      const { character, relationship = "친구" } = req.body;
+      const { character, relationship = "친구", languagePreference = "question_language" } = req.body;
       const userId = req.user.id;
 
-      console.log('[캐릭터 변환] 요청 데이터:', { groupChatId, character: character?.name, relationship });
+      console.log('[캐릭터 변환] 요청 데이터:', { groupChatId, character: character?.name, relationship, languagePreference });
 
       // 입력 검증
       if (!character) {
@@ -4286,6 +4286,23 @@ export async function setupDocumentFix(app: Express) {
         replyOrder: undefined
       });
 
+      // 사용자 에이전트 설정 저장 (관계 + 언어)
+      try {
+        const settingsData = {
+          groupChatId,
+          userId,
+          agentId: newAgent.id,
+          relationshipType: relationship,
+          languagePreference: languagePreference
+        };
+        
+        await storage.createOrUpdateUserAgentSettings(settingsData);
+        console.log('[에이전트 설정 저장] 완료:', { userId, agentId: newAgent.id, relationship, languagePreference });
+      } catch (settingsError) {
+        console.error('[에이전트 설정 저장] 오류 (에이전트는 성공적으로 추가됨):', settingsError);
+        // 설정 저장 실패는 에이전트 추가 성공에 영향을 주지 않음
+      }
+
       res.json({ 
         success: true, 
         agentId: newAgent.id,
@@ -4299,7 +4316,70 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
-  // 그룹 채팅 에이전트의 관계 업데이트
+  // 사용자별 에이전트 설정 조회 (관계, 언어)
+  app.get('/api/group-chats/:groupChatId/user-agent-settings', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.groupChatId);
+      const userId = req.user.id;
+
+      const settings = await storage.getUserAgentSettings(groupChatId, userId);
+      res.json(settings);
+    } catch (error) {
+      console.error('Error fetching user agent settings:', error);
+      res.status(500).json({ message: "Failed to fetch user agent settings" });
+    }
+  });
+
+  // 특정 에이전트에 대한 사용자 설정 조회
+  app.get('/api/group-chats/:groupChatId/agents/:agentId/user-settings', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.groupChatId);
+      const agentId = parseInt(req.params.agentId);
+      const userId = req.user.id;
+
+      const setting = await storage.getUserAgentSetting(groupChatId, userId, agentId);
+      if (setting) {
+        res.json(setting);
+      } else {
+        // 기본 설정 반환
+        res.json({
+          relationshipType: '친구',
+          languagePreference: 'question_language'
+        });
+      }
+    } catch (error) {
+      console.error('Error fetching user agent setting:', error);
+      res.status(500).json({ message: "Failed to fetch user agent setting" });
+    }
+  });
+
+  // 사용자별 에이전트 설정 업데이트 (관계, 언어)
+  app.patch('/api/group-chats/:groupChatId/agents/:agentId/user-settings', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.groupChatId);
+      const agentId = parseInt(req.params.agentId);
+      const { relationshipType, languagePreference } = req.body;
+      const userId = req.user.id;
+
+      console.log(`[에이전트 설정 업데이트] 사용자: ${userId}, 그룹: ${groupChatId}, 에이전트: ${agentId}, 관계: ${relationshipType}, 언어: ${languagePreference}`);
+
+      const settingsData = {
+        groupChatId,
+        userId,
+        agentId,
+        relationshipType: relationshipType || '친구',
+        languagePreference: languagePreference || 'question_language'
+      };
+
+      const updatedSettings = await storage.createOrUpdateUserAgentSettings(settingsData);
+      res.json(updatedSettings);
+    } catch (error) {
+      console.error('Error updating user agent settings:', error);
+      res.status(500).json({ message: "Failed to update user agent settings" });
+    }
+  });
+
+  // 그룹 채팅 에이전트의 관계 업데이트 (레거시 호환성)
   app.patch('/api/group-chats/:groupChatId/agents/:agentId/relationship', isAuthenticated, async (req: any, res) => {
     try {
       const groupChatId = parseInt(req.params.groupChatId);

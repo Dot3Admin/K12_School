@@ -10,6 +10,7 @@ import {
   groupChats,
   groupChatMembers,
   groupChatAgents,
+  groupChatUserAgentSettings,
   groupChatMessages,
   unifiedChats,
   chatParticipants,
@@ -40,9 +41,12 @@ import {
   type InsertChatMessage,
   type RecommendedCharacter,
   type InsertRecommendedCharacter,
+  type GroupChatUserAgentSettings,
+  type InsertGroupChatUserAgentSettings,
   insertGroupChatSchema,
   insertGroupChatMemberSchema,
   insertGroupChatAgentSchema,
+  insertGroupChatUserAgentSettingsSchema,
   insertGroupChatMessageSchema,
   insertUnifiedChatSchema,
   insertChatParticipantSchema,
@@ -158,6 +162,12 @@ export interface IStorage {
   addGroupChatAgent(agentData: any): Promise<any>;
   removeGroupChatAgent(groupChatId: number, agentId: number): Promise<void>;
   getGroupChatAgents(groupChatId: number): Promise<any[]>;
+  
+  // Group chat user agent settings operations
+  createOrUpdateUserAgentSettings(settingsData: InsertGroupChatUserAgentSettings): Promise<GroupChatUserAgentSettings>;
+  getUserAgentSettings(groupChatId: number, userId: string): Promise<GroupChatUserAgentSettings[]>;
+  getUserAgentSetting(groupChatId: number, userId: string, agentId: number): Promise<GroupChatUserAgentSettings | undefined>;
+  
   createGroupChatMessage(messageData: any): Promise<any>;
   getGroupChatMessages(groupChatId: number): Promise<any[]>;
   markGroupChatAsRead(groupChatId: number, userId: string): Promise<void>;
@@ -821,6 +831,83 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error('Error getting group chat agents:', error);
       return [];
+    }
+  }
+
+  // Group chat user agent settings implementations
+  async createOrUpdateUserAgentSettings(settingsData: InsertGroupChatUserAgentSettings): Promise<GroupChatUserAgentSettings> {
+    try {
+      // Check if settings already exist
+      const existing = await this.getUserAgentSetting(
+        settingsData.groupChatId!, 
+        settingsData.userId!, 
+        settingsData.agentId!
+      );
+
+      if (existing) {
+        // Update existing settings
+        const [updated] = await db.update(groupChatUserAgentSettings)
+          .set({
+            relationshipType: settingsData.relationshipType,
+            languagePreference: settingsData.languagePreference,
+            updatedAt: new Date()
+          })
+          .where(
+            and(
+              eq(groupChatUserAgentSettings.groupChatId, settingsData.groupChatId!),
+              eq(groupChatUserAgentSettings.userId, settingsData.userId!),
+              eq(groupChatUserAgentSettings.agentId, settingsData.agentId!)
+            )
+          )
+          .returning();
+        return updated;
+      } else {
+        // Create new settings
+        const [created] = await db.insert(groupChatUserAgentSettings)
+          .values(settingsData)
+          .returning();
+        return created;
+      }
+    } catch (error) {
+      console.error('Error creating/updating user agent settings:', error);
+      throw error;
+    }
+  }
+
+  async getUserAgentSettings(groupChatId: number, userId: string): Promise<GroupChatUserAgentSettings[]> {
+    try {
+      const results = await db.select()
+        .from(groupChatUserAgentSettings)
+        .where(
+          and(
+            eq(groupChatUserAgentSettings.groupChatId, groupChatId),
+            eq(groupChatUserAgentSettings.userId, userId)
+          )
+        );
+      return results;
+    } catch (error) {
+      console.error('Error getting user agent settings:', error);
+      return [];
+    }
+  }
+
+  async getUserAgentSetting(groupChatId: number, userId: string, agentId: number): Promise<GroupChatUserAgentSettings | undefined> {
+    try {
+      const result = await db.select()
+        .from(groupChatUserAgentSettings)
+        .where(
+          and(
+            eq(groupChatUserAgentSettings.groupChatId, groupChatId),
+            eq(groupChatUserAgentSettings.userId, userId),
+            eq(groupChatUserAgentSettings.agentId, agentId)
+          )
+        )
+        .limit(1);
+      
+      return result[0];
+    } catch (error) {
+      console.error('Error getting user agent setting:', error);
+      return undefined;
     }
   }
 

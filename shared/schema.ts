@@ -33,6 +33,44 @@ export const RELATIONSHIP_TYPES = [
 
 export type RelationshipType = typeof RELATIONSHIP_TYPES[number];
 
+// 언어 설정 상수 정의
+export const LANGUAGE_OPTIONS = [
+  "question_language", // 질문 언어 (기본값)
+  "native_language",   // 모국어
+  "korean",           // 한국어
+  "english",          // 영어  
+  "chinese",          // 중국어 (표준중국어)
+  "spanish",          // 스페인어
+  "hindi",            // 힌디어
+  "arabic",           // 아랍어
+  "portuguese",       // 포르투갈어
+  "bengali",          // 벵골어
+  "russian",          // 러시아어
+  "japanese",         // 일본어
+  "french",           // 프랑스어
+  "german"            // 독일어
+] as const;
+
+export type LanguageOption = typeof LANGUAGE_OPTIONS[number];
+
+// 언어 라벨 매핑
+export const LANGUAGE_LABELS: Record<LanguageOption, string> = {
+  question_language: "질문 언어",
+  native_language: "모국어",
+  korean: "한국어",
+  english: "English",
+  chinese: "中文",
+  spanish: "Español", 
+  hindi: "हिन्दी",
+  arabic: "العربية",
+  portuguese: "Português",
+  bengali: "বাংলা",
+  russian: "Русский",
+  japanese: "日本語",
+  french: "Français",
+  german: "Deutsch"
+};
+
 // Session storage table.
 // (IMPORTANT) This table is mandatory for Replit Auth, don't drop it.
 export const sessions = pgTable(
@@ -241,6 +279,18 @@ export const groupChatAgents = pgTable("group_chat_agents", {
   groupChatId: integer("group_chat_id").references(() => groupChats.id).notNull(),
   agentId: integer("agent_id").references(() => agents.id).notNull(),
   addedAt: timestamp("added_at").defaultNow(),
+});
+
+// 그룹 채팅 내 사용자별 에이전트 설정 테이블 (관계, 언어)
+export const groupChatUserAgentSettings = pgTable("group_chat_user_agent_settings", {
+  id: serial("id").primaryKey(),
+  groupChatId: integer("group_chat_id").references(() => groupChats.id).notNull(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  agentId: integer("agent_id").references(() => agents.id).notNull(),
+  relationshipType: varchar("relationship_type").default("친구"), // 사용자와 에이전트 간의 관계
+  languagePreference: varchar("language_preference").default("question_language"), // 에이전트 응답 언어 설정
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 // 그룹 채팅 메시지 테이블
@@ -722,6 +772,15 @@ export const insertGroupChatAgentSchema = createInsertSchema(groupChatAgents).om
   addedAt: true,
 });
 
+export const insertGroupChatUserAgentSettingsSchema = createInsertSchema(groupChatUserAgentSettings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  relationshipType: z.string().min(1, "관계 타입은 필수입니다").optional(),
+  languagePreference: z.string().min(1, "언어 설정은 필수입니다").optional(),
+});
+
 // 통합 채팅 시스템 Insert Schemas
 export const insertUnifiedChatSchema = createInsertSchema(unifiedChats).omit({
   id: true,
@@ -876,6 +935,8 @@ export type GroupChatMember = typeof groupChatMembers.$inferSelect;
 export type InsertGroupChatMember = z.infer<typeof insertGroupChatMemberSchema>;
 export type GroupChatAgent = typeof groupChatAgents.$inferSelect;
 export type InsertGroupChatAgent = z.infer<typeof insertGroupChatAgentSchema>;
+export type GroupChatUserAgentSettings = typeof groupChatUserAgentSettings.$inferSelect;
+export type InsertGroupChatUserAgentSettings = z.infer<typeof insertGroupChatUserAgentSettingsSchema>;
 export type GroupChatMessage = typeof groupChatMessages.$inferSelect;
 export type InsertGroupChatMessage = z.infer<typeof insertGroupChatMessageSchema>;
 
