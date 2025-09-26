@@ -215,27 +215,14 @@ export default function GroupChat() {
     enabled: !!groupChatId,
   });
 
-  // 그룹 채팅 메시지 조회 (프리로딩된 캐시 즉시 활용)
-  const cachedData = queryClient.getQueryData([`/api/group-chats/${groupChatId}/messages`]) as GroupChatMessage[] | undefined;
-  const hasCachedData = !!cachedData && cachedData.length > 0;
-  
-  console.log(`🚀 [PRELOAD DEBUG] GroupChat ${groupChatId} 캐시 확인:`, {
-    groupChatId,
-    hasCachedData,
-    messageCount: cachedData?.length || 0,
-    enableQuery: !!groupChatId && !hasCachedData
-  });
-  
-  // 🚫 Phase 2 FIX: messagesQueryKey를 컴포넌트 스코프로 정의
+  // 🚫 임시 수정: 프리로드 시스템 비활성화하여 optimistic update 활성화
   const messagesQueryKey = [`/api/group-chats/${groupChatId}/messages`];
   
   const { data: messages = [] } = useQuery<GroupChatMessage[]>({
     queryKey: messagesQueryKey,
     enabled: !!groupChatId, // 항상 활성화 (optimistic update를 위해)
-    initialData: cachedData,
-    staleTime: hasCachedData ? 1000 * 60 * 2 : 0, // 캐시가 있으면 2분간 유지, 없으면 즉시 재요청
-    refetchInterval: hasCachedData ? 10000 : false, // 캐시가 있으면 백그라운드 업데이트
-    refetchOnMount: !hasCachedData, // 캐시가 없을 때만 마운트 시 재요청
+    staleTime: 0, // 항상 최신 데이터 요청
+    refetchOnMount: true, // 마운트 시 항상 재요청
     refetchOnWindowFocus: false, // 윈도우 포커스 시 자동 재요청 비활성화
   });
 
@@ -630,34 +617,38 @@ export default function GroupChat() {
     order: number;
   }>>([]);
   
-  // 🚫 Phase 2: 클라이언트 사이드 중복 방지 시스템 (아키텍트 최종 수정: 통일된 fingerprint)
+  // 🚫 Phase 2: 클라이언트 사이드 중복 방지 시스템 (optimistic update 지원)
   const uniqueMessages = useMemo(() => {
     const seenIds = new Set<string>();
     const result = messages.filter(msg => {
-      // 🔥 통일된 fingerprint: 임시/서버 메시지 모두 동일한 키 시스템 사용
-      const stableFingerprint = `${groupChatId}_${msg.agentId || 'user'}_${msg.senderId || 'bot'}_${msg.content?.slice(0, 100)}`;
+      // 🔥 임시 메시지 여부 판단
+      const isOptimisticMessage = msg.id && typeof msg.id === 'number' && msg.id >= 1700000000000;
+      const isServerMessage = msg.id && typeof msg.id === 'number' && msg.id < 1700000000000;
       
-      // 🔥 서버 ID도 체크 (완전 중복 방지)
-      const serverFingerprint = (msg.id && typeof msg.id === 'number' && msg.id < 1700000000000) ? `server_${msg.id}` : null;
-      
-      // 🔥 이중 체크: 안정된 fingerprint 또는 서버 fingerprint 중 하나라도 중복이면 제거
-      const hasDuplicate = seenIds.has(stableFingerprint) || (serverFingerprint && seenIds.has(serverFingerprint));
-      
-      if (hasDuplicate) {
-        console.log(`[🚫 RENDER SKIP DUPLICATE] 통일된 중복 제거: ${stableFingerprint}${serverFingerprint ? ` | ${serverFingerprint}` : ''}`);
+      // 🔥 임시 메시지가 서버 메시지로 매핑되었다면 임시 메시지는 제거
+      if (isOptimisticMessage && tempToServerMap.has(msg.id)) {
+        console.log(`[🚫 RENDER SKIP TEMP] 임시 메시지 ${msg.id}는 서버 메시지 ${tempToServerMap.get(msg.id)}로 교체됨`);
         return false;
       }
       
-      // 🔥 두 키 모두 등록하여 향후 중복 방지
-      seenIds.add(stableFingerprint);
-      if (serverFingerprint) seenIds.add(serverFingerprint);
+      // 🔥 콘텐츠 기반 fingerprint 생성 (임시와 서버 메시지 구분 없이)
+      const contentFingerprint = `${groupChatId}_${msg.agentId || 'user'}_${msg.senderId || 'bot'}_${msg.content?.slice(0, 100)}`;
+      
+      // 🔥 중복 체크
+      if (seenIds.has(contentFingerprint)) {
+        console.log(`[🚫 RENDER SKIP DUPLICATE] 중복 제거: ${contentFingerprint}`);
+        return false;
+      }
+      
+      // 🔥 fingerprint 등록
+      seenIds.add(contentFingerprint);
       
       return true;
     });
     
     console.log(`[✅ 중복 제거 완료] ${messages.length}개 → ${result.length}개 메시지`);
     return result;
-  }, [messages, groupChatId]);
+  }, [messages, groupChatId, tempToServerMap]);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
