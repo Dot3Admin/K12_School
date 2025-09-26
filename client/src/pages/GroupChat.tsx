@@ -629,6 +629,8 @@ export default function GroupChat() {
     order: number;
   }>>([]);
   
+  // 🚫 Phase 2: 클라이언트 사이드 중복 방지 시스템
+  const renderedMessageIds = useRef<Set<string>>(new Set());
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
@@ -788,6 +790,16 @@ export default function GroupChat() {
         
         // 새 메시지 객체 생성 (서버에서 저장된 형태와 동일하게)
         const tempMessageId = Date.now() + idx; // 임시 ID
+        
+        // 🚫 Phase 2: 클라이언트 중복 방지 - messageId 기반 체크
+        const messageId = `${turn.agentId}_${turn.order}_${turn.content.slice(0, 50)}`;
+        if (renderedMessageIds.current.has(messageId)) {
+          console.log(`[🚫 DUPLICATE SKIPPED] messageId=${messageId}`);
+          return;
+        }
+        
+        renderedMessageIds.current.add(messageId);
+        
         const newMessage = {
           id: tempMessageId,
           groupChatId: Number(groupChatId),

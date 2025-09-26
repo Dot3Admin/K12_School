@@ -46,6 +46,7 @@ export class AgentOrchestrator {
   
   // 🚫 Phase 1: 중복 응답 차단 시스템
   private processedTurnIds = new Set<string>();
+  private processedMessageIds = new Set<string>(); // 🚫 Phase 1: 메시지 ID 기반 중복 방지
 
   // 🚫 중복 턴 체크 메서드 (강건한 키 시스템)
   private isUniqueTurn(groupChatId: number, scenarioRunId: string, agentId: number, turnIndex: number): boolean {
@@ -63,8 +64,27 @@ export class AgentOrchestrator {
   // 🚫 시나리오 완료 후 Set 초기화
   private clearProcessedTurns(): void {
     const clearedCount = this.processedTurnIds.size;
+    const clearedMessageCount = this.processedMessageIds.size;
     this.processedTurnIds.clear();
-    console.log(`[🧹 턴 정리] ${clearedCount}개 processedTurnIds 정리 완료`);
+    this.processedMessageIds.clear();
+    console.log(`[🧹 턴 정리] ${clearedCount}개 processedTurnIds, ${clearedMessageCount}개 processedMessageIds 정리 완료`);
+  }
+
+  // 🚫 Phase 1: 사용자 제안 - broadcastTurn 함수 (중복 브로드캐스트 차단)
+  public async broadcastTurn(turn: any): Promise<boolean> {
+    const messageId = `${turn.agentId}_${turn.turnIndex || turn.order}`;
+    
+    // 🔥 이미 처리된 메시지라면 브로드캐스트 중단
+    if (this.processedMessageIds.has(messageId)) {
+      console.log(`[🚫 DUPLICATE BLOCKED] messageId=${messageId}`);
+      return false;
+    }
+    
+    this.processedMessageIds.add(messageId);
+    
+    // 기존 브로드캐스트 로직은 routes.ts에서 처리
+    console.log(`[✅ BROADCAST APPROVED] messageId=${messageId}`);
+    return true;
   }
 
   // 🚫 Phase 1: Public API - 시나리오 턴 중복 체크 및 처리 (강건한 키 시스템)

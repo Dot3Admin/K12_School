@@ -3032,18 +3032,30 @@ export async function setupDocumentFix(app: Express) {
               const agent = availableAgents.find(a => a.id === scenarioResponse.agentId);
               
               if (agent) {
-                // 🚫 중복 턴 체크: groupChatId + scenarioRunId + agentId + turnIndex 조합으로 고유성 보장
+                // 🚫 Phase 1: 이중 중복 방지 - shouldProcessTurn + broadcastTurn 조합
                 if (orchestrator.shouldProcessTurn(groupChatId, scenarioRunId, agent.id, i)) {
-                  const savedMessage = await storage.createGroupChatMessage({
-                    groupChatId,
-                    content: scenarioResponse.content,
-                    senderId: `agent_${agent.id}`,
-                    agentName: agent.name,
-                    agentId: agent.id
+                  // 🚫 Phase 1: 추가 중복 방지 - broadcastTurn 체크
+                  const canBroadcast = await orchestrator.broadcastTurn({
+                    agentId: agent.id,
+                    turnIndex: i,
+                    order: i,
+                    content: scenarioResponse.content
                   });
                   
-                  savedMessages.push(savedMessage);
-                  console.log(`[🎭 시나리오 저장 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
+                  if (canBroadcast) {
+                    const savedMessage = await storage.createGroupChatMessage({
+                      groupChatId,
+                      content: scenarioResponse.content,
+                      senderId: `agent_${agent.id}`,
+                      agentName: agent.name,
+                      agentId: agent.id
+                    });
+                    
+                    savedMessages.push(savedMessage);
+                    console.log(`[🎭 시나리오 저장 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
+                  } else {
+                    console.log(`[🚫 DUPLICATE BLOCKED] Agent ${agent.name} 브로드캐스트 차단`);
+                  }
                 } else {
                   console.log(`[🚫 중복 차단] Agent ${agent.name} Turn ${i} 저장 스킵`);
                 }
@@ -3483,17 +3495,29 @@ export async function setupDocumentFix(app: Express) {
               const agent = availableAgents.find(a => a.id === scenarioResponse.agentId);
               
               if (agent) {
-                const savedMessage = await storage.createGroupChatMessage({
-                  groupChatId,
-                  content: scenarioResponse.content,
-                  senderId: `agent_${agent.id}`,
-                  agentName: agent.name,
+                // 🚫 Phase 1: 이중 중복 방지 - broadcastTurn 체크
+                const canBroadcast = await orchestrator.broadcastTurn({
                   agentId: agent.id,
-                  replyOrder: replyOrder ? replyOrder + 1 + i : undefined
+                  turnIndex: i,
+                  order: i,
+                  content: scenarioResponse.content
                 });
                 
-                savedMessages.push(savedMessage);
-                console.log(`[🎭 시나리오 저장 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
+                if (canBroadcast) {
+                  const savedMessage = await storage.createGroupChatMessage({
+                    groupChatId,
+                    content: scenarioResponse.content,
+                    senderId: `agent_${agent.id}`,
+                    agentName: agent.name,
+                    agentId: agent.id,
+                    replyOrder: replyOrder ? replyOrder + 1 + i : undefined
+                  });
+                  
+                  savedMessages.push(savedMessage);
+                  console.log(`[🎭 시나리오 저장 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
+                } else {
+                  console.log(`[🚫 DUPLICATE BLOCKED] Agent ${agent.name} 브로드캐스트 차단`);
+                }
               }
             }
 
