@@ -237,6 +237,11 @@ export default function GroupChat() {
       return [];
     }
 
+    // 🔥 EMERGENCY FIX: Phase 2 중복차단 시스템 완전 비활성화 (채팅 기능 복구 우선)
+    console.log(`[🔄 긴급 복구] ${rawMessages.length}개 메시지 모두 통과 (중복차단 비활성화)`);
+    return rawMessages;
+
+    /* DISABLED Phase 2 클라이언트 중복차단 시스템
     const newRenderedIds = new Set(renderedMessageIds);
     const filteredMessages = rawMessages.filter((message) => {
       if (!message.id) return true; // ID가 없는 메시지는 통과
@@ -258,7 +263,8 @@ export default function GroupChat() {
 
     console.log(`[✅ 중복 제거 완료] ${rawMessages.length}개 → ${filteredMessages.length}개 메시지`);
     return filteredMessages;
-  }, [rawMessages, renderedMessageIds]);
+    */
+  }, [rawMessages]); // renderedMessageIds dependency 제거
 
   // 🚫 Phase 2 FIX: 서버 메시지 도착 시 fingerprint 매칭으로 tempToServerMap 업데이트
   useEffect(() => {
@@ -339,7 +345,7 @@ export default function GroupChat() {
     // 🚫 Phase 2: 클라이언트 중복차단 ID 정리
     setRenderedMessageIds(new Set());
     console.log('[🧹 클라이언트 중복차단] renderedMessageIds 정리 완료');
-  }, []);
+  }, [groupChatId]); // 🔥 긴급 수정: 채팅방 변경 시마다 초기화
 
   // 🎬 Task 7: Scenario Management Functions
   const startScenario = useCallback((scenarioData: any) => {
