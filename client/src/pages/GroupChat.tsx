@@ -315,10 +315,18 @@ export default function GroupChat() {
   
   const messages = useMemo(() => {
     const list = normalizeMessages(rawMessages || []);
-    const DEBUG = import.meta.env.DEV && !!localStorage.DEBUG_DEDUP;
-    if (DEBUG) {
-      console.log(`[dedup] raw=${rawMessages?.length || 0} -> rendered=${list.length}`);
+    // ✅ 강제 디버그 활성화로 문제 파악
+    console.log(`[🔍 DEBUG] raw=${rawMessages?.length || 0} -> rendered=${list.length}`);
+    
+    // 사용자 메시지 확인
+    const userMsgs = list.filter(msg => (msg as any).senderId && !(msg as any).agentId);
+    const botMsgs = list.filter(msg => (msg as any).agentId);
+    console.log(`[🔍 DEBUG] user=${userMsgs.length}, bot=${botMsgs.length}`);
+    
+    if (userMsgs.length > 0) {
+      console.log(`[🔍 DEBUG] 사용자 메시지 마지막 3개:`, userMsgs.slice(-3).map(m => ({content: m.content, id: m.id, senderId: (m as any).senderId})));
     }
+    
     return list;
   }, [rawMessages, groupChatId]); // 함수 참조 제거!
 
