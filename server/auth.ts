@@ -32,15 +32,21 @@ export function setupAuth(app: Express) {
     checkPeriod: 86400000, // prune expired entries every 24h
   });
 
-  // 🛠️ 쿠키 문제 해결을 위한 최소한의 세션 설정
+  // 🔒 SESSION_SECRET 필수 설정
+  if (!process.env.SESSION_SECRET) {
+    throw new Error('SESSION_SECRET environment variable is required');
+  }
+  
   const sessionSettings: session.SessionOptions = {
-    secret: process.env.SESSION_SECRET || "your-secret-key",
+    secret: process.env.SESSION_SECRET,
     resave: false,
-    saveUninitialized: true, // 🔧 true로 변경하여 빈 세션도 저장
+    saveUninitialized: false,
     store: sessionStore,
+    name: 'connect.sid',
     cookie: {
-      httpOnly: false, // 🔧 디버깅을 위해 임시로 false
-      secure: false,   // 🔧 개발 환경이므로 false
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production', // 프로덕션에서는 true
+      sameSite: 'lax',
       maxAge: sessionTtl,
     },
   };
@@ -65,24 +71,18 @@ export function setupAuth(app: Express) {
   );
 
   passport.serializeUser((user, done) => {
-    console.log(`[🔑 SERIALIZE] 사용자 직렬화: ${user.id}`);
     done(null, user.id);
   });
   
   passport.deserializeUser(async (id: string, done) => {
-    console.log(`[🔍 DESERIALIZE] 사용자 역직렬화 시도: ${id}`);
-    console.log(`[🔍 DESERIALIZE] typeof id: ${typeof id}`);
     try {
       const user = await storage.getUser(id);
       if (user) {
-        console.log(`[✅ DESERIALIZE] 사용자 찾음: ${user.username}`);
         return done(null, user);
       } else {
-        console.log(`[❌ DESERIALIZE] 사용자 없음: ${id}`);
         return done(null, false);
       }
     } catch (error) {
-      console.error(`[💥 DESERIALIZE] 오류:`, error);
       return done(error);
     }
   });
@@ -126,31 +126,33 @@ export function setupAuth(app: Express) {
   });
 
   app.post("/api/login", passport.authenticate("local"), (req, res) => {
-    console.log(`[🔐 LOGIN DEBUG] 로그인 성공 후 처리 시작`);
     const user = req.user as SelectUser;
     
-    console.log(`[🔐 LOGIN DEBUG] req.isAuthenticated(): ${req.isAuthenticated()}`);
-    console.log(`[🔐 LOGIN DEBUG] req.user:`, user ? { id: user.id, username: user.username } : 'undefined');
-    console.log(`[🔐 LOGIN DEBUG] req.sessionID:`, req.sessionID);
-    console.log(`[🔐 LOGIN DEBUG] req.session:`, req.session ? 'exists' : 'undefined');
-    
-    // 🍪 응답 헤더에 쿠키가 설정되는지 확인
-    res.on('finish', () => {
-      console.log(`[🍪 COOKIE DEBUG] 응답 헤더 Set-Cookie:`, res.getHeaders()['set-cookie']);
-      console.log(`[🍪 COOKIE DEBUG] 모든 응답 헤더:`, Object.keys(res.getHeaders()));
+    // 🔒 세션 재생성으로 세션 고정 공격 방지
+    req.session.regenerate((err) => {
+      if (err) {
+        console.error('세션 재생성 실패:', err);
+        return res.status(500).json({ message: 'Login session error' });
+      }
+      
+      req.login(user, (err) => {
+        if (err) {
+          console.error('로그인 처리 실패:', err);
+          return res.status(500).json({ message: 'Login processing error' });
+        }
+        
+        // 🔒 민감 정보 제거된 안전한 사용자 데이터만 반환
+        res.status(200).json({
+          id: user.id,
+          username: user.username,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          email: user.email,
+          userType: user.userType,
+          role: user.role
+        });
+      });
     });
-    
-    res.status(200).json({
-      id: user.id,
-      username: user.username,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      email: user.email,
-      userType: user.userType,
-      role: user.role
-    });
-    
-    console.log(`[✅ LOGIN DEBUG] 로그인 응답 전송 완료`);
   });
 
   app.post("/api/logout", (req, res, next) => {
@@ -182,44 +184,12 @@ export function setupAuth(app: Express) {
     });
   });
 
-  // 🧪 세션 테스트 엔드포인트
-  app.get("/api/session-test", (req, res) => {
-    console.log(`[🧪 SESSION TEST] 요청 시작`);
-    console.log(`[🧪 SESSION TEST] req.sessionID: ${req.sessionID}`);
-    console.log(`[🧪 SESSION TEST] req.session:`, req.session ? 'exists' : 'undefined');
-    console.log(`[🧪 SESSION TEST] req.headers.cookie:`, req.headers.cookie);
-    
-    // 세션에 테스트 데이터 저장 
-    const session = req.session as any;
-    if (!session.testData) {
-      session.testData = { timestamp: Date.now(), visitCount: 1 };
-      console.log(`[🧪 SESSION TEST] 새 세션 데이터 생성`);
-    } else {
-      session.testData.visitCount++;
-      console.log(`[🧪 SESSION TEST] 기존 세션 데이터 업데이트: 방문 ${session.testData.visitCount}회`);
-    }
-    
-    res.json({
-      sessionID: req.sessionID,
-      testData: session.testData,
-      headers: req.headers.cookie
-    });
-  });
 
   app.get("/api/user", async (req, res) => {
-    console.log(`[🔍 USER API DEBUG] GET /api/user 요청 시작`);
-    console.log(`[🔍 USER API DEBUG] req.isAuthenticated(): ${req.isAuthenticated()}`);
-    console.log(`[🔍 USER API DEBUG] req.user:`, req.user ? { id: req.user.id, username: req.user.username } : 'undefined');
-    console.log(`[🔍 USER API DEBUG] req.sessionID:`, req.sessionID);
-    console.log(`[🔍 USER API DEBUG] req.session:`, req.session ? 'exists' : 'undefined');
-    console.log(`[🔍 USER API DEBUG] req.headers.cookie:`, req.headers.cookie);
-    
     if (!req.isAuthenticated()) {
-      console.log(`[🚫 USER API DEBUG] 인증 실패 - 401 반환`);
       return res.sendStatus(401);
     }
     
-    console.log(`[✅ USER API DEBUG] 인증 성공 - 사용자 정보 반환`);
     const userId = (req.user as SelectUser).id;
     try {
       // Get fresh user data from storage
@@ -227,7 +197,18 @@ export function setupAuth(app: Express) {
       if (!user) {
         return res.status(404).json({ message: "User not found" });
       }
-      res.json(user);
+      // 🔒 민감 정보 제거된 안전한 사용자 데이터만 반환
+      res.json({
+        id: user.id,
+        username: user.username,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        userType: user.userType,
+        role: user.role,
+        status: user.status,
+        organizationAffiliations: user.organizationAffiliations
+      });
     } catch (error) {
       console.error("Error fetching user:", error);
       res.status(500).json({ message: "Failed to fetch user" });
