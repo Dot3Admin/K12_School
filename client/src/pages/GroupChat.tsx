@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo, useCallback } from "react";
+import { useState, useRef, useEffect, useMemo, useCallback, startTransition } from "react";
 import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
@@ -82,24 +82,44 @@ const hash = (s: string) => {
 
 const makeFingerprint = (m: Msg) => {
   const gid = m.groupChatId ?? 0;
-  const aid = m.agentId ?? -1; // 사용자 메시지는 -1
-  const text = (m.content ?? '').slice(0, 160).replace(/\s+/g, ' ').trim();
-  return `${gid}_${aid}_${hash(text)}`;
+  const aid = m.agentId || 'user'; // 사용자 메시지 구분
+  const createdAt = m.createdAt || Date.now();
+  const text = (m.content ?? '').slice(0, 100).replace(/\s+/g, ' ').trim();
+  return `${gid}_${aid}_${createdAt}_${text}`;
 };
+
+// 사용자 메시지 판별 함수
+const isUserMessage = (msg: GroupChatMessage) => 
+  msg.senderId && !msg.agentId;
 
 /**
  * 순수 렌더링용 정규화:
- * - 동일 fingerprint가 임시/서버 둘 다 있으면 서버 메시지 선택
+ * - 사용자 메시지는 fingerprint 필터링 예외 (무조건 보존)
+ * - 동일 fingerprint가 임시/서버 둘 다 있으면 서버 메시지 선택  
+ * - O(n) 최적화: Set 기반 중복 검사
  * - 최종 리스트 순서는 rawMessages의 "첫 출현 fingerprint" 순서 보존
  */
 const normalizeMessages = (raw: Msg[]): Msg[] => {
   const serverByFp = new Map<string, Msg>();
   const tempByFp = new Map<string, Msg>();
+  const orderSeen = new Set<string>();
   const order: string[] = [];
+  const userMessages: Msg[] = []; // 사용자 메시지 별도 보관
 
   for (const m of raw) {
+    // ✅ 사용자 메시지 예외 처리
+    if (isUserMessage(m as GroupChatMessage)) {
+      userMessages.push(m);
+      continue; // fingerprint 중복 필터링 완전 제외
+    }
+
     const fp = makeFingerprint(m);
-    if (!order.includes(fp)) order.push(fp);
+    
+    // ✅ O(n) 최적화: Set 기반 중복 검사
+    if (!orderSeen.has(fp)) {
+      orderSeen.add(fp);
+      order.push(fp);
+    }
 
     if (isTempId(m.id)) {
       if (!tempByFp.has(fp)) tempByFp.set(fp, m);
@@ -109,11 +129,18 @@ const normalizeMessages = (raw: Msg[]): Msg[] => {
     }
   }
 
-  const result: Msg[] = [];
+  // ✅ 사용자 메시지 + 정규화된 봇 메시지 합병
+  const botMessages: Msg[] = [];
   for (const fp of order) {
-    result.push(serverByFp.get(fp) ?? tempByFp.get(fp)!);
+    const msg = serverByFp.get(fp) ?? tempByFp.get(fp);
+    if (msg) botMessages.push(msg);
   }
-  return result;
+
+  // 원본 순서 기준으로 사용자/봇 메시지 정렬
+  const allMessages = [...userMessages, ...botMessages];
+  allMessages.sort((a, b) => raw.indexOf(a) - raw.indexOf(b));
+  
+  return allMessages;
 };
 
 // Icon mapping for agent icons
