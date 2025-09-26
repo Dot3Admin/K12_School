@@ -23,6 +23,28 @@ import {
 import { messageQueue } from "./messageQueue";
 import { AgentOrchestrator } from "./agentOrchestrator";
 
+// 🚫 Phase 1: 서버 중복 방지 시스템 (Critical)
+const processedTurnIds = new Set<string>();
+
+// 🚫 turnId 중복 방지 함수
+function isAlreadyProcessed(turnId: string): boolean {
+  if (processedTurnIds.has(turnId)) {
+    console.log(`[🚫 DEDUP] turnId ${turnId} already processed - skipping`);
+    return true;
+  }
+  processedTurnIds.add(turnId);
+  console.log(`[✅ DEDUP] turnId ${turnId} registered for processing`);
+  return false;
+}
+
+// 🚫 중복 ID 정리 함수 (메모리 누수 방지)
+function cleanupOldTurnIds() {
+  if (processedTurnIds.size > 1000) {
+    console.log(`[🧹 CLEANUP] processedTurnIds size: ${processedTurnIds.size} - clearing old entries`);
+    processedTurnIds.clear();
+  }
+}
+
 // 🎯 Architect 권장: scenarioTurns 통일을 위한 헬퍼 함수
 function toScenarioTurns(agentId: number, agentName: string, content: string): Array<{
   agentId: number;
@@ -3128,6 +3150,12 @@ export async function setupDocumentFix(app: Express) {
                     for (let i = 1; i < directResponse.responses.length; i++) {
                       const response = directResponse.responses[i];
                       
+                      // 🚫 Phase 1: turnId 생성 및 중복 방지
+                      const turnId = `mention_${groupChatId}_${response.agentId}_${Date.now()}_${i}`;
+                      if (isAlreadyProcessed(turnId)) {
+                        continue; // 이미 처리된 응답은 스킵
+                      }
+                      
                       // 자연스러운 시간 간격 대기
                       const messageLength = response.content.length;
                       const naturalDelay = Math.max(2000, Math.min(5000, 2000 + (messageLength / 25) * 1000));
@@ -3144,6 +3172,7 @@ export async function setupDocumentFix(app: Express) {
                       });
                       
                       console.log(`[🎯 백그라운드 멘션 저장 ${i+1}/${directResponse.responses.length}] ${response.agentName}: ${response.content.slice(0, 60)}...`);
+                      cleanupOldTurnIds(); // 메모리 정리
                     }
                   } catch (error) {
                     console.error('[🎯 백그라운드 멘션 처리 오류]:', error);
@@ -3799,6 +3828,12 @@ export async function setupDocumentFix(app: Express) {
                     const agent = availableAgents.find(a => a.id === scenarioResponse.agentId);
                     
                     if (agent) {
+                      // 🚫 Phase 1: turnId 생성 및 중복 방지  
+                      const turnId = `scenario_${groupChatId}_${agent.id}_${Date.now()}_${i}`;
+                      if (isAlreadyProcessed(turnId)) {
+                        continue; // 이미 처리된 응답은 스킵
+                      }
+                      
                       const canBroadcast = await orchestrator.broadcastTurn(groupChatId, scenarioRunIdShared, agent.id, i);
                       
                       if (canBroadcast) {
@@ -3817,6 +3852,8 @@ export async function setupDocumentFix(app: Express) {
                           agentId: agent.id,
                           replyOrder: replyOrder ? replyOrder + 1 + i : undefined
                         });
+                        
+                        cleanupOldTurnIds(); // 메모리 정리
                         
                         console.log(`[🎭 백그라운드 전체 저장 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
                       }

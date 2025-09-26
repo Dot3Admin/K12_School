@@ -202,12 +202,17 @@ export default function GroupChat() {
   // 🚫 Phase 2 REDESIGN: 캐시 reconciliation 시스템 (임시↔서버 매칭용)
   const [tempToServerMap, setTempToServerMap] = useState<Map<number, number>>(new Map());
   const tempToServerMapRef = useRef<Map<number, number>>(new Map());
+
+  // 🚫 Phase 2: 클라이언트 중복차단 시스템 (Critical)
+  const [renderedMessageIds, setRenderedMessageIds] = useState<Set<number>>(new Set());
+  const renderedMessageIdsRef = useRef<Set<number>>(new Set());
   
   // Keep refs in sync
   useEffect(() => {
     queueStateRef.current = queueState;
     tempToServerMapRef.current = tempToServerMap;
-  }, [queueState, tempToServerMap]);
+    renderedMessageIdsRef.current = renderedMessageIds;
+  }, [queueState, tempToServerMap, renderedMessageIds]);
 
   // 그룹 채팅 정보 조회
   const { data: groupChat, isLoading } = useQuery<GroupChatWithDetails>({
@@ -218,13 +223,42 @@ export default function GroupChat() {
   // 🚫 임시 수정: 프리로드 시스템 비활성화하여 optimistic update 활성화
   const messagesQueryKey = [`/api/group-chats/${groupChatId}/messages`];
   
-  const { data: messages = [] } = useQuery<GroupChatMessage[]>({
+  const { data: rawMessages = [] } = useQuery<GroupChatMessage[]>({
     queryKey: messagesQueryKey,
     enabled: !!groupChatId, // 항상 활성화 (optimistic update를 위해)
     staleTime: 0, // 항상 최신 데이터 요청
     refetchOnMount: true, // 마운트 시 항상 재요청
     refetchOnWindowFocus: false, // 윈도우 포커스 시 자동 재요청 비활성화
   });
+
+  // 🚫 Phase 2: 중복 메시지 필터링 시스템
+  const messages = useMemo(() => {
+    if (!rawMessages || !Array.isArray(rawMessages)) {
+      return [];
+    }
+
+    const newRenderedIds = new Set(renderedMessageIds);
+    const filteredMessages = rawMessages.filter((message) => {
+      if (!message.id) return true; // ID가 없는 메시지는 통과
+      
+      if (renderedMessageIds.has(message.id)) {
+        console.log(`[🚫 클라이언트 중복차단] 메시지 ID ${message.id} 이미 렌더링됨 - 스킵`);
+        return false; // 이미 렌더링된 메시지는 제외
+      }
+      
+      newRenderedIds.add(message.id);
+      console.log(`[✅ 클라이언트 등록] 메시지 ID ${message.id} 렌더링 등록`);
+      return true; // 새로운 메시지는 포함
+    });
+
+    // 새로운 메시지가 있을 때만 renderedMessageIds 업데이트
+    if (newRenderedIds.size !== renderedMessageIds.size) {
+      setRenderedMessageIds(newRenderedIds);
+    }
+
+    console.log(`[✅ 중복 제거 완료] ${rawMessages.length}개 → ${filteredMessages.length}개 메시지`);
+    return filteredMessages;
+  }, [rawMessages, renderedMessageIds]);
 
   // 🚫 Phase 2 FIX: 서버 메시지 도착 시 fingerprint 매칭으로 tempToServerMap 업데이트
   useEffect(() => {
@@ -301,6 +335,10 @@ export default function GroupChat() {
     // 🚫 Phase 2 REDESIGN: reconciliation 맵 정리
     setTempToServerMap(new Map());
     console.log('[🧹 중복 방지] tempToServerMap 정리 완료');
+    
+    // 🚫 Phase 2: 클라이언트 중복차단 ID 정리
+    setRenderedMessageIds(new Set());
+    console.log('[🧹 클라이언트 중복차단] renderedMessageIds 정리 완료');
   }, []);
 
   // 🎬 Task 7: Scenario Management Functions
@@ -1396,7 +1434,13 @@ export default function GroupChat() {
                     });
                       
                     console.log(`📨 최종 업데이트: ${uniqueNewMessages.length}개 새 메시지 추가 (전체 ${finalMessages.length}개)`);
-                    queryClient.setQueryData([`/api/group-chats/${groupChatId}/messages`], finalMessages);
+                    // 🚫 Phase 3: Append-Only 메시지 스토어 (덮어쓰기 → append-only)
+                    queryClient.setQueryData([`/api/group-chats/${groupChatId}/messages`], (oldMessages: any[]) => {
+                      const existing = oldMessages || [];
+                      const combined = [...existing, ...uniqueNewMessages];
+                      console.log(`[📊 Phase 3] ${existing.length}개 기존 + ${uniqueNewMessages.length}개 신규 = ${combined.length}개 총 메시지`);
+                      return combined;
+                    });
                   }
                 }
               })
@@ -1407,7 +1451,17 @@ export default function GroupChat() {
                   .then(response => response.json())
                   .then(freshMessages => {
                     console.log(`📨 폴백: 전체 ${freshMessages.length}개 메시지로 캐시 업데이트`);
-                    queryClient.setQueryData([`/api/group-chats/${groupChatId}/messages`], freshMessages);
+                    // 🚫 Phase 3: 폴백도 Append-Only 방식 적용 (메시지 보존)
+                    queryClient.setQueryData([`/api/group-chats/${groupChatId}/messages`], (oldMessages: any[]) => {
+                      const existing = oldMessages || [];
+                      // 새로운 메시지만 추가 (중복 방지)
+                      const newMessages = freshMessages.filter((msg: any) => 
+                        !existing.some((existingMsg: any) => existingMsg.id === msg.id)
+                      );
+                      const combined = [...existing, ...newMessages];
+                      console.log(`[📊 Phase 3 폴백] ${existing.length}개 기존 + ${newMessages.length}개 신규 = ${combined.length}개 총 메시지`);
+                      return combined;
+                    });
                   });
               });
             
