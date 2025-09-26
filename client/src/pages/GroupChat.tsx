@@ -63,6 +63,59 @@ import {
 } from "@/components/ui/select";
 import { RELATIONSHIP_TYPES, RelationshipType, LANGUAGE_OPTIONS, type LanguageOption, LANGUAGE_LABELS } from "@shared/schema";
 
+// ---- stable helpers (컴포넌트 밖) ----
+type Msg = GroupChatMessage;
+
+const isTempId = (id: number | string) => {
+  // 숫자 변환이 안 되면 임시로 간주
+  const n = typeof id === 'string' ? Number(id) : id;
+  if (!Number.isFinite(n)) return true;
+  return n >= 1_000_000_000_000; // 1e12 이상이면 임시(Date.now() 충돌 방지)
+};
+
+// 충돌을 줄이기 위해 내용은 해시로
+const hash = (s: string) => {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+};
+
+const makeFingerprint = (m: Msg) => {
+  const gid = m.groupChatId ?? 0;
+  const aid = m.agentId ?? -1; // 사용자 메시지는 -1
+  const text = (m.content ?? '').slice(0, 160).replace(/\s+/g, ' ').trim();
+  return `${gid}_${aid}_${hash(text)}`;
+};
+
+/**
+ * 순수 렌더링용 정규화:
+ * - 동일 fingerprint가 임시/서버 둘 다 있으면 서버 메시지 선택
+ * - 최종 리스트 순서는 rawMessages의 "첫 출현 fingerprint" 순서 보존
+ */
+const normalizeMessages = (raw: Msg[]): Msg[] => {
+  const serverByFp = new Map<string, Msg>();
+  const tempByFp = new Map<string, Msg>();
+  const order: string[] = [];
+
+  for (const m of raw) {
+    const fp = makeFingerprint(m);
+    if (!order.includes(fp)) order.push(fp);
+
+    if (isTempId(m.id)) {
+      if (!tempByFp.has(fp)) tempByFp.set(fp, m);
+    } else {
+      // 서버 응답이 도착하면 항상 서버가 승
+      serverByFp.set(fp, m);
+    }
+  }
+
+  const result: Msg[] = [];
+  for (const fp of order) {
+    result.push(serverByFp.get(fp) ?? tempByFp.get(fp)!);
+  }
+  return result;
+};
+
 // Icon mapping for agent icons
 const iconMap: Record<string, any> = {
   "fas fa-graduation-cap": GraduationCap,
@@ -231,115 +284,18 @@ export default function GroupChat() {
     refetchOnWindowFocus: false, // 윈도우 포커스 시 자동 재요청 비활성화
   });
 
-  // ✅ Helper functions for fingerprint-based deduplication
-  const getFingerprint = useCallback((msg: GroupChatMessage): string => {
-    // ✅ 전체 콘텐츠 기반 강화된 fingerprint (충돌 방지)
-    const content = (msg.content || '').trim();
-    const hashCode = content.split('').reduce((hash, char) => {
-      hash = ((hash << 5) - hash) + char.charCodeAt(0);
-      return hash & hash; // 32bit integer 변환
-    }, 0);
-    return `${msg.groupChatId}_${msg.agentId ?? 'user'}_${hashCode}_${content.length}`;
-  }, []);
-
-  const isTempId = useCallback((id: number | string): boolean => {
-    const numericId = typeof id === 'string' ? parseInt(id) : id;
-    return numericId >= 1e12; // 1조 이상 = 임시 메시지
-  }, []);
-
-  // ✅ Phase 2: fingerprint 기반 중복 메시지 필터링 시스템 (재활성화)
-  const renderedMessageFingerprints = useRef(new Set<string>());
+  // ✅ 순수 계산 기반 메시지 정규화 (normalizeMessages 사용)
   
   const messages = useMemo(() => {
-    if (!rawMessages || !Array.isArray(rawMessages)) {
-      return [];
+    const list = normalizeMessages(rawMessages || []);
+    const DEBUG = import.meta.env.DEV && !!localStorage.DEBUG_DEDUP;
+    if (DEBUG) {
+      console.log(`[dedup] raw=${rawMessages?.length || 0} -> rendered=${list.length}`);
     }
+    return list;
+  }, [rawMessages, groupChatId]); // 함수 참조 제거!
 
-    // ✅ fingerprint 기반 중복 필터링 (임시/서버 메시지 모두 처리 가능)
-    const filteredMessages = rawMessages.filter((message) => {
-      if (!message.content) return true; // 내용이 없는 메시지는 통과
-      
-      // 🔥 사용자 메시지는 항상 통과 (senderId가 있고 agentId가 없는 경우)
-      const isUserMessage = !!message.senderId && !message.agentId;
-      if (isUserMessage) {
-        console.log(`[✅ 사용자 메시지 보호] ${message.content.slice(0, 50)}...`);
-        return true;
-      }
-      
-      // fingerprint 생성
-      const fingerprint = getFingerprint(message);
-      
-      if (renderedMessageFingerprints.current.has(fingerprint)) {
-        const isTemp = isTempId(message.id);
-        console.log(`[🚫 fingerprint 중복차단] ${isTemp ? '임시' : '서버'} 메시지: ${fingerprint.slice(0, 50)}...`);
-        return false; // 이미 렌더링된 내용은 제외
-      }
-      
-      renderedMessageFingerprints.current.add(fingerprint);
-      console.log(`[✅ fingerprint 등록] 메시지: ${fingerprint.slice(0, 50)}...`);
-      return true; // 새로운 내용은 포함
-    });
-
-    console.log(`[✅ fingerprint 중복 제거 완료] ${rawMessages.length}개 → ${filteredMessages.length}개 메시지`);
-    return filteredMessages;
-  }, [rawMessages, getFingerprint, isTempId]);
-
-  // 🚫 Phase 2 FIX: 서버 메시지 도착 시 fingerprint 매칭으로 tempToServerMap 업데이트
-  useEffect(() => {
-    if (messages && Array.isArray(messages) && messages.length > 0) {
-      const serverMessages = messages.filter(msg => msg.id && !isTempId(msg.id)); // 서버 메시지들
-      const tempMessages = messages.filter(msg => msg.id && isTempId(msg.id)); // 임시 메시지들
-      
-      if (serverMessages.length > 0 && tempMessages.length > 0) {
-        const newMappings = new Map(tempToServerMap);
-        let hasNewMappings = false;
-        
-        serverMessages.forEach(serverMsg => {
-          const serverFingerprint = getFingerprint(serverMsg);
-          
-          // 같은 fingerprint를 가진 임시 메시지 찾기
-          const matchingTempMsg = tempMessages.find(tempMsg => {
-            const tempFingerprint = getFingerprint(tempMsg);
-            return tempFingerprint === serverFingerprint && !newMappings.has(tempMsg.id);
-          });
-          
-          if (matchingTempMsg) {
-            newMappings.set(matchingTempMsg.id, serverMsg.id);
-            hasNewMappings = true;
-            console.log(`[🔄 자동 매핑] 임시 ID ${matchingTempMsg.id} -> 서버 ID ${serverMsg.id}`);
-          }
-        });
-        
-        if (hasNewMappings) {
-          setTempToServerMap(newMappings);
-          console.log(`[🔄 매핑 업데이트] ${newMappings.size}개 임시↔서버 매핑 완료`);
-        }
-      }
-    }
-  }, [messages, tempToServerMap]);
-
-  // 🚫 Phase 2 REDESIGN: 캐시 reconciliation - 서버 메시지 도착 시 임시 메시지 제거
-  useEffect(() => {
-    if (messages && Array.isArray(messages) && messages.length > 0) {
-      const currentMessages = [...messages];
-      let needsUpdate = false;
-      const reconciledMessages = currentMessages.filter(msg => {
-        // ✅ 임시 메시지 구분 - 일관된 helper 사용
-        const isTemp = isTempId(msg.id);
-        if (isTemp && tempToServerMap.has(msg.id)) {
-          console.log(`[🔄 Reconcile] 임시 메시지 ${msg.id} 제거 (서버 ID ${tempToServerMap.get(msg.id)}로 대체됨)`);
-          needsUpdate = true;
-          return false; // 임시 메시지 제거
-        }
-        return true; // 서버 메시지는 유지
-      });
-      
-      if (needsUpdate) {
-        queryClient.setQueryData(messagesQueryKey, reconciledMessages);
-        console.log(`[🔄 캐시 reconciliation] ${currentMessages.length - reconciledMessages.length}개 임시 메시지 제거 완료`);
-      }
-    }
-  }, [messages, tempToServerMap, queryClient]);
+  // ✅ normalizeMessages가 모든 중복 처리 및 임시↔서버 매핑을 순수 계산으로 처리
   
   const resetMessageQueue = useCallback(() => {
     console.log('[🧹 큐 초기화] 현재 활성 타이머:', queueStateRef.current.activeTimeouts.size);
@@ -364,9 +320,8 @@ export default function GroupChat() {
     setRenderedMessageIds(new Set());
     console.log('[🧹 클라이언트 중복차단] renderedMessageIds 정리 완료');
     
-    // ✅ Phase 2: fingerprint 기반 중복차단 정리
-    renderedMessageFingerprints.current.clear();
-    console.log('[🧹 fingerprint 중복차단] renderedMessageFingerprints 정리 완료');
+    // ✅ normalizeMessages가 모든 중복 처리를 순수 계산으로 처리하므로 상태 정리 불필요
+    console.log('[🧹 순수 계산] normalizeMessages로 인한 자동 중복 처리 활성화');
   }, [groupChatId]); // 🔥 긴급 수정: 채팅방 변경 시마다 초기화
 
   // 🎬 Task 7: Scenario Management Functions
@@ -389,14 +344,15 @@ export default function GroupChat() {
     localStorage.removeItem(`scenario_${groupChatId}`);
   }, [groupChatId]);
   
+  // ✅ normalizeMessages로 인한 순수 계산 - 기존 Phase 2 상태 불필요
+  // (tempToServerMap, renderedMessageIds 상태 제거됨)
+  
   // 🔄 Task 3: 재시도 큐 상태
   const [retryQueueState, setRetryQueueState] = useState<RetryQueueState>({
     pendingRetries: new Map(),
     activeRetries: new Set(),
     retryTimeouts: new Set()
   });
-  
-  // 즉시 접근 가능한 ref (async 안전성) - using existing queueStateRef
   const retryQueueStateRef = useRef<RetryQueueState>(retryQueueState);
   
   // 🔄 자동 동기화: state가 변경되면 ref도 자동 업데이트  
@@ -653,11 +609,8 @@ export default function GroupChat() {
     };
   }, [queueManager, retryManager]);
   
-  // ✅ Phase 2: groupChatId 변경 시 fingerprint 자동 리셋
-  useEffect(() => {
-    renderedMessageFingerprints.current.clear();
-    console.log(`[🧹 그룹채팅 변경] groupChatId ${groupChatId} - fingerprint 리셋 완료`);
-  }, [groupChatId]);
+  // ✅ normalizeMessages가 groupChatId 변경 시에도 순수 계산으로 자동 처리
+  // 별도 상태 리셋 불필요
   
   
   const [newChatTitle, setNewChatTitle] = useState("");
@@ -873,14 +826,7 @@ export default function GroupChat() {
         queryClient.setQueryData(messagesQueryKey, [...currentMessages, newMessage]);
         console.log(`[🎯 캐시 직접 추가] ${turn.agentName} 메시지 개별 추가 완료 (임시 ID: ${tempMessageId})`);
         
-        // 🚫 Phase 2 FIX: 실제 tempToServerMap 매핑 로직 구현
-        // 매칭을 위한 fingerprint 생성 (groupChatId + agentId + content 해시)
-        const messageFingerprint = `${groupChatId}_${turn.agentId}_${turn.content.slice(0, 100)}`;
-        
-        // 서버 메시지와 매칭하기 위해 임시 ID를 저장
-        console.log(`[🔄 매핑 준비] 임시 ID ${tempMessageId} -> fingerprint ${messageFingerprint}`);
-        
-        // ✅ Phase 2에서 완료: fingerprint 매칭은 useEffect에서 자동 처리됨
+        // ✅ normalizeMessages가 모든 fingerprint 기반 매칭을 순수 계산으로 처리
         
         console.log('[➖ 큐 제거] 남은 메시지:', turns.length - idx - 1);
       }, naturalDelay);
@@ -2315,8 +2261,9 @@ export default function GroupChat() {
       >
         {/* 🚫 Phase 4 UX: 메시지와 thinking indicators 분리 렌더링 (복잡한 정렬 제거) */}
         {uniqueMessages.map((msg, index) => {
-          // 🔑 Task 9: React Key Optimization  
-          const uniqueKey = `${msg.id || 'temp'}-${msg.agentId || 'user'}-${msg.createdAt}-${index}`;
+          // 🔑 React Key 안정화: 임시/서버 모두 커버
+          const fp = makeFingerprint(msg);
+          const uniqueKey = isTempId(msg.id) ? `tmp_${fp}` : String(msg.id);
           
           // 🚫 Phase 4 UX: 시스템 메시지 확인 (senderId와 agentId가 모두 null)
           const isSystemMessage = !msg.senderId && !msg.agentId;
