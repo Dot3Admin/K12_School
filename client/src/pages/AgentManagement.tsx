@@ -15,7 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { ArrowLeft, X, User, GraduationCap, Code, Bot, FlaskRound, Edit, Upload, Search, Plus, Sparkles } from "lucide-react";
 import type { GroupChatWithDetails, Agent } from "@/types/agent";
-import { RelationshipType, RELATIONSHIP_TYPES } from "@shared/schema";
+import { RelationshipType, RELATIONSHIP_TYPES, LanguageOption, LANGUAGE_OPTIONS, LANGUAGE_LABELS } from "@shared/schema";
 
 // Icon mapping for agent icons
 const iconMap: Record<string, any> = {
@@ -40,6 +40,10 @@ export default function AgentManagement() {
   const [selectedAgentToAdd, setSelectedAgentToAdd] = useState("");
   const [agentRelationships, setAgentRelationships] = useState<Record<number, RelationshipType>>({});
   const [pendingRelationshipUpdates, setPendingRelationshipUpdates] = useState<Record<number, boolean>>({});
+  
+  // 언어 설정 관련 상태
+  const [agentLanguages, setAgentLanguages] = useState<Record<number, LanguageOption>>({});
+  const [pendingLanguageUpdates, setPendingLanguageUpdates] = useState<Record<number, boolean>>({});
   
   // 추천된 에이전트 관련 상태  
   const [recommendationTopic, setRecommendationTopic] = useState("");
@@ -84,41 +88,44 @@ export default function AgentManagement() {
     );
   }, [availableAgents, selectedAgentsForSearch, agentSearch]);
 
-  // 그룹 채팅의 각 에이전트와의 현재 관계 조회
+  // 그룹 채팅의 각 에이전트와의 현재 관계 및 언어 설정 조회
   React.useEffect(() => {
     if (!groupChat?.agents || !user) return;
 
-    const loadRelationships = async () => {
+    const loadSettings = async () => {
       const relationships: Record<number, RelationshipType> = {};
+      const languages: Record<number, LanguageOption> = {};
       
       for (const groupAgent of groupChat.agents) {
         try {
-          // 각 에이전트와의 대화를 조회해서 관계 정보 가져오기
-          const response = await fetch('/api/conversations', {
-            method: 'POST',
+          // 각 에이전트와의 사용자별 설정 조회
+          const response = await fetch(`/api/group-chats/${groupChatId}/agents/${groupAgent.agentId}/user-settings`, {
+            method: 'GET',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ agentId: groupAgent.agentId }),
           });
           
           if (response.ok) {
-            const conversation = await response.json();
-            if (conversation.relationshipType) {
-              relationships[groupAgent.agentId] = conversation.relationshipType as RelationshipType;
-            } else {
-              relationships[groupAgent.agentId] = "어시스턴트"; // 기본값
-            }
+            const settings = await response.json();
+            relationships[groupAgent.agentId] = (settings.relationshipType as RelationshipType) || "어시스턴트";
+            languages[groupAgent.agentId] = (settings.languagePreference as LanguageOption) || "question_language";
+          } else {
+            // 설정이 없으면 기본값 사용
+            relationships[groupAgent.agentId] = "어시스턴트";
+            languages[groupAgent.agentId] = "question_language";
           }
         } catch (error) {
-          console.error(`Failed to load relationship for agent ${groupAgent.agentId}:`, error);
+          console.error(`Failed to load settings for agent ${groupAgent.agentId}:`, error);
           relationships[groupAgent.agentId] = "어시스턴트"; // 기본값
+          languages[groupAgent.agentId] = "question_language"; // 기본값
         }
       }
       
       setAgentRelationships(relationships);
+      setAgentLanguages(languages);
     };
 
-    loadRelationships();
-  }, [groupChat?.agents, user]);
+    loadSettings();
+  }, [groupChat?.agents, user, groupChatId]);
 
   // 에이전트 제거 뮤테이션
   const removeAgentMutation = useMutation({
@@ -176,10 +183,10 @@ export default function AgentManagement() {
   // 관계 업데이트 뮤테이션
   const updateRelationshipMutation = useMutation({
     mutationFn: async ({ agentId, relationship }: { agentId: number; relationship: RelationshipType }) => {
-      const response = await fetch(`/api/group-chats/${groupChatId}/agents/${agentId}/relationship`, {
+      const response = await fetch(`/api/group-chats/${groupChatId}/agents/${agentId}/user-settings`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ relationship }),
+        body: JSON.stringify({ relationshipType: relationship }),
       });
       if (!response.ok) throw new Error('Failed to update relationship');
       return response.json();
@@ -209,6 +216,41 @@ export default function AgentManagement() {
     },
   });
 
+  // 언어 설정 업데이트 뮤테이션
+  const updateLanguageMutation = useMutation({
+    mutationFn: async ({ agentId, language }: { agentId: number; language: LanguageOption }) => {
+      const response = await fetch(`/api/group-chats/${groupChatId}/agents/${agentId}/user-settings`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ languagePreference: language }),
+      });
+      if (!response.ok) throw new Error('Failed to update language');
+      return response.json();
+    },
+    onSuccess: (_, variables) => {
+      toast({
+        title: "언어 설정 완료",
+        description: "에이전트 응답 언어가 업데이트되었습니다.",
+      });
+      setPendingLanguageUpdates(prev => ({
+        ...prev,
+        [variables.agentId]: false
+      }));
+      // 언어 정보도 업데이트된 값으로 설정
+      setAgentLanguages(prev => ({
+        ...prev,
+        [variables.agentId]: variables.language
+      }));
+    },
+    onError: () => {
+      toast({
+        title: "언어 설정 실패",
+        description: "언어 설정 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleRelationshipChange = (agentId: number, relationship: RelationshipType) => {
     setAgentRelationships(prev => ({
       ...prev,
@@ -224,6 +266,25 @@ export default function AgentManagement() {
     const relationship = agentRelationships[agentId];
     if (relationship) {
       updateRelationshipMutation.mutate({ agentId, relationship });
+    }
+  };
+
+  // 언어 설정 변경 핸들러
+  const handleLanguageChange = (agentId: number, language: LanguageOption) => {
+    setAgentLanguages(prev => ({
+      ...prev,
+      [agentId]: language
+    }));
+    setPendingLanguageUpdates(prev => ({
+      ...prev,
+      [agentId]: true
+    }));
+  };
+
+  const saveLanguageChange = (agentId: number) => {
+    const language = agentLanguages[agentId];
+    if (language) {
+      updateLanguageMutation.mutate({ agentId, language });
     }
   };
 
@@ -507,7 +568,7 @@ export default function AgentManagement() {
                       </div>
                       
                       {/* 관계 설정 */}
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 mb-3">
                         <span className="text-sm text-gray-600 dark:text-gray-400 min-w-fit">나와의 관계:</span>
                         <Select 
                           value={agentRelationships[groupAgent.agentId] || "어시스턴트"}
@@ -530,6 +591,36 @@ export default function AgentManagement() {
                             onClick={() => saveRelationshipChange(groupAgent.agentId)}
                             disabled={updateRelationshipMutation.isPending}
                             data-testid={`button-save-relationship-${groupAgent.agentId}`}
+                          >
+                            저장
+                          </Button>
+                        )}
+                      </div>
+
+                      {/* 언어 설정 */}
+                      <div className="flex items-center gap-3">
+                        <span className="text-sm text-gray-600 dark:text-gray-400 min-w-fit">사용 언어:</span>
+                        <Select 
+                          value={agentLanguages[groupAgent.agentId] || "question_language"}
+                          onValueChange={(value) => handleLanguageChange(groupAgent.agentId, value as LanguageOption)}
+                        >
+                          <SelectTrigger className="flex-1 max-w-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {LANGUAGE_OPTIONS.map((option) => (
+                              <SelectItem key={option} value={option}>
+                                {LANGUAGE_LABELS[option]}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {pendingLanguageUpdates[groupAgent.agentId] && (
+                          <Button
+                            size="sm"
+                            onClick={() => saveLanguageChange(groupAgent.agentId)}
+                            disabled={updateLanguageMutation.isPending}
+                            data-testid={`button-save-language-${groupAgent.agentId}`}
                           >
                             저장
                           </Button>
