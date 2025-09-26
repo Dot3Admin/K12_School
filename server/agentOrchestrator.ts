@@ -84,10 +84,9 @@ export class AgentOrchestrator {
     const status = this.scenarioStatusMap.get(scenarioId);
     if (status && !status.completed) {
       status.completed = true;
-      console.log(`[🎉 시나리오 완료] ${scenarioId} - typing_end 발송`);
+      console.log(`[🎉 시나리오 완료] ${scenarioId} - typing_end는 routes.ts에서 처리`);
       
-      // 전체 완료 시에만 typing_end 발송
-      broadcastGroupChatStatus(groupChatId, 'typing_end');
+      // 🚫 typing_end는 routes.ts에서 통합 처리 (중복 발송 방지)
       
       // 5분 후 메모리에서 정리
       setTimeout(() => {

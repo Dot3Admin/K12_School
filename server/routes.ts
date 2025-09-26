@@ -2837,6 +2837,23 @@ export async function setupDocumentFix(app: Express) {
     
     const groupChatId = parseInt(req.params.groupChatId);
     let isLocked = false;
+    let sentTypingEnd = false; // 🚫 중복 typing_end 발송 방지 플래그
+    
+    // 🚫 안전한 typing_end 발송 (중복 방지)
+    const safeTypingEnd = async () => {
+      if (sentTypingEnd) {
+        console.log(`[🚫 BLOCKED] typing_end 중복 발송 차단`);
+        return;
+      }
+      sentTypingEnd = true;
+      try {
+        const { broadcastGroupChatStatus } = await import('./index');
+        broadcastGroupChatStatus(groupChatId, 'typing_end');
+        console.log(`[🚫 SAFE] typing_end 발송 완료 (중복 방지)`);
+      } catch (error) {
+        console.error(`[🚫 ERROR] typing_end 발송 실패:`, error);
+      }
+    };
     
     try {
       const userId = req.user.id;
@@ -2877,7 +2894,7 @@ export async function setupDocumentFix(app: Express) {
       // "@"으로 시작하는 메시지만 챗봇 응답 처리 (협업형 다중 에이전트 시스템)
       if (!content.trim().startsWith('@')) {
         // 챗봇 응답 종료 알림 (전송 버튼 활성화)
-        broadcastGroupChatStatus(groupChatId, 'typing_end');
+        await safeTypingEnd();
         return res.json({ userMessage, scenarioTurns: [] });
       }
 
@@ -2915,7 +2932,7 @@ export async function setupDocumentFix(app: Express) {
       if (availableAgents.length === 0) {
         // 🔓 Lock 해제 필수 (lock leak 방지)
         await storage.unlockGroupChatResponse(groupChatId);
-        broadcastGroupChatStatus(groupChatId, 'typing_end');
+        await safeTypingEnd();
         return res.json({ error: '사용 가능한 에이전트가 없습니다.' });
       }
 
@@ -2958,7 +2975,7 @@ export async function setupDocumentFix(app: Express) {
               
               // 🔓 그룹 채팅 잠금 해제 및 typing_end 발송
               await storage.unlockGroupChatResponse(groupChatId);
-              broadcastGroupChatStatus(groupChatId, 'typing_end');
+              await safeTypingEnd();
               
               return res.json({
                 userMessage,
@@ -2969,7 +2986,7 @@ export async function setupDocumentFix(app: Express) {
               console.error('[🎯 멘션 처리 오류]:', error);
               // 오류 시에도 정리 작업 수행
               await storage.unlockGroupChatResponse(groupChatId);
-              broadcastGroupChatStatus(groupChatId, 'typing_end');
+              await safeTypingEnd();
             }
           }
         }
@@ -3031,7 +3048,7 @@ export async function setupDocumentFix(app: Express) {
           } finally {
             // 🔓 그룹 채팅 잠금 해제 (중요! 이게 빠져있어서 오류 발생)
             await storage.unlockGroupChatResponse(groupChatId);
-            broadcastGroupChatStatus(groupChatId, 'typing_end');
+            await safeTypingEnd();
           }
           
           // 🎭 클라이언트에 순차 연출용 데이터 반환 (서버가 이미 저장 완료)
@@ -3099,7 +3116,7 @@ export async function setupDocumentFix(app: Express) {
             } finally {
               // 🔓 그룹 채팅 잠금 해제 (중요!)
               await storage.unlockGroupChatResponse(groupChatId);
-              broadcastGroupChatStatus(groupChatId, 'typing_end');
+              await safeTypingEnd();
             }
 
             // 🎭 클라이언트에 순차 연출용 데이터 반환 (서버가 이미 저장 완료)
@@ -3221,7 +3238,7 @@ export async function setupDocumentFix(app: Express) {
           // 🎭 단일 에이전트들도 순차 연출 시스템 적용
           // 🔓 그룹 채팅 잠금 해제 (중요!)  
           await storage.unlockGroupChatResponse(groupChatId);
-          broadcastGroupChatStatus(groupChatId, 'typing_end');
+          await safeTypingEnd();
           return res.json({
             ...userMessage,
             scenarioTurns: []  // 🎯 단일 에이전트는 빈 배열 (orchestrator 전환 완료)
@@ -3492,7 +3509,7 @@ export async function setupDocumentFix(app: Express) {
           } finally {
             // 🔓 그룹 채팅 잠금 해제 (중요!)
             await storage.unlockGroupChatResponse(groupChatId);
-            broadcastGroupChatStatus(groupChatId, 'typing_end');
+            await safeTypingEnd();
           }
 
           // 🎭 클라이언트에 순차 연출용 데이터 반환 (서버가 이미 저장 완료)
@@ -3507,7 +3524,7 @@ export async function setupDocumentFix(app: Express) {
           
           if (!primaryAgent) {
             console.error('[라우터 오류] 선택된 에이전트를 찾을 수 없음');
-            broadcastGroupChatStatus(groupChatId, 'typing_end');
+            await safeTypingEnd();
             return res.json({ error: '적합한 에이전트를 찾을 수 없습니다.' });
           }
           
@@ -3841,8 +3858,7 @@ export async function setupDocumentFix(app: Express) {
       if (isLocked) {
         try {
           await storage.unlockGroupChatResponse(groupChatId);
-          const { broadcastGroupChatStatus } = await import('./index');
-          broadcastGroupChatStatus(groupChatId, 'typing_end');
+          await safeTypingEnd();
         } catch (cleanupError) {
           console.error('Error during cleanup:', cleanupError);
           // Don't throw from finally block - just log the error
