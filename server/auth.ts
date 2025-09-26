@@ -125,34 +125,42 @@ export function setupAuth(app: Express) {
     }
   });
 
-  app.post("/api/login", passport.authenticate("local"), (req, res) => {
-    const user = req.user as SelectUser;
-    
-    // 🔒 세션 재생성으로 세션 고정 공격 방지
-    req.session.regenerate((err) => {
+  app.post("/api/login", (req, res, next) => {
+    // 🔒 passport.authenticate 콜백 패턴으로 세션 고정 방지 개선
+    passport.authenticate("local", (err: any, user: any, info: any) => {
       if (err) {
-        console.error('세션 재생성 실패:', err);
-        return res.status(500).json({ message: 'Login session error' });
+        return next(err);
+      }
+      if (!user) {
+        return res.status(401).json({ message: 'Invalid credentials' });
       }
       
-      req.login(user, (err) => {
+      // 세션 재생성 후 로그인 처리
+      req.session.regenerate((err) => {
         if (err) {
-          console.error('로그인 처리 실패:', err);
-          return res.status(500).json({ message: 'Login processing error' });
+          console.error('세션 재생성 실패:', err);
+          return res.status(500).json({ message: 'Login session error' });
         }
         
-        // 🔒 민감 정보 제거된 안전한 사용자 데이터만 반환
-        res.status(200).json({
-          id: user.id,
-          username: user.username,
-          firstName: user.firstName,
-          lastName: user.lastName,
-          email: user.email,
-          userType: user.userType,
-          role: user.role
+        req.login(user, (err) => {
+          if (err) {
+            console.error('로그인 처리 실패:', err);
+            return res.status(500).json({ message: 'Login processing error' });
+          }
+          
+          // 🔒 민감 정보 제거된 안전한 사용자 데이터만 반환
+          res.status(200).json({
+            id: user.id,
+            username: user.username,
+            firstName: user.firstName,
+            lastName: user.lastName,
+            email: user.email,
+            userType: user.userType,
+            role: user.role
+          });
         });
       });
-    });
+    })(req, res, next);
   });
 
   app.post("/api/logout", (req, res, next) => {
@@ -170,11 +178,11 @@ export function setupAuth(app: Express) {
           // 세션 삭제 실패해도 쿠키는 클리어하고 성공 응답
         }
         
-        // 세션 쿠키 완전 삭제
+        // 세션 쿠키 완전 삭제 (환경별 secure 설정)
         res.clearCookie('connect.sid', {
           path: '/',
           httpOnly: true,
-          secure: false, // 개발 환경
+          secure: process.env.NODE_ENV === 'production',
           sameSite: 'lax'
         });
         
@@ -236,7 +244,25 @@ export function setupAuth(app: Express) {
         userMemo,
       });
 
-      res.json({ success: true, user: updatedUser });
+      if (!updatedUser) {
+        return res.status(500).json({ message: "Failed to update user" });
+      }
+
+      // 🔒 민감 정보 제거된 안전한 사용자 데이터만 반환
+      res.json({ 
+        success: true, 
+        user: {
+          id: updatedUser.id,
+          username: updatedUser.username,
+          firstName: updatedUser.firstName,
+          lastName: updatedUser.lastName,
+          email: updatedUser.email,
+          userType: updatedUser.userType,
+          role: updatedUser.role,
+          status: updatedUser.status,
+          organizationAffiliations: updatedUser.organizationAffiliations
+        }
+      });
     } catch (error) {
       console.error("Error updating user profile:", error);
       res.status(500).json({ message: "Failed to update profile" });
