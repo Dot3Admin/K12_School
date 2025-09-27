@@ -6458,7 +6458,7 @@ export async function setupDocumentFix(app: Express) {
             messages = await storage.getGroupChatMessages(chat.id);
           }
 
-          // 메시지 내용만 추출 (텍스트만 - 파일, 이미지 등은 제외)
+          // 메시지 전체 정보 추출 (messageKey 생성에 필요한 모든 필드 포함)
           const textMessages = messages
             .filter(msg => msg.content && typeof msg.content === 'string')
             .map(msg => ({
@@ -6467,7 +6467,13 @@ export async function setupDocumentFix(app: Express) {
               isFromUser: msg.isFromUser,
               createdAt: msg.createdAt,
               agentId: msg.agentId,
-              senderId: msg.senderId
+              senderId: msg.senderId,
+              userTurnId: msg.userTurnId, // 🔑 messageKey 생성에 필수
+              replyOrder: msg.replyOrder,
+              groupChatId: chat.type === 'group' ? chat.id : undefined, // 그룹 채팅인 경우만
+              conversationId: chat.type === 'conversation' ? chat.id : undefined, // 1:1 채팅인 경우만
+              agentName: msg.agentName,
+              isBot: msg.isBot || !!msg.agentId // 봇 메시지 여부
             }));
 
           console.log(`[PRELOAD] ${chat.type}:${chat.id}(${chat.title}) - ${textMessages.length}개 메시지 로딩 완료`);
