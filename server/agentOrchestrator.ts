@@ -688,7 +688,8 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
         availableAgents,
         groupChatId,
         userId,
-        scenarioId // 시나리오 ID 전달
+        scenarioId, // 시나리오 ID 전달
+        userTurnId // 🔑 userTurnId 전달 추가
       });
 
       // 🆔 streamFullScenario에서 이미 설정된 messageId 사용 (중복 할당 제거)
@@ -831,7 +832,8 @@ ${characterBriefs}
     availableAgents,
     groupChatId,
     userId,
-    scenarioId
+    scenarioId,
+    userTurnId
   }: {
     systemPrompt: string;
     userPrompt: string;
@@ -839,6 +841,7 @@ ${characterBriefs}
     groupChatId: number;
     userId: string;
     scenarioId: string;
+    userTurnId?: string;
   }): Promise<Array<{
     agentId: number;
     agentName: string;
@@ -923,7 +926,9 @@ ${userPrompt}`
                 content: firstTurn[0].text,
                 senderId: `agent_${matchingAgent.id}`,
                 agentName: matchingAgent.name,
-                agentId: matchingAgent.id
+                agentId: matchingAgent.id,
+                userTurnId: userTurnId || 'unknown',
+                replyOrder: 0
               });
 
               // 📊 시나리오 진행률 업데이트 (첫 캐릭터 처리 완료)
@@ -1286,7 +1291,8 @@ ${characterBriefs}
       content: string;
       reactionType: 'supportive' | 'questioning' | 'complementary';
       order: number;
-    }>
+    }>,
+    userTurnId?: string // 🔑 userTurnId 파라미터 추가
   ): Promise<void> {
     try {
       console.log(`[🔄 백그라운드 이어쓰기] 시작 - Part 2-3 생성`);
@@ -1348,7 +1354,9 @@ ${characterBriefs}
               content: resp.content,
               senderId: `agent_${resp.agentId}`,
               agentName: resp.agentName,
-              agentId: resp.agentId
+              agentId: resp.agentId,
+              userTurnId: userTurnId || 'unknown',
+              replyOrder: part1Response.length + i + 1 // Part 1 이후 순서
             });
             
             console.log(`[🔄 Part ${partNumber} 저장] ${resp.agentName}: ${resp.content.substring(0, 60)}...`);

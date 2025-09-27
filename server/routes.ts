@@ -3344,7 +3344,9 @@ export async function setupDocumentFix(app: Express) {
                             content: scenarioResponse.content,
                             senderId: `agent_${agent.id}`,
                             agentName: agent.name,
-                            agentId: agent.id
+                            agentId: agent.id,
+                            userTurnId: userTurnId || 'unknown',
+                            replyOrder: i
                           });
                           
                           // 📊 상세 성공 로그 (messageId, turnId, messageKey 모두 포함)
