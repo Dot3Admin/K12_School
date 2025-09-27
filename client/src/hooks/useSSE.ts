@@ -39,6 +39,17 @@ export function useSSE(isAuthenticated: boolean) {
           queryClient.invalidateQueries({ queryKey: ['/api/conversations'] });
           
           console.log(`실시간 에이전트 아이콘 업데이트 수신됨 (에이전트 ID: ${data.agentId})`);
+        } else if (data.type === 'group_chat_message') {
+          // 🚀 NEW: 실시간 메시지 업데이트 처리 (핵심 수정)
+          const { groupChatId, message } = data;
+          console.log(`[🚀 SSE MESSAGE] 그룹채팅 ${groupChatId} - 메시지 ${message.id} 실시간 수신`);
+          
+          // 즉시 그룹 채팅 메시지 쿼리 무효화하여 새 메시지 표시
+          queryClient.invalidateQueries({ 
+            queryKey: [`/api/group-chats/${groupChatId}/messages`] 
+          });
+          
+          console.log(`[🔄 CACHE REFRESH] 그룹채팅 ${groupChatId} 메시지 캐시 새로고침 완료`);
         } else if (data.type === 'group_chat_deleted') {
           // Handle group chat deletion
           console.log(`그룹 채팅 삭제 이벤트 수신됨 (채팅방 ID: ${data.groupChatId})`);

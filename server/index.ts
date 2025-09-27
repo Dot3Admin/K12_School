@@ -204,6 +204,18 @@ export function broadcastGroupChatStatus(groupChatId: number, status: 'typing_st
   }, `group_chat_status_${groupChatId}_${status}_${Math.floor(now / TYPING_STATUS_THROTTLE)}`);
 }
 
+// 🚀 NEW: 개별 메시지 실시간 브로드캐스트 (핵심 수정)
+export function broadcastGroupChatMessage(groupChatId: number, messageData: any) {
+  const messageKey = `group_chat_message_${groupChatId}_${messageData.id}`;
+  
+  console.log(`[🚀 MESSAGE BROADCAST] 그룹채팅 ${groupChatId} - 메시지 ${messageData.id} 실시간 전송`);
+  
+  return broadcastWithEventId('group_chat_message', {
+    groupChatId,
+    message: messageData
+  }, messageKey);
+}
+
 // Enable gzip compression for better performance (exclude SSE endpoint)
 app.use(compression({
   filter: (req, res) => {
