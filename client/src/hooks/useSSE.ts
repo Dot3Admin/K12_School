@@ -76,6 +76,22 @@ export function useSSE(isAuthenticated: boolean) {
           queryClient.invalidateQueries({ queryKey: ['/api/conversations'] });
           
           console.log(`[🔄 CHAT LIST REFRESH] 채팅 목록 캐시 새로고침 완료`);
+        } else if (data.type === 'group_chat_status') {
+          // 🎯 타이핑 상태 이벤트를 커스텀 이벤트로 전달하여 GroupChat 컴포넌트에서 처리
+          console.log(`[🎯 SSE STATUS] 그룹채팅 ${data.groupChatId} 상태: ${data.status}`);
+          
+          const customEvent = new CustomEvent('groupChatStatus', {
+            detail: data
+          });
+          window.dispatchEvent(customEvent);
+        } else if (data.type === 'group_chat_deleted') {
+          // 그룹 채팅 삭제 이벤트를 커스텀 이벤트로 전달
+          console.log(`[🗑️ SSE DELETE] 그룹채팅 ${data.groupChatId} 삭제됨`);
+          
+          const customEvent = new CustomEvent('groupChatDeleted', {
+            detail: data
+          });
+          window.dispatchEvent(customEvent);
         }
       } catch (error) {
         console.error('SSE 메시지 파싱 오류:', error);

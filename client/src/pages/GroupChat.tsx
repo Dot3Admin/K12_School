@@ -1350,221 +1350,100 @@ export default function GroupChat() {
     },
   });
 
-  // SSE 연결 및 그룹 채팅 상태/삭제 감지
+  // 🎯 글로벌 SSE 이벤트 리스너 (중복 SSE 연결 제거)
   useEffect(() => {
     if (!groupChatId) return;
 
-    console.log(`[🔌 SSE] 그룹 채팅 ${groupChatId} SSE 연결 시작`);
-    const eventSource = new EventSource('/events');
-    
-    eventSource.onopen = () => {
-      console.log(`[✅ SSE] 그룹 채팅 ${groupChatId} SSE 연결 성공`);
-    };
-    
-    eventSource.onmessage = (event) => {
-      try {
-        console.log(`[📨 SSE] 메시지 수신:`, event.data);
-        const data = JSON.parse(event.data);
-        console.log(`[🎯 SSE] 파싱된 데이터:`, data);
-        
-        // 🚀 즉시 렌더링 보장 (React 18 배치 처리 방지)
+    const handleGroupChatStatus = (event: CustomEvent) => {
+      const data = event.detail;
+      
+      // 현재 그룹 채팅과 관련된 이벤트만 처리
+      if (data.groupChatId !== parseInt(groupChatId)) return;
+      
+      // 🔒 시나리오 실행 중 typing_end 이벤트 차단  
+      if (scenarioInProgressRef.current && data.status === 'typing_end') {
+        console.log('[🚫 이벤트 차단] 시나리오 실행 중 - typing_end 이벤트 무시');
+        return;
+      }
+      
+      if (data.status === 'typing_start') {
+        console.log('🎯 [CUSTOM EVENT] typing_start 이벤트 수신');
         flushSync(() => {
-          console.log(`[⚡ FLUSH] SSE 이벤트 즉시 처리: ${data.type}`);
+          if (data.botInfo) {
+            setTypingBotInfo({
+              name: data.botInfo.name,
+              icon: data.botInfo.icon || '🤖',
+              backgroundColor: data.botInfo.backgroundColor || '#6B7280'
+            });
+            setIsAnyBotTyping(true);
+            setIsGroupChatBusy(true);
+          }
+        });
+      } else if (data.status === 'typing_end') {
+        console.log('🎯 [CUSTOM EVENT] typing_end 이벤트 수신');
+        flushSync(() => {
+          setIsAnyBotTyping(false);
+          setIsGroupChatBusy(false);
+          setTypingBotInfo(null);
+          setIsSendingDisabled(false);
         });
         
-        // 🔒 Task 11: CRITICAL SSE Duplicate Prevention  
-        if (scenarioInProgressRef.current && data.type === 'group_chat_status' && data.status === 'typing_end') {
-          console.log('[🚫 SSE 차단] 시나리오 실행 중 - typing_end 이벤트 무시');
+        // 🔒 시나리오 시스템 처리
+        const savedScenario = localStorage.getItem(`scenario_${groupChatId}`);
+        if (scenarioInProgressRef.current) {
+          console.log('[⚠️ 시나리오 무시] 이미 시나리오 실행 중');
           return;
         }
         
-        if (data.type === 'group_chat_status' && data.groupChatId === parseInt(groupChatId)) {
-          if (data.status === 'typing_start') {
-            console.log('🎯 [SSE] typing_start 이벤트 수신 - 즉시 상태 업데이트');
-            // 🚀 즉시 상태 업데이트 (React 배치 처리 방지)
-            flushSync(() => {
-              if (data.botInfo) {
-                setTypingBotInfo({
-                  name: data.botInfo.name,
-                  icon: data.botInfo.icon || '🤖',
-                  backgroundColor: data.botInfo.backgroundColor || '#6B7280'
-                });
-                setIsAnyBotTyping(true);
-                setIsGroupChatBusy(true);
-              }
-            });
-            console.log('그룹 채팅에서 챗봇이 응답 중입니다. 전송 버튼을 비활성화합니다.');
-          } else if (data.status === 'typing_end') {
-            console.log('🎯 [SSE] typing_end 이벤트 수신 - 즉시 상태 업데이트');
-            // 🚀 즉시 상태 업데이트 (React 배치 처리 방지)
-            flushSync(() => {
-              setIsAnyBotTyping(false);
-              setIsGroupChatBusy(false);
-              setTypingBotInfo(null);
-              setIsSendingDisabled(false);
-            });
-            console.log('챗봇 응답이 완료되었습니다. 전송 버튼을 활성화합니다.');
-            
-            // 🔒 Task 8: Enhanced SSE Event Handler with Duplicate Prevention
-            const savedScenario = localStorage.getItem(`scenario_${groupChatId}`);
-            if (scenarioInProgressRef.current) {
-              console.log('[⚠️ SSE 무시] 이미 시나리오 실행 중');
-              return;
-            }
-            
-            // 🚀 시나리오 시스템: 순차 연출용 턴 데이터가 있는지 먼저 확인
-            const scenarioData = JSON.parse(savedScenario || 'null');
-            if (scenarioData?.turns && scenarioData.turns.length > 1) {
-              // 🎬 Enhanced scenario start with lock system
-              startScenario(scenarioData);
-              
-              // 기본 상태만 새로고침하고 메시지는 순차 연출로 처리
-              queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
-              
-              return; // 일반 메시지 새로고침 건너뛰기
-            }
-
-            // 🚨 순차 연출 중이면 SSE 메시지 업데이트 차단 (localStorage 시나리오 데이터도 체크)
-            const currentScenario = JSON.parse(localStorage.getItem(`scenario_${groupChatId}`) || 'null');
-            console.log(`[🔍 SSE 차단 체크] isProcessing = ${queueManager.isCurrentlyProcessing()}, revealInProgress = ${queueState.revealInProgress}, scenario = ${currentScenario?.turns?.length || 0}`);
-            if (queueState.revealInProgress || queueManager.isCurrentlyProcessing() || (currentScenario?.turns && currentScenario.turns.length > 1)) {
-              console.log('🎭 순차 연출 중 - SSE 메시지 fetch 차단됨');
-              return; // 메시지 fetch 건너뛰기
-            }
-            
-            // 챗봇 응답이 완료되었으므로 메시지 캐시를 새로고침
-            console.log('🔄 챗봇 응답 완료 - 메시지 캐시를 새로고침합니다.');
-            
-            // 증분 업데이트: 마지막 2개 메시지만 가져와서 기존 캐시에 추가
-            const currentMessages = queryClient.getQueryData([`/api/group-chats/${groupChatId}/messages`]) as any[] || [];
-            const currentCount = currentMessages.length;
-            
-            fetch(`/api/group-chats/${groupChatId}/messages?limit=10&offset=${Math.max(0, currentCount - 1)}`)
-              .then(response => response.json())
-              .then(newMessages => {
-                if (newMessages.length > 0) {
-                  console.log(`📨 증분 업데이트: ${newMessages.length}개 새 메시지 수신`);
-                  
-                  // 중복 제거 후 캐시 업데이트 (임시 ID도 고려)
-                  const existingIds = new Set(currentMessages.map((msg: any) => msg.id));
-                  const existingContents = new Set(
-                    currentMessages
-                      .filter((msg: any) => !msg.isBot) // 사용자 메시지만
-                      .map((msg: any) => `${msg.content}_${msg.senderId}`)
-                  );
-                  
-                  const uniqueNewMessages = newMessages.filter((msg: any) => {
-                    // ID가 이미 존재하면 제외
-                    if (existingIds.has(msg.id)) return false;
-                    
-                    // 사용자 메시지의 경우 내용과 발신자로 중복 검사
-                    if (!msg.isBot) {
-                      const contentKey = `${msg.content}_${msg.senderId}`;
-                      return !existingContents.has(contentKey);
-                    }
-                    
-                    return true;
-                  });
-                  
-                  if (uniqueNewMessages.length > 0) {
-                    // 임시 메시지와 동일한 내용의 실제 메시지가 있으면 임시 메시지만 제거
-                    const finalMessages = [...currentMessages];
-                    
-                    // 각 새 메시지에 대해 중복된 임시 메시지 찾아서 제거
-                    uniqueNewMessages.forEach((newMsg: any) => {
-                      if (!newMsg.isBot) {
-                        // 사용자 메시지인 경우: 같은 내용의 임시 메시지 제거
-                        const tempMsgIndex = finalMessages.findIndex((msg: any) => 
-                          !msg.isBot && 
-                          msg.content === newMsg.content && 
-                          msg.senderId === newMsg.senderId &&
-                          msg.id > 1700000000000 // 임시 ID 조건
-                        );
-                        
-                        if (tempMsgIndex !== -1) {
-                          console.log(`🗑️ 임시 메시지 제거: ID=${finalMessages[tempMsgIndex].id}, content="${finalMessages[tempMsgIndex].content}"`);
-                          finalMessages.splice(tempMsgIndex, 1);
-                        }
-                      }
-                      
-                      // 새 메시지 추가
-                      finalMessages.push(newMsg);
-                    });
-                      
-                    console.log(`📨 최종 업데이트: ${uniqueNewMessages.length}개 새 메시지 추가 (전체 ${finalMessages.length}개)`);
-                    // 💡 Step 3: Phase 3 append-only에 깊은 비교 추가 (사용자 제안)
-                    queryClient.setQueryData([`/api/group-chats/${groupChatId}/messages`], (oldMessages: any[]) => {
-                      const existing = oldMessages || [];
-                      // 깊은 비교: ID 기준으로 이미 존재하는 메시지 제외
-                      const filtered = uniqueNewMessages.filter(nm => !existing.some(em => em.id === nm.id));
-                      const combined = [...existing, ...filtered];
-                      console.log(`[📊 Step 3 깊은 비교] 기존 ${existing.length}개 + 필터링된 신규 ${filtered.length}개 = 총 ${combined.length}개`);
-                      return combined;
-                    });
-                  }
-                }
-              })
-              .catch(error => {
-                console.error('증분 업데이트 실패, 전체 새로고침 시도:', error);
-                // 폴백: 전체 새로고침
-                fetch(`/api/group-chats/${groupChatId}/messages`)
-                  .then(response => response.json())
-                  .then(freshMessages => {
-                    console.log(`📨 폴백: 전체 ${freshMessages.length}개 메시지로 캐시 업데이트`);
-                    // 💡 Step 3: 폴백도 깊은 비교 적용 (사용자 제안)
-                    queryClient.setQueryData([`/api/group-chats/${groupChatId}/messages`], (oldMessages: any[]) => {
-                      const existing = oldMessages || [];
-                      // 깊은 비교: ID 기준으로 이미 존재하는 메시지 제외
-                      const filtered = freshMessages.filter(nm => !existing.some(em => em.id === nm.id));
-                      const combined = [...existing, ...filtered];
-                      console.log(`[📊 Step 3 폴백 깊은 비교] 기존 ${existing.length}개 + 필터링된 신규 ${filtered.length}개 = 총 ${combined.length}개`);
-                      return combined;
-                    });
-                  });
-              });
-            
-            // 타이핑 종료를 약간 지연시켜서 깜빡임 방지
-            setTimeout(() => {
-              setIsAnyBotTyping(false);
-              setTypingBotInfo(null);
-              setIsGroupChatBusy(false);
-            }, 100);
-            console.log('챗봇 응답이 완료되었습니다. 전송 버튼을 활성화합니다.');
-          }
-        } else if (data.type === 'group_chat_deleted' && data.groupChatId === parseInt(groupChatId)) {
-          // 현재 보고 있는 그룹 채팅이 삭제됨
-          console.log('그룹 채팅 삭제 이벤트 수신됨 (채팅방 ID: ' + data.groupChatId + ')');
-          console.log('현재 그룹 채팅이 삭제되었습니다. 홈으로 이동합니다.');
-          // 그룹 채팅 목록에서 삭제된 채팅 제거 (부드러운 UI 업데이트)
-          queryClient.setQueryData(["/api/group-chats"], (oldData: any) => {
-            if (!oldData) return [];
-            return oldData.filter((chat: any) => chat.id !== data.groupChatId);
-          });
-          toast({
-            title: "채팅방이 삭제되었습니다",
-            description: "방장에 의해 이 채팅방이 삭제되었습니다.",
-            variant: "destructive",
-          });
-          setLocation('/');
+        const scenarioData = JSON.parse(savedScenario || 'null');
+        if (scenarioData?.turns && scenarioData.turns.length > 1) {
+          startScenario(scenarioData);
+          queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
+          return;
         }
-      } catch (error) {
-        console.error('SSE 메시지 파싱 오류:', error);
+
+        // 🚨 순차 연출 중이면 메시지 업데이트 차단
+        const currentScenario = JSON.parse(localStorage.getItem(`scenario_${groupChatId}`) || 'null');
+        if (queueState.revealInProgress || queueManager.isCurrentlyProcessing() || (currentScenario?.turns && currentScenario.turns.length > 1)) {
+          console.log('🎭 순차 연출 중 - 메시지 fetch 차단됨');
+          return;
+        }
+        
+        console.log('🔄 챗봇 응답 완료 - 메시지 캐시를 새로고침합니다.');
+        // 간단한 전체 새로고침으로 변경 (복잡한 증분 업데이트 로직 제거)
+        queryClient.invalidateQueries({ 
+          queryKey: [`/api/group-chats/${groupChatId}/messages`] 
+        });
       }
     };
 
-    eventSource.onerror = (error) => {
-      console.error('SSE 연결 오류:', error);
-      // 🔒 Task 14: Lock Edge Case - Release lock on SSE error
-      if (scenarioInProgressRef.current) {
-        console.log('[🚨 SSE 오류] 시나리오 락 해제');
-        endScenario();
+    const handleGroupChatDeleted = (event: CustomEvent) => {
+      const data = event.detail;
+      
+      if (data.groupChatId === parseInt(groupChatId)) {
+        console.log('현재 그룹 채팅이 삭제되었습니다. 홈으로 이동합니다.');
+        queryClient.setQueryData(["/api/group-chats"], (oldData: any) => {
+          if (!oldData) return [];
+          return oldData.filter((chat: any) => chat.id !== data.groupChatId);
+        });
+        toast({
+          title: "채팅방이 삭제되었습니다",
+          description: "방장에 의해 이 채팅방이 삭제되었습니다.",
+          variant: "destructive",
+        });
+        setLocation('/');
       }
     };
+
+    // 커스텀 이벤트 리스너 등록
+    window.addEventListener('groupChatStatus', handleGroupChatStatus as EventListener);
+    window.addEventListener('groupChatDeleted', handleGroupChatDeleted as EventListener);
 
     return () => {
-      eventSource.close();
+      window.removeEventListener('groupChatStatus', handleGroupChatStatus as EventListener);
+      window.removeEventListener('groupChatDeleted', handleGroupChatDeleted as EventListener);
     };
-  }, [groupChatId, setLocation, toast]);
+  }, [groupChatId, setLocation, toast, queryClient]);
 
   // 초기 스크롤: 컨테이너가 마운트되자마자 동기적으로 맨 아래로 스크롤  
   const setContainerRef = useCallback((node: HTMLDivElement | null) => {
