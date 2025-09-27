@@ -145,13 +145,17 @@ function broadcastWithEventId(eventType: string, eventData: any, uniqueKey?: str
   // Remove dead connections
   clientsToRemove.forEach(client => sseClients.delete(client));
   
-  // 🚫 중복 방지: uniqueKey 등록
-  if (uniqueKey) {
+  // 🚫 중복 방지: uniqueKey 등록 (성공적으로 브로드캐스트된 경우에만)
+  if (uniqueKey && successCount > 0) {
     broadcastedEventIds.add(uniqueKey);
     cleanupOldBroadcastEvents();
+    console.log(`[✅ BROADCAST SUCCESS] eventId=${eventId}, type=${eventType}, clients=${successCount}, key=${uniqueKey}`);
+  } else if (successCount > 0) {
+    console.log(`[✅ BROADCAST SUCCESS] eventId=${eventId}, type=${eventType}, clients=${successCount}`);
+  } else {
+    console.log(`[❌ BROADCAST FAILED] eventId=${eventId}, type=${eventType}, no active clients`);
   }
   
-  console.log(`[✅ BROADCAST SUCCESS] eventId=${eventId}, type=${eventType}, clients=${successCount}${uniqueKey ? `, key=${uniqueKey}` : ''}`);
   return eventId;
 }
 

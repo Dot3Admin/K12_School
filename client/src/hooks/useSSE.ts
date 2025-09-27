@@ -24,12 +24,13 @@ export function useSSE(isAuthenticated: boolean) {
     eventSourceRef.current = eventSource;
 
     eventSource.onopen = () => {
-      console.log('SSE connection opened for real-time agent updates');
+      console.log('[🔗 SSE OPENED] Connection established for real-time updates');
     };
 
     eventSource.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data);
+        console.log(`[📨 SSE RECEIVED] Type: ${data.type}, Event ID: ${data.eventId}`);
         
         if (data.type === 'agent_update') {
           // Invalidate all agent-related queries to trigger refresh across all interfaces
