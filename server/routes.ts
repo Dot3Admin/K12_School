@@ -3143,7 +3143,8 @@ export async function setupDocumentFix(app: Express) {
                   content: firstResponse.content,
                   senderId: `agent_${firstResponse.agentId}`,
                   agentName: firstResponse.agentName,
-                  agentId: firstResponse.agentId
+                  agentId: firstResponse.agentId,
+                  userTurnId: userTurnId
                 });
                 
                 console.log(`[⚡ 즉시 멘션 저장] 첫 번째: ${firstResponse.agentName}: ${firstResponse.content.slice(0, 60)}...`);
@@ -3291,7 +3292,8 @@ export async function setupDocumentFix(app: Express) {
                       content: firstResponse.content,
                       senderId: `agent_${firstAgent.id}`,
                       agentName: firstAgent.name,
-                      agentId: firstAgent.id
+                      agentId: firstAgent.id,
+                      userTurnId: userTurnId
                     });
                     
                     savedMessages.push(firstMessage);
@@ -3432,7 +3434,8 @@ export async function setupDocumentFix(app: Express) {
                     content: firstResponse.content,
                     senderId: `agent_${firstAgent.id}`,
                     agentName: firstAgent.name,
-                    agentId: firstAgent.id
+                    agentId: firstAgent.id,
+                    userTurnId: userTurnId
                   });
                   
                   savedMessages.push(firstMessage);
@@ -3583,6 +3586,7 @@ export async function setupDocumentFix(app: Express) {
                   senderId: `agent_${agent.id}`,
                   agentName: agent.name,
                   agentId: agent.id,
+                  userTurnId: userTurnId,
                   replyOrder: replyOrder ? replyOrder + 1 + i : undefined
                 });
                 
@@ -3916,6 +3920,7 @@ export async function setupDocumentFix(app: Express) {
                     senderId: `agent_${firstAgent.id}`,
                     agentName: firstAgent.name,
                     agentId: firstAgent.id,
+                    userTurnId: userTurnId,
                     replyOrder: replyOrder ? replyOrder + 1 : undefined
                   });
                   
