@@ -84,17 +84,23 @@ const hash = (s: string) => {
 const makeMessageKey = (m: Msg) => {
   // 사용자 메시지: 고유 ID 기반
   if (isUserMessage(m as GroupChatMessage)) {
-    return `user_${m.id}`;
+    const key = `user_${m.id}`;
+    console.log(`[🔧 MAKE KEY] 사용자 메시지: ${key}`);
+    return key;
   }
   
   // 챗봇 메시지: messageKey 또는 ID 기반 (userTurnId 포함 시 우선 사용)
   if (m.userTurnId && m.agentId) {
     const turnIndex = m.replyOrder || 0;
-    return `${m.groupChatId}_${m.userTurnId}_${m.agentId}_${turnIndex}`;
+    const key = `${m.groupChatId}_${m.userTurnId}_${m.agentId}_${turnIndex}`;
+    console.log(`[🔧 MAKE KEY] 챗봇 메시지 (userTurnId): ${key}`);
+    return key;
   }
   
   // 폴백: 기존 ID 기반
-  return `msg_${m.id}`;
+  const key = `msg_${m.id}`;
+  console.log(`[🔧 MAKE KEY] 폴백: ${key}, agentId=${(m as any).agentId}, userTurnId=${(m as any).userTurnId}`);
+  return key;
 };
 
 // 🛠️ Step 2: messageKey 기반 merge 시스템 (append-only → upsert)
@@ -144,6 +150,9 @@ const isUserMessage = (msg: GroupChatMessage) =>
  * - 원본 순서 보존: 첫 출현 순서 기준
  */
 const normalizeMessages = (raw: Msg[]): Msg[] => {
+  // 🚨 강화된 디버깅 시작
+  console.log(`[🚨 NORMALIZE START] 입력 메시지 수: ${raw.length}`);
+  
   // 💡 messageKey 기반 중복 제거만 사용 (turnId 레벨 제거 삭제)
   const messageMap = new Map<string, Msg>();
   const keyOrder: string[] = [];
@@ -152,13 +161,17 @@ const normalizeMessages = (raw: Msg[]): Msg[] => {
     const messageKey = makeMessageKey(m);
     
     // ✅ upsert 방식: 동일 key면 최신으로 교체
-    if (!messageMap.has(messageKey)) {
+    const isNewKey = !messageMap.has(messageKey);
+    if (isNewKey) {
       keyOrder.push(messageKey); // 첫 출현 순서 기록
+      console.log(`[🆕 NEW KEY] ${messageKey} - 새로운 메시지`);
+    } else {
+      console.log(`[🔄 UPDATE KEY] ${messageKey} - 기존 메시지 교체`);
     }
     messageMap.set(messageKey, m);
     
     // 🔍 중복 제거 디버깅
-    console.log(`[🔑 MESSAGE KEY] id=${m.id}, messageKey=${messageKey}, content="${(m.content || '').substring(0, 30)}..."`);
+    console.log(`[🔑 MESSAGE KEY] id=${m.id}, messageKey=${messageKey}, agentId=${(m as any).agentId}, userTurnId=${(m as any).userTurnId}, content="${(m.content || '').substring(0, 30)}..."`);
   }
 
   // ✅ 순서 보존하면서 최종 메시지 배열 구성
