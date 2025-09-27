@@ -74,7 +74,7 @@ app.get('/events', (req, res) => {
 
   // 🆔 Send initial connection message with Event ID
   const connectionEventId = getNextEventId();
-  res.write(`id: ${connectionEventId}\ndata: {"type":"connected","eventId":${connectionEventId}}\n\n`);
+  res.write(`event: connected\nid: ${connectionEventId}\ndata: {"type":"connected","eventId":${connectionEventId}}\n\n`);
   
   // 🚀 즉시 플러시 (버퍼링 방지)
   if (res.flush) {
@@ -120,7 +120,7 @@ function broadcastWithEventId(eventType: string, eventData: any, uniqueKey?: str
     ...eventData
   });
   
-  const messageData = `id: ${eventId}\ndata: ${message}\n\n`;
+  const messageData = `event: ${eventType}\nid: ${eventId}\ndata: ${message}\n\n`;
   
   let successCount = 0;
   const clientsToRemove: SSEClient[] = [];
@@ -160,7 +160,7 @@ export function broadcastAgentUpdate(agentId: number, updateData: any) {
   return broadcastWithEventId('agent_update', {
     agentId,
     data: updateData
-  }, `agent_update_${agentId}_${Date.now()}`);
+  }, `agent_update_${agentId}`);
 }
 
 // Broadcast function for group chat deletion
@@ -168,7 +168,7 @@ export function broadcastGroupChatDeleted(groupChatId: number, memberIds: string
   return broadcastWithEventId('group_chat_deleted', {
     groupChatId,
     memberIds
-  }, `group_chat_deleted_${groupChatId}_${Date.now()}`);
+  }, `group_chat_deleted_${groupChatId}`);
 }
 
 // 🚫 타이핑 상태 중복 방지를 위한 상태 추적
