@@ -2417,7 +2417,9 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
     reactionType: 'supportive' | 'questioning' | 'complementary';
   }> {
 
-    console.log(`[응답 검증] 원본 응답: ${responses.length}개, 참여 에이전트: ${participatingAgents.length}개`);
+    console.log(`[🔍 응답 검증 START] 원본 응답: ${responses.length}개, 참여 에이전트: ${participatingAgents.length}개`);
+    console.log(`[🔍 입력 데이터] responses:`, responses.map(r => `${r.agentName}(${r.agentId})`));
+    console.log(`[🔍 입력 데이터] participatingAgents:`, participatingAgents.map(a => `${a.name}(${a.id})`));
 
     // 🎯 1단계: 각 에이전트별로 첫 번째 발언만 추출 (최소 1회 보장)
     const guaranteedResponses: Array<{
