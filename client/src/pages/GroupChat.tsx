@@ -144,23 +144,11 @@ const isUserMessage = (msg: GroupChatMessage) =>
  * - 원본 순서 보존: 첫 출현 순서 기준
  */
 const normalizeMessages = (raw: Msg[]): Msg[] => {
-  // 💡 Step 1: turnId 레벨 dedup (사용자 제안)
-  const seenTurnIds = new Set();
-  const turnIdFilteredMessages = raw.filter(msg => {
-    if (!msg.userTurnId) return true; // userTurnId가 없으면 통과
-    if (seenTurnIds.has(msg.userTurnId)) {
-      console.log(`[🚫 TURN ID DEDUP] 중복 turnId 제거: ${msg.userTurnId}, content="${(msg.content || '').substring(0, 30)}..."`);
-      return false;
-    }
-    seenTurnIds.add(msg.userTurnId);
-    return true;
-  });
-
-  // 💡 Step 2: messageKey 기반 dedup
+  // 💡 messageKey 기반 중복 제거만 사용 (turnId 레벨 제거 삭제)
   const messageMap = new Map<string, Msg>();
   const keyOrder: string[] = [];
 
-  for (const m of turnIdFilteredMessages) {
+  for (const m of raw) {
     const messageKey = makeMessageKey(m);
     
     // ✅ upsert 방식: 동일 key면 최신으로 교체
@@ -180,7 +168,7 @@ const normalizeMessages = (raw: Msg[]): Msg[] => {
     if (msg) normalizedMessages.push(msg);
   }
   
-  console.log(`[🎯 이중 정규화 완료] 원본 ${raw.length}개 → turnId 필터 ${turnIdFilteredMessages.length}개 → 최종 ${normalizedMessages.length}개`);
+  console.log(`[🎯 정규화 완료] 원본 ${raw.length}개 → 최종 ${normalizedMessages.length}개 (messageKey 기반 중복 제거)`);
   return normalizedMessages;
 };
 
