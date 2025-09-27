@@ -946,6 +946,7 @@ export class DatabaseStorage implements IStorage {
         agentId: data.agentId || null,
         targetAgentIds: data.targetAgentIds || null,
         replyOrder: data.replyOrder || null,
+        userTurnId: data.userTurnId || null,
         createdAt: messageCreatedAt
       }).returning();
 
