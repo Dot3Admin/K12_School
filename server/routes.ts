@@ -3287,6 +3287,13 @@ export async function setupDocumentFix(app: Express) {
                     const scenarioResponse = scenarioResponses[i];
                     const agent = availableAgents.find(a => a.id === scenarioResponse.agentId);
                     
+                    // 🚫 첫 번째 에이전트 중복 저장 방지: 이미 즉시 저장되었으면 제외
+                    const isFirstAgent = (i === 1 && scenarioResponse.agentId === scenarioResponses[0]?.agentId);
+                    if (isFirstAgent) {
+                      console.log(`[⏭️ 중복 방지] 첫 번째 에이전트 ${agent?.name}는 이미 즉시 저장됨, 백그라운드에서 제외`);
+                      continue;
+                    }
+                    
                     if (agent && orchestrator.shouldProcessTurn(groupChatId, scenarioRunId, agent.id, i)) {
                       const canBroadcast = await orchestrator.broadcastTurn(groupChatId, scenarioRunId, agent.id, i);
                       

@@ -2440,6 +2440,11 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
     // 누락된 에이전트가 있으면 기본 응답 추가
     const missingSpeakers = participatingAgents.filter(agent => !seenAgents.has(agent.id));
     
+    if (missingSpeakers.length > 0) {
+      console.log(`[🚨 FALLBACK 트리거] ${missingSpeakers.length}개 에이전트 누락됨, fallback 응답 생성 중...`);
+      console.log(`[🚨 누락된 에이전트 목록] ${missingSpeakers.map(a => `${a.name}(ID:${a.id})`).join(', ')}`);
+    }
+    
     for (const agent of missingSpeakers) {
       const smartFallback = generateSmartFallbackResponse(
         '', // 질문 정보가 없으므로 빈 문자열
