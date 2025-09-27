@@ -2349,7 +2349,7 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
   }
 
   // 🔥 응답 검증 및 제한 (모든 에이전트 보장) + 순서 할당 + 🧠 지식 경계 하드 포스트 프로세싱
-  private async validateAndLimitResponsesWithOrder(
+  public async validateAndLimitResponsesWithOrder(
     responses: Array<{
       agentId: number;
       agentName: string;
