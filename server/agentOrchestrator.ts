@@ -936,7 +936,7 @@ ${userPrompt}`
               };
 
               console.log(`[🔍 IMMEDIATE SAVE DEBUG] userTurnId=${userTurnId}, agentId=${matchingAgent.id}`);
-              await storage.createGroupChatMessage({
+              const savedMessage = await storage.createGroupChatMessage({
                 groupChatId,
                 content: firstTurn[0].text,
                 senderId: `agent_${matchingAgent.id}`,
@@ -945,6 +945,18 @@ ${userPrompt}`
                 userTurnId: userTurnId || 'unknown',
                 replyOrder: 0
               });
+              
+              // 📡 채팅 목록 업데이트 SSE 이벤트 발송
+              try {
+                const { broadcastWithEventId } = await import('./index');
+                broadcastWithEventId('chat_list_update', { 
+                  groupChatId, 
+                  timestamp: new Date().toISOString(),
+                  lastMessage: { content: firstTurn[0].text, senderId: `agent_${matchingAgent.id}` }
+                }, `chat_list_${groupChatId}_first_${savedMessage.id}`);
+              } catch (broadcastError) {
+                console.error('📡 채팅 목록 업데이트 이벤트 발송 실패:', broadcastError);
+              }
 
               // 📊 시나리오 진행률 업데이트 (첫 캐릭터 처리 완료)
               // 🚀 Fast Path 검사: 다중 에이전트 시나리오인지 확인
@@ -1364,7 +1376,7 @@ ${characterBriefs}
           if (individualResponse.length > 0) {
             const resp = individualResponse[0];
             
-            await storage.createGroupChatMessage({
+            const savedMessage = await storage.createGroupChatMessage({
               groupChatId,
               content: resp.content,
               senderId: `agent_${resp.agentId}`,
@@ -1373,6 +1385,18 @@ ${characterBriefs}
               userTurnId: userTurnId || 'unknown',
               replyOrder: part1Response.length + i + 1 // Part 1 이후 순서
             });
+            
+            // 📡 채팅 목록 업데이트 SSE 이벤트 발송
+            try {
+              const { broadcastWithEventId } = await import('./index');
+              broadcastWithEventId('chat_list_update', { 
+                groupChatId, 
+                timestamp: new Date().toISOString(),
+                lastMessage: { content: resp.content, senderId: `agent_${resp.agentId}` }
+              }, `chat_list_${groupChatId}_part_${savedMessage.id}`);
+            } catch (broadcastError) {
+              console.error('📡 채팅 목록 업데이트 이벤트 발송 실패:', broadcastError);
+            }
             
             console.log(`[🔄 Part ${partNumber} 저장] ${resp.agentName}: ${resp.content.substring(0, 60)}...`);
             
