@@ -95,8 +95,9 @@ const makeMessageKey = (m: Msg) => {
     const turnIndex = m.replyOrder || 0;
     
     // userTurnId가 있으면 그것을 사용 (새로운 메시지)
-    if (m.userTurnId) {
-      const key = `${m.groupChatId}_${m.userTurnId}_${m.agentId}_${turnIndex}`;
+    const userTurnId = (m as any).userTurnId;
+    if (userTurnId) {
+      const key = `${m.groupChatId}_${userTurnId}_${m.agentId}_${turnIndex}`;
       console.log(`[🔧 MAKE KEY] 챗봇 메시지 (userTurnId): ${key}`);
       return key;
     }
@@ -178,7 +179,7 @@ const normalizeMessages = (raw: Msg[]): Msg[] => {
     } else {
       // 🎯 스마트 교체: userTurnId가 있는 메시지를 우선 선택
       const existing = messageMap.get(messageKey)!;
-      const shouldReplace = m.userTurnId && !existing.userTurnId;
+      const shouldReplace = (m as any).userTurnId && !(existing as any).userTurnId;
       
       if (shouldReplace) {
         messageMap.set(messageKey, m);
@@ -909,12 +910,15 @@ export default function GroupChat() {
           id: tempMessageId,
           groupChatId: Number(groupChatId),
           content: turn.content,
-          senderId: null, // 🚫 Phase 2 FIX: senderId로 통일 (스키마와 일치)
+          senderId: undefined as string | undefined, // TypeScript 호환성 수정
           agentId: turn.agentId,
           agentName: turn.agentName,
           createdAt: new Date().toISOString(),
           isBot: true,
-          reactions: []
+          reactions: [],
+          userTurnId: undefined as string | undefined, // 누락된 필드 추가
+          replyOrder: undefined as number | undefined, // 누락된 필드 추가
+          targetAgentIds: undefined as number[] | undefined // 누락된 필드 추가
         };
         
         // 🔄 Step 2: merge 방식으로 임시 메시지 추가 (중복 방지)
@@ -1023,8 +1027,11 @@ export default function GroupChat() {
         senderName: user?.firstName || '사용자',
         createdAt: new Date().toISOString(),
         isBot: false,
-        targetAgentIds: variables.targetAgentIds || null,
-        replyOrder: variables.replyOrder || null,
+        targetAgentIds: variables.targetAgentIds || undefined, // TypeScript 호환성 수정
+        replyOrder: variables.replyOrder || undefined, // TypeScript 호환성 수정
+        agentId: undefined as number | undefined, // 누락된 필드 추가
+        userTurnId: undefined as string | undefined, // 누락된 필드 추가
+        reactions: [] as any[] // 누락된 필드 추가
       };
 
       // 🔄 Step 2: merge 방식으로 사용자 메시지 낙관적 업데이트
