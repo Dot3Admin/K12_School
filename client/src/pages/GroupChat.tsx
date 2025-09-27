@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo, useCallback, startTransition } from "react";
+import { flushSync } from "react-dom";
 import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
@@ -1366,6 +1367,11 @@ export default function GroupChat() {
         const data = JSON.parse(event.data);
         console.log(`[🎯 SSE] 파싱된 데이터:`, data);
         
+        // 🚀 즉시 렌더링 보장 (React 18 배치 처리 방지)
+        flushSync(() => {
+          console.log(`[⚡ FLUSH] SSE 이벤트 즉시 처리: ${data.type}`);
+        });
+        
         // 🔒 Task 11: CRITICAL SSE Duplicate Prevention  
         if (scenarioInProgressRef.current && data.type === 'group_chat_status' && data.status === 'typing_end') {
           console.log('[🚫 SSE 차단] 시나리오 실행 중 - typing_end 이벤트 무시');
@@ -1374,23 +1380,29 @@ export default function GroupChat() {
         
         if (data.type === 'group_chat_status' && data.groupChatId === parseInt(groupChatId)) {
           if (data.status === 'typing_start') {
-            // 응답 중인 봇 정보 설정
-            if (data.botInfo) {
-              setTypingBotInfo({
-                name: data.botInfo.name,
-                icon: data.botInfo.icon || '🤖',
-                backgroundColor: data.botInfo.backgroundColor || '#6B7280'
-              });
-              setIsAnyBotTyping(true);
-              setIsGroupChatBusy(true);
-            }
+            console.log('🎯 [SSE] typing_start 이벤트 수신 - 즉시 상태 업데이트');
+            // 🚀 즉시 상태 업데이트 (React 배치 처리 방지)
+            flushSync(() => {
+              if (data.botInfo) {
+                setTypingBotInfo({
+                  name: data.botInfo.name,
+                  icon: data.botInfo.icon || '🤖',
+                  backgroundColor: data.botInfo.backgroundColor || '#6B7280'
+                });
+                setIsAnyBotTyping(true);
+                setIsGroupChatBusy(true);
+              }
+            });
             console.log('그룹 채팅에서 챗봇이 응답 중입니다. 전송 버튼을 비활성화합니다.');
           } else if (data.status === 'typing_end') {
-            // 기본 상태 업데이트 (항상 실행)
-            setIsAnyBotTyping(false);
-            setIsGroupChatBusy(false);
-            setTypingBotInfo(null);
-            setIsSendingDisabled(false);
+            console.log('🎯 [SSE] typing_end 이벤트 수신 - 즉시 상태 업데이트');
+            // 🚀 즉시 상태 업데이트 (React 배치 처리 방지)
+            flushSync(() => {
+              setIsAnyBotTyping(false);
+              setIsGroupChatBusy(false);
+              setTypingBotInfo(null);
+              setIsSendingDisabled(false);
+            });
             console.log('챗봇 응답이 완료되었습니다. 전송 버튼을 활성화합니다.');
             
             // 🔒 Task 8: Enhanced SSE Event Handler with Duplicate Prevention
