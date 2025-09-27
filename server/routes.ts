@@ -3073,6 +3073,14 @@ export async function setupDocumentFix(app: Express) {
         replyOrder,
         userTurnId // 🎯 userTurnId 추가
       });
+      
+      // 📡 채팅 목록 업데이트 SSE 이벤트 발송
+      const { broadcastWithEventId } = await import('./index');
+      broadcastWithEventId('chat_list_update', { 
+        groupChatId, 
+        timestamp: new Date().toISOString(),
+        lastMessage: { content, senderId: userId }
+      }, `chat_list_${groupChatId}_${userMessage.id}`);
 
       // "@"으로 시작하는 메시지만 챗봇 응답 처리 (협업형 다중 에이전트 시스템)
       if (!content.trim().startsWith('@')) {
@@ -3160,12 +3168,21 @@ export async function setupDocumentFix(app: Express) {
                   userTurnId: userTurnId
                 });
                 
+                // 📡 채팅 목록 업데이트 SSE 이벤트 발송
+                const { broadcastWithEventId } = await import('./index');
+                broadcastWithEventId('chat_list_update', { 
+                  groupChatId, 
+                  timestamp: new Date().toISOString(),
+                  lastMessage: { content: firstResponse.content, senderId: `agent_${firstResponse.agentId}` }
+                }, `chat_list_${groupChatId}_immediate`);
+                
                 console.log(`[⚡ 즉시 멘션 저장] 첫 번째: ${firstResponse.agentName}: ${firstResponse.content.slice(0, 60)}...`);
               }
               
               // 🚀 PHASE 2: 나머지 멘션 응답들은 백그라운드에서 순차 처리
               if (directResponse.responses.length > 1) {
                 setImmediate(async () => {
+                  let backgroundProcessingSuccess = false;
                   try {
                     for (let i = 1; i < directResponse.responses.length; i++) {
                       const response = directResponse.responses[i];
@@ -3178,7 +3195,7 @@ export async function setupDocumentFix(app: Express) {
                       
                       // 자연스러운 시간 간격 대기
                       const messageLength = response.content.length;
-                      const naturalDelay = Math.max(2000, Math.min(5000, 2000 + (messageLength / 25) * 1000));
+                      const naturalDelay = Math.max(300, Math.min(1200, 300 + (messageLength / 100) * 1000));
                       
                       console.log(`[⏱️ 백그라운드 멘션 대기] ${response.agentName} 응답까지 ${naturalDelay/1000}초 대기 (${messageLength}자)`);
                       await new Promise(resolve => setTimeout(resolve, naturalDelay));
@@ -3191,31 +3208,34 @@ export async function setupDocumentFix(app: Express) {
                         agentId: response.agentId
                       });
                       
+                      // 📡 채팅 목록 업데이트 SSE 이벤트 발송
+                      const { broadcastWithEventId } = await import('./index');
+                      broadcastWithEventId('chat_list_update', { 
+                        groupChatId, 
+                        timestamp: new Date().toISOString(),
+                        lastMessage: { content: response.content, senderId: `agent_${response.agentId}` }
+                      }, `chat_list_${groupChatId}_bg_${i}`);
+                      
                       console.log(`[🎯 백그라운드 멘션 저장 ${i+1}/${directResponse.responses.length}] ${response.agentName}: ${response.content.slice(0, 60)}...`);
                       cleanupOldTurnIds(); // 메모리 정리
                     }
+                    backgroundProcessingSuccess = true;
                   } catch (processError) {
                     console.error('[🎯 멘션 처리 루프 오류]:', processError);
-                  }
-                  
-                  // 🏁 모든 멘션 백그라운드 처리 완료 후 typing_end 발송
-                  console.log(`[🏁 멘션 완료] 모든 ${directResponse.responses.length}개 멘션 응답 처리 완료 - typing_end 발송`);
-                  try {
-                    const { broadcastGroupChatStatus } = await import('./index');
-                    await broadcastGroupChatStatus(groupChatId, 'typing_end');
-                    console.log(`[✅ 멘션 완료 알림] typing_end 백그라운드 완료 후 발송 성공`);
-                  } catch (endError) {
-                    console.error(`[❌ 멘션 완료 알림 실패] typing_end 발송 오류:`, endError);
-                  }
-                } catch (error) {
-                  console.error('[🎯 백그라운드 멘션 처리 오류]:', error);
-                  // 오류 발생 시에도 typing_end 발송
-                  try {
-                    const { broadcastGroupChatStatus } = await import('./index');
-                    await broadcastGroupChatStatus(groupChatId, 'typing_end');
-                    console.log(`[🚨 멘션 오류 복구] typing_end 오류 후 발송 완료`);
-                  } catch (emergencyError) {
-                    console.error(`[🚨 멘션 긴급 오류] typing_end 긴급 발송 실패:`, emergencyError);
+                  } finally {
+                    // 🏁 성공/실패 관계없이 항상 typing_end 발송 (Critical Fix)
+                    const statusMessage = backgroundProcessingSuccess 
+                      ? `[🏁 멘션 완료] 모든 ${directResponse.responses.length}개 멘션 응답 처리 완료 - typing_end 발송`
+                      : `[🚨 멘션 에러 복구] 백그라운드 처리 중 오류 발생 - typing_end 발송으로 복구`;
+                    
+                    console.log(statusMessage);
+                    try {
+                      const { broadcastGroupChatStatus } = await import('./index');
+                      await broadcastGroupChatStatus(groupChatId, 'typing_end');
+                      console.log(`[✅ 타이핑 종료] typing_end 발송 성공 (백그라운드 ${backgroundProcessingSuccess ? '완료' : '오류 복구'})`);
+                    } catch (endError) {
+                      console.error(`[❌ 심각한 오류] typing_end 발송 실패:`, endError);
+                    }
                   }
                 });
               }
@@ -3377,7 +3397,7 @@ export async function setupDocumentFix(app: Express) {
                       if (canBroadcast) {
                         // 자연스러운 시간 간격 대기
                         const messageLength = scenarioResponse.content.length;
-                        const naturalDelay = Math.max(2000, Math.min(5000, 2000 + (messageLength / 25) * 1000));
+                        const naturalDelay = Math.max(300, Math.min(1200, 300 + (messageLength / 100) * 1000));
                         
                         console.log(`[⏱️ 백그라운드 대기] ${agent.name} 응답까지 ${naturalDelay/1000}초 대기 (${messageLength}자)`);
                         await new Promise(resolve => setTimeout(resolve, naturalDelay));
@@ -3533,7 +3553,7 @@ export async function setupDocumentFix(app: Express) {
                       if (agent && orchestrator.shouldProcessTurn(groupChatId, selectedScenarioRunId, agent.id, i)) {
                         // 자연스러운 시간 간격 대기
                         const messageLength = scenarioResponse.content.length;
-                        const naturalDelay = Math.max(2000, Math.min(5000, 2000 + (messageLength / 25) * 1000));
+                        const naturalDelay = Math.max(300, Math.min(1200, 300 + (messageLength / 100) * 1000));
                         
                         console.log(`[⏱️ 백그라운드 선택 대기] ${agent.name} 응답까지 ${naturalDelay/1000}초 대기 (${messageLength}자)`);
                         await new Promise(resolve => setTimeout(resolve, naturalDelay));
@@ -3682,7 +3702,7 @@ export async function setupDocumentFix(app: Express) {
                       
                       // 자연스러운 시간 간격 대기
                       const messageLength = scenarioResponse.content.length;
-                      const naturalDelay = Math.max(2000, Math.min(5000, 2000 + (messageLength / 25) * 1000));
+                      const naturalDelay = Math.max(300, Math.min(1200, 300 + (messageLength / 100) * 1000));
                       
                       console.log(`[⏱️ 백그라운드 단일 대기] ${agent.name} 추가 응답까지 ${naturalDelay/1000}초 대기 (${messageLength}자)`);
                       await new Promise(resolve => setTimeout(resolve, naturalDelay));
@@ -4031,7 +4051,7 @@ export async function setupDocumentFix(app: Express) {
                       if (canBroadcast) {
                         // 자연스러운 시간 간격 대기
                         const messageLength = scenarioResponse.content.length;
-                        const naturalDelay = Math.max(2000, Math.min(5000, 2000 + (messageLength / 25) * 1000));
+                        const naturalDelay = Math.max(300, Math.min(1200, 300 + (messageLength / 100) * 1000));
                         
                         console.log(`[⏱️ 백그라운드 전체 대기] ${agent.name} 응답까지 ${naturalDelay/1000}초 대기 (${messageLength}자)`);
                         await new Promise(resolve => setTimeout(resolve, naturalDelay));

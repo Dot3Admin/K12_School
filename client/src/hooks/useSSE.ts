@@ -67,6 +67,15 @@ export function useSSE(isAuthenticated: boolean) {
             }
           });
           window.dispatchEvent(customEvent);
+        } else if (data.type === 'chat_list_update') {
+          // 📡 채팅 목록 업데이트 이벤트 처리
+          console.log(`[📡 SSE CHAT LIST] 채팅방 ${data.groupChatId} 목록 업데이트 수신`);
+          
+          // 채팅 목록 쿼리들 무효화하여 실시간 업데이트
+          queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
+          queryClient.invalidateQueries({ queryKey: ['/api/conversations'] });
+          
+          console.log(`[🔄 CHAT LIST REFRESH] 채팅 목록 캐시 새로고침 완료`);
         }
       } catch (error) {
         console.error('SSE 메시지 파싱 오류:', error);
