@@ -1409,11 +1409,8 @@ export default function GroupChat() {
           return;
         }
         
-        console.log('🔄 챗봇 응답 완료 - 메시지 캐시를 새로고침합니다.');
-        // 간단한 전체 새로고침으로 변경 (복잡한 증분 업데이트 로직 제거)
-        queryClient.invalidateQueries({ 
-          queryKey: [`/api/group-chats/${groupChatId}/messages`] 
-        });
+        console.log('🔄 챗봇 응답 완료 - 글로벌 SSE에서 실시간 처리됨');
+        // ✅ 글로벌 SSE에서 즉시 캐시 업데이트하므로 중복 invalidation 제거
       }
     };
 

@@ -41,16 +41,28 @@ export function useSSE(isAuthenticated: boolean) {
           
           console.log(`실시간 에이전트 아이콘 업데이트 수신됨 (에이전트 ID: ${data.agentId})`);
         } else if (data.type === 'group_chat_message') {
-          // 🚀 NEW: 실시간 메시지 업데이트 처리 (핵심 수정)
+          // 🚀 즉시 캐시 업데이트 + 실시간 메시지 처리 (쿼리 키 일치화)
           const { groupChatId, message } = data;
           console.log(`[🚀 SSE MESSAGE] 그룹채팅 ${groupChatId} - 메시지 ${message.id} 실시간 수신`);
           
-          // 즉시 그룹 채팅 메시지 쿼리 무효화하여 새 메시지 표시
-          queryClient.invalidateQueries({ 
-            queryKey: [`/api/group-chats/${groupChatId}/messages`] 
+          // ⚡ 즉시 메시지 캐시에 추가하여 실시간 반영 (기존 invalidateQueries 대신)
+          const messagesQueryKey = [`/api/group-chats/${groupChatId}/messages`];
+          
+          queryClient.setQueryData(messagesQueryKey, (oldMessages: any[]) => {
+            if (!oldMessages) return [];
+            
+            // 🚫 중복 방지: 이미 존재하는 메시지인지 확인
+            const existingMessage = oldMessages.find((msg: any) => msg.id === message.id);
+            if (existingMessage) {
+              console.log(`[🚫 DUPLICATE] 메시지 ${message.id} 이미 존재 - 건너뛰기`);
+              return oldMessages;
+            }
+            
+            console.log(`[⚡ INSTANT CACHE] 메시지 ${message.id} 즉시 캐시 추가`);
+            return [...oldMessages, message];
           });
           
-          console.log(`[🔄 CACHE REFRESH] 그룹채팅 ${groupChatId} 메시지 캐시 새로고침 완료`);
+          console.log(`[🔄 INSTANT UPDATE] 그룹채팅 ${groupChatId} 메시지 즉시 업데이트 완료`);
         } else if (data.type === 'group_chat_deleted') {
           // Handle group chat deletion
           console.log(`그룹 채팅 삭제 이벤트 수신됨 (채팅방 ID: ${data.groupChatId})`);
