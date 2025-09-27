@@ -1795,7 +1795,7 @@ function MasterAdmin() {
       const selectedUser = users?.[userIndex] || users?.[0];
       
       tokenData.push({
-        id: index + 1, // For conversation lookup
+        id: (index + 1).toString(), // For conversation lookup
         timestamp: timestamp.toISOString(),
         agentName: agent.name,
         question,
@@ -3234,7 +3234,7 @@ function MasterAdmin() {
   };
 
   const handleSaveDocumentConnections = () => {
-    if (documentDetailData) {
+    if (documentDetailData && documentDetailData.id) {
       updateDocumentAgentConnectionsMutation.mutate({
         documentId: documentDetailData.id,
         connectedAgents: connectedAgentsList
@@ -3260,7 +3260,8 @@ function MasterAdmin() {
       }
     } catch (error) {
       console.error("❌ 파일 선택 중 오류:", error);
-      alert("파일 선택 중 오류가 발생했습니다: " + error.message);
+      const errorMessage = error instanceof Error ? error.message : '알 수 없는 오류';
+      alert("파일 선택 중 오류가 발생했습니다: " + errorMessage);
     }
   };
 
@@ -4115,23 +4116,23 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
       
       // 🔥 한국어 → 영어 상태 변환
       const rawStatus = (agent as any).status;
-      const statusMapping = {
+      const statusMapping: { [key: string]: string } = {
         '활성': 'active',
         '비활성': 'inactive', 
         '대기중': 'pending',
         '승인대기': 'pending'
       };
-      const validStatus = statusMapping[rawStatus] || rawStatus || 'active';
+      const validStatus = statusMapping[rawStatus as string] || rawStatus || 'active';
       
       // 🔥 한국어 → 영어 카테고리 변환 (필요시)
       const rawCategory = agent.category;
-      const categoryMapping = {
+      const categoryMapping: { [key: string]: string } = {
         '활성': '학생',
         '교수': '교수',
         '학교': '학교', 
         '기능': '기능'
       };
-      const validCategory = categoryMapping[rawCategory] || rawCategory || '학생';
+      const validCategory = categoryMapping[rawCategory as string] || rawCategory || '학생';
       
       console.log('🔧 변환된 값들:', { 
         visibility: safeVisibility + ' → ' + validVisibility,
@@ -6558,7 +6559,10 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                               취소
                             </Button>
                             <div className="flex space-x-3">
-                              {console.log('🔍 버튼 렌더링 체크:', { agentCreationTab, showSubmitBtn: true }), null}
+                              {(() => {
+                                console.log('🔍 버튼 렌더링 체크:', { agentCreationTab, showSubmitBtn: true });
+                                return null;
+                              })()}
                               {agentCreationTab !== 'sharing' && (
                                 <Button 
                                 type="button" 
@@ -12445,7 +12449,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                       <div className="text-sm">
                         {(() => {
                           // 에이전트의 조직 정보를 기반으로 구성
-                          const agent = agents.find(a => a.name === selectedQALog.agentName);
+                          const agent = agents?.find(a => a.name === selectedQALog.agentName);
                           if (!agent) return '인문대학 > 국어국문학과 > 현대문학전공';
                           
                           const categoryParts = [];
@@ -12681,11 +12685,14 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                       <SelectItem value="all">전체</SelectItem>
                       {organizationCategories && Array.from(new Set(
                         organizationCategories.map((org: any) => org.upperCategory)
-                      )).map((upperCategory: string) => (
-                        <SelectItem key={upperCategory} value={upperCategory}>
-                          {upperCategory}
-                        </SelectItem>
-                      ))}
+                      )).map((upperCategory: unknown) => {
+                        const category = upperCategory as string;
+                        return (
+                          <SelectItem key={category} value={category}>
+                            {category}
+                          </SelectItem>
+                        );
+                      })}
                     </SelectContent>
                   </Select>
                 </div>
@@ -12703,11 +12710,14 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                         organizationCategories
                           .filter((org: any) => org.upperCategory === selectedUniversity)
                           .map((org: any) => org.lowerCategory)
-                      )).map((lowerCategory: string) => (
-                        <SelectItem key={lowerCategory} value={lowerCategory}>
-                          {lowerCategory}
-                        </SelectItem>
-                      ))}
+                      )).map((lowerCategory: unknown) => {
+                        const category = lowerCategory as string;
+                        return (
+                          <SelectItem key={category} value={category}>
+                            {category}
+                          </SelectItem>
+                        );
+                      })}
                     </SelectContent>
                   </Select>
                 </div>
@@ -12728,11 +12738,14 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                             org.lowerCategory === selectedCollege
                           )
                           .map((org: any) => org.detailCategory)
-                      )).map((detailCategory: string) => (
-                        <SelectItem key={detailCategory} value={detailCategory}>
-                          {detailCategory}
-                        </SelectItem>
-                      ))}
+                      )).map((detailCategory: unknown) => {
+                        const category = detailCategory as string;
+                        return (
+                          <SelectItem key={category} value={category}>
+                            {category}
+                          </SelectItem>
+                        );
+                      })}
                     </SelectContent>
                   </Select>
                 </div>
