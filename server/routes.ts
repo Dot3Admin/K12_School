@@ -3237,22 +3237,37 @@ export async function setupDocumentFix(app: Express) {
               userTurnId // 🎯 userTurnId 전달
             );
 
-            // 🔥 누락된 에이전트 fallback 시스템 적용 (validateAndLimitResponses)
-            const validatedResponses = await orchestrator.validateAndLimitResponsesWithOrder(
-              scenarioResponses.map(r => ({
+            // 🚀 FAST PATH: 완벽한 응답일 때는 검증 우회 (성능 최적화)
+            if (scenarioResponses.length === availableAgents.length) {
+              console.log(`[🚀 FAST PATH] 완벽한 ${scenarioResponses.length}개 응답 → 검증 우회 (속도 최적화)`);
+              
+              // 간단한 형식 통일만 수행
+              scenarioResponses = scenarioResponses.map(r => ({
                 agentId: r.agentId,
                 agentName: r.agentName,
                 content: r.content,
                 reactionType: r.reactionType || 'supportive'
-              })),
-              availableAgents,
-              undefined,  // agentPersonas
-              content,    // originalQuestion
-              languageLevel
-            );
+              }));
+            } else {
+              console.log(`[🐌 검증 경로] 불완전한 응답 (${scenarioResponses.length}/${availableAgents.length}) → fallback 검증 실행`);
+              
+              // 🔥 누락된 에이전트 fallback 시스템 적용 (validateAndLimitResponses)
+              const validatedResponses = await orchestrator.validateAndLimitResponsesWithOrder(
+                scenarioResponses.map(r => ({
+                  agentId: r.agentId,
+                  agentName: r.agentName,
+                  content: r.content,
+                  reactionType: r.reactionType || 'supportive'
+                })),
+                availableAgents,
+                undefined,  // agentPersonas
+                content,    // originalQuestion
+                languageLevel
+              );
 
-            // 원본 scenarioResponses를 검증된 응답으로 교체
-            scenarioResponses = validatedResponses;
+              // 원본 scenarioResponses를 검증된 응답으로 교체
+              scenarioResponses = validatedResponses;
+            }
 
             console.log(`[🎭 시나리오 시스템] 검증 완료 → ${scenarioResponses.length}개 최종 응답 (누락 에이전트 자동 보완)`);
 
@@ -3846,22 +3861,37 @@ export async function setupDocumentFix(app: Express) {
               userTurnId // 🎯 userTurnId 전달
             );
 
-            // 🔥 누락된 에이전트 fallback 시스템 적용 (validateAndLimitResponses)
-            const validatedResponses = await orchestrator.validateAndLimitResponsesWithOrder(
-              scenarioResponses.map(r => ({
+            // 🚀 FAST PATH: 완벽한 응답일 때는 검증 우회 (성능 최적화)
+            if (scenarioResponses.length === availableAgents.length) {
+              console.log(`[🚀 FAST PATH] 완벽한 ${scenarioResponses.length}개 응답 → 검증 우회 (속도 최적화)`);
+              
+              // 간단한 형식 통일만 수행
+              scenarioResponses = scenarioResponses.map(r => ({
                 agentId: r.agentId,
                 agentName: r.agentName,
                 content: r.content,
                 reactionType: r.reactionType || 'supportive'
-              })),
-              availableAgents,
-              undefined,  // agentPersonas
-              content,    // originalQuestion
-              languageLevel
-            );
+              }));
+            } else {
+              console.log(`[🐌 검증 경로] 불완전한 응답 (${scenarioResponses.length}/${availableAgents.length}) → fallback 검증 실행`);
+              
+              // 🔥 누락된 에이전트 fallback 시스템 적용 (validateAndLimitResponses)
+              const validatedResponses = await orchestrator.validateAndLimitResponsesWithOrder(
+                scenarioResponses.map(r => ({
+                  agentId: r.agentId,
+                  agentName: r.agentName,
+                  content: r.content,
+                  reactionType: r.reactionType || 'supportive'
+                })),
+                availableAgents,
+                undefined,  // agentPersonas
+                content,    // originalQuestion
+                languageLevel
+              );
 
-            // 원본 scenarioResponses를 검증된 응답으로 교체
-            scenarioResponses = validatedResponses;
+              // 원본 scenarioResponses를 검증된 응답으로 교체
+              scenarioResponses = validatedResponses;
+            }
 
             console.log(`[🎭 시나리오 시스템] 검증 완료 → ${scenarioResponses.length}개 최종 응답 (누락 에이전트 자동 보완)`);
 
