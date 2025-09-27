@@ -3194,17 +3194,36 @@ export async function setupDocumentFix(app: Express) {
                       console.log(`[🎯 백그라운드 멘션 저장 ${i+1}/${directResponse.responses.length}] ${response.agentName}: ${response.content.slice(0, 60)}...`);
                       cleanupOldTurnIds(); // 메모리 정리
                     }
-                  } catch (error) {
-                    console.error('[🎯 백그라운드 멘션 처리 오류]:', error);
+                  } catch (processError) {
+                    console.error('[🎯 멘션 처리 루프 오류]:', processError);
+                  }
+                  
+                  // 🏁 모든 멘션 백그라운드 처리 완료 후 typing_end 발송
+                  console.log(`[🏁 멘션 완료] 모든 ${directResponse.responses.length}개 멘션 응답 처리 완료 - typing_end 발송`);
+                  try {
+                    const { broadcastGroupChatStatus } = await import('./index');
+                    await broadcastGroupChatStatus(groupChatId, 'typing_end');
+                    console.log(`[✅ 멘션 완료 알림] typing_end 백그라운드 완료 후 발송 성공`);
+                  } catch (endError) {
+                    console.error(`[❌ 멘션 완료 알림 실패] typing_end 발송 오류:`, endError);
+                  }
+                } catch (error) {
+                  console.error('[🎯 백그라운드 멘션 처리 오류]:', error);
+                  // 오류 발생 시에도 typing_end 발송
+                  try {
+                    const { broadcastGroupChatStatus } = await import('./index');
+                    await broadcastGroupChatStatus(groupChatId, 'typing_end');
+                    console.log(`[🚨 멘션 오류 복구] typing_end 오류 후 발송 완료`);
+                  } catch (emergencyError) {
+                    console.error(`[🚨 멘션 긴급 오류] typing_end 긴급 발송 실패:`, emergencyError);
                   }
                 });
               }
 
               console.log(`[🎯 멘션 완료] ${mentionedAgents.length}개 에이전트 직접 응답`);
               
-              // 🔓 그룹 채팅 잠금 해제 및 typing_end 발송
+              // 🔓 그룹 채팅 잠금 해제 (typing_end는 백그라운드 완료 후 발송)
               await storage.unlockGroupChatResponse(groupChatId);
-              await safeTypingEnd();
               cleanupOldTurnIds(); // 메모리 정리
               
               return res.json({
@@ -3395,10 +3414,38 @@ export async function setupDocumentFix(app: Express) {
                       }
                     }
                   }
+                  
+                  // 🏁 모든 백그라운드 처리 완료 후 typing_end 발송
+                  console.log(`[🏁 백그라운드 완료] 모든 ${scenarioResponses.length}개 메시지 처리 완료 - typing_end 발송`);
+                  try {
+                    const { broadcastGroupChatStatus } = await import('./index');
+                    await broadcastGroupChatStatus(groupChatId, 'typing_end');
+                    console.log(`[✅ 완료 알림] typing_end 백그라운드 완료 후 발송 성공`);
+                  } catch (endError) {
+                    console.error(`[❌ 완료 알림 실패] typing_end 발송 오류:`, endError);
+                  }
                 } catch (error) {
                   console.error('[🎭 백그라운드 처리 오류]:', error);
+                  // 오류 발생 시에도 typing_end 발송
+                  try {
+                    const { broadcastGroupChatStatus } = await import('./index');
+                    await broadcastGroupChatStatus(groupChatId, 'typing_end');
+                    console.log(`[🚨 오류 복구] typing_end 오류 후 발송 완료`);
+                  } catch (emergencyError) {
+                    console.error(`[🚨 긴급 오류] typing_end 긴급 발송 실패:`, emergencyError);
+                  }
                 }
               });
+            } else {
+              // 🏁 단일 메시지인 경우 즉시 typing_end 발송
+              console.log(`[🏁 단일 메시지] 1개 메시지만 있음 - 즉시 typing_end 발송`);
+              try {
+                const { broadcastGroupChatStatus } = await import('./index');
+                await broadcastGroupChatStatus(groupChatId, 'typing_end');
+                console.log(`[✅ 단일 완료] typing_end 즉시 발송 성공`);
+              } catch (endError) {
+                console.error(`[❌ 단일 완료 실패] typing_end 발송 오류:`, endError);
+              }
             }
 
           } catch (error) {
@@ -3406,7 +3453,7 @@ export async function setupDocumentFix(app: Express) {
           } finally {
             // 🔓 그룹 채팅 잠금 해제 (중요! 이게 빠져있어서 오류 발생)
             await storage.unlockGroupChatResponse(groupChatId);
-            await safeTypingEnd();
+            // 🚫 typing_end는 백그라운드 처리 완료 후에 발송 (조기 발송 제거)
             cleanupOldTurnIds(); // 메모리 정리
           }
           
