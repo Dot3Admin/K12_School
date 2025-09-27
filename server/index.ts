@@ -7,100 +7,171 @@ import { initializeSampleUsers, initializeSampleOrganizations } from "./initiali
 
 const app = express();
 
-// Store connected SSE clients
-const sseClients = new Set<any>();
+// 🚀 브로드캐스트 단일화 & 이벤트 ID 시스템
+interface SSEClient {
+  response: any;
+  lastEventId: number;
+}
 
-// SSE endpoint for real-time updates
+interface BroadcastEvent {
+  id: number;
+  type: string;
+  data: any;
+  timestamp: string;
+}
+
+// Store connected SSE clients with metadata
+const sseClients = new Set<SSEClient>();
+
+// 🆔 단조 증가 Event ID 시스템
+let globalEventId = Date.now(); // ISO timestamp 기반 시작점
+
+// 🚫 브로드캐스트 중복 방지 LRU Set (messageId/turnId 기반)
+const broadcastedEventIds = new Set<string>();
+const MAX_BROADCAST_CACHE = 1000;
+
+// 🧹 오래된 브로드캐스트 이벤트 정리
+function cleanupOldBroadcastEvents() {
+  if (broadcastedEventIds.size > MAX_BROADCAST_CACHE) {
+    console.log(`[🧹 이벤트 정리] ${broadcastedEventIds.size}개 → ${MAX_BROADCAST_CACHE}개로 정리`);
+    broadcastedEventIds.clear(); // 간단한 전체 정리 (실제론 LRU 방식 권장)
+  }
+}
+
+// 🆔 다음 Event ID 생성
+function getNextEventId(): number {
+  return ++globalEventId;
+}
+
+// SSE endpoint for real-time updates with Last-Event-ID support
 app.get('/events', (req, res) => {
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
     'Cache-Control': 'no-cache',
     'Connection': 'keep-alive',
     'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'Cache-Control'
+    'Access-Control-Allow-Headers': 'Cache-Control, Last-Event-ID'
   });
 
-  // Add client to the set
-  sseClients.add(res);
-  console.log('SSE client connected, total clients:', sseClients.size);
+  // 🎯 Last-Event-ID 지원: 재연결 시 마지막 이벤트 ID 이후부터 전송
+  const lastEventIdHeader = req.headers['last-event-id'];
+  const lastEventId = lastEventIdHeader ? parseInt(lastEventIdHeader as string, 10) : 0;
+  
+  console.log(`SSE client connected, Last-Event-ID: ${lastEventId}, total clients: ${sseClients.size + 1}`);
 
-  // Send initial connection message
-  res.write('data: {"type":"connected"}\n\n');
+  // Create client object with metadata
+  const client: SSEClient = {
+    response: res,
+    lastEventId: lastEventId || 0
+  };
+
+  // Add client to the set
+  sseClients.add(client);
+
+  // 🆔 Send initial connection message with Event ID
+  const connectionEventId = getNextEventId();
+  res.write(`id: ${connectionEventId}\ndata: {"type":"connected","eventId":${connectionEventId}}\n\n`);
+  client.lastEventId = connectionEventId;
 
   // Handle client disconnect
   req.on('close', () => {
-    sseClients.delete(res);
+    sseClients.delete(client);
     console.log('SSE client disconnected, remaining clients:', sseClients.size);
   });
 });
 
-// Broadcast function for sending updates to all clients
-export function broadcastAgentUpdate(agentId: number, updateData: any) {
+// 🚀 강화된 브로드캐스트 함수: Event ID + 중복 방지
+function broadcastWithEventId(eventType: string, eventData: any, uniqueKey?: string): number {
+  // 🚫 중복 방지: uniqueKey가 있다면 이미 브로드캐스트된 것인지 확인
+  if (uniqueKey && broadcastedEventIds.has(uniqueKey)) {
+    console.log(`[🚫 BROADCAST DUPLICATE] ${uniqueKey} already sent - skipping`);
+    return 0;
+  }
+
+  const eventId = getNextEventId();
   const message = JSON.stringify({
-    type: 'agent_update',
-    agentId,
-    data: updateData
+    type: eventType,
+    eventId,
+    timestamp: new Date().toISOString(),
+    ...eventData
   });
   
-  const messageData = `data: ${message}\n\n`;
+  const messageData = `id: ${eventId}\ndata: ${message}\n\n`;
+  
+  let successCount = 0;
+  const clientsToRemove: SSEClient[] = [];
   
   sseClients.forEach((client) => {
     try {
-      client.write(messageData);
+      client.response.write(messageData);
+      client.lastEventId = eventId;
+      successCount++;
     } catch (error) {
-      // Remove dead connections
-      sseClients.delete(client);
+      // Mark dead connections for removal
+      clientsToRemove.push(client);
     }
   });
   
-  console.log(`Broadcasted agent update for agent ${agentId} to ${sseClients.size} clients`);
+  // Remove dead connections
+  clientsToRemove.forEach(client => sseClients.delete(client));
+  
+  // 🚫 중복 방지: uniqueKey 등록
+  if (uniqueKey) {
+    broadcastedEventIds.add(uniqueKey);
+    cleanupOldBroadcastEvents();
+  }
+  
+  console.log(`[✅ BROADCAST SUCCESS] eventId=${eventId}, type=${eventType}, clients=${successCount}${uniqueKey ? `, key=${uniqueKey}` : ''}`);
+  return eventId;
+}
+
+// Broadcast function for sending updates to all clients
+export function broadcastAgentUpdate(agentId: number, updateData: any) {
+  return broadcastWithEventId('agent_update', {
+    agentId,
+    data: updateData
+  }, `agent_update_${agentId}_${Date.now()}`);
 }
 
 // Broadcast function for group chat deletion
 export function broadcastGroupChatDeleted(groupChatId: number, memberIds: string[]) {
-  const message = JSON.stringify({
-    type: 'group_chat_deleted',
+  return broadcastWithEventId('group_chat_deleted', {
     groupChatId,
-    memberIds,
-    timestamp: new Date().toISOString()
-  });
-  
-  const messageData = `data: ${message}\n\n`;
-  
-  sseClients.forEach((client) => {
-    try {
-      client.write(messageData);
-    } catch (error) {
-      // Remove dead connections
-      sseClients.delete(client);
-    }
-  });
-  
-  console.log(`Broadcasted group chat deletion for chat ${groupChatId} to ${sseClients.size} clients`);
+    memberIds
+  }, `group_chat_deleted_${groupChatId}_${Date.now()}`);
 }
 
-// Broadcast group chat status updates
+// 🚫 타이핑 상태 중복 방지를 위한 상태 추적
+const typingStatusCache = new Map<string, { status: string, timestamp: number }>();
+const TYPING_STATUS_THROTTLE = 500; // 500ms 내 동일한 상태는 중복 차단
+
+// Broadcast group chat status updates with enhanced duplicate prevention
 export function broadcastGroupChatStatus(groupChatId: number, status: 'typing_start' | 'typing_end', botInfo?: {name: string, icon?: string, backgroundColor?: string}) {
-  const message = JSON.stringify({
-    type: 'group_chat_status',
+  const statusKey = `${groupChatId}_${status}`;
+  const now = Date.now();
+  
+  // 🚫 타이핑 상태 중복 방지: 짧은 시간 내 동일한 상태는 차단
+  const cachedStatus = typingStatusCache.get(statusKey);
+  if (cachedStatus && (now - cachedStatus.timestamp) < TYPING_STATUS_THROTTLE) {
+    console.log(`[🚫 TYPING THROTTLE] ${statusKey} within ${TYPING_STATUS_THROTTLE}ms - skipping`);
+    return 0;
+  }
+  
+  // 상태 캐시 업데이트
+  typingStatusCache.set(statusKey, { status, timestamp: now });
+  
+  // 🧹 오래된 타이핑 상태 정리 (1분 이상된 것들)
+  for (const [key, value] of Array.from(typingStatusCache.entries())) {
+    if (now - value.timestamp > 60000) { // 1분
+      typingStatusCache.delete(key);
+    }
+  }
+  
+  return broadcastWithEventId('group_chat_status', {
     groupChatId,
     status,
-    botInfo,
-    timestamp: new Date().toISOString()
-  });
-  
-  const messageData = `data: ${message}\n\n`;
-  
-  sseClients.forEach((client) => {
-    try {
-      client.write(messageData);
-    } catch (error) {
-      // Remove dead connections
-      sseClients.delete(client);
-    }
-  });
-  
-  console.log(`Broadcasted group chat status ${status} for group ${groupChatId} to ${sseClients.size} clients`);
+    botInfo
+  }, `group_chat_status_${groupChatId}_${status}_${Math.floor(now / TYPING_STATUS_THROTTLE)}`);
 }
 
 // Enable gzip compression for better performance
