@@ -1362,7 +1362,9 @@ export default function GroupChat() {
     
     eventSource.onmessage = (event) => {
       try {
+        console.log(`[📨 SSE] 메시지 수신:`, event.data);
         const data = JSON.parse(event.data);
+        console.log(`[🎯 SSE] 파싱된 데이터:`, data);
         
         // 🔒 Task 11: CRITICAL SSE Duplicate Prevention  
         if (scenarioInProgressRef.current && data.type === 'group_chat_status' && data.status === 'typing_end') {
