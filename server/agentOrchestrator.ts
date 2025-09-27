@@ -60,17 +60,31 @@ export class AgentOrchestrator {
     return AgentOrchestrator.instance;
   }
 
-  // 🚫 중복 턴 체크 메서드 (강건한 키 시스템)
+  // 🚫 중복 턴 체크 메서드 (강건한 키 시스템, 상세 로깅 강화)
   private isUniqueTurn(groupChatId: number, scenarioRunId: string, agentId: number, turnIndex: number): boolean {
     const turnKey = `${groupChatId}_${scenarioRunId}_${agentId}_${turnIndex}`;
-    return !this.processedTurnIds.has(turnKey);
+    const currentSize = this.processedTurnIds.size;
+    const recentTurnKeys = Array.from(this.processedTurnIds).slice(-5); // 최근 5개만 표시
+    
+    const isUnique = !this.processedTurnIds.has(turnKey);
+    if (!isUnique) {
+      console.log(`🚫 [ORCHESTRATOR BLOCKED] turnKey ${turnKey} already processed - duplicate detected`);
+      console.log(`🚫 [ORCHESTRATOR STATE] size: ${currentSize}, recent keys: [${recentTurnKeys.join(', ')}]`);
+    } else {
+      console.log(`✅ [ORCHESTRATOR UNIQUE] turnKey ${turnKey} is unique - proceeding (current size: ${currentSize})`);
+    }
+    return isUnique;
   }
 
-  // 🚫 턴 처리 완료 표시 (강건한 키 시스템)
+  // 🚫 턴 처리 완료 표시 (강건한 키 시스템, 상세 로깅 강화)
   private markTurnProcessed(groupChatId: number, scenarioRunId: string, agentId: number, turnIndex: number): void {
     const turnKey = `${groupChatId}_${scenarioRunId}_${agentId}_${turnIndex}`;
+    const sizeBefore = this.processedTurnIds.size;
     this.processedTurnIds.add(turnKey);
-    console.log(`[🚫 턴 처리] ${turnKey} 중복 방지 등록`);
+    const sizeAfter = this.processedTurnIds.size;
+    
+    console.log(`🚫 [ORCHESTRATOR MARKED] ${turnKey} 중복 방지 등록 (size: ${sizeBefore} → ${sizeAfter})`);
+    console.log(`🚫 [ORCHESTRATOR ALL KEYS] [${Array.from(this.processedTurnIds).slice(-5).join(', ')}]`);
   }
 
   // 🚫 시나리오 완료 후 Set 초기화

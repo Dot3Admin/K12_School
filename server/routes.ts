@@ -26,14 +26,19 @@ import { AgentOrchestrator } from "./agentOrchestrator";
 // 🚫 Phase 1: 서버 중복 방지 시스템 (Critical)
 const processedTurnIds = new Set<string>();
 
-// 🚫 turnId 중복 방지 함수
+// 🚫 turnId 중복 방지 함수 (상세 로깅 강화)
 function isAlreadyProcessed(turnId: string): boolean {
+  const currentSize = processedTurnIds.size;
+  const allTurnIds = Array.from(processedTurnIds).slice(-10); // 최근 10개만 표시
+  
   if (processedTurnIds.has(turnId)) {
-    console.log(`[🚫 DEDUP] turnId ${turnId} already processed - skipping`);
+    console.log(`🚫 [DEDUP BLOCKED] turnId ${turnId} already processed - skipping`);
+    console.log(`🚫 [DEDUP STATE] current size: ${currentSize}, recent turnIds: [${allTurnIds.join(', ')}]`);
     return true;
   }
   processedTurnIds.add(turnId);
-  console.log(`[✅ DEDUP] turnId ${turnId} registered for processing`);
+  console.log(`✅ [DEDUP ADDED] turnId ${turnId} registered for processing (new size: ${currentSize + 1})`);
+  console.log(`✅ [DEDUP STATE] recent turnIds: [${allTurnIds.concat(turnId).slice(-10).join(', ')}]`);
   return false;
 }
 
@@ -4350,8 +4355,23 @@ export async function setupDocumentFix(app: Express) {
 
       res.json(userMessage);
     } catch (error) {
-      console.error("Error sending group chat message:", error);
-      res.status(500).json({ message: "Failed to send message" });
+      console.error("🚨 [CRITICAL ERROR] Group chat message processing failed:", error);
+      console.error("🚨 [ERROR STACK]", error?.stack);
+      console.error("🚨 [ERROR TYPE]", typeof error, error?.constructor?.name);
+      
+      // 🔥 예외 발생해도 SSE 브로드캐스트 강제 실행 (클라이언트 무한 대기 방지)
+      try {
+        const { broadcastGroupChatStatus } = await import('./index');
+        await broadcastGroupChatStatus(groupChatId, 'typing_end');
+        console.log("🚨 [EMERGENCY SSE] typing_end 강제 발송 완료 (예외 복구)");
+      } catch (sseError) {
+        console.error("🚨 [EMERGENCY SSE FAILED]", sseError);
+      }
+      
+      res.status(500).json({ 
+        message: "Failed to send message",
+        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      });
     } finally {
       // CENTRALIZED CLEANUP: Ensure unlock and typing_end broadcast on all code paths
       if (isLocked) {
