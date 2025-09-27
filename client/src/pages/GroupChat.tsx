@@ -1353,7 +1353,12 @@ export default function GroupChat() {
   useEffect(() => {
     if (!groupChatId) return;
 
+    console.log(`[🔌 SSE] 그룹 채팅 ${groupChatId} SSE 연결 시작`);
     const eventSource = new EventSource('/events');
+    
+    eventSource.onopen = () => {
+      console.log(`[✅ SSE] 그룹 채팅 ${groupChatId} SSE 연결 성공`);
+    };
     
     eventSource.onmessage = (event) => {
       try {
