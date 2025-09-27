@@ -3237,7 +3237,24 @@ export async function setupDocumentFix(app: Express) {
               userTurnId // 🎯 userTurnId 전달
             );
 
-            console.log(`[🎭 시나리오 시스템] ${scenarioResponses.length}개 응답 생성됨 - 순차 연출용 데이터 반환`);
+            // 🔥 누락된 에이전트 fallback 시스템 적용 (validateAndLimitResponses)
+            const validatedResponses = await orchestrator.validateAndLimitResponsesWithOrder(
+              scenarioResponses.map(r => ({
+                agentId: r.agentId,
+                agentName: r.agentName,
+                content: r.content,
+                reactionType: r.reactionType || 'supportive'
+              })),
+              availableAgents,
+              undefined,  // agentPersonas
+              content,    // originalQuestion
+              languageLevel
+            );
+
+            // 원본 scenarioResponses를 검증된 응답으로 교체
+            scenarioResponses = validatedResponses;
+
+            console.log(`[🎭 시나리오 시스템] 검증 완료 → ${scenarioResponses.length}개 최종 응답 (누락 에이전트 자동 보완)`);
 
             // 🚨 이전 방식 복원: 첫 번째 응답 즉시 저장 → 빠른 응답, 나머지는 백그라운드 처리
             const scenarioRunId = `scenario_${groupChatId}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -3829,7 +3846,24 @@ export async function setupDocumentFix(app: Express) {
               userTurnId // 🎯 userTurnId 전달
             );
 
-            console.log(`[🎭 시나리오 시스템] ${scenarioResponses.length}개 응답 생성됨 - 순차 연출용 데이터 반환`);
+            // 🔥 누락된 에이전트 fallback 시스템 적용 (validateAndLimitResponses)
+            const validatedResponses = await orchestrator.validateAndLimitResponsesWithOrder(
+              scenarioResponses.map(r => ({
+                agentId: r.agentId,
+                agentName: r.agentName,
+                content: r.content,
+                reactionType: r.reactionType || 'supportive'
+              })),
+              availableAgents,
+              undefined,  // agentPersonas
+              content,    // originalQuestion
+              languageLevel
+            );
+
+            // 원본 scenarioResponses를 검증된 응답으로 교체
+            scenarioResponses = validatedResponses;
+
+            console.log(`[🎭 시나리오 시스템] 검증 완료 → ${scenarioResponses.length}개 최종 응답 (누락 에이전트 자동 보완)`);
 
             // 🚨 이전 방식 복원: 전체 에이전트도 첫 답변 즉시, 나머지는 백그라운드
             const scenarioRunIdShared = `scenario_${groupChatId}_all_agents_${Date.now()}`;

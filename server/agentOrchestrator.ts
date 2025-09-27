@@ -965,7 +965,7 @@ ${userPrompt}`
       // 🎯 수집된 고유 턴들을 results에 추가
       let orderCounter = firstCharacterResponse ? 2 : 1;
       
-      for (const [agentId, turn] of uniqueTurnsByAgent.entries()) {
+      for (const [agentId, turn] of Array.from(uniqueTurnsByAgent.entries())) {
         if (!processedAgents.has(agentId)) { // 첫 캐릭터는 이미 추가됨
           const turnMessageId = this.generateMessageId(scenarioId, agentId, turn.originalIndex || 0);
           
