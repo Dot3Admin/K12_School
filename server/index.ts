@@ -74,7 +74,7 @@ app.get('/events', (req, res) => {
 
   // 🆔 Send initial connection message with Event ID
   const connectionEventId = getNextEventId();
-  res.write(`event: connected\nid: ${connectionEventId}\ndata: {"type":"connected","eventId":${connectionEventId}}\n\n`);
+  res.write(`id: ${connectionEventId}\ndata: {"type":"connected","eventId":${connectionEventId}}\n\n`);
   
   // 🚀 즉시 플러시 (버퍼링 방지)
   if (res.flush) {
@@ -120,7 +120,8 @@ function broadcastWithEventId(eventType: string, eventData: any, uniqueKey?: str
     ...eventData
   });
   
-  const messageData = `event: ${eventType}\nid: ${eventId}\ndata: ${message}\n\n`;
+  // 🚀 FIX: onmessage 핸들러와 호환되도록 기본 message 이벤트 사용
+  const messageData = `id: ${eventId}\ndata: ${message}\n\n`;
   
   let successCount = 0;
   const clientsToRemove: SSEClient[] = [];
