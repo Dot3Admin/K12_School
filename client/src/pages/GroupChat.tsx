@@ -1367,10 +1367,16 @@ export default function GroupChat() {
       // 현재 그룹 채팅과 관련된 이벤트만 처리
       if (data.groupChatId !== parseInt(groupChatId)) return;
       
-      // 🔒 시나리오 실행 중 typing_end 이벤트 차단  
+      // 🔒 시나리오 실행 중이지만 백그라운드 메시지 완료 시에는 typing_end 허용
+      // 백그라운드 완료 후 발송되는 typing_end는 허용해야 함
       if (scenarioInProgressRef.current && data.status === 'typing_end') {
-        console.log('[🚫 이벤트 차단] 시나리오 실행 중 - typing_end 이벤트 무시');
-        return;
+        console.log('[🎯 시나리오 중 typing_end] 백그라운드 완료 후 발송 - 처리 진행');
+        // typing_end는 처리하되, 시나리오 완료 확인
+        const savedScenario = localStorage.getItem(`scenario_${groupChatId}`);
+        if (!savedScenario) {
+          console.log('[✅ 시나리오 자동 종료] localStorage에 시나리오 없음');
+          scenarioInProgressRef.current = false;
+        }
       }
       
       if (data.status === 'typing_start') {
