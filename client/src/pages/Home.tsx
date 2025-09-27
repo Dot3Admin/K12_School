@@ -69,36 +69,7 @@ function Home() {
 
   // 메시지 프리로딩은 App.tsx에서 글로벌하게 처리됨
 
-  // SSE 연결 및 실시간 업데이트
-  useEffect(() => {
-    const eventSource = new EventSource('/events');
-    console.log("SSE connection opened for real-time agent updates");
-    
-    eventSource.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        
-        if (data.type === 'group_chat_deleted') {
-          console.log('그룹 채팅 삭제 이벤트 수신됨 (채팅방 ID: ' + data.groupChatId + ')');
-          // 그룹 채팅 목록에서 삭제된 채팅 제거 (부드러운 UI 업데이트)
-          queryClient.setQueryData(["/api/group-chats"], (oldData: any) => {
-            if (!oldData) return [];
-            return oldData.filter((chat: any) => chat.id !== data.groupChatId);
-          });
-        }
-      } catch (error) {
-        console.error('SSE 메시지 파싱 오류:', error);
-      }
-    };
-
-    eventSource.onerror = (error) => {
-      console.error('SSE 연결 오류:', error);
-    };
-
-    return () => {
-      eventSource.close();
-    };
-  }, [queryClient]);
+  // SSE 연결은 App.tsx의 useSSE hook에서 전역적으로 관리됨
 
   // Listen for agent update events from IconChangeModal  
   useEffect(() => {

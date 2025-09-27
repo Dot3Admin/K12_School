@@ -64,13 +64,19 @@ export function useSSE(isAuthenticated: boolean) {
           
           console.log(`[🔄 INSTANT UPDATE] 그룹채팅 ${groupChatId} 메시지 즉시 업데이트 완료`);
         } else if (data.type === 'group_chat_deleted') {
-          // Handle group chat deletion
-          console.log(`그룹 채팅 삭제 이벤트 수신됨 (채팅방 ID: ${data.groupChatId})`);
+          // 그룹 채팅 삭제 이벤트 처리
+          console.log(`[🗑️ SSE DELETE] 그룹채팅 ${data.groupChatId} 삭제됨`);
           
-          // Invalidate group chat queries to trigger refresh
+          // 그룹 채팅 목록에서 삭제된 채팅 제거 (부드러운 UI 업데이트)
+          queryClient.setQueryData(["/api/group-chats"], (oldData: any) => {
+            if (!oldData) return [];
+            return oldData.filter((chat: any) => chat.id !== data.groupChatId);
+          });
+          
+          // 그룹 채팅 목록 쿼리 무효화
           queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
           
-          // Dispatch custom event for components to handle
+          // 커스텀 이벤트로 컴포넌트에 전달
           const customEvent = new CustomEvent('groupChatDeleted', {
             detail: {
               groupChatId: data.groupChatId,
@@ -93,14 +99,6 @@ export function useSSE(isAuthenticated: boolean) {
           console.log(`[🎯 SSE STATUS] 그룹채팅 ${data.groupChatId} 상태: ${data.status}`);
           
           const customEvent = new CustomEvent('groupChatStatus', {
-            detail: data
-          });
-          window.dispatchEvent(customEvent);
-        } else if (data.type === 'group_chat_deleted') {
-          // 그룹 채팅 삭제 이벤트를 커스텀 이벤트로 전달
-          console.log(`[🗑️ SSE DELETE] 그룹채팅 ${data.groupChatId} 삭제됨`);
-          
-          const customEvent = new CustomEvent('groupChatDeleted', {
             detail: data
           });
           window.dispatchEvent(customEvent);
