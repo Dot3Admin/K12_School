@@ -80,7 +80,7 @@ const hash = (s: string) => {
   return (h >>> 0).toString(36);
 };
 
-// 🎯 messageKey 기반 시스템 (Architect 권장)
+// 🎯 messageKey 기반 시스템 (Architect 권장) + 스마트 중복 해결
 const makeMessageKey = (m: Msg) => {
   // 사용자 메시지: 고유 ID 기반
   if (isUserMessage(m as GroupChatMessage)) {
@@ -89,11 +89,20 @@ const makeMessageKey = (m: Msg) => {
     return key;
   }
   
-  // 챗봇 메시지: messageKey 또는 ID 기반 (userTurnId 포함 시 우선 사용)
-  if (m.userTurnId && m.agentId) {
+  // 챗봇 메시지: 스마트 키 생성 (중복 해결을 위한 표준화)
+  if (m.agentId) {
     const turnIndex = m.replyOrder || 0;
-    const key = `${m.groupChatId}_${m.userTurnId}_${m.agentId}_${turnIndex}`;
-    console.log(`[🔧 MAKE KEY] 챗봇 메시지 (userTurnId): ${key}`);
+    
+    // userTurnId가 있으면 그것을 사용 (새로운 메시지)
+    if (m.userTurnId) {
+      const key = `${m.groupChatId}_${m.userTurnId}_${m.agentId}_${turnIndex}`;
+      console.log(`[🔧 MAKE KEY] 챗봇 메시지 (userTurnId): ${key}`);
+      return key;
+    }
+    
+    // userTurnId가 없으면 통합 키 사용 (이전 메시지와 호환)
+    const key = `agent_${m.groupChatId}_${m.agentId}_${turnIndex}`;
+    console.log(`[🔧 MAKE KEY] 챗봇 메시지 (통합): ${key}, id=${m.id}`);
     return key;
   }
   
@@ -153,22 +162,30 @@ const normalizeMessages = (raw: Msg[]): Msg[] => {
   // 🚨 강화된 디버깅 시작
   console.log(`[🚨 NORMALIZE START] 입력 메시지 수: ${raw.length}`);
   
-  // 💡 messageKey 기반 중복 제거만 사용 (turnId 레벨 제거 삭제)
+  // 💡 messageKey 기반 중복 제거 + userTurnId 우선순위 시스템
   const messageMap = new Map<string, Msg>();
   const keyOrder: string[] = [];
 
   for (const m of raw) {
     const messageKey = makeMessageKey(m);
     
-    // ✅ upsert 방식: 동일 key면 최신으로 교체
     const isNewKey = !messageMap.has(messageKey);
     if (isNewKey) {
       keyOrder.push(messageKey); // 첫 출현 순서 기록
+      messageMap.set(messageKey, m);
       console.log(`[🆕 NEW KEY] ${messageKey} - 새로운 메시지`);
     } else {
-      console.log(`[🔄 UPDATE KEY] ${messageKey} - 기존 메시지 교체`);
+      // 🎯 스마트 교체: userTurnId가 있는 메시지를 우선 선택
+      const existing = messageMap.get(messageKey)!;
+      const shouldReplace = m.userTurnId && !existing.userTurnId;
+      
+      if (shouldReplace) {
+        messageMap.set(messageKey, m);
+        console.log(`[🔄 SMART UPDATE] ${messageKey} - userTurnId 메시지로 교체`);
+      } else {
+        console.log(`[🔄 KEEP EXISTING] ${messageKey} - 기존 메시지 유지`);
+      }
     }
-    messageMap.set(messageKey, m);
     
     // 🔍 중복 제거 디버깅
     console.log(`[🔑 MESSAGE KEY] id=${m.id}, messageKey=${messageKey}, agentId=${(m as any).agentId}, userTurnId=${(m as any).userTurnId}, content="${(m.content || '').substring(0, 30)}..."`);
