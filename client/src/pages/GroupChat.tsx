@@ -361,15 +361,16 @@ export default function GroupChat() {
     enabled: !!groupChatId,
   });
 
-  // 🚫 임시 수정: 프리로드 시스템 비활성화하여 optimistic update 활성화
+  // ✅ 프리로딩된 캐시 우선 활용하여 빠른 로딩 제공
   const messagesQueryKey = [`/api/group-chats/${groupChatId}/messages`];
   
   const { data: rawMessages = [] } = useQuery<GroupChatMessage[]>({
     queryKey: messagesQueryKey,
-    enabled: !!groupChatId, // 항상 활성화 (optimistic update를 위해)
-    staleTime: 0, // 항상 최신 데이터 요청
-    refetchOnMount: true, // 마운트 시 항상 재요청
+    enabled: !!groupChatId,
+    staleTime: 30 * 1000, // 30초간 캐시 유지 (프리로딩된 데이터 활용)
+    refetchOnMount: false, // 캐시된 데이터 먼저 표시
     refetchOnWindowFocus: false, // 윈도우 포커스 시 자동 재요청 비활성화
+    refetchInterval: false, // 자동 새로고침 비활성화
   });
 
   // ✅ 순수 계산 기반 메시지 정규화 (normalizeMessages 사용)
