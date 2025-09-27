@@ -53,6 +53,10 @@ app.get('/events', (req, res) => {
     'Access-Control-Allow-Headers': 'Cache-Control, Last-Event-ID'
   });
 
+  // 🚀 강제 헤더 플러시 (버퍼링 방지)
+  res.flushHeaders();
+  console.log('[🚀 SSE] 헤더 플러시 완료 - 실시간 스트리밍 시작');
+
   // 🎯 Last-Event-ID 지원: 재연결 시 마지막 이벤트 ID 이후부터 전송
   const lastEventIdHeader = req.headers['last-event-id'];
   const lastEventId = lastEventIdHeader ? parseInt(lastEventIdHeader as string, 10) : 0;
@@ -71,7 +75,27 @@ app.get('/events', (req, res) => {
   // 🆔 Send initial connection message with Event ID
   const connectionEventId = getNextEventId();
   res.write(`id: ${connectionEventId}\ndata: {"type":"connected","eventId":${connectionEventId}}\n\n`);
+  
+  // 🚀 즉시 플러시 (버퍼링 방지)
+  if (res.flush) {
+    res.flush();
+  }
+  
   client.lastEventId = connectionEventId;
+
+  // 🔄 Keep-alive 하트비트 (15초마다) - 연결 유지
+  const heartbeat = setInterval(() => {
+    try {
+      res.write(':heartbeat\n\n');
+      if (res.flush) {
+        res.flush();
+      }
+    } catch (error) {
+      console.log('[💔 HEARTBEAT] 하트비트 실패 - 연결 종료');
+      clearInterval(heartbeat);
+      sseClients.delete(client);
+    }
+  }, 15000);
 
   // Handle client disconnect
   req.on('close', () => {
@@ -104,6 +128,12 @@ function broadcastWithEventId(eventType: string, eventData: any, uniqueKey?: str
   sseClients.forEach((client) => {
     try {
       client.response.write(messageData);
+      
+      // 🚀 즉시 플러시 (버퍼링 방지)
+      if (client.response.flush) {
+        client.response.flush();
+      }
+      
       client.lastEventId = eventId;
       successCount++;
     } catch (error) {
@@ -174,9 +204,22 @@ export function broadcastGroupChatStatus(groupChatId: number, status: 'typing_st
   }, `group_chat_status_${groupChatId}_${status}_${Math.floor(now / TYPING_STATUS_THROTTLE)}`);
 }
 
-// Enable gzip compression for better performance
+// Enable gzip compression for better performance (exclude SSE endpoint)
 app.use(compression({
   filter: (req, res) => {
+    // 🚫 SSE 엔드포인트는 압축 제외 (실시간 스트리밍 보장)
+    if (req.path === '/events') {
+      console.log('[🚫 COMPRESSION] SSE 엔드포인트 압축 제외');
+      return false;
+    }
+    
+    // text/event-stream 응답은 압축 제외
+    const contentType = res.getHeader('Content-Type');
+    if (typeof contentType === 'string' && contentType.includes('text/event-stream')) {
+      console.log('[🚫 COMPRESSION] SSE 컨텐츠 타입 압축 제외');
+      return false;
+    }
+    
     if (req.headers['x-no-compression']) {
       return false;
     }
