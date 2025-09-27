@@ -175,14 +175,6 @@ export function broadcastGroupChatDeleted(groupChatId: number, memberIds: string
 const typingStatusCache = new Map<string, { status: string, timestamp: number }>();
 const TYPING_STATUS_THROTTLE = 500; // 500ms 내 동일한 상태는 중복 차단
 
-// Broadcast new message to group chat members
-export function broadcastNewMessage(groupChatId: number, message: any) {
-  return broadcastWithEventId('new_message', {
-    groupChatId,
-    message
-  }, `new_message_${groupChatId}_${message.id}`);
-}
-
 // Broadcast group chat status updates with enhanced duplicate prevention
 export function broadcastGroupChatStatus(groupChatId: number, status: 'typing_start' | 'typing_end', botInfo?: {name: string, icon?: string, backgroundColor?: string}) {
   const statusKey = `${groupChatId}_${status}`;

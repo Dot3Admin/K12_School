@@ -1378,22 +1378,6 @@ export default function GroupChat() {
           return;
         }
         
-        // 🚀 새로운 메시지 개별 수신 처리
-        if (data.type === 'new_message' && data.groupChatId === parseInt(groupChatId)) {
-          console.log('🎯 [SSE] new_message 이벤트 수신 - 개별 메시지 즉시 추가');
-          
-          // 🔄 개별 메시지를 즉시 캐시에 추가 (React 배칭 방지)
-          flushSync(() => {
-            queryClient.setQueryData(
-              [`/api/group-chats/${groupChatId}/messages`],
-              (oldMessages: any) => mergeMessages(oldMessages || [], [data.message])
-            );
-          });
-          
-          console.log(`[📨 개별 추가] messageId=${data.message.id}, agentId=${data.message.agentId}, 즉시 렌더링 완료`);
-          return; // 다른 처리 건너뛰기
-        }
-        
         if (data.type === 'group_chat_status' && data.groupChatId === parseInt(groupChatId)) {
           if (data.status === 'typing_start') {
             console.log('🎯 [SSE] typing_start 이벤트 수신 - 즉시 상태 업데이트');
@@ -1440,15 +1424,12 @@ export default function GroupChat() {
               return; // 일반 메시지 새로고침 건너뛰기
             }
 
-            // 🚨 개별 SSE 메시지 시스템 사용 중이므로 invalidateQueries 제거
-            // typing_end는 상태 업데이트만 하고 메시지는 개별 SSE로 처리됨
-            console.log('🎯 [SSE] typing_end 처리 완료 - 개별 메시지는 new_message 이벤트로 이미 수신됨');
-            
-            // 순차 연출 시스템 정리
+            // 🚨 순차 연출 중이면 SSE 메시지 업데이트 차단 (localStorage 시나리오 데이터도 체크)
             const currentScenario = JSON.parse(localStorage.getItem(`scenario_${groupChatId}`) || 'null');
+            console.log(`[🔍 SSE 차단 체크] isProcessing = ${queueManager.isCurrentlyProcessing()}, revealInProgress = ${queueState.revealInProgress}, scenario = ${currentScenario?.turns?.length || 0}`);
             if (queueState.revealInProgress || queueManager.isCurrentlyProcessing() || (currentScenario?.turns && currentScenario.turns.length > 1)) {
-              console.log('🎭 순차 연출 중 - 추가 처리 건너뛰기');
-              return;
+              console.log('🎭 순차 연출 중 - SSE 메시지 fetch 차단됨');
+              return; // 메시지 fetch 건너뛰기
             }
             
             // 챗봇 응답이 완료되었으므로 메시지 캐시를 새로고침

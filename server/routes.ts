@@ -3308,11 +3308,6 @@ export async function setupDocumentFix(app: Express) {
                     console.log(`[⚡ 즉시 저장 성공] ${firstAgent.name}: ${firstResponse.content.slice(0, 60)}...`);
                     console.log(`[📊 SAVE SUCCESS] messageId=${firstMessage.id}, turnId=${firstMessage.userTurnId || 'N/A'}, messageKey=${messageKey}, agentId=${firstAgent.id}, order=1`);
                     
-                    // 🚀 즉시 SSE 브로드캐스트: 개별 메시지 실시간 전송
-                    const { broadcastNewMessage } = await import('./index');
-                    broadcastNewMessage(groupChatId, firstMessage);
-                    console.log(`[📡 SSE 발송] 첫 번째 메시지 실시간 브로드캐스트 완료: ${firstAgent.name}`);
-                    
                   } catch (saveError) {
                     // 🚨 저장 실패 처리 - 예외를 로그로만 기록하고 계속 진행
                     console.error(`[❌ 즉시 저장 실패] agentId=${firstAgent.id}, error:`, saveError);
@@ -3365,11 +3360,6 @@ export async function setupDocumentFix(app: Express) {
                           const messageKey = `${groupChatId}:${savedMessage.userTurnId || 'N/A'}:${agent.id}:${i}`;
                           console.log(`[🎭 백그라운드 저장 성공 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
                           console.log(`[📊 SAVE SUCCESS] messageId=${savedMessage.id}, turnId=${savedMessage.userTurnId || 'N/A'}, messageKey=${messageKey}, agentId=${agent.id}, order=${i+1}`);
-                          
-                          // 🚀 백그라운드 SSE 브로드캐스트: 개별 메시지 실시간 전송
-                          const { broadcastNewMessage } = await import('./index');
-                          broadcastNewMessage(groupChatId, savedMessage);
-                          console.log(`[📡 SSE 발송] 백그라운드 메시지 실시간 브로드캐스트 완료: ${agent.name}`);
                           
                         } catch (saveError) {
                           // 🚨 저장 실패 처리 - 예외를 로그로만 기록하고 시스템 중단 방지
