@@ -139,8 +139,20 @@ export class AgentOrchestrator {
     return scenarioId;
   }
 
-  private updateScenarioProgress(scenarioId: string, increment: number = 1): void {
-    // 직접 Map 조회로 안전한 시나리오 찾기
+  private updateScenarioProgress(scenarioId: string, increment: number = 1, fastPath: boolean = false): void {
+    // 🚀 FAST PATH: 완벽한 응답일 때는 진행률 추적 건너뛰기
+    if (fastPath) {
+      console.log(`[🚀 진행률 최적화] Fast Path - 진행률 추적 건너뛰기`);
+      // 시나리오 완료 처리만 수행
+      const status = this.scenarioStatusMap.get(scenarioId);
+      if (status && !status.completed) {
+        const groupChatId = parseInt(scenarioId.split('_').pop() || '0');
+        this.completeScenario(scenarioId, groupChatId);
+      }
+      return;
+    }
+    
+    // 🐌 기존 방식: 상세한 진행률 추적
     const status = this.scenarioStatusMap.get(scenarioId);
     if (status && !status.completed) {
       status.processedAgents += increment;
@@ -629,14 +641,39 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
       const agentLanguageMap = new Map<number, string>();
       const { resolveUserLanguage } = await import('./routes');
       
-      for (const agent of availableAgents) {
+      // 🚀 FAST PATH: 완벽한 응답 예상시 언어 감지 최적화
+      if (availableAgents.length >= 4) { // 다중 에이전트 시나리오
+        console.log(`[🚀 FAST PATH] 다중 에이전트 언어 감지 최적화 - 한번만 실행`);
+        
         try {
-          const resolvedLanguage = await resolveUserLanguage(groupChatId, userId, agent.id, question, storage);
-          agentLanguageMap.set(agent.id, resolvedLanguage);
-          console.log(`[🌍 언어 설정 적용] ${agent.name}: ${resolvedLanguage}`);
+          // 첫 번째 에이전트로만 언어 감지 (1번만)
+          const commonLanguage = await resolveUserLanguage(groupChatId, userId, availableAgents[0].id, question, storage);
+          
+          // 모든 에이전트에 동일한 언어 적용
+          for (const agent of availableAgents) {
+            agentLanguageMap.set(agent.id, commonLanguage);
+          }
+          console.log(`[🚀 언어 최적화] 모든 ${availableAgents.length}개 에이전트에 ${commonLanguage} 적용`);
         } catch (error) {
-          console.error(`[🌍 언어 설정 오류] ${agent.name}:`, error);
-          agentLanguageMap.set(agent.id, 'ko'); // 기본값
+          console.error(`[🚀 언어 최적화 오류]:`, error);
+          // 폴백: 모든 에이전트에 기본값
+          for (const agent of availableAgents) {
+            agentLanguageMap.set(agent.id, 'ko');
+          }
+        }
+      } else {
+        // 🐌 기존 방식: 적은 수의 에이전트 (1-3개)
+        console.log(`[🐌 기존 언어 감지] ${availableAgents.length}개 에이전트 개별 처리`);
+        
+        for (const agent of availableAgents) {
+          try {
+            const resolvedLanguage = await resolveUserLanguage(groupChatId, userId, agent.id, question, storage);
+            agentLanguageMap.set(agent.id, resolvedLanguage);
+            console.log(`[🌍 언어 설정 적용] ${agent.name}: ${resolvedLanguage}`);
+          } catch (error) {
+            console.error(`[🌍 언어 설정 오류] ${agent.name}:`, error);
+            agentLanguageMap.set(agent.id, 'ko'); // 기본값
+          }
         }
       }
 
@@ -890,7 +927,9 @@ ${userPrompt}`
               });
 
               // 📊 시나리오 진행률 업데이트 (첫 캐릭터 처리 완료)
-              this.updateScenarioProgress(scenarioId, 1);
+              // 🚀 Fast Path 검사: 다중 에이전트 시나리오인지 확인
+              const isMultiAgentScenario = availableAgents.length >= 4;
+              this.updateScenarioProgress(scenarioId, 1, isMultiAgentScenario);
               console.log(`[🔥 첫 캐릭터 저장] ${matchingAgent.name} 메시지 저장 완료`);
             }
 
@@ -951,59 +990,91 @@ ${userPrompt}`
         results.push(firstCharacterResponse);
       }
 
-      // 🎯 강화된 에이전트 중복 방지 시스템
+      // 🎯 중복 방지 시스템 (Fast Path 최적화 포함)
       console.log(`[🎯 중복 방지 시스템] 원본 턴: ${allTurns.length}개, 타겟 에이전트: ${availableAgents.length}개`);
       
-      // 🚫 멱등성을 위한 에이전트별 첫 번째 턴만 추출
-      const uniqueTurnsByAgent = new Map<number, any>();
-      const processedAgents = new Set<number>();
-      
-      // 첫 번째 에이전트가 이미 처리된 경우 추가
-      if (firstCharacterResponse) {
-        processedAgents.add(firstCharacterResponse.agentId);
-        uniqueTurnsByAgent.set(firstCharacterResponse.agentId, {
-          character: firstCharacterResponse.agentName,
-          text: firstCharacterResponse.content,
-          agentId: firstCharacterResponse.agentId
-        });
-      }
-
-      // 🔍 모든 턴을 순회하며 에이전트별 첫 번째 턴만 수집
-      for (let i = firstTurnDisplayed ? 1 : 0; i < allTurns.length; i++) {
-        const turn = allTurns[i];
-        const matchingAgent = availableAgents.find(agent => agent.name === turn.character);
+      // 🚀 FAST PATH: 완벽한 응답일 때 간소화된 처리
+      if (allTurns.length === availableAgents.length) {
+        console.log(`[🚀 중복 방지 최적화] 완벽한 응답 감지 → 간소화된 처리`);
         
-        if (matchingAgent && !uniqueTurnsByAgent.has(matchingAgent.id)) {
-          uniqueTurnsByAgent.set(matchingAgent.id, {
-            ...turn,
-            agentId: matchingAgent.id,
-            originalIndex: i
-          });
-          console.log(`[✅ 첫 턴 수집] ${matchingAgent.name} (ID: ${matchingAgent.id})`);
-        } else if (matchingAgent && uniqueTurnsByAgent.has(matchingAgent.id)) {
-          console.log(`[🚫 중복 차단] ${matchingAgent.name} (ID: ${matchingAgent.id}) 추가 턴 무시`);
+        let orderCounter = firstCharacterResponse ? 2 : 1;
+        
+        for (let i = firstTurnDisplayed ? 1 : 0; i < allTurns.length; i++) {
+          const turn = allTurns[i];
+          const matchingAgent = availableAgents.find(agent => agent.name === turn.character);
+          
+          if (matchingAgent && !results.some(r => r.agentId === matchingAgent.id)) {
+            const turnMessageId = this.generateMessageId(scenarioId, matchingAgent.id, i);
+            
+            results.push({
+              agentId: matchingAgent.id,
+              agentName: turn.character,
+              content: turn.text,
+              reactionType: orderCounter % 3 === 0 ? 'supportive' : (orderCounter % 3 === 1 ? 'questioning' : 'complementary'),
+              order: orderCounter,
+              messageId: turnMessageId
+            });
+            
+            orderCounter++;
+            console.log(`[✅ 고유 응답 등록] ${turn.character} (ID: ${matchingAgent.id}) - Order: ${orderCounter-1}`);
+          }
         }
-      }
-
-      // 🎯 수집된 고유 턴들을 results에 추가
-      let orderCounter = firstCharacterResponse ? 2 : 1;
-      
-      for (const [agentId, turn] of Array.from(uniqueTurnsByAgent.entries())) {
-        if (!processedAgents.has(agentId)) { // 첫 캐릭터는 이미 추가됨
-          const turnMessageId = this.generateMessageId(scenarioId, agentId, turn.originalIndex || 0);
-          
-          results.push({
-            agentId,
-            agentName: turn.character,
-            content: turn.text,
-            reactionType: orderCounter % 3 === 0 ? 'supportive' : (orderCounter % 3 === 1 ? 'questioning' : 'complementary'),
-            order: orderCounter,
-            messageId: turnMessageId
+        
+      } else {
+        // 🐌 기존 방식: 불완전한 응답에서만 복잡한 중복 체크
+        console.log(`[🐌 복잡한 중복 방지] 불완전한 응답 → 안전장치 작동`);
+        
+        // 🚫 멱등성을 위한 에이전트별 첫 번째 턴만 추출
+        const uniqueTurnsByAgent = new Map<number, any>();
+        const processedAgents = new Set<number>();
+        
+        // 첫 번째 에이전트가 이미 처리된 경우 추가
+        if (firstCharacterResponse) {
+          processedAgents.add(firstCharacterResponse.agentId);
+          uniqueTurnsByAgent.set(firstCharacterResponse.agentId, {
+            character: firstCharacterResponse.agentName,
+            text: firstCharacterResponse.content,
+            agentId: firstCharacterResponse.agentId
           });
+        }
+
+        // 🔍 모든 턴을 순회하며 에이전트별 첫 번째 턴만 수집
+        for (let i = firstTurnDisplayed ? 1 : 0; i < allTurns.length; i++) {
+          const turn = allTurns[i];
+          const matchingAgent = availableAgents.find(agent => agent.name === turn.character);
           
-          processedAgents.add(agentId);
-          orderCounter++;
-          console.log(`[✅ 고유 응답 등록] ${turn.character} (ID: ${agentId}) - Order: ${orderCounter-1}`);
+          if (matchingAgent && !uniqueTurnsByAgent.has(matchingAgent.id)) {
+            uniqueTurnsByAgent.set(matchingAgent.id, {
+              ...turn,
+              agentId: matchingAgent.id,
+              originalIndex: i
+            });
+            console.log(`[✅ 첫 턴 수집] ${matchingAgent.name} (ID: ${matchingAgent.id})`);
+          } else if (matchingAgent && uniqueTurnsByAgent.has(matchingAgent.id)) {
+            console.log(`[🚫 중복 차단] ${matchingAgent.name} (ID: ${matchingAgent.id}) 추가 턴 무시`);
+          }
+        }
+
+        // 🎯 수집된 고유 턴들을 results에 추가
+        let orderCounter = firstCharacterResponse ? 2 : 1;
+        
+        for (const [agentId, turn] of Array.from(uniqueTurnsByAgent.entries())) {
+          if (!processedAgents.has(agentId)) { // 첫 캐릭터는 이미 추가됨
+            const turnMessageId = this.generateMessageId(scenarioId, agentId, turn.originalIndex || 0);
+            
+            results.push({
+              agentId,
+              agentName: turn.character,
+              content: turn.text,
+              reactionType: orderCounter % 3 === 0 ? 'supportive' : (orderCounter % 3 === 1 ? 'questioning' : 'complementary'),
+              order: orderCounter,
+              messageId: turnMessageId
+            });
+            
+            processedAgents.add(agentId);
+            orderCounter++;
+            console.log(`[✅ 고유 응답 등록] ${turn.character} (ID: ${agentId}) - Order: ${orderCounter-1}`);
+          }
         }
       }
 
@@ -1028,10 +1099,20 @@ ${userPrompt}`
       // 진행률을 전체 대상으로 업데이트하여 완료 보장
       const status = this.scenarioStatusMap.get(scenarioId);
       if (status && !status.completed) {
-        // 첫 캐릭터 진행률 제외하고 나머지 완료 처리
-        const remainingProgress = status.totalAgents - status.processedAgents;
-        if (remainingProgress > 0) {
-          this.updateScenarioProgress(scenarioId, remainingProgress);
+        // 🚀 Fast Path 검사: 완벽한 응답인지 확인
+        const isMultiAgentScenario = availableAgents.length >= 4;
+        const isPerfectResponse = results.length === availableAgents.length;
+        const useFastPath = isMultiAgentScenario && isPerfectResponse;
+        
+        if (useFastPath) {
+          console.log(`[🚀 진행률 건너뛰기] 완벽한 ${results.length}개 응답 → 즉시 완료`);
+          this.updateScenarioProgress(scenarioId, 0, true); // Fast Path로 즉시 완료
+        } else {
+          // 🐌 기존 방식: 상세한 진행률 처리
+          const remainingProgress = status.totalAgents - status.processedAgents;
+          if (remainingProgress > 0) {
+            this.updateScenarioProgress(scenarioId, remainingProgress, false);
+          }
         }
       }
 
