@@ -913,16 +913,20 @@ export class DatabaseStorage implements IStorage {
 
   async getGroupChatMessages(groupChatId: number, limit?: number, offset?: number): Promise<any[]> {
     try {
-      // Drizzle ORM에서 올바른 페이지네이션 방식
+      // ✅ 단일 정렬 규칙 고정: createdAt, replyOrder, id ASC
       const query = db.select()
         .from(groupChatMessages)
         .where(eq(groupChatMessages.groupChatId, groupChatId))
-        .orderBy(groupChatMessages.createdAt)
+        .orderBy(
+          groupChatMessages.createdAt,
+          groupChatMessages.replyOrder,
+          groupChatMessages.id
+        )
         .limit(limit || 10000) // 기본값: 충분히 큰 수
         .offset(offset || 0);   // 기본값: 0
       
       const results = await query;
-      console.log(`📊 [DB] 메시지 조회 완료: groupChatId=${groupChatId}, 반환=${results.length}개 (limit=${limit}, offset=${offset})`);
+      console.log(`📊 [DB] 메시지 조회 완료: groupChatId=${groupChatId}, 반환=${results.length}개 (limit=${limit}, offset=${offset}) [정렬: createdAt→replyOrder→id ASC]`);
       return results;
     } catch (error) {
       console.error('Error getting group chat messages:', error);
