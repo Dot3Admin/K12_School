@@ -3057,6 +3057,11 @@ export async function setupDocumentFix(app: Express) {
       // 🎯 userTurnId 생성 (안정적인 messageKey 시스템)
       const userTurnId = `${Date.now()}_${userId}_${Math.random().toString(36).substring(2, 8)}`;
       console.log(`[🔑 MESSAGE KEY] userTurnId 생성: ${userTurnId}`);
+      
+      // 🚫 중복 요청 방지 (Critical Fix)
+      if (isAlreadyProcessed(userTurnId)) {
+        return res.status(409).json({ message: "Duplicate request detected", userTurnId });
+      }
 
       // 사용자 메시지 생성
       const userMessage = await storage.createGroupChatMessage({
@@ -3072,6 +3077,7 @@ export async function setupDocumentFix(app: Express) {
       if (!content.trim().startsWith('@')) {
         // 챗봇 응답 종료 알림 (전송 버튼 활성화)
         await safeTypingEnd();
+        cleanupOldTurnIds(); // 메모리 정리
         return res.json({ userMessage, scenarioTurns: [] });
       }
 
@@ -3110,6 +3116,7 @@ export async function setupDocumentFix(app: Express) {
         // 🔓 Lock 해제 필수 (lock leak 방지)
         await storage.unlockGroupChatResponse(groupChatId);
         await safeTypingEnd();
+        cleanupOldTurnIds(); // 메모리 정리
         return res.json({ error: '사용 가능한 에이전트가 없습니다.' });
       }
 
@@ -3197,6 +3204,7 @@ export async function setupDocumentFix(app: Express) {
               // 🔓 그룹 채팅 잠금 해제 및 typing_end 발송
               await storage.unlockGroupChatResponse(groupChatId);
               await safeTypingEnd();
+              cleanupOldTurnIds(); // 메모리 정리
               
               return res.json({
                 userMessage,
@@ -3208,6 +3216,7 @@ export async function setupDocumentFix(app: Express) {
               // 오류 시에도 정리 작업 수행
               await storage.unlockGroupChatResponse(groupChatId);
               await safeTypingEnd();
+              cleanupOldTurnIds(); // 메모리 정리
             }
           }
         }
@@ -3381,6 +3390,7 @@ export async function setupDocumentFix(app: Express) {
             // 🔓 그룹 채팅 잠금 해제 (중요! 이게 빠져있어서 오류 발생)
             await storage.unlockGroupChatResponse(groupChatId);
             await safeTypingEnd();
+            cleanupOldTurnIds(); // 메모리 정리
           }
           
           // 🎭 클라이언트에 순차 연출용 데이터 반환 (서버가 이미 저장 완료)
@@ -3487,6 +3497,7 @@ export async function setupDocumentFix(app: Express) {
               // 🔓 그룹 채팅 잠금 해제 (중요!)
               await storage.unlockGroupChatResponse(groupChatId);
               await safeTypingEnd();
+              cleanupOldTurnIds(); // 메모리 정리
             }
 
             // 🎭 클라이언트에 순차 연출용 데이터 반환 (서버가 이미 저장 완료)
@@ -3647,6 +3658,7 @@ export async function setupDocumentFix(app: Express) {
           // 🔓 그룹 채팅 잠금 해제 (중요!)  
           await storage.unlockGroupChatResponse(groupChatId);
           await safeTypingEnd();
+          cleanupOldTurnIds(); // 메모리 정리
           return res.json({
             ...userMessage,
             scenarioTurns: []  // 🎯 단일 에이전트는 빈 배열 (orchestrator 전환 완료)
@@ -4008,6 +4020,7 @@ export async function setupDocumentFix(app: Express) {
             // 🔓 그룹 채팅 잠금 해제 (중요!)
             await storage.unlockGroupChatResponse(groupChatId);
             await safeTypingEnd();
+            cleanupOldTurnIds(); // 메모리 정리
           }
 
           // 🎭 클라이언트에 순차 연출용 데이터 반환 (서버가 이미 저장 완료)
@@ -4023,6 +4036,7 @@ export async function setupDocumentFix(app: Express) {
           if (!primaryAgent) {
             console.error('[라우터 오류] 선택된 에이전트를 찾을 수 없음');
             await safeTypingEnd();
+            cleanupOldTurnIds(); // 메모리 정리
             return res.json({ error: '적합한 에이전트를 찾을 수 없습니다.' });
           }
           
@@ -4378,6 +4392,7 @@ export async function setupDocumentFix(app: Express) {
         try {
           await storage.unlockGroupChatResponse(groupChatId);
           await safeTypingEnd();
+          cleanupOldTurnIds(); // 메모리 정리
         } catch (cleanupError) {
           console.error('Error during cleanup:', cleanupError);
           // Don't throw from finally block - just log the error
