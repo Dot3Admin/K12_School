@@ -3252,16 +3252,28 @@ export async function setupDocumentFix(app: Express) {
                 const canBroadcast = await orchestrator.broadcastTurn(groupChatId, scenarioRunId, firstAgent.id, 0);
                 
                 if (canBroadcast) {
-                  const firstMessage = await storage.createGroupChatMessage({
-                    groupChatId,
-                    content: firstResponse.content,
-                    senderId: `agent_${firstAgent.id}`,
-                    agentName: firstAgent.name,
-                    agentId: firstAgent.id
-                  });
-                  
-                  savedMessages.push(firstMessage);
-                  console.log(`[⚡ 즉시 저장] 첫 번째 응답: ${firstAgent.name}: ${firstResponse.content.slice(0, 60)}...`);
+                  // 🔒 SSE 브로드캐스트 단일 실행 보장
+                  try {
+                    const firstMessage = await storage.createGroupChatMessage({
+                      groupChatId,
+                      content: firstResponse.content,
+                      senderId: `agent_${firstAgent.id}`,
+                      agentName: firstAgent.name,
+                      agentId: firstAgent.id
+                    });
+                    
+                    savedMessages.push(firstMessage);
+                    
+                    // 📊 상세 성공 로그 (messageId, turnId, messageKey)
+                    const messageKey = `${groupChatId}:${firstMessage.userTurnId || 'N/A'}:${firstAgent.id}:0`;
+                    console.log(`[⚡ 즉시 저장 성공] ${firstAgent.name}: ${firstResponse.content.slice(0, 60)}...`);
+                    console.log(`[📊 SAVE SUCCESS] messageId=${firstMessage.id}, turnId=${firstMessage.userTurnId || 'N/A'}, messageKey=${messageKey}, agentId=${firstAgent.id}, order=1`);
+                    
+                  } catch (saveError) {
+                    // 🚨 저장 실패 처리 - 예외를 로그로만 기록하고 계속 진행
+                    console.error(`[❌ 즉시 저장 실패] agentId=${firstAgent.id}, error:`, saveError);
+                    console.log(`[🔄 FALLBACK] 첫 번째 응답 저장 실패했지만 시스템 계속 진행`);
+                  }
                 }
               }
             }
@@ -3278,6 +3290,7 @@ export async function setupDocumentFix(app: Express) {
                     if (agent && orchestrator.shouldProcessTurn(groupChatId, scenarioRunId, agent.id, i)) {
                       const canBroadcast = await orchestrator.broadcastTurn(groupChatId, scenarioRunId, agent.id, i);
                       
+                      // 🔒 SSE 브로드캐스트 단일 실행 보장 및 안전한 저장
                       if (canBroadcast) {
                         // 자연스러운 시간 간격 대기
                         const messageLength = scenarioResponse.content.length;
@@ -3286,17 +3299,25 @@ export async function setupDocumentFix(app: Express) {
                         console.log(`[⏱️ 백그라운드 대기] ${agent.name} 응답까지 ${naturalDelay/1000}초 대기 (${messageLength}자)`);
                         await new Promise(resolve => setTimeout(resolve, naturalDelay));
                         
-                        const savedMessage = await storage.createGroupChatMessage({
-                          groupChatId,
-                          content: scenarioResponse.content,
-                          senderId: `agent_${agent.id}`,
-                          agentName: agent.name,
-                          agentId: agent.id
-                        });
-                        
-                        // 🔍 [STEP 1] 백그라운드 저장 디버깅 로그 추가
-                        console.log(`[🎭 백그라운드 저장 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
-                        console.log(`[🔍 SAVE DEBUG] agentId=${agent.id}, messageId=${savedMessage.id}, 저장 순서=${i+1}`);
+                        try {
+                          const savedMessage = await storage.createGroupChatMessage({
+                            groupChatId,
+                            content: scenarioResponse.content,
+                            senderId: `agent_${agent.id}`,
+                            agentName: agent.name,
+                            agentId: agent.id
+                          });
+                          
+                          // 📊 상세 성공 로그 (messageId, turnId, messageKey 모두 포함)
+                          const messageKey = `${groupChatId}:${savedMessage.userTurnId || 'N/A'}:${agent.id}:${i}`;
+                          console.log(`[🎭 백그라운드 저장 성공 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
+                          console.log(`[📊 SAVE SUCCESS] messageId=${savedMessage.id}, turnId=${savedMessage.userTurnId || 'N/A'}, messageKey=${messageKey}, agentId=${agent.id}, order=${i+1}`);
+                          
+                        } catch (saveError) {
+                          // 🚨 저장 실패 처리 - 예외를 로그로만 기록하고 시스템 중단 방지
+                          console.error(`[❌ 백그라운드 저장 실패] agentId=${agent.id}, order=${i+1}, error:`, saveError);
+                          console.log(`[🔄 FALLBACK] ${agent.name} 응답 저장 실패했지만 다음 에이전트 계속 처리`);
+                        }
                       }
                     }
                   }
