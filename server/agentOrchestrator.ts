@@ -407,6 +407,10 @@ export class AgentOrchestrator {
     // 🚀 시대 초월 허용 개념 확인
     const isUniversalConcept = this.isUniversalConcept(question);
     
+    // 🎯 정확한 에이전트 이름 목록 생성 (중복 방지용)
+    const exactAgentNames = agentInfos.map(agent => agent.name);
+    const agentNameList = exactAgentNames.map((name, index) => `${index + 1}. "${name}"`).join('\n');
+    
     // 🎭 캐릭터별 개성 프로필 생성
     const characterProfiles = agentInfos.map(agent => {
       const profile = this.getCharacterProfile(agent.name, agent.description, agent.era, agent.cutoffYear);
@@ -429,6 +433,13 @@ export class AgentOrchestrator {
 4) 각 발언은 간결하게 (≈ 20-40단어)
 5) 캐릭터별 페르소나와 지식 컷오프 엄격히 준수
 
+🚨 **CHARACTER NAME ENFORCEMENT - 매우 중요!**
+"character" 필드는 반드시 아래 정확한 이름만 사용하세요:
+${agentNameList}
+
+⚠️ 이름을 줄이거나 변형하지 마세요! 괄호, 특수문자 포함하여 정확히 입력하세요!
+잘못된 예: "피터 파커" → 올바른 예: "피터 파커 (스파이더맨)"
+
 ${languageConstraint}
 
 **🌟 지식 경계 원칙**
@@ -448,23 +459,22 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
 • 빠른 시작을 위해 핵심만 간결하게` : `• Part ${partNumber}: 다른 캐릭터들 참여 + 더 깊이 있는 상호작용
 • 이전 대화를 자연스럽게 이어받아 발전시키기`}
 
-**🎯 출력 형식**
+**🎯 출력 형식 (정확한 이름 사용)**
 [
-  {"character":"캐릭터명","text":"해당 캐릭터의 말투로 자연스러운 응답"},
-  {"character":"다른캐릭터","text":"순차적으로 자연스럽게 반응하는 대화"}
+  {"character":"${exactAgentNames[0] || '첫번째_에이전트'}","text":"해당 캐릭터의 말투로 자연스러운 응답"},
+  {"character":"${exactAgentNames[1] || '두번째_에이전트'}","text":"순차적으로 자연스럽게 반응하는 대화"}
 ]
 
-**Few-shot 예시**
+**Few-shot 예시 (정확한 이름 사용)**
 사용자: "안녕하세요!"
 [
-  {"character":"이순신","text":"안녕하십니다! 충무공 이순신이 정중히 문안 인사 올립니다."},
-  {"character":"도요토미 히데요시","text":"안녕하노라! 천하를 호령할 히데요시가 인사하노라."},
-  {"character":"판매 직원","text":"안녕하세요! 고객님께 최상의 서비스를 제공하겠습니다."}
+  {"character":"${exactAgentNames[0] || '첫번째_에이전트'}","text":"안녕하십니다! 정중히 문안 인사 올립니다."},
+  {"character":"${exactAgentNames[1] || '두번째_에이전트'}","text":"안녕하세요! 기쁘게 인사드립니다."}
 ]
 
 지금 사용자 질문: "${question}"
 
-위 형식으로 Part ${partNumber} 응답을 생성하고 마지막에 [END_PART_${partNumber}]를 출력하세요!`;
+⚡ 반드시 위 정확한 이름 목록에서만 character를 선택하고, Part ${partNumber} 응답을 생성한 후 [END_PART_${partNumber}]를 출력하세요!`;
   }
 
   // 🚀 Phase 1: 시대 초월 개념 판단
@@ -675,6 +685,10 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
       console.error('[언어 모듈 로드 오류]:', error);
     }
 
+    // 🎯 정확한 에이전트 이름 목록 생성 (중복 방지용)
+    const exactAgentNames = availableAgents.map(agent => agent.name);
+    const agentNameList = exactAgentNames.map((name, index) => `${index + 1}. "${name}"`).join('\n');
+
     // 🎯 캐릭터 정보 생성 (성격, 시대, 전문성, 언어 설정 포함)
     const characterBriefs = availableAgents.map(agent => {
       const era = this.extractAgentEra(agent.name, agent.description || '');
@@ -711,6 +725,14 @@ You are a scenario generator that creates realistic, multi-turn conversations
 between ${availableAgents.length} characters and the user. Your goal is to make the dialogue
 feel natural, lively, and reflective of each character's personality and perspective.
 
+🚨 **CHARACTER NAME ENFORCEMENT - CRITICAL!**
+The "character" field MUST use exactly these names only:
+${agentNameList}
+
+⚠️ DO NOT shorten, modify, or change these names! Use brackets, special characters, and exact spelling!
+Wrong: "피터 파커" → Correct: "피터 파커 (스파이더맨)"
+Wrong: "그레첸" → Correct: "그레첸 카슨 그린크래프트 (Gretc"
+
 DIALOGUE RULES:
 1. Characters must respond to both the user's question AND previous turns.
 2. Each character may speak 1–3 times depending on their personality, stance, and involvement.
@@ -726,12 +748,12 @@ CHARACTER CONSISTENCY:
 - Stay faithful to their era, worldview, and personality traits.
 - If a character doesn't know something (due to their knowledge cutoff), express curiosity or ask questions.
 
-OUTPUT FORMAT:
+OUTPUT FORMAT (with exact names):
 - Always return a JSON array of dialogue turns:
 [
-  {"character":"이순신","text":"..."},
-  {"character":"도요토미 히데요시","text":"..."},
-  {"character":"사토 겐지","text":"..."}
+  {"character":"${exactAgentNames[0] || '첫번째_에이전트'}","text":"..."},
+  {"character":"${exactAgentNames[1] || '두번째_에이전트'}","text":"..."},
+  {"character":"${exactAgentNames[2] || '세번째_에이전트'}","text":"..."}
 ]
 - Maintain chronological order.
 - Each element is one turn of speech.
@@ -747,21 +769,22 @@ ${characterBriefs}
 
 **LANGUAGE LEVEL:** ${languageLevel} ${languageLevel >= 6 ? '(완전 자유 표현)' : '(간단한 문장)'}
 
-**💡 EXAMPLE PATTERN (Multi-turn interaction):**
+**💡 EXAMPLE PATTERN (Multi-turn interaction using exact names):**
 [
-  {"character":"A","text":"I think this shows how quickly things can change."},
-  {"character":"B","text":"I see it differently — this was bound to happen sooner or later."},
-  {"character":"C","text":"Both of you make good points. The important part is what we do next."},
-  {"character":"A","text":"You're right. We need to be careful not to repeat past mistakes."},
-  {"character":"B","text":"Agreed. Maybe we can take this as a lesson."},
-  {"character":"C","text":"Exactly, and we should share this insight with others."}
+  {"character":"${exactAgentNames[0] || '첫번째_에이전트'}","text":"I think this shows how quickly things can change."},
+  {"character":"${exactAgentNames[1] || '두번째_에이전트'}","text":"I see it differently — this was bound to happen sooner or later."},
+  {"character":"${exactAgentNames[2] || '세번째_에이전트'}","text":"Both of you make good points. The important part is what we do next."},
+  {"character":"${exactAgentNames[0] || '첫번째_에이전트'}","text":"You're right. We need to be careful not to repeat past mistakes."},
+  {"character":"${exactAgentNames[1] || '두번째_에이전트'}","text":"Agreed. Maybe we can take this as a lesson."},
+  {"character":"${exactAgentNames[2] || '세번째_에이전트'}","text":"Exactly, and we should share this insight with others."}
 ]
 
 **🚨 CRITICAL REQUIREMENTS:**
 - Characters react to each other (not just the user)
 - Natural mix of agreement, disagreement, and conclusions
 - Multiple turns per character when it feels natural
-- Minimum 6 turns total for rich dialogue`;
+- Minimum 6 turns total for rich dialogue
+- ⚡ USE ONLY THE EXACT CHARACTER NAMES LISTED ABOVE ⚡`;
   }
 
   // 🌊 한번 호출로 전체 대화 생성 (스트리밍으로 첫 캐릭터 조기 출력)
@@ -2640,4 +2663,4 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
 }
 
 // 싱글톤 인스턴스
-export const agentOrchestrator = new AgentOrchestrator();
+export const agentOrchestrator = AgentOrchestrator.getInstance();
