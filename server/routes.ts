@@ -22,6 +22,7 @@ import {
 } from "./ai-services";
 import { messageQueue } from "./messageQueue";
 import { AgentOrchestrator } from "./agentOrchestrator";
+import { sseClients, getNextEventId, type SSEClient } from "./index";
 
 // 🚫 Phase 1: 서버 중복 방지 시스템 (Critical)
 const processedTurnIds = new Set<string>();
@@ -6437,6 +6438,67 @@ export async function setupDocumentFix(app: Express) {
         error: process.env.NODE_ENV === 'development' ? String(error) : undefined
       });
     }
+  });
+
+  // 🔒 SSE endpoint for real-time updates with authentication (moved from index.ts)
+  app.get('/events', isAuthenticated, (req, res) => {
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'Connection': 'keep-alive',
+      'Access-Control-Allow-Headers': 'Cache-Control, Last-Event-ID'
+    });
+
+    // 🚀 강제 헤더 플러시 (버퍼링 방지)
+    res.flushHeaders();
+    console.log('[🚀 SSE] 헤더 플러시 완료 - 실시간 스트리밍 시작');
+
+    // 🎯 Last-Event-ID 지원: 재연결 시 마지막 이벤트 ID 이후부터 전송
+    const lastEventIdHeader = req.headers['last-event-id'];
+    const lastEventId = lastEventIdHeader ? parseInt(lastEventIdHeader as string, 10) : 0;
+    
+    console.log(`SSE client connected, Last-Event-ID: ${lastEventId}, total clients: ${sseClients.size + 1}`);
+
+    // Create client object with metadata
+    const client: SSEClient = {
+      response: res,
+      lastEventId: lastEventId || 0
+    };
+
+    // Add client to the set
+    sseClients.add(client);
+
+    // 🆔 Send initial connection message with Event ID
+    const connectionEventId = getNextEventId();
+    res.write(`id: ${connectionEventId}\ndata: {"type":"connected","eventId":${connectionEventId}}\n\n`);
+    
+    // 🚀 즉시 플러시 (버퍼링 방지)
+    if (res.flush) {
+      res.flush();
+    }
+    
+    client.lastEventId = connectionEventId;
+
+    // 🔄 Keep-alive 하트비트 (15초마다) - 연결 유지
+    const heartbeat = setInterval(() => {
+      try {
+        res.write(':heartbeat\n\n');
+        if (res.flush) {
+          res.flush();
+        }
+      } catch (error) {
+        console.log('[💔 HEARTBEAT] 하트비트 실패 - 연결 종료');
+        clearInterval(heartbeat);
+        sseClients.delete(client);
+      }
+    }, 15000);
+
+    // Handle client disconnect
+    req.on('close', () => {
+      sseClients.delete(client);
+      console.log('SSE client disconnected, remaining clients:', sseClients.size);
+      clearInterval(heartbeat);
+    });
   });
 
 }

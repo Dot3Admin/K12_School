@@ -1,6 +1,7 @@
 import express, { type Request, Response, NextFunction } from "express";
 import compression from "compression";
 import { registerRoutes } from "./routes";
+import { isAuthenticated } from "./auth";
 import { setupVite, serveStatic, log } from "./vite";
 import { initializeSampleAgents } from "./initialize-sample-agents";
 import { initializeSampleUsers, initializeSampleOrganizations } from "./initialize-sample-users";
@@ -8,12 +9,12 @@ import { initializeSampleUsers, initializeSampleOrganizations } from "./initiali
 const app = express();
 
 // 🚀 브로드캐스트 단일화 & 이벤트 ID 시스템
-interface SSEClient {
+export interface SSEClient {
   response: any;
   lastEventId: number;
 }
 
-interface BroadcastEvent {
+export interface BroadcastEvent {
   id: number;
   type: string;
   data: any;
@@ -21,7 +22,7 @@ interface BroadcastEvent {
 }
 
 // Store connected SSE clients with metadata
-const sseClients = new Set<SSEClient>();
+export const sseClients = new Set<SSEClient>();
 
 // 🆔 단조 증가 Event ID 시스템
 let globalEventId = Date.now(); // ISO timestamp 기반 시작점
@@ -31,7 +32,7 @@ const broadcastedEventIds = new Set<string>();
 const MAX_BROADCAST_CACHE = 1000;
 
 // 🧹 오래된 브로드캐스트 이벤트 정리
-function cleanupOldBroadcastEvents() {
+export function cleanupOldBroadcastEvents() {
   if (broadcastedEventIds.size > MAX_BROADCAST_CACHE) {
     console.log(`[🧹 이벤트 정리] ${broadcastedEventIds.size}개 → ${MAX_BROADCAST_CACHE}개로 정리`);
     broadcastedEventIds.clear(); // 간단한 전체 정리 (실제론 LRU 방식 권장)
@@ -39,73 +40,14 @@ function cleanupOldBroadcastEvents() {
 }
 
 // 🆔 다음 Event ID 생성
-function getNextEventId(): number {
+export function getNextEventId(): number {
   return ++globalEventId;
 }
 
-// SSE endpoint for real-time updates with Last-Event-ID support
-app.get('/events', (req, res) => {
-  res.writeHead(200, {
-    'Content-Type': 'text/event-stream',
-    'Cache-Control': 'no-cache',
-    'Connection': 'keep-alive',
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'Cache-Control, Last-Event-ID'
-  });
-
-  // 🚀 강제 헤더 플러시 (버퍼링 방지)
-  res.flushHeaders();
-  console.log('[🚀 SSE] 헤더 플러시 완료 - 실시간 스트리밍 시작');
-
-  // 🎯 Last-Event-ID 지원: 재연결 시 마지막 이벤트 ID 이후부터 전송
-  const lastEventIdHeader = req.headers['last-event-id'];
-  const lastEventId = lastEventIdHeader ? parseInt(lastEventIdHeader as string, 10) : 0;
-  
-  console.log(`SSE client connected, Last-Event-ID: ${lastEventId}, total clients: ${sseClients.size + 1}`);
-
-  // Create client object with metadata
-  const client: SSEClient = {
-    response: res,
-    lastEventId: lastEventId || 0
-  };
-
-  // Add client to the set
-  sseClients.add(client);
-
-  // 🆔 Send initial connection message with Event ID
-  const connectionEventId = getNextEventId();
-  res.write(`id: ${connectionEventId}\ndata: {"type":"connected","eventId":${connectionEventId}}\n\n`);
-  
-  // 🚀 즉시 플러시 (버퍼링 방지)
-  if (res.flush) {
-    res.flush();
-  }
-  
-  client.lastEventId = connectionEventId;
-
-  // 🔄 Keep-alive 하트비트 (15초마다) - 연결 유지
-  const heartbeat = setInterval(() => {
-    try {
-      res.write(':heartbeat\n\n');
-      if (res.flush) {
-        res.flush();
-      }
-    } catch (error) {
-      console.log('[💔 HEARTBEAT] 하트비트 실패 - 연결 종료');
-      clearInterval(heartbeat);
-      sseClients.delete(client);
-    }
-  }, 15000);
-
-  // Handle client disconnect
-  req.on('close', () => {
-    sseClients.delete(client);
-    console.log('SSE client disconnected, remaining clients:', sseClients.size);
-  });
-});
+// SSE endpoint will be registered after session initialization in routes.ts
 
 // 🚀 강화된 브로드캐스트 함수: Event ID + 중복 방지
-function broadcastWithEventId(eventType: string, eventData: any, uniqueKey?: string): number {
+export function broadcastWithEventId(eventType: string, eventData: any, uniqueKey?: string): number {
   // 🚫 중복 방지: uniqueKey가 있다면 이미 브로드캐스트된 것인지 확인
   if (uniqueKey && broadcastedEventIds.has(uniqueKey)) {
     console.log(`[🚫 BROADCAST DUPLICATE] ${uniqueKey} already sent - skipping`);
