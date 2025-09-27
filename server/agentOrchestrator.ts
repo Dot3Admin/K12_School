@@ -921,6 +921,7 @@ ${userPrompt}`
                 messageId: firstMessageId
               };
 
+              console.log(`[🔍 IMMEDIATE SAVE DEBUG] userTurnId=${userTurnId}, agentId=${matchingAgent.id}`);
               await storage.createGroupChatMessage({
                 groupChatId,
                 content: firstTurn[0].text,
