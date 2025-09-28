@@ -796,8 +796,8 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
         orderedAgents = availableAgents; // 폴백: 기본 순서
       }
 
-      // 5. 🎭 전체 시나리오용 시스템 프롬프트 생성 (언어 설정 포함)
-      const systemPrompt = await this.createFullScenarioPrompt(orderedAgents, languageLevel, agentLanguageMap);
+      // 5. 🎭 전체 시나리오용 시스템 프롬프트 생성 (언어 설정 + 관계 매트릭스 포함)
+      const systemPrompt = await this.createFullScenarioPrompt(orderedAgents, languageLevel, agentLanguageMap, relationshipMatrix);
 
       // 6. 🌊 한번 호출로 전체 대화 생성 (동적 순서 적용된 에이전트들)
       console.log(`[🎭 대화 스트리밍] ${orderedAgents.length}명 전체 시나리오 생성 시작... (순서: ${orderedAgents.map(a => a.name).join(' → ')})`);
@@ -831,8 +831,13 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
     }
   }
 
-  // 🌟 세계 최고 수준 범용 시나리오 엔진 (사용자 첨부 파일 적용)
-  private async createFullScenarioPrompt(availableAgents: Agent[], languageLevel: number, agentLanguageMap?: Map<number, string>): Promise<string> {
+  // 🌟 세계 최고 수준 범용 시나리오 엔진 (관계 매트릭스 포함)
+  private async createFullScenarioPrompt(
+    availableAgents: Agent[], 
+    languageLevel: number, 
+    agentLanguageMap?: Map<number, string>,
+    relationshipMatrix?: any[]
+  ): Promise<string> {
     // 🌍 언어별 지시사항 미리 로드
     let SUPPORTED_LANGUAGES: any = {};
     try {
@@ -875,6 +880,24 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
 - 전문 분야: ${persona.expertise}${languageInstruction}`;
     }).join('\n\n');
 
+    // 🤝 관계 매트릭스 정보 포함
+    let relationshipInfo = '';
+    if (relationshipMatrix && relationshipMatrix.length > 0) {
+      const relationships = relationshipMatrix
+        .map(rel => `${rel.from} ↔ ${rel.to}: ${rel.relation} (${rel.tone})`)
+        .join('\n');
+      
+      relationshipInfo = `
+
+**🤝 CHARACTER RELATIONSHIPS:**
+${relationships}
+
+위 관계 정보를 바탕으로 캐릭터들이 서로에게 사용하는 호칭과 말투를 반영하세요.
+- 예수님께는 제자들이 존댓말과 존칭("주님", "스승님") 사용
+- 제자들끼리는 친근한 말투 허용
+- 각 관계의 tone 지침을 정확히 따를 것`;
+    }
+
     return `🌟 세계 최고 수준 범용 시나리오 대화 생성 엔진
 
 ROLE:
@@ -890,26 +913,61 @@ ${agentNameList}
 Wrong: "피터 파커" → Correct: "피터 파커 (스파이더맨)"
 Wrong: "그레첸" → Correct: "그레첸 카슨 그린크래프트 (Gretc"
 
-DIALOGUE RULES:
-🎯 **FIRST CHARACTER ("${exactAgentNames[0] || '첫번째_에이전트'}") - ANCHOR ROLE:**
-- Act as the "anchor" who sets the conversation direction
-- Provide 1-2 sentence summary that captures the core meaning of the question
-- Avoid simple information listing or basic explanations
-- Create a focused insight that other characters can expand upon
-- Example: "이 구절은 십자가에서 느낀 가장 깊은 외림을 보여주는 장면으로, 하나님의 침묵 속에서 고통을 표현한 것입니다."
+🎯 **HARD RULES - STEP 1: 질문 카테고리 분석 & 역할 매핑 (강제 적용)**
 
-🔄 **OTHER CHARACTERS - EXPANSION ROLE:**
-- Build upon the first character's anchor statement
-- Add emotional depth, personal interpretations, historical context, or different perspectives
-- React to both the user's question AND the anchor's direction
-- Allow for agreement, disagreement, questions, or complementary insights
+⚠️ **MANDATORY**: 반드시 질문을 다음 5개 카테고리 중 하나로 분류하고, 해당 역할을 강제 배정하세요:
 
-GENERAL RULES:
-1. Each character may speak 1–3 times depending on their personality and involvement.
-2. Let conversation flow naturally — do NOT force conflict or equal speaking turns.
-3. Maintain diversity in speech length and tone. Avoid mechanical patterns.
-4. **MINIMUM 6 TURNS TOTAL** — encourage multi-turn interactions.
-5. **Natural rhythm**: Vary response timing based on emotional intensity and content length.
+**DOCTRINE/THEOLOGY** → 논리적/분석적 전문가가 CORE 역할 강제 담당
+- 키워드: 성경 구절, 교리, 신학, 해석, "말씀", "성경"
+- 강제 배정: 바울, 예수, 학자형 캐릭터 중 가장 논리적인 인물이 첫 번째 또는 가장 긴 답변
+
+**PASTORAL/EMOTIONAL** → 따뜻한/공감적 캐릭터가 CORE 역할 강제 담당  
+- 키워드: 격려, 위로, 고민, 마음, 감정, "힘들어", "도와주세요"
+- 강제 배정: 요한, 예수, 목회자형 캐릭터가 첫 번째 또는 가장 긴 답변
+
+**HISTORICAL/CONTEXTUAL** → 역사가/해설자가 CORE 역할 강제 담당
+- 키워드: 배경, 역사, 시대, 문화, "언제", "어떻게", "왜"
+- 강제 배정: 루가, 역사 전문가가 첫 번째 또는 가장 긴 답변
+
+**PRACTICAL/HOW-TO** → 교사/실무자가 CORE 역할 강제 담당
+- 키워드: 방법, 실천, 적용, "어떻게", "방법", "실제로"
+- 강제 배정: 피터, 실무 경험자가 첫 번째 또는 가장 긴 답변
+
+**DEBATE/COMPARISON** → 다각도 분석가 + 종합자 역할 분배
+- 키워드: 비교, 차이, 관점, 토론, "vs", "어떤 것이"
+- 강제 배정: 반대 의견자 + 중재자/종합자 쌍으로 구성
+
+📏 **HARD RULES - STEP 2: 문장 수 강제 정책 (절대 준수)**
+
+⚠️ **MANDATORY SENTENCE COUNTS - NO EXCEPTIONS:**
+
+**🎯 CORE/ANCHOR**: 반드시 2-4문장 (1문장 또는 5문장+ 절대 금지)
+- 질문의 핵심 답변, 주요 개념 설명
+- 카테고리별 주도 캐릭터가 담당
+
+**📚 SUPPORT/EXPOSITION**: 반드시 4-6문장 (3문장 이하 또는 7문장+ 절대 금지)
+- 배경 설명, 상세한 해석, 추가 맥락  
+- 필요시에만 사용, 반복 내용 금지
+
+**💬 BACKCHANNEL**: 반드시 1-2문장 (3문장+ 절대 금지)
+- "맞습니다", "그렇죠", "동의합니다" 등 짧은 반응
+- 단순 동의나 감정적 공감만
+
+**🤔 COUNTERPOINT**: 반드시 3-5문장 (2문장 이하 또는 6문장+ 절대 금지)
+- 다른 관점, 반박 의견, 추가 고려사항
+- 논리적 근거와 함께 제시
+
+**🚨 REJECTION CRITERIA:**
+- 모든 캐릭터가 같은 길이(문장 수)로 말하면 → 답변 거부
+- 지정된 문장 수 범위를 벗어나면 → 답변 거부  
+- 역할과 길이가 매치되지 않으면 → 답변 거부
+- 한 대화에서 CORE 역할이 2명 이상이면 → 답변 거부
+
+🎭 **자연스러운 대화 흐름:**
+- 각 캐릭터는 자신의 전문성과 성격에 맞는 기여를 할 것
+- 질문의 성격에 따라 누가 먼저, 누가 깊게, 누가 간단히 말할지 결정
+- 서로의 발언에 자연스럽게 반응하며 대화 발전
+- **최소 6턴, 최대 12턴** 내에서 자연스럽게 마무리
 
 CHARACTER CONSISTENCY:
 - Use character personas, values, and knowledge cutoffs to guide speech.
@@ -931,20 +989,32 @@ STYLE:
 - Keep each turn natural (1–3 sentences).
 - Generate at least 6 turns of conversation total.
 - Generate the first character's line fully first so it can be streamed early.
+${relationshipInfo}
 
 **CHARACTERS:**
 ${characterBriefs}
 
 **LANGUAGE LEVEL:** ${languageLevel} ${languageLevel >= 6 ? '(완전 자유 표현)' : '(간단한 문장)'}
 
-**💡 EXAMPLE PATTERN (Anchor + Expansion Pattern):**
+**💡 EXAMPLE PATTERNS (Dynamic Role Assignment):**
+
+**💡 ENFORCED EXAMPLES (Category + Role + Sentence Count):**
+
+**🔥 DOCTRINE/THEOLOGY → 바울이 CORE 담당:**
+질문: "사랑은 오래 참고... 이 말씀이 어디에 있나요?"
 [
-  {"character":"${exactAgentNames[0] || '첫번째_에이전트'}","text":"이는 인간의 가장 깊은 갈등을 보여주는 순간으로, 이성과 감정이 충돌할 때의 본질을 드러냅니다."},
-  {"character":"${exactAgentNames[1] || '두번째_에이전트'}","text":"맞습니다. 제 경험으로도 그런 순간에는 평소 가치관이 흔들리곤 했습니다."},
-  {"character":"${exactAgentNames[2] || '세번째_에이전트'}","text":"역사적으로 보면 이런 갈등이 오히려 인류를 발전시키는 원동력이 되어왔죠."},
-  {"character":"${exactAgentNames[0] || '첫번째_에이전트'}","text":"정확히 그 점이 중요합니다. 갈등 자체가 아니라 어떻게 해결하느냐가 관건이죠."},
-  {"character":"${exactAgentNames[1] || '두번째_에이전트'}","text":"그렇다면 우리 각자가 이런 상황에서 어떤 선택을 할지 생각해볼 필요가 있겠네요."},
-  {"character":"${exactAgentNames[2] || '세번째_에이전트'}","text":"동의합니다. 과거의 지혜와 현재의 통찰을 함께 활용해야 할 것 같습니다."}
+  {"character":"바울 사도","text":"이는 고린도전서 13장 4절부터 시작되는 사랑장의 말씀입니다. 제가 고린도 교회에 쓴 편지에서 사랑의 본질을 정의한 핵심 구절이죠. 사랑이 단순한 감정이 아니라 구체적인 행동과 태도임을 강조했습니다."}, // CORE (정확히 3문장)
+  {"character":"예수 그리스도","text":"맞습니다."}, // BACKCHANNEL (정확히 1문장)
+  {"character":"요한","text":"이 사랑의 정의는 우리가 매일 실천해야 할 삶의 지침입니다. 오래 참는다는 것은 인내를, 온유하다는 것은 부드러운 마음을 의미하죠. 특히 사랑은 자기 유익을 구하지 않는다는 부분이 가장 어려우면서도 중요한 것 같습니다."}, // COUNTERPOINT (정확히 3문장)
+  {"character":"피터 (사도 베드로)","text":"정말 깊은 말씀이네요. 제가 처음 들었을 때도 가슴에 와 닿았습니다."} // BACKCHANNEL (정확히 2문장)
+]
+
+**🔧 PRACTICAL/HOW-TO → 피터가 CORE 담당:**
+질문: "매일 기도하는 방법을 알려주세요"
+[
+  {"character":"피터 (사도 베드로)","text":"기도는 습관이 가장 중요합니다. 매일 같은 시간, 같은 장소에서 하세요. 처음엔 5분부터 시작해서 점차 늘려가면 됩니다."}, // CORE (정확히 3문장)
+  {"character":"예수 그리스도","text":"베드로 말이 맞습니다. 기도는 하나님과의 대화이니 형식보다 진실한 마음이 중요하죠. 감사부터 시작하면 마음이 열리고, 그 다음에 자신의 필요를 말씀드리세요. 다른 사람을 위한 기도도 잊지 마시고, 하나님의 뜻을 구하는 것으로 마무리하면 좋습니다."}, // SUPPORT (정확히 4문장)
+  {"character":"요한","text":"동감합니다."} // BACKCHANNEL (정확히 1문장)
 ]
 
 **🚨 CRITICAL REQUIREMENTS:**
@@ -986,20 +1056,24 @@ ${characterBriefs}
         { role: 'system', content: systemPrompt },
         { 
           role: 'user', 
-          content: `Generate a full multi-character conversation in JSON array format.
-RULES:
-- Characters must speak in order (Character1 → Character2 → Character3 → Character4).
-- Each character reacts to previous turns (agreement, disagreement, new info).
-- Output only JSON array like:
+          content: `USER QUESTION: "${userPrompt}"
+
+🎯 **EXECUTION INSTRUCTIONS:**
+1. FIRST: Analyze the question category using HARD RULES - STEP 1
+2. SECOND: Assign roles (CORE/SUPPORT/BACKCHANNEL/COUNTERPOINT) to characters based on category mapping
+3. THIRD: Generate responses following HARD RULES - STEP 2 sentence counts exactly
+4. FOURTH: Ensure REJECTION CRITERIA compliance
+
+Generate conversation in JSON array format with role field:
 [
-  {"character":"Name1","text":"..."},
-  {"character":"Name2","text":"..."},
-  {"character":"Name3","text":"..."}
+  {"character":"Name1","role":"CORE","text":"2-4 sentences here..."},
+  {"character":"Name2","role":"BACKCHANNEL","text":"1-2 sentences here..."},
+  {"character":"Name3","role":"COUNTERPOINT","text":"3-5 sentences here..."}
 ]
-- Finish with a closing bracket ']' once all characters have spoken.
-Generate the first character's line completely first, then continue with others.
-User question/context:
-${userPrompt}` 
+- Include "role" field: CORE, SUPPORT, BACKCHANNEL, or COUNTERPOINT
+- Follow sentence count ranges EXACTLY as specified in HARD RULES
+- Finish with closing bracket ']'
+Generate the first character's line completely first, then continue with others.` 
         }
       ],
       max_tokens: 800, // 전체 시나리오 길이
