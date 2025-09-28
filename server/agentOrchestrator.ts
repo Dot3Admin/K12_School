@@ -9,7 +9,7 @@ import { generateChatResponse, generateSmartFallbackResponse, checkKnowledgeBoun
 import { enhanceAgentPersona, generateProfessionalPrompt } from './personaEnhancer';
 import { analyzeAgentLanguage, generateLanguageInstruction, isForeignLanguageRelationship, getLangCode, getLanguageName } from './languageDetector';
 import { broadcastGroupChatStatus } from './index';
-import { generateRelationshipMatrix, formatMatrixForPrompt, CharacterInfo } from './relationshipMatrix';
+import { generateRelationshipMatrix, formatMatrixForPrompt, CharacterInfo, determineSpeakingOrder } from './relationshipMatrix';
 
 export interface OrchestrationRequest {
   question: string;
@@ -419,7 +419,7 @@ export class AgentOrchestrator {
       }
     } catch (error) {
       console.error(`[🎭 관계 인식] 관계 매트릭스 생성 실패:`, error);
-      console.error(`[🎭 디버그] 에러 스택:`, error.stack);
+      console.error(`[🎭 디버그] 에러 스택:`, error instanceof Error ? error.stack : 'No stack trace');
       // 실패해도 대화는 계속 진행
     }
 
@@ -744,15 +744,67 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
         }
       }
 
-      // 4. 🎭 전체 시나리오용 시스템 프롬프트 생성 (언어 설정 포함)
-      const systemPrompt = await this.createFullScenarioPrompt(availableAgents, languageLevel, agentLanguageMap);
+      // 4. 🎯 동적 발언 순서 결정 (OpenAI 기반)
+      let orderedAgents = availableAgents;
+      try {
+        console.log(`[🎯 발언순서] 동적 순서 결정 시작 - ${availableAgents.length}개 에이전트`);
+        
+        // 캐릭터 정보 구성
+        const characters: CharacterInfo[] = availableAgents.map(agent => ({
+          name: agent.name,
+          description: agent.description || ''
+        }));
+        
+        // 기존 관계 매트릭스 조회 (캐시된 것)
+        let relationshipMatrix: any[] = [];
+        try {
+          const groupAgents = await storage.getGroupChatAgents(groupChatId);
+          if (groupAgents && groupAgents.length > 1) {
+            const characterNames = groupAgents.map(ga => ga.name);
+            relationshipMatrix = await generateRelationshipMatrix(characters, {
+              groupChatId: groupChatId,
+              useCache: true, // 캐시만 사용
+              retryOnFailure: false // 순서 결정 시에는 빠른 응답 우선
+            });
+          }
+        } catch (error) {
+          console.warn(`[🎯 발언순서] 관계 매트릭스 조회 실패, 순서 결정 계속 진행:`, error);
+        }
+        
+        // OpenAI로 발언 순서 결정
+        const speakingOrder = await determineSpeakingOrder(question, characters, {
+          relationshipMatrix: relationshipMatrix,
+          retryOnFailure: false, // 빠른 응답 우선
+          maxRetries: 1
+        });
+        
+        // 결정된 순서에 따라 에이전트 재정렬
+        const agentMap = new Map(availableAgents.map(agent => [agent.name, agent]));
+        orderedAgents = speakingOrder
+          .map(name => agentMap.get(name))
+          .filter(agent => agent !== undefined) as Agent[];
+        
+        // 순서에 없는 에이전트가 있다면 뒤에 추가
+        const orderedNames = new Set(speakingOrder);
+        const remainingAgents = availableAgents.filter(agent => !orderedNames.has(agent.name));
+        orderedAgents.push(...remainingAgents);
+        
+        console.log(`[🎯 발언순서] 순서 결정 완료: ${orderedAgents.map(a => a.name).join(' → ')}`);
+        
+      } catch (error) {
+        console.error(`[🎯 발언순서] 순서 결정 실패, 기본 순서 사용:`, error);
+        orderedAgents = availableAgents; // 폴백: 기본 순서
+      }
 
-      // 5. 🌊 한번 호출로 전체 대화 생성 (스트리밍으로 첫 캐릭터 조기 출력)
-      console.log(`[🎭 대화 스트리밍] ${availableAgents.length}명 전체 시나리오 생성 시작...`);
+      // 5. 🎭 전체 시나리오용 시스템 프롬프트 생성 (언어 설정 포함)
+      const systemPrompt = await this.createFullScenarioPrompt(orderedAgents, languageLevel, agentLanguageMap);
+
+      // 6. 🌊 한번 호출로 전체 대화 생성 (동적 순서 적용된 에이전트들)
+      console.log(`[🎭 대화 스트리밍] ${orderedAgents.length}명 전체 시나리오 생성 시작... (순서: ${orderedAgents.map(a => a.name).join(' → ')})`);
       const allTurns = await this.streamFullScenario({
         systemPrompt,
         userPrompt: question,
-        availableAgents,
+        availableAgents: orderedAgents, // 🎯 동적 순서 적용
         groupChatId,
         userId,
         scenarioId, // 시나리오 ID 전달

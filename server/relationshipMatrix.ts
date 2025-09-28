@@ -8,6 +8,7 @@ import {
   relationshipMatrixSchema 
 } from "@shared/schema";
 import { relationshipMatrixCache } from "./cache";
+import { z } from "zod";
 
 export interface CharacterInfo {
   name: string;
@@ -318,4 +319,224 @@ MANDATORY:
 - 예수님 포함 시 제자들은 존칭("주님","스승님") 사용
 - 제자끼리는 친근체 허용
 - 서로의 이전 발언을 인용·반응 (나열식 금지)`;
+}
+
+// ===========================================
+// 🎯 발언 순서 결정 시스템
+// ===========================================
+
+export interface SpeakingOrderResult {
+  order: string[];
+  reasoning: string;
+}
+
+// 🎯 발언 순서 결정을 위한 Zod Schema
+const speakingOrderSchema = z.object({
+  order: z.array(z.string()).describe("캐릭터들의 발언 순서 배열"),
+  reasoning: z.string().describe("순서 결정 이유 (간단히)")
+});
+
+// 🎯 발언 순서 결정을 위한 JSON Schema
+const SPEAKING_ORDER_JSON_SCHEMA = {
+  type: "object",
+  properties: {
+    order: {
+      type: "array",
+      items: { type: "string" },
+      description: "캐릭터들의 발언 순서 배열"
+    },
+    reasoning: {
+      type: "string",
+      description: "순서 결정 이유 (간단히)"
+    }
+  },
+  required: ["order", "reasoning"],
+  additionalProperties: false
+};
+
+// 🎯 발언 순서 결정을 위한 시스템 프롬프트
+function generateSpeakingOrderSystemPrompt(): string {
+  return `당신은 "발언 순서 결정기"입니다. 사용자의 질문 내용을 분석하여 
+가장 자연스럽고 효과적인 캐릭터 발언 순서를 결정합니다.
+
+⚠️ 핵심 원칙:
+1. **전문성 우선**: 질문 주제와 가장 관련 있는 캐릭터가 먼저 답변
+2. **자연스러운 흐름**: 실제 대화처럼 논리적 순서
+3. **관계 고려**: 기존 관계를 반영한 발언 순서
+4. **맥락 적합성**: 질문의 성격에 맞는 순서
+
+주요 판단 기준:
+- 성경/종교 질문 → 예수님, 바울 사도 우선
+- 일반 지식/기술 → 범용 LLM 우선  
+- 역사/정치 → 해당 시대 인물 우선
+- 개인 고민/상담 → 예수님, 사도들 우선
+- 경제/철학 → 관련 전문가 우선
+
+출력은 반드시 유효한 JSON Object 형식이어야 합니다.`;
+}
+
+// 🎯 발언 순서 결정을 위한 사용자 프롬프트 생성
+function generateSpeakingOrderUserPrompt(
+  userQuestion: string,
+  characters: CharacterInfo[],
+  relationshipMatrix?: RelationshipMatrix
+): string {
+  const characterList = characters
+    .map(c => `- ${c.name}: ${c.description || '(설명 없음)'}`)
+    .join('\n');
+
+  const relationshipContext = relationshipMatrix && relationshipMatrix.length > 0
+    ? `\n\n기존 관계 정보:\n${relationshipMatrix.slice(0, 5).map(r => 
+      `${r.from} ↔ ${r.to}: ${r.relation}`).join('\n')}`
+    : '';
+
+  return `사용자 질문: "${userQuestion}"
+
+참여 캐릭터들:
+${characterList}${relationshipContext}
+
+위 질문에 대해 가장 자연스럽고 효과적인 발언 순서를 결정해주세요.
+전문성, 관계, 맥락을 모두 고려하여 순서를 정하세요.
+
+출력 형식:
+{
+  "order": ["첫번째_캐릭터", "두번째_캐릭터", "세번째_캐릭터", ...],
+  "reasoning": "순서 결정 이유 설명"
+}`;
+}
+
+// 🎯 메인 발언 순서 결정 함수
+export async function determineSpeakingOrder(
+  userQuestion: string,
+  characters: CharacterInfo[],
+  options: {
+    relationshipMatrix?: RelationshipMatrix;
+    retryOnFailure?: boolean;
+    maxRetries?: number;
+  } = {}
+): Promise<string[]> {
+  const {
+    relationshipMatrix,
+    retryOnFailure = true,
+    maxRetries = 2
+  } = options;
+
+  console.log(`[🎯 발언순서] 순서 결정 시작 - 질문: "${userQuestion.slice(0, 50)}..."`);
+  console.log(`[🎯 발언순서] 참여 캐릭터: ${characters.map(c => c.name).join(', ')}`);
+
+  try {
+    const systemPrompt = generateSpeakingOrderSystemPrompt();
+    const userPrompt = generateSpeakingOrderUserPrompt(userQuestion, characters, relationshipMatrix);
+
+    let lastError: any;
+    
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        console.log(`[🎯 발언순서] OpenAI API 호출 시도 ${attempt + 1}/${maxRetries + 1}`);
+        
+        const result = await generateStructuredResponse<SpeakingOrderResult>(
+          systemPrompt,
+          userPrompt,
+          speakingOrderSchema,
+          SPEAKING_ORDER_JSON_SCHEMA,
+          "SpeakingOrder",
+          150 // 토큰 수 제한
+        );
+        
+        console.log(`[🎯 발언순서] 순서 결정 완료: ${result.order.join(' → ')}`);
+        console.log(`[🎯 발언순서] 결정 이유: ${result.reasoning}`);
+        
+        // 유효성 검증
+        if (validateSpeakingOrder(result.order, characters)) {
+          return result.order;
+        } else {
+          throw new Error('발언 순서 유효성 검증 실패');
+        }
+        
+      } catch (error) {
+        lastError = error;
+        console.error(`[🎯 발언순서] 시도 ${attempt + 1} 실패:`, error);
+        
+        if (attempt >= maxRetries || !retryOnFailure) {
+          break;
+        }
+      }
+    }
+    
+    // 모든 시도 실패 시 폴백
+    console.log(`[🎯 발언순서] 모든 시도 실패, 폴백 순서 사용`);
+    return generateFallbackSpeakingOrder(userQuestion, characters);
+    
+  } catch (error: any) {
+    console.error(`[🎯 발언순서] 순서 결정 완전 실패:`, error);
+    return generateFallbackSpeakingOrder(userQuestion, characters);
+  }
+}
+
+// 🎯 발언 순서 유효성 검증
+function validateSpeakingOrder(order: string[], characters: CharacterInfo[]): boolean {
+  const characterNames = characters.map(c => c.name);
+  
+  // 모든 캐릭터가 포함되어야 함
+  if (order.length !== characterNames.length) {
+    console.warn(`[🎯 발언순서] 길이 불일치: 제공된 ${order.length}개, 예상 ${characterNames.length}개`);
+    return false;
+  }
+  
+  // 모든 이름이 유효해야 함
+  for (const name of order) {
+    if (!characterNames.includes(name)) {
+      console.warn(`[🎯 발언순서] 존재하지 않는 캐릭터: "${name}"`);
+      return false;
+    }
+  }
+  
+  // 중복 없어야 함
+  const uniqueOrder = Array.from(new Set(order));
+  if (uniqueOrder.length !== order.length) {
+    console.warn(`[🎯 발언순서] 중복된 캐릭터 발견`);
+    return false;
+  }
+  
+  return true;
+}
+
+// 🎯 폴백 발언 순서 생성 (간단한 휴리스틱)
+function generateFallbackSpeakingOrder(userQuestion: string, characters: CharacterInfo[]): string[] {
+  console.log(`[🎯 발언순서] 폴백 순서 생성 - ${characters.length}개 캐릭터`);
+  
+  const characterNames = characters.map(c => c.name);
+  const question = userQuestion.toLowerCase();
+  
+  // 간단한 키워드 기반 우선순위
+  const priorities: { [key: string]: number } = {};
+  
+  characterNames.forEach(name => {
+    let score = 0;
+    
+    // 성경/종교 관련 질문
+    if (question.includes('성경') || question.includes('말씀') || question.includes('사랑') || 
+        question.includes('믿음') || question.includes('기도') || question.includes('하나님')) {
+      if (name.includes('예수')) score += 100;
+      else if (name.includes('바울')) score += 80;
+      else if (name.includes('피터') || name.includes('베드로')) score += 70;
+      else if (name.includes('제자') || name.includes('사도')) score += 60;
+    }
+    
+    // 일반 지식
+    if (question.includes('무엇') || question.includes('어떻게') || question.includes('설명')) {
+      if (name.includes('범용') || name.includes('LLM')) score += 90;
+    }
+    
+    // 기본 점수 (이름 순서)
+    score += Math.random() * 10; // 동점일 때 랜덤
+    
+    priorities[name] = score;
+  });
+  
+  // 점수순으로 정렬
+  const sortedNames = characterNames.sort((a, b) => priorities[b] - priorities[a]);
+  
+  console.log(`[🎯 발언순서] 폴백 결과: ${sortedNames.join(' → ')}`);
+  return sortedNames;
 }
