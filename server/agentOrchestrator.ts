@@ -377,9 +377,16 @@ export class AgentOrchestrator {
 
     // 🤝 관계 매트릭스 생성 및 주입
     let relationshipMatrixPrompt = '';
+    console.log(`[🎭 디버그] 관계 매트릭스 로직 시작 - 그룹 채팅 ID: ${groupChatId}`);
+    
     try {
       // 그룹 채팅의 모든 에이전트 조회
       const groupAgents = await storage.getGroupChatAgents(groupChatId);
+      console.log(`[🎭 디버그] 조회된 그룹 에이전트 수: ${groupAgents?.length || 0}`);
+      
+      if (groupAgents && groupAgents.length > 0) {
+        console.log(`[🎭 디버그] 그룹 에이전트 리스트:`, groupAgents.map(ga => `${ga.name}(${ga.id})`));
+      }
       
       if (groupAgents && groupAgents.length > 1) {
         console.log(`[🎭 관계 인식] 그룹 채팅 ${groupChatId}에 ${groupAgents.length}개 에이전트 발견`);
@@ -390,7 +397,10 @@ export class AgentOrchestrator {
           description: ga.description || ''
         }));
         
+        console.log(`[🎭 디버그] 캐릭터 정보 구성 완료:`, characters.map(c => c.name));
+        
         // 관계 매트릭스 생성 (캐시 포함)
+        console.log(`[🎭 디버그] 관계 매트릭스 생성 시작...`);
         const relationshipMatrix = await generateRelationshipMatrix(characters, {
           groupChatId: groupChatId,
           retryOnFailure: true,
@@ -398,12 +408,18 @@ export class AgentOrchestrator {
           useCache: true
         });
         
+        console.log(`[🎭 디버그] 관계 매트릭스 생성 완료, 관계 수: ${relationshipMatrix?.length || 0}`);
+        
         // 프롬프트용 텍스트로 변환
         relationshipMatrixPrompt = formatMatrixForPrompt(relationshipMatrix);
         console.log(`[🎭 관계 인식] 관계 매트릭스 프롬프트 생성 완료 - ${relationshipMatrix.length}개 관계`);
+        console.log(`[🎭 디버그] 프롬프트 길이: ${relationshipMatrixPrompt.length}자`);
+      } else {
+        console.log(`[🎭 디버그] 관계 매트릭스 조건 불충족 - 에이전트 수: ${groupAgents?.length || 0} (2개 이상 필요)`);
       }
     } catch (error) {
       console.error(`[🎭 관계 인식] 관계 매트릭스 생성 실패:`, error);
+      console.error(`[🎭 디버그] 에러 스택:`, error.stack);
       // 실패해도 대화는 계속 진행
     }
 
