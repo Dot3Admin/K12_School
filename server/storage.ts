@@ -60,6 +60,7 @@ import { createHash } from "crypto";
 import fs from "fs";
 import path from "path";
 import { MemoryStorage } from "./memory-storage";
+import { relationshipMatrixCache } from "./cache";
 
 // Interface for storage operations
 export interface IStorage {
@@ -272,21 +273,53 @@ export class DatabaseStorage implements IStorage {
 
   async createAgent(agent: InsertAgent): Promise<Agent> {
     const [newAgent] = await db.insert(agents).values(agent as any).returning();
+    
+    // 🎭 관계 매트릭스 캐시 무효화 - 새 캐릭터 추가 시
+    try {
+      relationshipMatrixCache.invalidateCharacter(newAgent.name);
+      console.log(`[🎭 관계 인식] 새 에이전트 "${newAgent.name}" 추가로 인한 캐시 무효화 완료`);
+    } catch (error) {
+      console.error(`[🎭 관계 인식] 캐시 무효화 실패:`, error);
+    }
+    
     return newAgent;
   }
 
   async updateAgent(id: number, updates: any): Promise<Agent> {
+    // 기존 에이전트 정보 조회 (이름 변경 감지용)
+    const oldAgent = await this.getAgent(id);
+    
     const [updatedAgent] = await db
       .update(agents)
       .set(updates)
       .where(eq(agents.id, id))
       .returning();
+    
+    // 🎭 관계 매트릭스 캐시 무효화 - 에이전트 수정 시
+    try {
+      if (oldAgent) {
+        relationshipMatrixCache.invalidateCharacter(oldAgent.name);
+      }
+      
+      // 이름이 변경된 경우 새 이름도 무효화
+      if (updates.name && updates.name !== oldAgent?.name) {
+        relationshipMatrixCache.invalidateCharacter(updates.name);
+      }
+      
+      console.log(`[🎭 관계 인식] 에이전트 "${updatedAgent.name}" 수정으로 인한 캐시 무효화 완료`);
+    } catch (error) {
+      console.error(`[🎭 관계 인식] 캐시 무효화 실패:`, error);
+    }
+    
     return updatedAgent;
   }
 
   async deleteAgent(id: number): Promise<boolean> {
     try {
       console.log(`[STORAGE] Deleting agent with ID: ${id}`);
+      
+      // 0단계: 삭제 전 에이전트 정보 조회 (캐시 무효화용)
+      const agentToDelete = await this.getAgent(id);
       
       // 1단계: group_chat_agents에서 해당 에이전트 참조 삭제 (외래 키 제약 조건 해결)
       console.log(`[STORAGE] Deleting group chat agent references for agent ${id}`);
@@ -321,6 +354,17 @@ export class DatabaseStorage implements IStorage {
       const result = await db.delete(agents).where(eq(agents.id, id));
       const success = (result.rowCount ?? 0) > 0;
       console.log(`[STORAGE] Agent deletion ${success ? 'successful' : 'failed'}, affected rows: ${result.rowCount}`);
+      
+      // 🎭 관계 매트릭스 캐시 무효화 - 에이전트 삭제 시
+      if (success && agentToDelete) {
+        try {
+          relationshipMatrixCache.invalidateCharacter(agentToDelete.name);
+          console.log(`[🎭 관계 인식] 에이전트 "${agentToDelete.name}" 삭제로 인한 캐시 무효화 완료`);
+        } catch (error) {
+          console.error(`[🎭 관계 인식] 캐시 무효화 실패:`, error);
+        }
+      }
+      
       return success;
     } catch (error) {
       console.error(`[STORAGE] Error deleting agent ${id}:`, error);

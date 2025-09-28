@@ -9,6 +9,7 @@ import { generateChatResponse, generateSmartFallbackResponse, checkKnowledgeBoun
 import { enhanceAgentPersona, generateProfessionalPrompt } from './personaEnhancer';
 import { analyzeAgentLanguage, generateLanguageInstruction, isForeignLanguageRelationship, getLangCode, getLanguageName } from './languageDetector';
 import { broadcastGroupChatStatus } from './index';
+import { generateRelationshipMatrix, formatMatrixForPrompt, CharacterInfo } from './relationshipMatrix';
 
 export interface OrchestrationRequest {
   question: string;
@@ -374,7 +375,43 @@ export class AgentOrchestrator {
     const groupChat = await storage.getGroupChatById(groupChatId);
     const languageLevel = groupChat?.languageLevel || 3;
 
-    // 🔥 직접 응답 생성 (복잡한 라우팅 없이)
+    // 🤝 관계 매트릭스 생성 및 주입
+    let relationshipMatrixPrompt = '';
+    try {
+      // 그룹 채팅의 모든 에이전트 조회
+      const groupAgents = await storage.getGroupChatAgents(groupChatId);
+      
+      if (groupAgents && groupAgents.length > 1) {
+        console.log(`[🎭 관계 인식] 그룹 채팅 ${groupChatId}에 ${groupAgents.length}개 에이전트 발견`);
+        
+        // 캐릭터 정보 구성
+        const characters: CharacterInfo[] = groupAgents.map(ga => ({
+          name: ga.name,
+          description: ga.description || ''
+        }));
+        
+        // 관계 매트릭스 생성 (캐시 포함)
+        const relationshipMatrix = await generateRelationshipMatrix(characters, {
+          groupChatId: groupChatId,
+          retryOnFailure: true,
+          maxRetries: 1,
+          useCache: true
+        });
+        
+        // 프롬프트용 텍스트로 변환
+        relationshipMatrixPrompt = formatMatrixForPrompt(relationshipMatrix);
+        console.log(`[🎭 관계 인식] 관계 매트릭스 프롬프트 생성 완료 - ${relationshipMatrix.length}개 관계`);
+      }
+    } catch (error) {
+      console.error(`[🎭 관계 인식] 관계 매트릭스 생성 실패:`, error);
+      // 실패해도 대화는 계속 진행
+    }
+
+    // 🔥 직접 응답 생성 (관계 매트릭스 포함)
+    const enhancedProfessionalPrompt = relationshipMatrixPrompt 
+      ? `${relationshipMatrixPrompt}\n\n${professionalPrompt || ''}`
+      : professionalPrompt || '';
+
     const chatResponse = await generateChatResponse(
       userMessage,
       agent.name,
@@ -384,7 +421,7 @@ export class AgentOrchestrator {
       'general', // 간단한 chatbotType
       agent.speechStyle || '친근하고 도움이 되는 말투',
       agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공',
-      professionalPrompt || '',
+      enhancedProfessionalPrompt,
       'ko', // userLanguage
       undefined, // conversationId
       relationship || undefined,

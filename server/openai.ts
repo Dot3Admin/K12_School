@@ -3,11 +3,110 @@ import * as mammoth from "mammoth";
 import * as fs from "fs";
 import * as path from "path";
 import { correctInstitutionNames } from "./chatTemplates.js";
+import { z } from "zod";
 
 // 사용자 요청으로 모든 모델을 GPT-4o로 변경 (안정성 및 성능 향상)
 const openai = new OpenAI({ 
   apiKey: process.env.OPENAI_API_KEY || process.env.OPENAI_KEY || ""
 });
+
+// 🤖 관계 매트릭스를 위한 구조화 출력 OpenAI 클라이언트 팩토리
+export function getOpenAIClient(): OpenAI {
+  const apiKey = process.env.OPENAI_API_KEY || process.env.OPENAI_KEY || "";
+  
+  if (!apiKey) {
+    throw new Error("OpenAI API key is required for relationship matrix generation");
+  }
+
+  // Azure OpenAI 지원 (환경변수로 선택 가능)
+  if (process.env.AZURE_OPENAI_ENDPOINT) {
+    return new OpenAI({
+      apiKey: process.env.AZURE_OPENAI_API_KEY || apiKey,
+      baseURL: `${process.env.AZURE_OPENAI_ENDPOINT}/openai/deployments/${process.env.AZURE_OPENAI_DEPLOYMENT}`,
+      defaultQuery: { 'api-version': process.env.AZURE_OPENAI_API_VERSION || '2024-08-01-preview' },
+      defaultHeaders: {
+        'api-key': process.env.AZURE_OPENAI_API_KEY || apiKey,
+      },
+    });
+  }
+
+  // 기본 OpenAI 클라이언트
+  return new OpenAI({ 
+    apiKey: apiKey
+  });
+}
+
+// 🎭 구조화 출력을 지원하는 JSON Schema 기반 응답 생성
+export async function generateStructuredResponse<T>(
+  systemPrompt: string,
+  userPrompt: string,
+  zodSchema: z.ZodSchema<T>,
+  jsonSchema: Record<string, unknown>,
+  schemaName: string = "StructuredOutput",
+  maxTokens: number = 400
+): Promise<T> {
+  const client = getOpenAIClient();
+  
+  try {
+    console.log(`[🎭 관계 인식] 구조화 출력 생성 시작 - 스키마: ${schemaName}`);
+    
+    // Azure OpenAI는 모델 필드를 제거 (deployment 기반이므로)
+    const isAzure = !!process.env.AZURE_OPENAI_ENDPOINT;
+    const requestBody: any = {
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt }
+      ],
+      response_format: {
+        type: "json_schema",
+        json_schema: {
+          name: schemaName,
+          schema: jsonSchema,
+          strict: true
+        }
+      },
+      max_tokens: maxTokens,
+      temperature: 0.1 // 일관된 출력을 위해 낮은 temperature
+    };
+    
+    // 일반 OpenAI에만 모델 필드 포함
+    if (!isAzure) {
+      requestBody.model = process.env.LLM_MODEL || "gpt-4o-mini";
+    }
+
+    const response = await client.chat.completions.create(requestBody);
+
+    const content = response.choices[0]?.message?.content;
+    if (!content) {
+      throw new Error("OpenAI 응답에서 내용을 찾을 수 없습니다");
+    }
+
+    console.log(`[🎭 관계 인식] 구조화 출력 생성 완료 - 길이: ${content.length}자`);
+    
+    // JSON 파싱
+    let parsedData;
+    try {
+      parsedData = JSON.parse(content);
+    } catch (parseError) {
+      console.error(`[🎭 관계 인식] JSON 파싱 실패:`, parseError);
+      throw new Error(`JSON 파싱 실패: ${content}`);
+    }
+    
+    // Zod 스키마 검증
+    const validationResult = zodSchema.safeParse(parsedData);
+    if (!validationResult.success) {
+      console.error(`[🎭 관계 인식] 스키마 검증 실패:`, validationResult.error);
+      throw new Error(`스키마 검증 실패: ${validationResult.error.message}`);
+    }
+    
+    console.log(`[🎭 관계 인식] 스키마 검증 통과`);
+    return validationResult.data;
+    
+  } catch (error: any) {
+    console.error(`[🎭 관계 인식] 구조화 출력 생성 실패:`, error);
+    throw new Error(`관계 매트릭스 생성 실패: ${error.message}`);
+  }
+}
 
 export interface ChatResponse {
   message: string;
