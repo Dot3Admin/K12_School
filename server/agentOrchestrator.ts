@@ -891,14 +891,25 @@ Wrong: "피터 파커" → Correct: "피터 파커 (스파이더맨)"
 Wrong: "그레첸" → Correct: "그레첸 카슨 그린크래프트 (Gretc"
 
 DIALOGUE RULES:
-1. Characters must respond to both the user's question AND previous turns.
-2. Each character may speak 1–3 times depending on their personality, stance, and involvement.
-3. Let conversation flow naturally — do NOT force a conflict, resolution, or equal speaking turns.
-4. Allow agreement, disagreement, humor, questions, clarifications, or silence as appropriate.
-5. Maintain diversity in speech length and tone. Avoid mechanical or repetitive patterns.
-6. **MINIMUM 6 TURNS TOTAL** — encourage multi-turn interactions.
-7. **Conversation should feel like real-time talk**: Characters may take longer pauses after long or emotional lines, and respond quickly after short statements.
-8. **Natural rhythm**: Vary response timing based on emotional intensity and content length for authentic conversation flow.
+🎯 **FIRST CHARACTER ("${exactAgentNames[0] || '첫번째_에이전트'}") - ANCHOR ROLE:**
+- Act as the "anchor" who sets the conversation direction
+- Provide 1-2 sentence summary that captures the core meaning of the question
+- Avoid simple information listing or basic explanations
+- Create a focused insight that other characters can expand upon
+- Example: "이 구절은 십자가에서 느낀 가장 깊은 외림을 보여주는 장면으로, 하나님의 침묵 속에서 고통을 표현한 것입니다."
+
+🔄 **OTHER CHARACTERS - EXPANSION ROLE:**
+- Build upon the first character's anchor statement
+- Add emotional depth, personal interpretations, historical context, or different perspectives
+- React to both the user's question AND the anchor's direction
+- Allow for agreement, disagreement, questions, or complementary insights
+
+GENERAL RULES:
+1. Each character may speak 1–3 times depending on their personality and involvement.
+2. Let conversation flow naturally — do NOT force conflict or equal speaking turns.
+3. Maintain diversity in speech length and tone. Avoid mechanical patterns.
+4. **MINIMUM 6 TURNS TOTAL** — encourage multi-turn interactions.
+5. **Natural rhythm**: Vary response timing based on emotional intensity and content length.
 
 CHARACTER CONSISTENCY:
 - Use character personas, values, and knowledge cutoffs to guide speech.
@@ -926,14 +937,14 @@ ${characterBriefs}
 
 **LANGUAGE LEVEL:** ${languageLevel} ${languageLevel >= 6 ? '(완전 자유 표현)' : '(간단한 문장)'}
 
-**💡 EXAMPLE PATTERN (Multi-turn interaction using exact names):**
+**💡 EXAMPLE PATTERN (Anchor + Expansion Pattern):**
 [
-  {"character":"${exactAgentNames[0] || '첫번째_에이전트'}","text":"I think this shows how quickly things can change."},
-  {"character":"${exactAgentNames[1] || '두번째_에이전트'}","text":"I see it differently — this was bound to happen sooner or later."},
-  {"character":"${exactAgentNames[2] || '세번째_에이전트'}","text":"Both of you make good points. The important part is what we do next."},
-  {"character":"${exactAgentNames[0] || '첫번째_에이전트'}","text":"You're right. We need to be careful not to repeat past mistakes."},
-  {"character":"${exactAgentNames[1] || '두번째_에이전트'}","text":"Agreed. Maybe we can take this as a lesson."},
-  {"character":"${exactAgentNames[2] || '세번째_에이전트'}","text":"Exactly, and we should share this insight with others."}
+  {"character":"${exactAgentNames[0] || '첫번째_에이전트'}","text":"이는 인간의 가장 깊은 갈등을 보여주는 순간으로, 이성과 감정이 충돌할 때의 본질을 드러냅니다."},
+  {"character":"${exactAgentNames[1] || '두번째_에이전트'}","text":"맞습니다. 제 경험으로도 그런 순간에는 평소 가치관이 흔들리곤 했습니다."},
+  {"character":"${exactAgentNames[2] || '세번째_에이전트'}","text":"역사적으로 보면 이런 갈등이 오히려 인류를 발전시키는 원동력이 되어왔죠."},
+  {"character":"${exactAgentNames[0] || '첫번째_에이전트'}","text":"정확히 그 점이 중요합니다. 갈등 자체가 아니라 어떻게 해결하느냐가 관건이죠."},
+  {"character":"${exactAgentNames[1] || '두번째_에이전트'}","text":"그렇다면 우리 각자가 이런 상황에서 어떤 선택을 할지 생각해볼 필요가 있겠네요."},
+  {"character":"${exactAgentNames[2] || '세번째_에이전트'}","text":"동의합니다. 과거의 지혜와 현재의 통찰을 함께 활용해야 할 것 같습니다."}
 ]
 
 **🚨 CRITICAL REQUIREMENTS:**
