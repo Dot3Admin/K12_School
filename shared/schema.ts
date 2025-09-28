@@ -71,6 +71,26 @@ export const LANGUAGE_LABELS: Record<LanguageOption, string> = {
   german: "Deutsch"
 };
 
+// 🤝 관계 매트릭스 타입 정의 (챗봇 간 관계)
+export type RelationshipEdge = {
+  from: string;     // 발화자 (챗봇 이름)
+  to: string;       // 청자 (챗봇 이름)
+  relation: string; // 관계 설명 (예: "스승과 제자", "동료 제자")
+  tone: string;     // 말투/호칭 규칙 (예: "항상 존댓말, 존칭 '주님'")
+};
+
+export type RelationshipMatrix = RelationshipEdge[];
+
+// 관계 매트릭스 Zod 스키마
+export const relationshipEdgeSchema = z.object({
+  from: z.string().min(1, "발화자는 필수입니다"),
+  to: z.string().min(1, "청자는 필수입니다"),
+  relation: z.string().min(1, "관계 설명은 필수입니다"),
+  tone: z.string().min(1, "말투 규칙은 필수입니다"),
+});
+
+export const relationshipMatrixSchema = z.array(relationshipEdgeSchema);
+
 // Session storage table.
 // (IMPORTANT) This table is mandatory for Replit Auth, don't drop it.
 export const sessions = pgTable(
