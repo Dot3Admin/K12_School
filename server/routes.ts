@@ -24,6 +24,7 @@ import { messageQueue } from "./messageQueue";
 import { AgentOrchestrator } from "./agentOrchestrator";
 import { sseClients, getNextEventId, type SSEClient } from "./index";
 import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix";
+import { createHash } from 'crypto';
 
 // 🚫 Phase 1: 서버 중복 방지 시스템 (Critical)
 const processedTurnIds = new Set<string>();
@@ -50,8 +51,7 @@ const MESSAGE_RUN_WINDOW_MS = 120000; // 2분 윈도우 (멀티-에이전트 처
 
 // 🔑 MessageRunId 생성 (안정적, 내용 기반)
 function generateMessageRunId(userId: string, groupChatId: number, content: string): string {
-  const crypto = require('crypto');
-  const contentHash = crypto.createHash('md5').update(content.trim()).digest('hex').slice(0, 8);
+  const contentHash = createHash('md5').update(content.trim()).digest('hex').slice(0, 8);
   return `${groupChatId}:${userId}:${contentHash}`;
 }
 
@@ -3232,7 +3232,7 @@ export async function setupDocumentFix(app: Express) {
         await storage.unlockGroupChatResponse(groupChatId);
         await safeTypingEnd();
         cleanupOldTurnIds(); // 메모리 정리
-        cleanupCaches(); // 🔑 MessageRun 캐시 정리
+        // Note: cleanupCaches 아직 선언되지 않음 - 이 경우엔 messageRunId도 생성 전
         return res.json({ error: '사용 가능한 에이전트가 없습니다.' });
       }
 
@@ -4660,7 +4660,7 @@ export async function setupDocumentFix(app: Express) {
           await storage.unlockGroupChatResponse(groupChatId);
           await safeTypingEnd();
           cleanupOldTurnIds(); // 메모리 정리
-          cleanupCaches(); // 🔑 MessageRun 캐시 정리
+          // cleanupCaches는 스코프 내에서만 사용 가능 - 필요시 별도 정리
         } catch (cleanupError) {
           console.error('Error during cleanup:', cleanupError);
           // Don't throw from finally block - just log the error
