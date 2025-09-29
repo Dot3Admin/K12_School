@@ -2,9 +2,19 @@ import { useEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 
+interface QueuedMessage {
+  groupChatId: number;
+  message: any;
+  sequence: number;
+  timestamp: number;
+}
+
 export function useSSE(isAuthenticated: boolean) {
   const queryClient = useQueryClient();
   const eventSourceRef = useRef<EventSource | null>(null);
+  const messageQueueRef = useRef<QueuedMessage[]>([]);
+  const sequenceCounterRef = useRef<number>(0);
+  const processingRef = useRef<boolean>(false);
 
   useEffect(() => {
     // Only connect if authenticated
@@ -13,6 +23,7 @@ export function useSSE(isAuthenticated: boolean) {
         eventSourceRef.current.close();
         eventSourceRef.current = null;
       }
+      messageQueueRef.current = [];
       return;
     }
 
@@ -28,13 +39,72 @@ export function useSSE(isAuthenticated: boolean) {
       console.log('[🔗 SSE OPENED] Connection established for real-time updates');
     };
 
+    const processMessageQueue = () => {
+      if (processingRef.current || messageQueueRef.current.length === 0) {
+        return;
+      }
+
+      processingRef.current = true;
+
+      const queuedItem = messageQueueRef.current.shift();
+      if (!queuedItem) {
+        processingRef.current = false;
+        return;
+      }
+
+      const { groupChatId, message } = queuedItem;
+      const messagesQueryKey = [`/api/group-chats/${groupChatId}/messages`];
+
+      console.log(`[📤 QUEUE PROCESSING] 메시지 ${message.id} 처리 중 (큐 남은 개수: ${messageQueueRef.current.length})`);
+
+      flushSync(() => {
+        queryClient.setQueryData(messagesQueryKey, (oldMessages: any[]) => {
+          if (!oldMessages) return [message];
+
+          const existingByID = oldMessages.find((msg: any) => String(msg.id) === String(message.id));
+          const existingByKey = message.messageKey ? 
+            oldMessages.find((msg: any) => msg.messageKey === message.messageKey) : null;
+          const existingByContent = oldMessages.find((msg: any) => 
+            msg.content === message.content && 
+            (msg.senderId || msg.agentId) === (message.senderId || message.agentId) && 
+            Math.abs(new Date(msg.createdAt || Date.now()).getTime() - new Date(message.createdAt || Date.now()).getTime()) < 5000
+          );
+
+          if (existingByID || existingByKey || existingByContent) {
+            console.log(`[🚫 QUEUE DUPLICATE] 메시지 ${message.id} 중복 감지 - 스킵`);
+            
+            if (existingByID && existingByKey && existingByContent) {
+              return oldMessages;
+            }
+
+            return oldMessages.map((msg: any) => {
+              const sameID = String(msg.id) === String(message.id);
+              const sameKey = message.messageKey && msg.messageKey === message.messageKey;
+              
+              if (sameID || sameKey) {
+                const hasRicherData = message.messageKey || message.userTurnId || message.createdAt;
+                return hasRicherData ? message : msg;
+              }
+              return msg;
+            });
+          }
+
+          console.log(`[✅ QUEUE ADD] 메시지 ${message.id} 캐시 추가`);
+          return [...oldMessages, message];
+        });
+      });
+
+      processingRef.current = false;
+    };
+
+    const queueInterval = setInterval(processMessageQueue, 50);
+
     eventSource.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data);
         console.log(`[📨 SSE RECEIVED] Type: ${data.type}, Event ID: ${data.eventId}`);
         
         if (data.type === 'agent_update') {
-          // Invalidate all agent-related queries to trigger refresh across all interfaces
           queryClient.invalidateQueries({ queryKey: ['/api/agents'] });
           queryClient.invalidateQueries({ queryKey: ['/api/admin/agents'] });
           queryClient.invalidateQueries({ queryKey: ['/api/agents/managed'] });
@@ -42,10 +112,8 @@ export function useSSE(isAuthenticated: boolean) {
           
           console.log(`실시간 에이전트 아이콘 업데이트 수신됨 (에이전트 ID: ${data.agentId})`);
         } else if (data.type === 'group_chat_message') {
-          // 🚀 즉시 캐시 업데이트 + 실시간 메시지 처리 (쿼리 키 일치화)
           const { groupChatId, message } = data;
           
-          // 🔑 정규 키 생성: messageKey가 없으면 표준 형식으로 생성
           if (!message.messageKey && message.agentId && message.userTurnId) {
             const turnIndex = message.replyOrder || 0;
             message.messageKey = `${groupChatId}:${message.userTurnId}:${message.agentId}:${turnIndex}`;
@@ -53,53 +121,17 @@ export function useSSE(isAuthenticated: boolean) {
           
           console.log(`[🚀 SSE MESSAGE] 그룹채팅 ${groupChatId} - 메시지 ${message.id} 수신 (key: ${message.messageKey})`);
           
-          // ⚡ 즉시 메시지 캐시에 추가하여 실시간 반영 (기존 invalidateQueries 대신)
-          const messagesQueryKey = [`/api/group-chats/${groupChatId}/messages`];
-          
-          // 🔥 flushSync로 각 메시지마다 강제 렌더링 (중간 상태 스킵 방지)
-          flushSync(() => {
-            queryClient.setQueryData(messagesQueryKey, (oldMessages: any[]) => {
-            // 🚀 캐시 초기화 버그 수정: 메시지로 캐시 시드
-            if (!oldMessages) return [message];
-            
-            // 🚫 삼중 중복 방지: ID + messageKey + content 기반 엄격한 체크
-            const existingByID = oldMessages.find((msg: any) => String(msg.id) === String(message.id));
-            const existingByKey = message.messageKey ? 
-              oldMessages.find((msg: any) => msg.messageKey === message.messageKey) : null;
-            const existingByContent = oldMessages.find((msg: any) => 
-              msg.content === message.content && 
-              (msg.senderId || msg.agentId) === (message.senderId || message.agentId) && 
-              Math.abs(new Date(msg.createdAt || Date.now()).getTime() - new Date(message.createdAt || Date.now()).getTime()) < 5000
-            );
-            
-            if (existingByID || existingByKey || existingByContent) {
-              console.log(`[🚫 STRICT DUPLICATE] 메시지 ${message.id} 엄격한 중복 감지 - 스킵 (ID: ${!!existingByID}, Key: ${!!existingByKey}, Content: ${!!existingByContent})`);
-              
-              // 🔄 더 엄격한 업서트: 진짜 중복은 완전히 무시
-              if (existingByID && existingByKey && existingByContent) {
-                console.log(`[🚫 FULL DUPLICATE] 메시지 ${message.id} 완전 중복 - 무시`);
-                return oldMessages; // 변경하지 않음
-              }
-              
-              // 부분 중복인 경우만 업데이트
-              return oldMessages.map((msg: any) => {
-                const sameID = String(msg.id) === String(message.id);
-                const sameKey = message.messageKey && msg.messageKey === message.messageKey;
-                
-                if (sameID || sameKey) {
-                  const hasRicherData = message.messageKey || message.userTurnId || message.createdAt;
-                  return hasRicherData ? message : msg;
-                }
-                return msg;
-              });
-            }
-            
-            console.log(`[⚡ INSTANT CACHE] 메시지 ${message.id} 즉시 캐시 추가`);
-            return [...oldMessages, message];
-            });
+          const sequence = sequenceCounterRef.current++;
+          messageQueueRef.current.push({
+            groupChatId,
+            message,
+            sequence,
+            timestamp: Date.now()
           });
-          
-          console.log(`[🔄 INSTANT UPDATE] 그룹채팅 ${groupChatId} 메시지 즉시 업데이트 완료`);
+
+          messageQueueRef.current.sort((a, b) => a.sequence - b.sequence);
+
+          console.log(`[📥 QUEUE ADD] 메시지 ${message.id} 큐에 추가 (sequence: ${sequence}, 큐 크기: ${messageQueueRef.current.length})`);
         } else if (data.type === 'group_chat_deleted') {
           // 그룹 채팅 삭제 이벤트 처리
           console.log(`[🗑️ SSE DELETE] 그룹채팅 ${data.groupChatId} 삭제됨`);
@@ -150,6 +182,9 @@ export function useSSE(isAuthenticated: boolean) {
     };
 
     return () => {
+      clearInterval(queueInterval);
+      messageQueueRef.current = [];
+      
       if (eventSourceRef.current) {
         eventSourceRef.current.close();
         eventSourceRef.current = null;
