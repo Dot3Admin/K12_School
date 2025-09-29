@@ -971,27 +971,16 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
       let languageInstruction = '';
       if (agentLanguageMap) {
         const userLanguage = agentLanguageMap.get(agent.id);
-        console.log(`[🔍 언어 디버그] ${agent.name}: agentLanguageMap에서 조회된 언어=${userLanguage}`);
-        
         if (userLanguage && userLanguage !== 'ko') {
           // 언어별 지시사항 가져오기
           const languageKey = Object.keys(SUPPORTED_LANGUAGES).find(key => 
             SUPPORTED_LANGUAGES[key].code === userLanguage
           );
           
-          console.log(`[🔍 언어 디버그] ${agent.name}: 검색된 languageKey=${languageKey}, userLanguage=${userLanguage}`);
-          
           if (languageKey && SUPPORTED_LANGUAGES[languageKey]) {
             languageInstruction = `\n- 🌍 언어 지시: ${SUPPORTED_LANGUAGES[languageKey].instruction}`;
-            console.log(`[✅ 언어 적용] ${agent.name}: 언어 지시사항 생성 완료 - ${userLanguage} (${languageKey})`);
-          } else {
-            console.log(`[❌ 언어 오류] ${agent.name}: languageKey 또는 SUPPORTED_LANGUAGES 항목 없음`);
           }
-        } else {
-          console.log(`[🔍 언어 디버그] ${agent.name}: 한국어 또는 언어 없음 (${userLanguage})`);
         }
-      } else {
-        console.log(`[🔍 언어 디버그] ${agent.name}: agentLanguageMap이 없음`);
       }
       
       return `**${agent.name}** (${era}): 
@@ -1159,7 +1148,59 @@ ${characterBriefs}
         return `${index + 1}. **${agent.name}**: ${description}${expertiseNote}`;
       }).join('\n');
 
-      // 2. 관계 매트릭스 정보
+      // 2. 🌍 언어 제약 조건 확인 및 지시사항 생성
+      let languageConstraints = '';
+      let hasLanguageConstraints = false;
+      
+      if (agentLanguageMap) {
+        // 🌍 언어별 지시사항 미리 로드
+        let SUPPORTED_LANGUAGES: any = {};
+        try {
+          const languageModule = await import('./languageDetector');
+          SUPPORTED_LANGUAGES = languageModule.SUPPORTED_LANGUAGES;
+        } catch (error) {
+          console.error('[언어 모듈 로드 오류]:', error);
+        }
+
+        const constrainedAgents: string[] = [];
+        
+        for (const agent of availableAgents) {
+          const userLanguage = agentLanguageMap.get(agent.id);
+          console.log(`[🔍 통합 언어 디버그] ${agent.name}: agentLanguageMap에서 조회된 언어=${userLanguage}`);
+          
+          if (userLanguage && userLanguage !== 'ko') {
+            // 언어별 지시사항 가져오기
+            const languageKey = Object.keys(SUPPORTED_LANGUAGES).find(key => 
+              SUPPORTED_LANGUAGES[key].code === userLanguage
+            );
+            
+            console.log(`[🔍 통합 언어 디버그] ${agent.name}: 검색된 languageKey=${languageKey}, userLanguage=${userLanguage}`);
+            
+            if (languageKey && SUPPORTED_LANGUAGES[languageKey]) {
+              const languageInstruction = SUPPORTED_LANGUAGES[languageKey].instruction;
+              constrainedAgents.push(`${agent.name}: ${languageInstruction}`);
+              hasLanguageConstraints = true;
+              console.log(`[✅ 통합 언어 적용] ${agent.name}: 언어 지시사항 생성 완료 - ${userLanguage} (${languageKey})`);
+            } else {
+              console.log(`[❌ 통합 언어 오류] ${agent.name}: languageKey 또는 SUPPORTED_LANGUAGES 항목 없음`);
+            }
+          } else {
+            console.log(`[🔍 통합 언어 디버그] ${agent.name}: 한국어 또는 언어 없음 (${userLanguage})`);
+          }
+        }
+
+        if (hasLanguageConstraints) {
+          languageConstraints = `
+
+🔥🔥🔥 절대적 우선순위 언어 지시사항 🔥🔥🔥
+${constrainedAgents.join('\n')}
+위 에이전트들은 첫 번째 발언부터 마지막까지 반드시 지정된 언어로만 응답해야 합니다. 다른 언어는 절대 허용되지 않습니다.
+
+`;
+        }
+      }
+
+      // 3. 관계 매트릭스 정보
       const relationshipInfo = relationshipMatrix && relationshipMatrix.length > 0
         ? `\n\n**기존 관계:**\n${relationshipMatrix.slice(0, 5).map(r => 
           `• ${r.from} ↔ ${r.to}: ${r.relation}`).join('\n')}`
@@ -1203,9 +1244,9 @@ ${characterBriefs}
 
       const responseGuidance = getResponseGuidance(complexity.level, complexity.category);
 
-      // 3. 🌟 복잡도 맞춤형 통합 프롬프트 생성
+      // 4. 🌟 복잡도 맞춤형 통합 프롬프트 생성
       const unifiedSystemPrompt = `당신은 세계 최고 수준의 멀티 캐릭터 대화 오케스트레이터입니다.
-
+${languageConstraints}
 **🎯 임무:** 질문에 맞는 최적 발언 순서를 결정하고, 그 순서대로 자연스러운 대화를 생성하세요.
 
 **📊 질문 분석 결과:**
