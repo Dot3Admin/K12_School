@@ -7,7 +7,7 @@ import {
   RelationshipEdge, 
   relationshipMatrixSchema 
 } from "@shared/schema";
-import { relationshipMatrixCache } from "./cache";
+// import { relationshipMatrixCache } from "./cache"; // DB 저장으로 대체
 import { z } from "zod";
 
 export interface CharacterInfo {
@@ -205,7 +205,44 @@ function validateJesusRelationships(matrix: RelationshipMatrix, characters: Char
   return isValid;
 }
 
-// 🎯 메인 관계 매트릭스 생성 함수 (캐시 적용)
+// 📊 저장된 매트릭스가 현재 캐릭터 구성과 일치하는지 검증
+function validateStoredMatrixCoverage(storedMatrix: RelationshipMatrix, currentCharacters: CharacterInfo[]): boolean {
+  if (!storedMatrix || storedMatrix.length === 0) {
+    return false;
+  }
+  
+  const currentNames = new Set(currentCharacters.map(c => normalizeCharacterName(c.name)));
+  const matrixNames = new Set();
+  
+  // 매트릭스에서 모든 캐릭터명 추출
+  for (const edge of storedMatrix) {
+    matrixNames.add(normalizeCharacterName(edge.from));
+    matrixNames.add(normalizeCharacterName(edge.to));
+  }
+  
+  // 현재 캐릭터들이 모두 매트릭스에 포함되어 있는지 확인
+  for (const currentName of Array.from(currentNames)) {
+    if (!matrixNames.has(currentName)) {
+      console.log(`[📊 매트릭스 검증] 누락된 캐릭터: "${currentName}"`);
+      return false;
+    }
+  }
+  
+  // 매트릭스에 없는 캐릭터가 있는지 확인 (옵션)
+  for (const matrixName of Array.from(matrixNames)) {
+    if (!currentNames.has(matrixName)) {
+      console.log(`[📊 매트릭스 검증] 추가된 캐릭터: "${matrixName}" (현재 구성에 없음)`);
+      return false;
+    }
+  }
+  
+  const coverageRatio = matrixNames.size / currentNames.size;
+  console.log(`[📊 매트릭스 검증] 커버리지: ${matrixNames.size}/${currentNames.size} (완전 일치)`);
+  
+  return true; // 모든 캐릭터가 일치
+}
+
+// 🎯 메인 관계 매트릭스 생성 함수 (DB 저장 적용)
 export async function generateRelationshipMatrix(
   characters: CharacterInfo[],
   options: {
@@ -232,20 +269,39 @@ export async function generateRelationshipMatrix(
       return [];
     }
 
-    // 캐시 확인
+    // DB에서 기존 매트릭스 확인
     if (useCache) {
-      const characterNames = characters.map(c => c.name);
-      const cachedMatrix = relationshipMatrixCache.get(groupChatId, characterNames);
-      
-      if (cachedMatrix) {
-        console.log(`[🎭 관계 인식] 캐시에서 매트릭스 조회 성공 - ${cachedMatrix.length}개 관계`);
-        return cachedMatrix;
-      }
-      
-      // cacheOnly 모드: 캐시 미스 시 빈 배열 반환 (속도 우선)
-      if (cacheOnly) {
-        console.log(`[🎭 관계 인식] cacheOnly 모드 - 캐시 미스로 빈 매트릭스 반환`);
-        return [];
+      try {
+        const { storage } = await import('./storage');
+        const storedMatrix = await storage.getRelationshipMatrix(groupChatId);
+        
+        if (storedMatrix && storedMatrix.length > 0) {
+          // 📊 저장된 매트릭스가 현재 캐릭터 구성과 일치하는지 검증
+          const isValidCoverage = validateStoredMatrixCoverage(storedMatrix, characters);
+          
+          if (isValidCoverage) {
+            console.log(`[🎭 관계 인식] DB에서 매트릭스 조회 성공 - ${storedMatrix.length}개 관계 (캐릭터 구성 일치)`);
+            return storedMatrix;
+          } else {
+            console.log(`[🎭 관계 인식] 저장된 매트릭스가 현재 캐릭터 구성과 불일치 - 재생성 필요`);
+            if (cacheOnly) {
+              console.log(`[🎭 관계 인식] cacheOnly 모드 - 불일치로 빈 매트릭스 반환`);
+              return [];
+            }
+            // 매트릭스 재생성을 위해 계속 진행
+          }
+        }
+        
+        // cacheOnly 모드: DB에 없으면 빈 배열 반환 (속도 우선)
+        if (cacheOnly) {
+          console.log(`[🎭 관계 인식] cacheOnly 모드 - DB에 매트릭스 없어 빈 매트릭스 반환`);
+          return [];
+        }
+      } catch (error) {
+        console.error(`[🎭 관계 인식] DB 조회 오류:`, error);
+        if (cacheOnly) {
+          return [];
+        }
       }
     }
     
@@ -293,10 +349,15 @@ export async function generateRelationshipMatrix(
         const deduplicatedMatrix = deduplicateMatrix(matrix);
         console.log(`[🎭 관계 인식] 중복 제거 완료: ${matrix.length} → ${deduplicatedMatrix.length}개 관계`);
         
-        // 캐시에 저장
+        // DB에 저장
         if (useCache) {
-          const characterNames = characters.map(c => c.name);
-          relationshipMatrixCache.set(groupChatId, characterNames, deduplicatedMatrix);
+          try {
+            const { storage } = await import('./storage');
+            await storage.saveRelationshipMatrix(groupChatId, deduplicatedMatrix);
+            console.log(`[🎭 관계 인식] DB에 매트릭스 저장 완료 - ${deduplicatedMatrix.length}개 관계`);
+          } catch (error) {
+            console.error(`[🎭 관계 인식] DB 저장 오류:`, error);
+          }
         }
         
         return deduplicatedMatrix;

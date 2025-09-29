@@ -60,7 +60,7 @@ import { createHash } from "crypto";
 import fs from "fs";
 import path from "path";
 import { MemoryStorage } from "./memory-storage";
-import { relationshipMatrixCache } from "./cache";
+// import { relationshipMatrixCache } from "./cache"; // DB 저장으로 대체
 
 // Interface for storage operations
 export interface IStorage {

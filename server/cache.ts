@@ -151,5 +151,5 @@ class RelationshipMatrixCache {
   }
 }
 
-// 전역 관계 매트릭스 캐시 인스턴스
-export const relationshipMatrixCache = new RelationshipMatrixCache();
+// 전역 관계 매트릭스 캐시 인스턴스 - DB 저장으로 대체하여 비활성화
+// export const relationshipMatrixCache = new RelationshipMatrixCache();
