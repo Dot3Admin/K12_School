@@ -39,25 +39,8 @@ interface UserMessageEntry {
 const recentUserMessages = new Map<string, UserMessageEntry>();
 const MESSAGE_DUPLICATE_WINDOW_MS = 10000; // 🔧 10초로 단축 (락 해제 대기 시간 단축)
 
-// 🔑 MessageRunId 시스템 - 메시지별 고유 식별자로 중복 시나리오 방지
-interface MessageRunEntry {
-  messageRunId: string;
-  language: string;
-  started: boolean;
-  timestamp: number;
-}
-const messageRunCache = new Map<string, MessageRunEntry>();
-const MESSAGE_RUN_WINDOW_MS = 120000; // 2분 윈도우 (멀티-에이전트 처리용)
 
-// 🔑 MessageRunId 생성 (안정적, 내용 기반)
-function generateMessageRunId(userId: string, groupChatId: number, content: string): string {
-  const contentHash = createHash('md5').update(content.trim()).digest('hex').slice(0, 8);
-  return `${groupChatId}:${userId}:${contentHash}`;
-}
 
-// 🔑 언어 감지 결과 캐시
-const languageDetectionCache = new Map<string, { language: string, timestamp: number }>();
-const LANGUAGE_CACHE_WINDOW_MS = 180000; // 3분 캐시 (안정성 향상)
 
 // 🚫 사용자 메시지 중복 체크 함수 (내용 기반)
 function isUserMessageDuplicate(userId: string, content: string, groupChatId: number): boolean {
@@ -3133,33 +3116,7 @@ export async function setupDocumentFix(app: Express) {
         senderId: userId
       });
 
-      // 🔑 MessageRunId 생성 (안정적, 내용 기반)
-      const messageRunId = generateMessageRunId(userId, groupChatId, content);
-      console.log(`[🔑 MESSAGE RUN ID] 생성: ${messageRunId}`);
-      
-      // 🚫 MessageRunId 기반 중복 실행 방지 (핵심 수정)
-      const now = Date.now();
-      const existingRun = messageRunCache.get(messageRunId);
-      if (existingRun && (now - existingRun.timestamp) < MESSAGE_RUN_WINDOW_MS) {
-        if (existingRun.started) {
-          console.log(`[🚫 MESSAGE RUN BLOCKED] ${messageRunId} 이미 처리 중 - 중복 시나리오 차단`);
-          return res.status(409).json({ 
-            message: "같은 메시지가 이미 처리되고 있습니다.",
-            messageRunId,
-            waitTime: Math.ceil((MESSAGE_RUN_WINDOW_MS - (now - existingRun.timestamp)) / 1000)
-          });
-        }
-      }
-      
-      // 🔑 즉시 캐시 저장 (Race Condition 방지)
-      messageRunCache.set(messageRunId, {
-        messageRunId,
-        language: 'pending', // 임시값, 나중에 언어 감지 후 업데이트
-        started: true,
-        timestamp: now
-      });
-      console.log(`[🔑 MESSAGE RUN RESERVED] ${messageRunId} - 즉시 예약 (race condition 방지)`);
-      
+      // 🚫 기존 검증된 fingerprint-based 중복 방지 시스템만 사용
       // 🚫 기존 사용자 메시지 중복 방지 (보조)
       if (isUserMessageDuplicate(userId, content, groupChatId)) {
         cleanupOldUserMessages(); // 메모리 정리
@@ -3241,68 +3198,22 @@ export async function setupDocumentFix(app: Express) {
         await storage.unlockGroupChatResponse(groupChatId);
         await safeTypingEnd();
         cleanupOldTurnIds(); // 메모리 정리
-        // Note: cleanupCaches 아직 선언되지 않음 - 이 경우엔 messageRunId도 생성 전
         return res.json({ error: '사용 가능한 에이전트가 없습니다.' });
       }
 
-      // 🔑 언어 감지를 한 번만 수행하고 messageRunId에 캐시
+      // 🔑 언어 감지 (기존 방식 사용)
       let detectedLanguage = 'ko'; // 기본값
-      const languageCacheKey = `${messageRunId}_language`;
-      const existingLanguageCache = languageDetectionCache.get(languageCacheKey);
       
-      if (existingLanguageCache && (now - existingLanguageCache.timestamp) < LANGUAGE_CACHE_WINDOW_MS) {
-        detectedLanguage = existingLanguageCache.language;
-        console.log(`[🔑 언어 캐시 HIT] ${messageRunId}: ${detectedLanguage} (캐시됨)`);
-      } else {
-        try {
-          // 한 번만 언어 감지 수행 (첫 번째 에이전트 기준)
-          detectedLanguage = await resolveUserLanguage(groupChatId, userId, availableAgents[0].id, content, storage);
-          
-          // 언어 감지 결과 캐시
-          languageDetectionCache.set(languageCacheKey, {
-            language: detectedLanguage,
-            timestamp: now
-          });
-          console.log(`[🔑 언어 감지 완료] ${messageRunId}: ${detectedLanguage} (새로 감지)`);
-        } catch (error) {
-          console.error(`[🔑 언어 감지 오류] ${messageRunId}:`, error);
-          detectedLanguage = 'ko'; // fallback
-        }
+      try {
+        // 첫 번째 에이전트 기준으로 언어 감지
+        detectedLanguage = await resolveUserLanguage(groupChatId, userId, availableAgents[0].id, content, storage);
+        console.log(`[🔑 언어 감지 완료] userTurnId: ${userTurnId}, language: ${detectedLanguage}`);
+      } catch (error) {
+        console.error(`[🔑 언어 감지 오류] userTurnId: ${userTurnId}:`, error);
+        detectedLanguage = 'ko'; // fallback
       }
 
-      // 🔑 언어 감지 완료 후 캐시 업데이트 (이미 예약된 상태)
-      const runEntry = messageRunCache.get(messageRunId);
-      if (runEntry) {
-        messageRunCache.set(messageRunId, {
-          ...runEntry,
-          language: detectedLanguage,
-          timestamp: now // 언어 감지 완료 시간으로 업데이트
-        });
-        console.log(`[🔑 MESSAGE RUN LANGUAGE UPDATED] ${messageRunId} - language: ${detectedLanguage}`);
-      }
-
-      // 🧹 캐시 정리 및 완료 시 정리 함수
-      const cleanupCaches = () => {
-        // 현재 run 완료 표시
-        const runEntry = messageRunCache.get(messageRunId);
-        if (runEntry) {
-          messageRunCache.set(messageRunId, { ...runEntry, started: false, timestamp: Date.now() });
-          console.log(`[🔑 MESSAGE RUN COMPLETED] ${messageRunId}`);
-        }
-        
-        // 오래된 캐시 정리
-        const now = Date.now();
-        for (const [key, entry] of Array.from(messageRunCache.entries())) {
-          if (now - entry.timestamp > MESSAGE_RUN_WINDOW_MS) {
-            messageRunCache.delete(key);
-          }
-        }
-        for (const [key, entry] of Array.from(languageDetectionCache.entries())) {
-          if (now - entry.timestamp > LANGUAGE_CACHE_WINDOW_MS) {
-            languageDetectionCache.delete(key);
-          }
-        }
-      };
+      // 🧹 기존 시스템 사용 - 별도 캐시 처리 불필요
 
       // 🎯 Phase 1: targetAgentIds 우선 처리 - 멘션된 특정 에이전트만 응답
       if (targetAgentIds && targetAgentIds.length > 0) {
@@ -3317,9 +3228,9 @@ export async function setupDocumentFix(app: Express) {
 
           if (mentionedAgents.length > 0) {
             try {
-              // 🔑 이미 감지된 언어 사용 (중복 감지 방지)
+              // 🔑 감지된 언어 사용
               const userLanguage = detectedLanguage;
-              console.log(`[🔑 멘션 언어 재사용] 사용자: ${userId}, 결과: ${userLanguage} (messageRunId: ${messageRunId})`);
+              console.log(`[🔑 멘션 언어 사용] 사용자: ${userId}, 결과: ${userLanguage} (userTurnId: ${userTurnId})`);
               
               // ✅ 시나리오 스킵 & 직접 응답 생성 (싱글톤 사용)
               const { AgentOrchestrator } = await import('./agentOrchestrator');
@@ -3425,7 +3336,6 @@ export async function setupDocumentFix(app: Express) {
               // 🔓 그룹 채팅 잠금 해제 (typing_end는 백그라운드 완료 후 발송)
               await storage.unlockGroupChatResponse(groupChatId);
               cleanupOldTurnIds(); // 메모리 정리
-              cleanupCaches(); // 🔑 MessageRun 캐시 정리
               
               return res.json({
                 userMessage,
@@ -3438,7 +3348,6 @@ export async function setupDocumentFix(app: Express) {
               await storage.unlockGroupChatResponse(groupChatId);
               await safeTypingEnd();
               cleanupOldTurnIds(); // 메모리 정리
-              cleanupCaches(); // 🔑 MessageRun 캐시 정리
             }
           }
         }
@@ -3472,8 +3381,7 @@ export async function setupDocumentFix(app: Express) {
               groupChatId,
               userId,
               userTurnId, // 🎯 userTurnId 전달
-              detectedLanguage, // 🔑 감지된 언어 전달 (중복 방지)
-              messageRunId // 🔑 messageRunId 전달 (중복 방지)
+              detectedLanguage // 🔑 감지된 언어 전달
             );
 
             // 🚀 FAST PATH: 완벽한 응답일 때는 검증 우회 (성능 최적화)
@@ -3659,7 +3567,6 @@ export async function setupDocumentFix(app: Express) {
             await storage.unlockGroupChatResponse(groupChatId);
             // 🚫 typing_end는 백그라운드 처리 완료 후에 발송 (조기 발송 제거)
             cleanupOldTurnIds(); // 메모리 정리
-            cleanupCaches(); // 🔑 MessageRun 캐시 정리
           }
           
           // 🎭 클라이언트에 순차 연출용 데이터 반환 (서버가 이미 저장 완료)
@@ -3699,8 +3606,7 @@ export async function setupDocumentFix(app: Express) {
                 groupChatId,
                 userId,
                 userTurnId, // 🎯 userTurnId 전달
-                detectedLanguage, // 🔑 감지된 언어 전달 (중복 방지)
-                messageRunId // 🔑 messageRunId 전달 (중복 방지)
+                detectedLanguage // 🔑 감지된 언어 전달
               );
 
               console.log(`[🎭 선택 시나리오] ${scenarioResponses.length}개 응답 생성됨 - 순차 연출용 데이터 반환`);
@@ -3769,7 +3675,6 @@ export async function setupDocumentFix(app: Express) {
               await storage.unlockGroupChatResponse(groupChatId);
               await safeTypingEnd();
               cleanupOldTurnIds(); // 메모리 정리
-              cleanupCaches(); // 🔑 MessageRun 캐시 정리
             }
 
             // 🎭 클라이언트에 순차 연출용 데이터 반환 (서버가 이미 저장 완료)
@@ -3861,8 +3766,7 @@ export async function setupDocumentFix(app: Express) {
                 groupChatId,
                 userId,
                 userTurnId, // 🎯 userTurnId 전달
-                detectedLanguage, // 🔑 감지된 언어 전달 (중복 방지)
-                messageRunId // 🔑 messageRunId 전달 (중복 방지)
+                detectedLanguage // 🔑 감지된 언어 전달
               );
 
               // 🚨 이전 방식 복원: 단일 에이전트도 첫 답변 즉시, 나머지는 백그라운드
@@ -3933,7 +3837,6 @@ export async function setupDocumentFix(app: Express) {
           await storage.unlockGroupChatResponse(groupChatId);
           await safeTypingEnd();
           cleanupOldTurnIds(); // 메모리 정리
-          cleanupCaches(); // 🔑 MessageRun 캐시 정리
           return res.json({
             ...userMessage,
             scenarioTurns: []  // 🎯 단일 에이전트는 빈 배열 (orchestrator 전환 완료)
@@ -4157,8 +4060,7 @@ export async function setupDocumentFix(app: Express) {
               groupChatId,
               userId,
               userTurnId, // 🎯 userTurnId 전달
-              detectedLanguage, // 🔑 감지된 언어 전달 (중복 방지)
-              messageRunId // 🔑 messageRunId 전늬 (중복 방지)
+              detectedLanguage // 🔑 감지된 언어 전달
             );
 
             // 🚀 FAST PATH: 완벽한 응답일 때는 검증 우회 (성능 최적화)
@@ -4298,7 +4200,6 @@ export async function setupDocumentFix(app: Express) {
             await storage.unlockGroupChatResponse(groupChatId);
             await safeTypingEnd();
             cleanupOldTurnIds(); // 메모리 정리
-            cleanupCaches(); // 🔑 MessageRun 캐시 정리
           }
 
           // 🎭 클라이언트에 순차 연출용 데이터 반환 (서버가 이미 저장 완료)
@@ -4671,13 +4572,6 @@ export async function setupDocumentFix(app: Express) {
           await storage.unlockGroupChatResponse(groupChatId);
           await safeTypingEnd();
           cleanupOldTurnIds(); // 메모리 정리
-          // MessageRun 캐시 별도 정리 (cleanupCaches 스코프 외부)
-          const now = Date.now();
-          for (const [key, entry] of Array.from(messageRunCache.entries())) {
-            if (now - entry.timestamp > MESSAGE_RUN_WINDOW_MS || !entry.started) {
-              messageRunCache.delete(key);
-            }
-          }
         } catch (cleanupError) {
           console.error('Error during cleanup:', cleanupError);
           // Don't throw from finally block - just log the error

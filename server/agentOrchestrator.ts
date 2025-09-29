@@ -739,8 +739,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
     groupChatId: number,
     userId: string,
     userTurnId?: string, // 🎯 messageKey 시스템용 userTurnId 추가
-    detectedLanguage?: string, // 🔑 이미 감지된 언어 (중복 방지)
-    messageRunId?: string // 🔑 messageRunId (중복 방지)
+    detectedLanguage?: string // 🔑 이미 감지된 언어
   ): Promise<Array<{
     agentId: number;
     agentName: string;
@@ -769,7 +768,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
       for (const agent of availableAgents) {
         agentLanguageMap.set(agent.id, finalLanguage);
       }
-      console.log(`[🔑 언어 재사용] 모든 ${availableAgents.length}개 에이전트에 ${finalLanguage} 적용 (messageRunId: ${messageRunId || 'N/A'})`);
+      console.log(`[🔑 언어 재사용] 모든 ${availableAgents.length}개 에이전트에 ${finalLanguage} 적용`);
       
       // 🚨 중복 방지: 더 이상 언어 감지를 수행하지 않음
 
