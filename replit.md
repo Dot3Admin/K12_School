@@ -4,6 +4,14 @@
 LoBo is a Korean university AI chatbot system providing intelligent assistance to students and faculty. It features a modern, mobile-first React frontend with real-time chat, document analysis, and comprehensive agent management. Built as a full-stack TypeScript application, LoBo aims to provide seamless multilingual support and advanced document handling for an enhanced educational experience, improving academic interaction and information accessibility.
 
 ## Recent Changes
+### 2025-09-29: Critical Idempotency System Overhaul
+- **Root Cause Identified**: Fixed critical bug where userTurnId was incorrectly shared between user messages and agent responses, causing all agent responses to be treated as duplicates
+- **Architecture Fix**: Removed userTurnId from agent response storage - now only used for user messages as intended
+- **Storage Enhancement**: Implemented PostgreSQL advisory lock-based idempotency with Unicode normalization (NFC) for content-based deduplication
+- **Code Cleanup**: Removed defunct relationshipMatrixCache references and fixed try-catch block structures
+- **Type Safety**: Resolved LSP errors related to availableAgents type inference and error.stack type casting
+- **Result**: Each agent now generates independent messages without duplication across all language scenarios
+
 ### 2025-09-26: Multi-Turn Conversation Revolution
 - **Revolutionary Achievement**: Implemented world-class sequential orchestration system delivering the most natural group chat experience
 - **Phase 1**: Robust server-side duplicate response prevention with fingerprint-based key system

@@ -3185,7 +3185,7 @@ export async function setupDocumentFix(app: Express) {
       const groupAgents = await storage.getGroupChatAgents(groupChatId);
       
       // 사용 가능한 에이전트 목록 생성
-      const availableAgents = [];
+      const availableAgents: Agent[] = [];
       for (const groupAgent of groupAgents) {
         const agent = await storage.getAgent(groupAgent.agentId);
         if (agent) {
@@ -3255,8 +3255,7 @@ export async function setupDocumentFix(app: Express) {
                   content: firstResponse.content,
                   senderId: `agent_${firstResponse.agentId}`,
                   agentName: firstResponse.agentName,
-                  agentId: firstResponse.agentId,
-                  userTurnId: userTurnId
+                  agentId: firstResponse.agentId
                 });
                 
                 // 📡 채팅 목록 업데이트 SSE 이벤트 발송
@@ -3434,8 +3433,7 @@ export async function setupDocumentFix(app: Express) {
                       content: firstResponse.content,
                       senderId: `agent_${firstAgent.id}`,
                       agentName: firstAgent.name,
-                      agentId: firstAgent.id,
-                      userTurnId: userTurnId
+                      agentId: firstAgent.id
                     });
                     
                     savedMessages.push(firstMessage);
@@ -3494,7 +3492,6 @@ export async function setupDocumentFix(app: Express) {
                             senderId: `agent_${agent.id}`,
                             agentName: agent.name,
                             agentId: agent.id,
-                            userTurnId: userTurnId || 'unknown',
                             replyOrder: i
                           });
                           
@@ -3619,8 +3616,7 @@ export async function setupDocumentFix(app: Express) {
                     content: firstResponse.content,
                     senderId: `agent_${firstAgent.id}`,
                     agentName: firstAgent.name,
-                    agentId: firstAgent.id,
-                    userTurnId: userTurnId
+                    agentId: firstAgent.id
                   });
                   
                   savedMessages.push(firstMessage);
@@ -3770,7 +3766,6 @@ export async function setupDocumentFix(app: Express) {
                   senderId: `agent_${agent.id}`,
                   agentName: agent.name,
                   agentId: agent.id,
-                  userTurnId: userTurnId,
                   replyOrder: replyOrder ? replyOrder + 1 + i : undefined
                 });
                 
@@ -4532,8 +4527,8 @@ export async function setupDocumentFix(app: Express) {
       res.json(userMessage);
     } catch (error) {
       console.error("🚨 [CRITICAL ERROR] Group chat message processing failed:", error);
-      console.error("🚨 [ERROR STACK]", error?.stack);
-      console.error("🚨 [ERROR TYPE]", typeof error, error?.constructor?.name);
+      console.error("🚨 [ERROR STACK]", (error as Error)?.stack);
+      console.error("🚨 [ERROR TYPE]", typeof error, (error as Error)?.constructor?.name);
       
       // 🔥 예외 발생해도 SSE 브로드캐스트 강제 실행 (클라이언트 무한 대기 방지)
       try {
