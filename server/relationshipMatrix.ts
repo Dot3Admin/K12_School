@@ -467,9 +467,12 @@ export async function determineSpeakingOrder(
         console.log(`[🎯 발언순서] 순서 결정 완료: ${result.order.join(' → ')}`);
         console.log(`[🎯 발언순서] 결정 이유: ${result.reasoning}`);
         
-        // 유효성 검증
+        // 유효성 검증 및 이름 매핑
         if (validateSpeakingOrder(result.order, characters)) {
-          return result.order;
+          // LLM 이름을 실제 캐릭터 이름으로 매핑
+          const mappedOrder = mapToActualCharacterNames(result.order, characters);
+          console.log(`[🎯 발언순서] 이름 매핑: ${result.order.join(' → ')} ➜ ${mappedOrder.join(' → ')}`);
+          return mappedOrder;
         } else {
           throw new Error('발언 순서 유효성 검증 실패');
         }
@@ -494,31 +497,90 @@ export async function determineSpeakingOrder(
   }
 }
 
-// 🎯 발언 순서 유효성 검증
-function validateSpeakingOrder(order: string[], characters: CharacterInfo[]): boolean {
-  const characterNames = characters.map(c => c.name);
+// 🎯 이름 정규화 (괄호, 공백, 특수문자 제거)
+function normalizeName(name: string): string {
+  return name
+    .replace(/\([^)]*\)/g, '') // 괄호와 내용 제거
+    .replace(/[^가-힣a-zA-Z\s]/g, '') // 한글, 영문, 공백만 유지
+    .trim()
+    .toLowerCase();
+}
+
+// 🎯 견고한 캐릭터 이름 매칭
+function findMatchingCharacter(llmName: string, characters: CharacterInfo[]): CharacterInfo | null {
+  const normalizedLlmName = normalizeName(llmName);
   
-  // 모든 캐릭터가 포함되어야 함
-  if (order.length !== characterNames.length) {
-    console.warn(`[🎯 발언순서] 길이 불일치: 제공된 ${order.length}개, 예상 ${characterNames.length}개`);
-    return false;
-  }
-  
-  // 모든 이름이 유효해야 함
-  for (const name of order) {
-    if (!characterNames.includes(name)) {
-      console.warn(`[🎯 발언순서] 존재하지 않는 캐릭터: "${name}"`);
-      return false;
+  // 1. 정확한 매칭
+  for (const char of characters) {
+    if (normalizeName(char.name) === normalizedLlmName) {
+      return char;
     }
   }
   
-  // 중복 없어야 함
-  const uniqueOrder = Array.from(new Set(order));
-  if (uniqueOrder.length !== order.length) {
-    console.warn(`[🎯 발언순서] 중복된 캐릭터 발견`);
+  // 2. 부분 매칭 (포함 관계)
+  for (const char of characters) {
+    const normalizedCharName = normalizeName(char.name);
+    if (normalizedCharName.includes(normalizedLlmName) || normalizedLlmName.includes(normalizedCharName)) {
+      return char;
+    }
+  }
+  
+  // 3. 키워드 매칭
+  const keywords = normalizedLlmName.split(/\s+/).filter(k => k.length > 1);
+  for (const char of characters) {
+    const normalizedCharName = normalizeName(char.name);
+    if (keywords.some(keyword => normalizedCharName.includes(keyword))) {
+      return char;
+    }
+  }
+  
+  return null;
+}
+
+// 🎯 LLM 이름을 실제 캐릭터 이름으로 매핑
+function mapToActualCharacterNames(llmOrder: string[], characters: CharacterInfo[]): string[] {
+  const mappedOrder: string[] = [];
+  
+  for (const llmName of llmOrder) {
+    const matchedChar = findMatchingCharacter(llmName, characters);
+    if (matchedChar) {
+      mappedOrder.push(matchedChar.name);
+    } else {
+      // 매칭 실패시 원본 이름 유지 (폴백에서 처리됨)
+      mappedOrder.push(llmName);
+    }
+  }
+  
+  return mappedOrder;
+}
+
+// 🎯 발언 순서 유효성 검증 (견고한 매칭)
+function validateSpeakingOrder(order: string[], characters: CharacterInfo[]): boolean {
+  // 길이 체크 완화 (일부 누락 허용)
+  if (order.length === 0 || order.length > characters.length) {
+    console.warn(`[🎯 발언순서] 잘못된 길이: 제공된 ${order.length}개, 최대 ${characters.length}개`);
     return false;
   }
   
+  const matchedCharacters = new Set<string>();
+  
+  // 견고한 이름 매칭
+  for (const name of order) {
+    const matchedChar = findMatchingCharacter(name, characters);
+    if (!matchedChar) {
+      console.warn(`[🎯 발언순서] 매칭 실패: "${name}" → 폴백 사용`);
+      return false; // 매칭 실패시 폴백으로
+    }
+    
+    if (matchedCharacters.has(matchedChar.name)) {
+      console.warn(`[🎯 발언순서] 중복 매칭: "${matchedChar.name}"`);
+      return false;
+    }
+    
+    matchedCharacters.add(matchedChar.name);
+  }
+  
+  console.log(`[🎯 발언순서] 매칭 성공: ${order.length}개 캐릭터`);
   return true;
 }
 

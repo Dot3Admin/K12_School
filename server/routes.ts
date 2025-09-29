@@ -3195,9 +3195,9 @@ export async function setupDocumentFix(app: Express) {
                       
                       // 자연스러운 시간 간격 대기
                       const messageLength = response.content.length;
-                      const naturalDelay = Math.max(300, Math.min(1200, 300 + (messageLength / 100) * 1000));
+                      const naturalDelay = 50; // 🚀 최적화: 1.2초 → 50ms
                       
-                      console.log(`[⏱️ 백그라운드 멘션 대기] ${response.agentName} 응답까지 ${naturalDelay/1000}초 대기 (${messageLength}자)`);
+                      console.log(`[⚡ 최적화 대기] ${response.agentName} 응답까지 ${naturalDelay}ms 대기 (${messageLength}자)`);
                       await new Promise(resolve => setTimeout(resolve, naturalDelay));
                       
                       await storage.createGroupChatMessage({
@@ -3397,9 +3397,9 @@ export async function setupDocumentFix(app: Express) {
                       if (canBroadcast) {
                         // 자연스러운 시간 간격 대기
                         const messageLength = scenarioResponse.content.length;
-                        const naturalDelay = Math.max(300, Math.min(1200, 300 + (messageLength / 100) * 1000));
+                        const naturalDelay = 50; // 🚀 최적화: 1.2초 → 50ms
                         
-                        console.log(`[⏱️ 백그라운드 대기] ${agent.name} 응답까지 ${naturalDelay/1000}초 대기 (${messageLength}자)`);
+                        console.log(`[⚡ 최적화 대기] ${agent.name} 응답까지 ${naturalDelay}ms 대기 (${messageLength}자)`);
                         await new Promise(resolve => setTimeout(resolve, naturalDelay));
                         
                         try {
@@ -3553,9 +3553,9 @@ export async function setupDocumentFix(app: Express) {
                       if (agent && orchestrator.shouldProcessTurn(groupChatId, selectedScenarioRunId, agent.id, i)) {
                         // 자연스러운 시간 간격 대기
                         const messageLength = scenarioResponse.content.length;
-                        const naturalDelay = Math.max(300, Math.min(1200, 300 + (messageLength / 100) * 1000));
+                        const naturalDelay = 50; // 🚀 최적화: 1.2초 → 50ms
                         
-                        console.log(`[⏱️ 백그라운드 선택 대기] ${agent.name} 응답까지 ${naturalDelay/1000}초 대기 (${messageLength}자)`);
+                        console.log(`[⚡ 최적화 대기] ${agent.name} 응답까지 ${naturalDelay}ms 대기 (${messageLength}자)`);
                         await new Promise(resolve => setTimeout(resolve, naturalDelay));
                         
                         await storage.createGroupChatMessage({
@@ -3702,9 +3702,9 @@ export async function setupDocumentFix(app: Express) {
                       
                       // 자연스러운 시간 간격 대기
                       const messageLength = scenarioResponse.content.length;
-                      const naturalDelay = Math.max(300, Math.min(1200, 300 + (messageLength / 100) * 1000));
+                      const naturalDelay = 50; // 🚀 최적화: 1.2초 → 50ms
                       
-                      console.log(`[⏱️ 백그라운드 단일 대기] ${agent.name} 추가 응답까지 ${naturalDelay/1000}초 대기 (${messageLength}자)`);
+                      console.log(`[⚡ 최적화 대기] ${agent.name} 추가 응답까지 ${naturalDelay}ms 대기 (${messageLength}자)`);
                       await new Promise(resolve => setTimeout(resolve, naturalDelay));
                       
                       await storage.createGroupChatMessage({
@@ -4051,9 +4051,9 @@ export async function setupDocumentFix(app: Express) {
                       if (canBroadcast) {
                         // 자연스러운 시간 간격 대기
                         const messageLength = scenarioResponse.content.length;
-                        const naturalDelay = Math.max(300, Math.min(1200, 300 + (messageLength / 100) * 1000));
+                        const naturalDelay = 50; // 🚀 최적화: 1.2초 → 50ms
                         
-                        console.log(`[⏱️ 백그라운드 전체 대기] ${agent.name} 응답까지 ${naturalDelay/1000}초 대기 (${messageLength}자)`);
+                        console.log(`[⚡ 최적화 대기] ${agent.name} 응답까지 ${naturalDelay}ms 대기 (${messageLength}자)`);
                         await new Promise(resolve => setTimeout(resolve, naturalDelay));
                         
                         await storage.createGroupChatMessage({
