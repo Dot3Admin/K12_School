@@ -43,19 +43,42 @@ export function useSSE(isAuthenticated: boolean) {
         } else if (data.type === 'group_chat_message') {
           // 🚀 즉시 캐시 업데이트 + 실시간 메시지 처리 (쿼리 키 일치화)
           const { groupChatId, message } = data;
-          console.log(`[🚀 SSE MESSAGE] 그룹채팅 ${groupChatId} - 메시지 ${message.id} 실시간 수신`);
+          
+          // 🔑 정규 키 생성: messageKey가 없으면 표준 형식으로 생성
+          if (!message.messageKey && message.agentId && message.userTurnId) {
+            const turnIndex = message.replyOrder || 0;
+            message.messageKey = `${groupChatId}:${message.userTurnId}:${message.agentId}:${turnIndex}`;
+          }
+          
+          console.log(`[🚀 SSE MESSAGE] 그룹채팅 ${groupChatId} - 메시지 ${message.id} 수신 (key: ${message.messageKey})`);
           
           // ⚡ 즉시 메시지 캐시에 추가하여 실시간 반영 (기존 invalidateQueries 대신)
           const messagesQueryKey = [`/api/group-chats/${groupChatId}/messages`];
           
           queryClient.setQueryData(messagesQueryKey, (oldMessages: any[]) => {
-            if (!oldMessages) return [];
+            // 🚀 캐시 초기화 버그 수정: 메시지로 캐시 시드
+            if (!oldMessages) return [message];
             
-            // 🚫 중복 방지: 이미 존재하는 메시지인지 확인
-            const existingMessage = oldMessages.find((msg: any) => msg.id === message.id);
-            if (existingMessage) {
-              console.log(`[🚫 DUPLICATE] 메시지 ${message.id} 이미 존재 - 건너뛰기`);
-              return oldMessages;
+            // 🚫 강화된 중복 방지: 타입 안전 ID + messageKey 기반 이중 체크
+            const existingByID = oldMessages.find((msg: any) => String(msg.id) === String(message.id));
+            const existingByKey = message.messageKey ? 
+              oldMessages.find((msg: any) => msg.messageKey === message.messageKey) : null;
+            
+            if (existingByID || existingByKey) {
+              console.log(`[🚫 DUPLICATE] 메시지 ${message.id} 중복 감지 - 더 풍부한 레코드로 교체`);
+              
+              // 🔄 업서트: 더 풍부한 레코드로 교체
+              return oldMessages.map((msg: any) => {
+                const sameID = String(msg.id) === String(message.id);
+                const sameKey = message.messageKey && msg.messageKey === message.messageKey;
+                
+                if (sameID || sameKey) {
+                  // 더 풍부한 레코드 선택 (messageKey/userTurnId/createdAt 우선)
+                  const hasRicherData = message.messageKey || message.userTurnId || message.createdAt;
+                  return hasRicherData ? message : msg;
+                }
+                return msg;
+              });
             }
             
             console.log(`[⚡ INSTANT CACHE] 메시지 ${message.id} 즉시 캐시 추가`);

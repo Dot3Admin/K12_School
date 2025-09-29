@@ -168,36 +168,44 @@ const isUserMessage = (msg: GroupChatMessage) =>
  * - 원본 순서 보존: 첫 출현 순서 기준
  */
 const normalizeMessages = (raw: Msg[]): Msg[] => {
-  // 🚨 강화된 디버깅 시작
-  console.log(`[🚨 NORMALIZE START] 입력 메시지 수: ${raw.length}`);
+  if (!raw?.length) return [];
   
-  // 💡 messageKey 기반 중복 제거 + userTurnId 우선순위 시스템
+  // 💡 이중 중복 제거: messageKey 기반 + ID 기반 안전망
   const messageMap = new Map<string, Msg>();
+  const idMap = new Map<string, Msg>();
   const keyOrder: string[] = [];
 
   for (const m of raw) {
     const messageKey = makeMessageKey(m);
+    const idKey = String(m.id);
     
-    const isNewKey = !messageMap.has(messageKey);
-    if (isNewKey) {
-      keyOrder.push(messageKey); // 첫 출현 순서 기록
+    // 🔍 기존 메시지 확인 (키 또는 ID 기반)
+    const existingByKey = messageMap.get(messageKey);
+    const existingByID = idMap.get(idKey);
+    
+    if (!existingByKey && !existingByID) {
+      // 완전히 새로운 메시지
+      keyOrder.push(messageKey);
       messageMap.set(messageKey, m);
-      console.log(`[🆕 NEW KEY] ${messageKey} - 새로운 메시지`);
+      idMap.set(idKey, m);
     } else {
-      // 🎯 스마트 교체: userTurnId가 있는 메시지를 우선 선택
-      const existing = messageMap.get(messageKey)!;
-      const shouldReplace = (m as any).userTurnId && !(existing as any).userTurnId;
+      // 중복 발견 - 더 풍부한 레코드로 교체
+      const existing = existingByKey || existingByID!; // 조건문에서 하나는 반드시 존재함
+      const isRicher = (m as any).messageKey || (m as any).userTurnId || (m as any).createdAt;
+      const existingIsRicher = (existing as any).messageKey || (existing as any).userTurnId || (existing as any).createdAt;
       
-      if (shouldReplace) {
+      if (isRicher && !existingIsRicher) {
+        // 새 메시지가 더 풍부함 - 교체
+        const oldKey = makeMessageKey(existing);
+        const oldIndex = keyOrder.indexOf(oldKey);
+        if (oldIndex !== -1) {
+          keyOrder[oldIndex] = messageKey; // 순서 보존하며 키 교체
+        }
+        messageMap.delete(oldKey);
         messageMap.set(messageKey, m);
-        console.log(`[🔄 SMART UPDATE] ${messageKey} - userTurnId 메시지로 교체`);
-      } else {
-        console.log(`[🔄 KEEP EXISTING] ${messageKey} - 기존 메시지 유지`);
+        idMap.set(idKey, m);
       }
     }
-    
-    // 🔍 중복 제거 디버깅
-    console.log(`[🔑 MESSAGE KEY] id=${m.id}, messageKey=${messageKey}, agentId=${(m as any).agentId}, userTurnId=${(m as any).userTurnId}, content="${(m.content || '').substring(0, 30)}..."`);
   }
 
   // ✅ 순서 보존하면서 최종 메시지 배열 구성
@@ -207,7 +215,7 @@ const normalizeMessages = (raw: Msg[]): Msg[] => {
     if (msg) normalizedMessages.push(msg);
   }
   
-  console.log(`[🎯 정규화 완료] 원본 ${raw.length}개 → 최종 ${normalizedMessages.length}개 (messageKey 기반 중복 제거)`);
+  console.log(`[🎯 정규화 완료] 원본 ${raw.length}개 → 최종 ${normalizedMessages.length}개`);
   return normalizedMessages;
 };
 
