@@ -210,6 +210,12 @@ export interface IStorage {
   // Atomic locking operations to prevent race conditions
   lockGroupChatForResponse(groupChatId: number, respondingAgentId?: number): Promise<{ success: boolean; currentRespondingAgent?: number }>;
   unlockGroupChatResponse(groupChatId: number): Promise<void>;
+  
+  // Relationship Matrix operations (영구 저장)
+  saveRelationshipMatrix(groupChatId: number, matrix: any[]): Promise<void>;
+  getRelationshipMatrix(groupChatId: number): Promise<any[] | null>;
+  deleteRelationshipMatrix(groupChatId: number): Promise<void>;
+  hasRelationshipMatrix(groupChatId: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1761,6 +1767,81 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error('추천 캐릭터 조회 오류:', error);
       throw error;
+    }
+  }
+
+  // Relationship Matrix operations (영구 저장)
+  async saveRelationshipMatrix(groupChatId: number, matrix: any[]): Promise<void> {
+    try {
+      await db
+        .update(groupChats)
+        .set({
+          relationshipMatrix: JSON.stringify(matrix),
+          matrixGeneratedAt: new Date()
+        })
+        .where(eq(groupChats.id, groupChatId));
+      
+      console.log(`[🎭 관계 매트릭스] 그룹 채팅 ${groupChatId}에 관계 매트릭스 저장 완료 (${matrix.length}개 관계)`);
+    } catch (error) {
+      console.error(`[🎭 관계 매트릭스] 저장 오류 (그룹 채팅 ${groupChatId}):`, error);
+      throw error;
+    }
+  }
+
+  async getRelationshipMatrix(groupChatId: number): Promise<any[] | null> {
+    try {
+      const [groupChat] = await db
+        .select({ relationshipMatrix: groupChats.relationshipMatrix })
+        .from(groupChats)
+        .where(eq(groupChats.id, groupChatId));
+      
+      if (!groupChat?.relationshipMatrix) {
+        console.log(`[🎭 관계 매트릭스] 그룹 채팅 ${groupChatId}에 관계 매트릭스 없음`);
+        return null;
+      }
+      
+      const matrix = typeof groupChat.relationshipMatrix === 'string' 
+        ? JSON.parse(groupChat.relationshipMatrix)
+        : groupChat.relationshipMatrix;
+      
+      console.log(`[🎭 관계 매트릭스] 그룹 채팅 ${groupChatId}에서 관계 매트릭스 조회 완료 (${matrix.length}개 관계)`);
+      return matrix;
+    } catch (error) {
+      console.error(`[🎭 관계 매트릭스] 조회 오류 (그룹 채팅 ${groupChatId}):`, error);
+      return null;
+    }
+  }
+
+  async deleteRelationshipMatrix(groupChatId: number): Promise<void> {
+    try {
+      await db
+        .update(groupChats)
+        .set({
+          relationshipMatrix: null,
+          matrixGeneratedAt: null
+        })
+        .where(eq(groupChats.id, groupChatId));
+      
+      console.log(`[🎭 관계 매트릭스] 그룹 채팅 ${groupChatId}의 관계 매트릭스 삭제 완료`);
+    } catch (error) {
+      console.error(`[🎭 관계 매트릭스] 삭제 오류 (그룹 채팅 ${groupChatId}):`, error);
+      throw error;
+    }
+  }
+
+  async hasRelationshipMatrix(groupChatId: number): Promise<boolean> {
+    try {
+      const [groupChat] = await db
+        .select({ relationshipMatrix: groupChats.relationshipMatrix })
+        .from(groupChats)
+        .where(eq(groupChats.id, groupChatId));
+      
+      const hasMatrix = groupChat?.relationshipMatrix !== null && groupChat?.relationshipMatrix !== undefined;
+      console.log(`[🎭 관계 매트릭스] 그룹 채팅 ${groupChatId} 관계 매트릭스 존재 여부: ${hasMatrix}`);
+      return hasMatrix;
+    } catch (error) {
+      console.error(`[🎭 관계 매트릭스] 존재 여부 확인 오류 (그룹 채팅 ${groupChatId}):`, error);
+      return false;
     }
   }
 }
