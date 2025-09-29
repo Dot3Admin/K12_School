@@ -1449,12 +1449,29 @@ JSON 형태로 응답해주세요:
       const responseText = stream.choices[0].message.content || '';
       console.log(`[🎯 복잡도 분석] 원시 응답: ${responseText}`);
 
-      // JSON 추출 및 파싱
+      // 🔧 JSON 추출 및 안전한 파싱
       const jsonMatch = responseText.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
-        const analysis = JSON.parse(jsonMatch[0]);
-        console.log(`[🎯 복잡도 분석] 결과: ${analysis.level} (${analysis.category})`);
-        return analysis;
+        try {
+          const analysis = JSON.parse(jsonMatch[0]);
+          
+          // 🔍 응답 구조 유효성 검사
+          if (analysis.level && ['simple', 'normal', 'deep', 'expert'].includes(analysis.level)) {
+            console.log(`[🎯 복잡도 분석] 유효한 결과: ${analysis.level} (${analysis.category})`);
+            return {
+              level: analysis.level,
+              category: analysis.category || '일반',
+              reasoning: analysis.reasoning || '분석 완료'
+            };
+          } else {
+            console.warn(`[🎯 복잡도 분석] 잘못된 level 값: ${analysis.level}`);
+          }
+        } catch (parseError) {
+          console.error(`[🎯 복잡도 분석] JSON 파싱 오류:`, parseError);
+          console.log(`[🎯 복잡도 분석] 파싱 실패 원본:`, jsonMatch[0]);
+        }
+      } else {
+        console.warn(`[🎯 복잡도 분석] JSON 패턴 매칭 실패. 원본:`, responseText);
       }
 
     } catch (error) {
@@ -1708,8 +1725,18 @@ JSON 배열 형식으로 대화 생성:
         const match = buffer.match(firstTurnPattern);
         if (match) {
           try {
-            const firstTurn = JSON.parse(`[${match[0]}]`);
-            if (firstTurn.length > 0 && firstTurn[0].character && firstTurn[0].text) {
+            // 🔧 안전한 JSON 파싱 with 유효성 검사
+            const firstTurnText = `[${match[0]}]`;
+            const firstTurn = JSON.parse(firstTurnText);
+            
+            // 🔍 구조 유효성 검사
+            if (Array.isArray(firstTurn) && 
+                firstTurn.length > 0 && 
+                firstTurn[0].character && 
+                typeof firstTurn[0].character === 'string' &&
+                firstTurn[0].text && 
+                typeof firstTurn[0].text === 'string') {
+              
               console.log(`[🎯 첫 캐릭터 조기 출력] ${firstTurn[0].character}: ${firstTurn[0].text.substring(0, 60)}...`);
             
             // 첫 캐릭터 응답을 DB에 즉시 저장 (통일된 메시지 ID 포함)
@@ -1771,9 +1798,16 @@ JSON 배열 형식으로 대화 생성:
             }
 
               firstTurnDisplayed = true;
+            } else {
+              console.warn(`[🚀 첫 캐릭터] 구조 유효성 검사 실패. 파싱된 데이터:`, firstTurn);
             }
-          } catch (e) {
-            console.warn("⚠️ 첫 캐릭터 대사 파싱 실패, 계속 스트리밍 진행");
+          } catch (parseError) {
+            console.error("🔧 첫 캐릭터 대사 JSON 파싱 실패:", {
+              error: parseError instanceof Error ? parseError.message : String(parseError),
+              originalMatch: match[0],
+              bufferLength: buffer.length,
+              bufferSample: buffer.substring(0, 200) + '...'
+            });
           }
         }
       }
@@ -1984,9 +2018,29 @@ JSON 배열 형식으로 대화 생성:
       return results;
 
     } catch (error) {
-      console.error('🚨 전체 JSON 파싱 실패:', error);
-      // 첫 캐릭터라도 있으면 반환
-      return firstCharacterResponse ? [firstCharacterResponse] : [];
+      // 🔍 메인 스트리밍 파싱 에러 상세 로깅
+      const streamingErrorDetails = {
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack?.substring(0, 500) : 'No stack trace',
+        bufferLength: buffer.length,
+        bufferSample: buffer.substring(0, 300) + (buffer.length > 300 ? '...' : ''),
+        firstCharacterExists: !!firstCharacterResponse,
+        availableAgentCount: availableAgents.length,
+        timestamp: new Date().toISOString(),
+        scenarioId: scenarioId,
+        step: 'main_streaming_json_parsing'
+      };
+      
+      console.error('🔧 메인 스트리밍 파싱 오류 상세:', streamingErrorDetails);
+      
+      // 🔧 부분 파싱 시도 (최후의 수단)
+      if (firstCharacterResponse) {
+        console.log(`[🔧 부분 복구] 첫 캐릭터 응답을 활용하여 부분 결과 반환`);
+        return [firstCharacterResponse];
+      } else {
+        console.error(`[🚨 완전 실패] 사용 가능한 캐릭터 응답 없음`);
+        return [];
+      }
     } finally {
       // 🔒 완료 보장: 어떤 경우든 시나리오 완료 처리
       const status = this.scenarioStatusMap.get(scenarioId);
