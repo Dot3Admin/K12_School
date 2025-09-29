@@ -751,99 +751,127 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
         }
       }
 
-      // 4. 🎯 동적 발언 순서 결정 (OpenAI 기반)
-      let orderedAgents = availableAgents;
+      // 4. 🎭 관계 매트릭스 조회 (캐시된 것)  
+      relationshipMatrix = [];
       try {
-        console.log(`[🎯 발언순서] 동적 순서 결정 시작 - ${availableAgents.length}개 에이전트`);
-        
-        // 캐릭터 정보 구성
-        const characters: CharacterInfo[] = availableAgents.map(agent => ({
-          name: agent.name,
-          description: agent.description || ''
-        }));
-        
-        // 기존 관계 매트릭스 조회 (캐시된 것)  
-        relationshipMatrix = [];
-        try {
-          const groupAgents = await storage.getGroupChatAgents(groupChatId);
-          if (groupAgents && groupAgents.length > 1) {
-            // 🚀 캐시 전용 모드: 캐시 미스 시 빈 배열 반환 (속도 우선)
-            const characters: CharacterInfo[] = [];
-            for (const ga of groupAgents) {
-              const agentDetail = await storage.getAgent(ga.agentId);
-              if (agentDetail) {
-                characters.push({
-                  name: agentDetail.name,
-                  description: agentDetail.description || ''
-                });
-              }
-            }
-            
-            relationshipMatrix = await generateRelationshipMatrix(characters, {
-              groupChatId: groupChatId,
-              useCache: true,
-              cacheOnly: true, // 캐시 미스 시 빈 배열 반환 (속도 우선)
-              retryOnFailure: false
-            });
-            
-            // 🔥 백그라운드 사전 생성: 캐시가 없으면 다음 번을 위해 백그라운드에서 생성 시작
-            if (relationshipMatrix.length === 0) {
-              console.log(`[🎭 관계 인식] 캐시 미스 감지 - 백그라운드 사전 생성 시작`);
-              // 백그라운드에서 생성 (await 하지 않음)
-              generateRelationshipMatrix(characters, {
-                groupChatId: groupChatId,
-                useCache: true,
-                retryOnFailure: true,
-                maxRetries: 1
-              }).catch(error => {
-                console.error(`[🎭 관계 인식] 백그라운드 생성 실패:`, error);
+        const groupAgents = await storage.getGroupChatAgents(groupChatId);
+        if (groupAgents && groupAgents.length > 1) {
+          // 🚀 캐시 전용 모드: 캐시 미스 시 빈 배열 반환 (속도 우선)
+          const characters: CharacterInfo[] = [];
+          for (const ga of groupAgents) {
+            const agentDetail = await storage.getAgent(ga.agentId);
+            if (agentDetail) {
+              characters.push({
+                name: agentDetail.name,
+                description: agentDetail.description || ''
               });
             }
           }
-        } catch (error) {
-          console.warn(`[🎯 발언순서] 관계 매트릭스 조회 실패, 순서 결정 계속 진행:`, error);
-          relationshipMatrix = []; // 오류 시 빈 배열로 초기화
+          
+          relationshipMatrix = await generateRelationshipMatrix(characters, {
+            groupChatId: groupChatId,
+            useCache: true,
+            cacheOnly: true, // 캐시 미스 시 빈 배열 반환 (속도 우선)
+            retryOnFailure: false
+          });
+          
+          // 🔥 백그라운드 사전 생성: 캐시가 없으면 다음 번을 위해 백그라운드에서 생성 시작
+          if (relationshipMatrix.length === 0) {
+            console.log(`[🎭 관계 인식] 캐시 미스 감지 - 백그라운드 사전 생성 시작`);
+            // 백그라운드에서 생성 (await 하지 않음)
+            generateRelationshipMatrix(characters, {
+              groupChatId: groupChatId,
+              useCache: true,
+              retryOnFailure: true,
+              maxRetries: 1
+            }).catch(error => {
+              console.error(`[🎭 관계 인식] 백그라운드 생성 실패:`, error);
+            });
+          }
         }
-        
-        // OpenAI로 발언 순서 결정
-        const speakingOrder = await determineSpeakingOrder(question, characters, {
-          relationshipMatrix: relationshipMatrix,
-          retryOnFailure: false, // 빠른 응답 우선
-          maxRetries: 1
-        });
-        
-        // 결정된 순서에 따라 에이전트 재정렬
-        const agentMap = new Map(availableAgents.map(agent => [agent.name, agent]));
-        orderedAgents = speakingOrder
-          .map(name => agentMap.get(name))
-          .filter(agent => agent !== undefined) as Agent[];
-        
-        // 순서에 없는 에이전트가 있다면 뒤에 추가
-        const orderedNames = new Set(speakingOrder);
-        const remainingAgents = availableAgents.filter(agent => !orderedNames.has(agent.name));
-        orderedAgents.push(...remainingAgents);
-        
-        console.log(`[🎯 발언순서] 순서 결정 완료: ${orderedAgents.map(a => a.name).join(' → ')}`);
-        
       } catch (error) {
-        console.error(`[🎯 발언순서] 순서 결정 실패, 기본 순서 사용:`, error);
-        orderedAgents = availableAgents; // 폴백: 기본 순서
+        console.warn(`[🎯 관계 매트릭스] 조회 실패, 빈 배열로 진행:`, error);
+        relationshipMatrix = []; // 오류 시 빈 배열로 초기화
       }
 
-      // 5. 🎭 전체 시나리오용 시스템 프롬프트 생성 (언어 설정 + 관계 매트릭스 포함)
-      const systemPrompt = await this.createFullScenarioPrompt(orderedAgents, languageLevel, agentLanguageMap, relationshipMatrix);
-
-      // 6. 🌊 한번 호출로 전체 대화 생성 (동적 순서 적용된 에이전트들)
-      console.log(`[🎭 대화 스트리밍] ${orderedAgents.length}명 전체 시나리오 생성 시작... (순서: ${orderedAgents.map(a => a.name).join(' → ')})`);
-      const allTurns = await this.streamFullScenario({
-        systemPrompt,
-        userPrompt: question,
-        availableAgents: orderedAgents, // 🎯 동적 순서 적용
+      // 5. 🚀⚡ STAGE 3: 단일 통합 호출 시도 (순서 결정 + 대화 생성)
+      console.log(`[🚀⚡ 통합 시도] 단일 호출로 순서 결정 + 대화 생성 시도`);
+      const unifiedResult = await this.generateUnifiedScenarioResponse({
+        question,
+        availableAgents,
         groupChatId,
         userId,
-        scenarioId, // 시나리오 ID 전달
-        userTurnId // 🔑 userTurnId 전달 추가
+        scenarioId,
+        userTurnId,
+        relationshipMatrix,
+        languageLevel,
+        agentLanguageMap
       });
+
+      let allTurns: Array<{
+        agentId: number;
+        agentName: string;
+        content: string;
+        reactionType: 'supportive' | 'questioning' | 'complementary';
+        order: number;
+        messageId?: string;
+      }>;
+
+      if (unifiedResult.success && unifiedResult.results) {
+        // 🎉 통합 호출 성공
+        console.log(`[🚀⚡ 통합 성공] ${unifiedResult.results.length}개 응답 생성 완료`);
+        allTurns = unifiedResult.results;
+      } else {
+        // 🆘 Fallback: 기존 로직 사용
+        console.warn(`[🆘 Fallback] 통합 실패, 기존 순차 로직 사용: ${unifiedResult.error}`);
+        
+        // 순서 결정
+        let orderedAgents = availableAgents;
+        try {
+          console.log(`[🎯 발언순서] 동적 순서 결정 시작 - ${availableAgents.length}개 에이전트`);
+          
+          const characters: CharacterInfo[] = availableAgents.map(agent => ({
+            name: agent.name,
+            description: agent.description || ''
+          }));
+          
+          const speakingOrder = await determineSpeakingOrder(question, characters, {
+            relationshipMatrix: relationshipMatrix,
+            retryOnFailure: false,
+            maxRetries: 1
+          });
+          
+          // 결정된 순서에 따라 에이전트 재정렬
+          const agentMap = new Map(availableAgents.map(agent => [agent.name, agent]));
+          orderedAgents = speakingOrder
+            .map(name => agentMap.get(name))
+            .filter(agent => agent !== undefined) as Agent[];
+          
+          // 순서에 없는 에이전트가 있다면 뒤에 추가
+          const orderedNames = new Set(speakingOrder);
+          const remainingAgents = availableAgents.filter(agent => !orderedNames.has(agent.name));
+          orderedAgents.push(...remainingAgents);
+          
+          console.log(`[🎯 발언순서] 순서 결정 완료: ${orderedAgents.map(a => a.name).join(' → ')}`);
+          
+        } catch (error) {
+          console.error(`[🎯 발언순서] 순서 결정 실패, 기본 순서 사용:`, error);
+          orderedAgents = availableAgents;
+        }
+
+        // 기존 대화 생성
+        const systemPrompt = await this.createFullScenarioPrompt(orderedAgents, languageLevel, agentLanguageMap, relationshipMatrix);
+        console.log(`[🎭 대화 스트리밍] ${orderedAgents.length}명 전체 시나리오 생성 시작... (순서: ${orderedAgents.map(a => a.name).join(' → ')})`);
+        allTurns = await this.streamFullScenario({
+          systemPrompt,
+          userPrompt: question,
+          availableAgents: orderedAgents,
+          groupChatId,
+          userId,
+          scenarioId,
+          userTurnId
+        });
+      }
 
       // 🆔 streamFullScenario에서 이미 설정된 messageId 사용 (중복 할당 제거)
       const elapsedTime = Date.now() - startTime;
@@ -998,6 +1026,318 @@ ${characterBriefs}
 - 동의, 반박, 결론이 자연스럽게 섞임
 - 최소 6턴의 풍성한 대화
 - ⚡ 위에 나열된 정확한 캐릭터 이름만 사용 ⚡`;
+  }
+
+  // 🚀⚡ STAGE 3: 단일 통합 호출 - 순서 결정 + 대화 생성 (3-4초 목표)
+  private async generateUnifiedScenarioResponse({
+    question,
+    availableAgents,
+    groupChatId,
+    userId,
+    scenarioId,
+    userTurnId,
+    relationshipMatrix,
+    languageLevel,
+    agentLanguageMap
+  }: {
+    question: string;
+    availableAgents: Agent[];
+    groupChatId: number;
+    userId: string;
+    scenarioId: string;
+    userTurnId?: string;
+    relationshipMatrix: any[];
+    languageLevel: number;
+    agentLanguageMap: Map<number, string>;
+  }): Promise<{
+    success: boolean;
+    results?: Array<{
+      agentId: number;
+      agentName: string;
+      content: string;
+      reactionType: 'supportive' | 'questioning' | 'complementary';
+      order: number;
+    }>;
+    error?: string;
+  }> {
+    console.log(`[🚀⚡ 통합 호출] 순서 결정 + 대화 생성 동시 실행 시작`);
+    const startTime = Date.now();
+
+    try {
+      // 1. 캐릭터 정보 준비
+      const characterList = availableAgents.map((agent, index) => 
+        `${index + 1}. **${agent.name}**: ${agent.description || '일반적인 조력자'}`
+      ).join('\n');
+
+      // 2. 관계 매트릭스 정보
+      const relationshipInfo = relationshipMatrix && relationshipMatrix.length > 0
+        ? `\n\n**기존 관계:**\n${relationshipMatrix.slice(0, 5).map(r => 
+          `• ${r.from} ↔ ${r.to}: ${r.relation}`).join('\n')}`
+        : '';
+
+      // 3. 🌟 최고 수준 통합 프롬프트 생성
+      const unifiedSystemPrompt = `당신은 세계 최고 수준의 멀티 캐릭터 대화 오케스트레이터입니다.
+
+**🎯 임무:** 질문에 맞는 최적 발언 순서를 결정하고, 그 순서대로 자연스러운 대화를 생성하세요.
+
+**📋 참여 캐릭터:**
+${characterList}${relationshipInfo}
+
+**🔥 핵심 규칙:**
+1. **순서 최적화**: 질문 성격에 맞는 캐릭터가 먼저 발언 (전문성, 관계, 맥락 고려)
+2. **자연스러운 연결**: 앞선 발언을 인용하거나 보완하며 대화 흐름 유지
+3. **중복 방지**: 불필요한 반복 금지, 새로운 정보나 관점만 추가
+4. **첫 캐릭터 완성**: 첫 번째 응답을 완전히 작성한 후 계속 진행 (스트리밍 최적화)
+
+**📝 출력 형식 (JSON 배열, 정확히 이 형식만):**
+[
+  {"speaker": "캐릭터이름1", "message": "핵심 대답 (1-2문장)", "role": "리더"},
+  {"speaker": "캐릭터이름2", "message": "공감하거나 보완 (1-2문장)", "role": "공감자"},
+  {"speaker": "캐릭터이름3", "message": "추가 정보나 다른 관점 (1-2문장)", "role": "보완자"}
+]
+
+**⚡ 언어 레벨 ${languageLevel}** ${languageLevel >= 6 ? '(완전 자유 표현)' : '(간단한 문장 구조)'}
+
+**🚨 절대 금지:**
+- JSON 외 다른 텍스트 출력
+- 캐릭터 이름 변경 또는 오타
+- 불완전한 JSON 구조
+- 순서 설명이나 부연 설명`;
+
+      // 4. 사용자 프롬프트
+      const unifiedUserPrompt = `**질문:** "${question}"
+
+**🎯 실행 지시:**
+1. 위 질문에 가장 적합한 발언 순서를 내부적으로 결정
+2. 그 순서대로 자연스러운 대화 생성
+3. JSON 배열로만 응답 (다른 텍스트 금지)
+
+발언 순서 예시:
+- 질문의 핵심 전문가가 먼저 → 공감/지지하는 캐릭터 → 보완/대안 제시 캐릭터
+
+각 응답은 자연스럽고 간결하게 (1-3문장), 앞선 발언과 연결되도록 작성하세요.`;
+
+      // 5. 🔥 통합 스트리밍 API 호출
+      const stream = await this.openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          { role: 'system', content: unifiedSystemPrompt },
+          { role: 'user', content: unifiedUserPrompt }
+        ],
+        max_tokens: 1000, // 통합 응답 길이
+        temperature: 0.3, // 안정성 우선
+        stream: true
+      });
+
+      // 6. 🌊 스트리밍 + 첫 캐릭터 조기 출력
+      let buffer = '';
+      let firstTurnDisplayed = false;
+      const startStreamTime = Date.now();
+      let firstChunkReceived = false;
+      let firstCharacterResponse: any = null;
+
+      for await (const chunk of stream) {
+        const delta = chunk.choices[0]?.delta?.content || '';
+        buffer += delta;
+
+        // 첫 토큰 시간 측정
+        if (!firstChunkReceived && delta) {
+          const firstTokenTime = Date.now() - startStreamTime;
+          console.log(`[🚀⚡ 통합 스트리밍] 첫 토큰 수신: ${firstTokenTime}ms`);
+          firstChunkReceived = true;
+        }
+
+        // 🎯 첫 캐릭터 조기 출력 감지
+        const firstTurnPattern = /\{"speaker":"([^"]+)","message":"([^"]*[^"]*)","role":"[^"]+"\}/;
+        if (!firstTurnDisplayed && firstTurnPattern.test(buffer)) {
+          const match = buffer.match(firstTurnPattern);
+          if (match && match[2] && match[2].length > 20) { // 충분한 내용이 있을 때만
+            try {
+              const firstTurn = JSON.parse(`[${match[0]}]`);
+              if (firstTurn.length > 0 && firstTurn[0].speaker && firstTurn[0].message) {
+                console.log(`[🎯 통합 조기 출력] ${firstTurn[0].speaker}: ${firstTurn[0].message.substring(0, 60)}...`);
+                
+                // 첫 캐릭터를 찾아서 즉시 저장
+                const firstAgent = availableAgents.find(agent => agent.name === firstTurn[0].speaker);
+                if (firstAgent && userTurnId) {
+                  firstCharacterResponse = {
+                    agentId: firstAgent.id,
+                    agentName: firstAgent.name,
+                    content: firstTurn[0].message,
+                    order: 1
+                  };
+                  
+                  // 즉시 저장 및 브로드캐스트
+                  await this.saveAndBroadcastMessage(
+                    firstCharacterResponse,
+                    groupChatId,
+                    userTurnId,
+                    scenarioId
+                  );
+                }
+                firstTurnDisplayed = true;
+              }
+            } catch (e) {
+              console.warn(`[🎯 통합 조기 출력] JSON 파싱 실패:`, e);
+            }
+          }
+        }
+      }
+
+      const streamTime = Date.now() - startStreamTime;
+      console.log(`[🚀⚡ 통합 스트리밍] 완료: ${streamTime}ms, ${buffer.length}자 수신`);
+
+      // 7. 📝 통합 응답 파싱
+      const parsedResults = await this.parseUnifiedResponse(buffer, availableAgents);
+      
+      if (parsedResults.success && parsedResults.results) {
+        const totalTime = Date.now() - startTime;
+        console.log(`[🚀⚡ 통합 성공] ${totalTime}ms, ${parsedResults.results.length}개 응답 생성`);
+        return parsedResults;
+      } else {
+        console.warn(`[🚀⚡ 통합 파싱 실패] fallback 필요: ${parsedResults.error}`);
+        return { success: false, error: parsedResults.error };
+      }
+
+    } catch (error) {
+      const totalTime = Date.now() - startTime;
+      console.error(`[🚀⚡ 통합 오류] ${totalTime}ms:`, error);
+      return { success: false, error: String(error) };
+    }
+  }
+
+  // 💾 첫 캐릭터 즉시 저장 및 브로드캐스트
+  private async saveAndBroadcastMessage(
+    messageData: {
+      agentId: number;
+      agentName: string;
+      content: string;
+      order: number;
+    },
+    groupChatId: number,
+    userTurnId: string,
+    scenarioId: string
+  ): Promise<void> {
+    try {
+      // 메시지 키 생성 (기존 방식과 동일)
+      const messageKey = `${groupChatId}:${userTurnId}:${messageData.agentId}:${messageData.order - 1}`;
+      const messageId = `${groupChatId}_${scenarioId}_${messageData.agentId}_${messageData.order - 1}`;
+
+      console.log(`[🔍 IMMEDIATE SAVE DEBUG] userTurnId=${userTurnId}, agentId=${messageData.agentId}`);
+
+      // 즉시 저장
+      await storage.createGroupChatMessage({
+        groupChatId: groupChatId,
+        senderId: messageData.agentId.toString(),
+        content: messageData.content,
+        messageKey: messageKey,
+        userTurnId: userTurnId,
+        replyOrder: messageData.order,
+        senderType: 'agent' as const
+      });
+
+      // 채팅 목록 업데이트 브로드캐스트 (프리뷰용)
+      const { broadcastWithEventId } = await import('./index');
+      broadcastWithEventId('chat_list_update', {
+        groupChatId: groupChatId,
+        latestMessage: {
+          content: messageData.content.substring(0, 50) + '...',
+          agentName: messageData.agentName,
+          timestamp: new Date().toISOString()
+        }
+      }, `chat_list_${groupChatId}_first_${Date.now()}`);
+
+      console.log(`[🔥 첫 캐릭터 저장] ${messageData.agentName} 메시지 저장 완료`);
+
+    } catch (error) {
+      console.error(`[💾 즉시 저장 오류]:`, error);
+    }
+  }
+
+  // 📝 통합 응답 파싱 함수
+  private async parseUnifiedResponse(
+    rawResponse: string, 
+    availableAgents: Agent[]
+  ): Promise<{
+    success: boolean;
+    results?: Array<{
+      agentId: number;
+      agentName: string;
+      content: string;
+      reactionType: 'supportive' | 'questioning' | 'complementary';
+      order: number;
+    }>;
+    error?: string;
+  }> {
+    console.log(`[📝 통합 파싱] 원시 응답 분석 중: ${rawResponse.length}자`);
+
+    try {
+      // JSON 배열 추출
+      const jsonMatch = rawResponse.match(/\[[\s\S]*\]/);
+      if (!jsonMatch) {
+        return { success: false, error: "JSON 배열을 찾을 수 없음" };
+      }
+
+      const jsonString = jsonMatch[0];
+      const parsedArray = JSON.parse(jsonString);
+      
+      if (!Array.isArray(parsedArray) || parsedArray.length === 0) {
+        return { success: false, error: "유효하지 않은 배열 구조" };
+      }
+
+      console.log(`[📝 통합 파싱] JSON 성공: ${parsedArray.length}개 턴`);
+
+      // 결과 변환
+      const results: Array<{
+        agentId: number;
+        agentName: string;
+        content: string;
+        reactionType: 'supportive' | 'questioning' | 'complementary';
+        order: number;
+      }> = [];
+
+      const agentMap = new Map(availableAgents.map(agent => [agent.name, agent]));
+
+      for (let i = 0; i < parsedArray.length; i++) {
+        const turn = parsedArray[i];
+        
+        if (!turn.speaker || !turn.message) {
+          console.warn(`[📝 통합 파싱] 턴 ${i} 필드 누락:`, turn);
+          continue;
+        }
+
+        const agent = agentMap.get(turn.speaker);
+        if (!agent) {
+          console.warn(`[📝 통합 파싱] 에이전트 매칭 실패: ${turn.speaker}`);
+          continue;
+        }
+
+        // role에 따른 reactionType 결정
+        const reactionType = 
+          turn.role === '리더' ? 'supportive' :
+          turn.role === '공감자' ? 'supportive' :
+          turn.role === '보완자' ? 'complementary' : 'questioning';
+
+        results.push({
+          agentId: agent.id,
+          agentName: agent.name,
+          content: turn.message,
+          reactionType,
+          order: i + 1
+        });
+      }
+
+      if (results.length === 0) {
+        return { success: false, error: "매칭된 에이전트가 없음" };
+      }
+
+      console.log(`[📝 통합 파싱] 최종 성공: ${results.length}개 응답`);
+      return { success: true, results };
+
+    } catch (error) {
+      console.error(`[📝 통합 파싱] 오류:`, error);
+      return { success: false, error: String(error) };
+    }
   }
 
   // 🌊 한번 호출로 전체 대화 생성 (스트리밍으로 첫 캐릭터 조기 출력)
