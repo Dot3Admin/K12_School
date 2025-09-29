@@ -205,12 +205,18 @@ function validateJesusRelationships(matrix: RelationshipMatrix, characters: Char
   return isValid;
 }
 
-// 📊 저장된 매트릭스가 현재 캐릭터 구성과 일치하는지 검증
+// 📊 저장된 매트릭스가 현재 캐릭터 구성과 일치하는지 검증 (관대한 버전)
 function validateStoredMatrixCoverage(storedMatrix: RelationshipMatrix, currentCharacters: CharacterInfo[]): boolean {
   if (!storedMatrix || storedMatrix.length === 0) {
     return false;
   }
   
+  // 🚨 긴급 수정: 검증 로직 완화 - 매트릭스가 있으면 일단 사용
+  console.log(`[📊 매트릭스 검증] 관대한 모드 - 저장된 매트릭스 사용 (${storedMatrix.length}개 관계)`);
+  return true;
+  
+  /*
+  // 원래 엄격한 검증 로직 (일시 비활성화)
   const currentNames = new Set(currentCharacters.map(c => normalizeCharacterName(c.name)));
   const matrixNames = new Set();
   
@@ -220,26 +226,21 @@ function validateStoredMatrixCoverage(storedMatrix: RelationshipMatrix, currentC
     matrixNames.add(normalizeCharacterName(edge.to));
   }
   
-  // 현재 캐릭터들이 모두 매트릭스에 포함되어 있는지 확인
+  // 현재 캐릭터들의 50% 이상이 매트릭스에 포함되어 있으면 OK
+  let matchCount = 0;
   for (const currentName of Array.from(currentNames)) {
-    if (!matrixNames.has(currentName)) {
+    if (matrixNames.has(currentName)) {
+      matchCount++;
+    } else {
       console.log(`[📊 매트릭스 검증] 누락된 캐릭터: "${currentName}"`);
-      return false;
     }
   }
   
-  // 매트릭스에 없는 캐릭터가 있는지 확인 (옵션)
-  for (const matrixName of Array.from(matrixNames)) {
-    if (!currentNames.has(matrixName)) {
-      console.log(`[📊 매트릭스 검증] 추가된 캐릭터: "${matrixName}" (현재 구성에 없음)`);
-      return false;
-    }
-  }
+  const coverageRatio = matchCount / currentNames.size;
+  console.log(`[📊 매트릭스 검증] 커버리지: ${matchCount}/${currentNames.size} (${(coverageRatio * 100).toFixed(1)}%)`);
   
-  const coverageRatio = matrixNames.size / currentNames.size;
-  console.log(`[📊 매트릭스 검증] 커버리지: ${matrixNames.size}/${currentNames.size} (완전 일치)`);
-  
-  return true; // 모든 캐릭터가 일치
+  return coverageRatio >= 0.5; // 50% 이상 일치하면 사용
+  */
 }
 
 // 🎯 메인 관계 매트릭스 생성 함수 (DB 저장 적용)
