@@ -3209,6 +3209,10 @@ export async function setupDocumentFix(app: Express) {
 
           if (mentionedAgents.length > 0) {
             try {
+              // 🌍 사용자별 언어 설정 해결 (첫 번째 멘션된 에이전트 기준)
+              const userLanguage = await resolveUserLanguage(groupChatId, userId, mentionedAgents[0].id, content, storage);
+              console.log(`[🌍 멘션 언어 해결] 사용자: ${userId}, 결과: ${userLanguage}`);
+              
               // ✅ 시나리오 스킵 & 직접 응답 생성 (싱글톤 사용)
               const { AgentOrchestrator } = await import('./agentOrchestrator');
               const orchestrator = AgentOrchestrator.getInstance();
@@ -3218,7 +3222,8 @@ export async function setupDocumentFix(app: Express) {
                 content,
                 groupChatId,
                 userId,
-                userTurnId // 🎯 userTurnId 전달
+                userTurnId, // 🎯 userTurnId 전달
+                userLanguage // 🌍 해결된 사용자 언어 전달
               );
 
               // 🚨 이전 방식 복원: 멘션 응답도 첫 답변 즉시, 나머지는 백그라운드

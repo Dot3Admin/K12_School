@@ -270,7 +270,8 @@ export class AgentOrchestrator {
     userMessage: string,
     groupChatId: number,
     userId: string,
-    userTurnId?: string // 🎯 messageKey 시스템용 userTurnId 추가
+    userTurnId?: string, // 🎯 messageKey 시스템용 userTurnId 추가
+    userLanguage?: string // 🌍 사용자 언어 설정 추가
   ): Promise<{ responses: any[] }> {
     
     console.log(`[🎯 직접 멘션] ${mentionedAgents.length}명 에이전트 응답 생성`);
@@ -292,7 +293,8 @@ export class AgentOrchestrator {
           agent,
           userMessage,
           groupChatId,
-          userId
+          userId,
+          userLanguage // 🌍 사용자 언어 전달
         );
         
         responses.push(response);
@@ -321,7 +323,8 @@ export class AgentOrchestrator {
     agent: Agent,
     userMessage: string,
     groupChatId: number,
-    userId: string
+    userId: string,
+    userLanguage?: string // 🌍 사용자 언어 설정 추가
   ): Promise<any> {
     
     const { generateChatResponse } = await import('./openai');
@@ -488,7 +491,7 @@ export class AgentOrchestrator {
       agent.speechStyle || '친근하고 도움이 되는 말투',
       agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공',
       enhancedProfessionalPrompt,
-      'ko', // userLanguage
+      userLanguage || 'ko', // 🌍 사용자 언어 또는 기본값
       undefined, // conversationId
       relationship || undefined,
       languageLevel,
