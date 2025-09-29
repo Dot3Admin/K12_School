@@ -995,10 +995,20 @@ export class DatabaseStorage implements IStorage {
         const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
         
         let existingMessage;
-        if (userTurnId) {
-          // userTurnId가 있으면 정확한 매칭 (클라이언트 중복 클릭 방지)
+        if (userTurnId && data.senderId && data.senderId.startsWith('user')) {
+          // 사용자 메시지: userTurnId로만 검색 (클라이언트 중복 클릭 방지)
           existingMessage = await tx.select().from(groupChatMessages)
             .where(eq(groupChatMessages.userTurnId, userTurnId))
+            .limit(1);
+        } else if (userTurnId && data.agentId) {
+          // 에이전트 응답: userTurnId + agentId 조합으로 검색 (각 에이전트별 고유 응답)
+          existingMessage = await tx.select().from(groupChatMessages)
+            .where(
+              and(
+                eq(groupChatMessages.userTurnId, userTurnId),
+                eq(groupChatMessages.agentId, data.agentId)
+              )
+            )
             .limit(1);
         } else {
           // userTurnId가 없으면 content+sender+시간윈도우로 매칭
