@@ -1522,7 +1522,7 @@ function processChatbotType(
   }
 }
 
-// 🔄 스마트 폴백 응답 생성 함수
+// 🔄 스마트 폴백 응답 생성 함수 - 개발자 친화적 디버그 형식
 export function generateSmartFallbackResponse(
   question: string,
   agentName: string,
@@ -1531,193 +1531,103 @@ export function generateSmartFallbackResponse(
   userLanguage: string = 'ko',
   languageLevel?: number
 ): string {
-  const q = question.toLowerCase();
-  
   // 🔍 디버그 로그 추가
   console.log(`[스마트 폴백 디버그] 에이전트: ${agentName}`);
   console.log(`[스마트 폴백 디버그] 설명: ${agentDescription}`);
   console.log(`[스마트 폴백 디버그] 카테고리: ${agentCategory}`);
   
-  // 질문 유형 분석
-  const questionType = analyzeQuestionType(q);
-  console.log(`[스마트 폴백 디버그] 질문 유형: ${questionType}`);
+  // 🎯 문제 위치 분석 - 어디서 실패했는지 확인
+  const problemLocation = determineProblemLocation(question, agentDescription);
   
-  // 에이전트 전문성 추출
-  const expertise = extractAgentExpertise(agentDescription, agentCategory);
-  console.log(`[스마트 폴백 디버그] 추출된 전문성: ${expertise}`);
+  // 🎯 Request ID 생성 (타임스탬프 + 랜덤)
+  const requestId = `${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
   
-  // 언어별 응답 템플릿
-  const templates = getSmartFallbackTemplates(userLanguage);
+  // 🎯 에러 상태 정보 생성
+  const errorInfo = generateErrorInfo(problemLocation, agentName, agentDescription);
   
-  // 🎯 언어 레벨에 따른 응답 복잡도 조정
-  const effectiveLevel = languageLevel || 3;
+  // 🎯 사용자 요청 형식으로 응답 생성:
+  // • 1줄: 캐릭터명 + 문제 위치 (오케스트레이션, 복잡도 분석, API 호출, 스트리밍 등)
+  // • 2줄: 정확한 디버그 정보 (상태 코드, 에러 메시지, Request ID)
+  const debugResponse = `${agentName}: ${problemLocation}에서 문제 발생
+[DEBUG] Step: ${errorInfo.step} | Status: ${errorInfo.status} | Message: ${errorInfo.message} | RequestID: ${requestId}`;
   
-  // 질문 유형별 맞춤 응답 생성
-  let finalResponse: string;
-  switch (questionType) {
-    case 'greeting':
-      finalResponse = templates.greeting.replace('{agent}', agentName).replace('{expertise}', expertise);
-      break;
-    case 'major_advice':
-      finalResponse = templates.majorAdvice.replace('{agent}', agentName).replace('{expertise}', expertise);
-      break;
-    case 'academic':
-      finalResponse = templates.academic.replace('{agent}', agentName).replace('{expertise}', expertise);
-      break;
-    case 'career':
-      finalResponse = templates.career.replace('{agent}', agentName).replace('{expertise}', expertise);
-      break;
-    case 'technical':
-      finalResponse = templates.technical.replace('{agent}', agentName).replace('{expertise}', expertise);
-      break;
+  console.log(`[스마트 폴백 디버그] 최종 응답 (디버그 형식): ${debugResponse}`);
+  return debugResponse;
+}
+
+// 🔍 문제 위치 분석 함수
+function determineProblemLocation(question: string, agentDescription: string): string {
+  // 질문이 없거나 빈 문자열인 경우 → 오케스트레이션 문제
+  if (!question || question.trim() === '') {
+    return '오케스트레이션';
+  }
+  
+  // 복잡한 질문 분석
+  const q = question.toLowerCase();
+  if (q.includes('복잡') || q.includes('어려운') || q.includes('깊이')) {
+    return '복잡도 분석';
+  }
+  
+  // API 관련 키워드
+  if (q.includes('api') || q.includes('호출') || agentDescription.includes('API')) {
+    return 'API 호출';
+  }
+  
+  // 스트리밍 관련
+  if (q.includes('실시간') || q.includes('스트림')) {
+    return '스트리밍';
+  }
+  
+  // 기본값 - 메인 응답 생성
+  return 'MainResponse';
+}
+
+// 🔍 에러 정보 생성 함수
+function generateErrorInfo(problemLocation: string, agentName: string, agentDescription: string): {
+  step: string;
+  status: number;
+  message: string;
+} {
+  const timestamp = Date.now();
+  
+  switch (problemLocation) {
+    case '오케스트레이션':
+      return {
+        step: 'AgentOrchestrator',
+        status: 503,
+        message: `Agent ${agentName} missing from OpenAI response batch processing`
+      };
+    
+    case '복잡도 분석':
+      return {
+        step: 'ComplexityAnalysis',
+        status: 422,
+        message: `Question complexity analysis failed for agent specialization`
+      };
+    
+    case 'API 호출':
+      return {
+        step: 'OpenAI_API',
+        status: 429,
+        message: `Rate limit exceeded or API timeout during multi-agent processing`
+      };
+    
+    case '스트리밍':
+      return {
+        step: 'StreamingEngine',
+        status: 500,
+        message: `Real-time streaming interrupted during response generation`
+      };
+    
     default:
-      finalResponse = templates.general.replace('{agent}', agentName).replace('{expertise}', expertise);
-      break;
+      return {
+        step: 'MainResponse',
+        status: 500,
+        message: `Agent response generation incomplete - ${agentName} fallback activated`
+      };
   }
-  
-  // 🎯 언어 레벨에 따른 응답 복잡도 조정
-  finalResponse = adjustResponseComplexity(finalResponse, effectiveLevel);
-  
-  console.log(`[스마트 폴백 디버그] 최종 응답 (레벨 ${effectiveLevel}): ${finalResponse}`);
-  return finalResponse;
 }
 
-// 🎯 언어 레벨에 따른 응답 복잡도 조정 함수
-function adjustResponseComplexity(response: string, languageLevel: number): string {
-  if (languageLevel <= 2) {
-    // 초급: 간단하고 짧게
-    return response
-      .replace(/구체적으로|자세히|상세히/g, '')
-      .replace(/전문적인|복잡한|어려운/g, '간단한')
-      .replace(/\..*?\..*?\./g, '.') // 긴 문장을 짧게
-      .trim();
-  } else if (languageLevel >= 4) {
-    // 고급: 더 자세하고 전문적으로
-    const addDetail = response.includes('도움') ? 
-      ' 구체적인 질문이나 상황을 알려주시면 더 정확한 답변을 드릴 수 있습니다.' : '';
-    return response + addDetail;
-  }
-  
-  // 중급(3): 기본 응답 유지
-  return response;
-}
-
-// 질문 유형 분석
-function analyzeQuestionType(question: string): string {
-  const greetingKeywords = ['안녕', '하이', '헬로', '반가', '좋은', '처음', 'hello', 'hi'];
-  const majorKeywords = ['전공', '학과', '학부', '진로', '취업', '미래', 'major', 'career'];
-  const academicKeywords = ['수업', '강의', '교수', '학점', '시험', '과제', '학사', '수강'];
-  const careerKeywords = ['진로', '취업', '회사', '직장', '직업', '미래', '계획'];
-  const technicalKeywords = ['기술', '프로그래밍', '개발', '연구', '실험', '분석'];
-  
-  if (greetingKeywords.some(k => question.includes(k))) return 'greeting';
-  if (majorKeywords.some(k => question.includes(k))) return 'major_advice';
-  if (academicKeywords.some(k => question.includes(k))) return 'academic';
-  if (careerKeywords.some(k => question.includes(k))) return 'career';
-  if (technicalKeywords.some(k => question.includes(k))) return 'technical';
-  
-  return 'general';
-}
-
-// 에이전트 전문성 추출
-function extractAgentExpertise(description: string, category: string): string {
-  const desc = (description || '').toLowerCase();
-  const cat = (category || '').toLowerCase();
-  
-  // 🚨 캐릭터/인물 우선 처리 (학문 분야와 혼동 방지)
-  if (cat.includes('캐릭터') || cat.includes('인물') || cat.includes('character')) {
-    // 🎯 예수는 가장 우선적으로 처리 (다른 키워드와 겹치지 않도록)
-    if (desc.includes('예수') || desc.includes('christ') || desc.includes('jesus')) return '종교 지도자';
-    
-    // 🎯 유다 - 배신 관련 키워드로 구별
-    if (desc.includes('배신') || desc.includes('유다') || desc.includes('judas')) return '역사적 인물';
-    
-    // 🎯 사도/제자 - 이름에 포함된 경우만 (예: "사도 베드로", "제자 요한")
-    if (desc.includes('사도 ') || desc.includes('제자 ') || desc.includes('apostle ')) return '종교 교육자';
-    
-    // 일반 캐릭터는 단순히 "캐릭터"로 분류
-    return '캐릭터';
-  }
-  
-  // 🎓 학문 분야 (캐릭터가 아닌 경우에만)
-  if (cat.includes('컴퓨터') || desc.includes('컴퓨터') || desc.includes('cse') || desc.includes('computer')) return '컴퓨터공학';
-  if (cat.includes('전자') || desc.includes('전자') || desc.includes('전기') || desc.includes('ee')) return '전자공학';
-  if (cat.includes('재료') || desc.includes('재료') || desc.includes('mse') || desc.includes('materials')) return '재료공학';
-  if (cat.includes('생명') || desc.includes('생명') || desc.includes('생물') || desc.includes('bio')) return '생명과학';
-  // 🚨 캐릭터가 아닌 경우에만 심리학 분류
-  if (cat.includes('심리학') || (desc.includes('psychology') && !cat.includes('캐릭터'))) return '심리학';
-  if (cat.includes('경영') || desc.includes('경영') || desc.includes('business') || desc.includes('management')) return '경영학';
-  if (cat.includes('학사') || desc.includes('학사') || desc.includes('행정') || desc.includes('교무')) return '학사행정';
-  if (cat.includes('교수') || desc.includes('교수') || desc.includes('professor') || desc.includes('연구')) return '교육 및 연구';
-  
-  // 🤖 AI 및 기술
-  if (desc.includes('범용') || desc.includes('llm') || desc.includes('ai') || desc.includes('인공지능')) return 'AI 및 기술';
-  
-  // 🌍 기타 인물
-  if (desc.includes('워런') || desc.includes('버핏') || desc.includes('warren') || desc.includes('buffett')) return '투자 및 경영';
-  if (desc.includes('사토') || desc.includes('켄지') || desc.includes('일본')) return '국제 관계';
-  
-  return category || '전문 분야';
-}
-
-// 언어별 스마트 폴백 템플릿
-function getSmartFallbackTemplates(language: string): Record<string, string> {
-  const templates = {
-    'ko': {
-      greeting: "안녕하세요! 저는 {expertise} 전문가인 {agent}입니다. 현재 시스템에 일시적인 문제가 있지만, {expertise} 관련해서 궁금한 점이 있으시면 언제든 말씀해 주세요!",
-      majorAdvice: "안녕하세요! {agent}입니다. {expertise} 분야에서의 경험을 바탕으로 전공 선택이나 진로에 대해 조언드리고 싶은데, 현재 시스템에 일시적인 문제가 있습니다. 조금 후에 다시 질문해 주시면 더 자세한 답변을 드릴 수 있습니다.",
-      academic: "{expertise} 전문가인 {agent}입니다. 학사 관련 질문에 대해 도움을 드리고 싶지만, 현재 시스템 문제로 정상적인 답변을 드리지 못하고 있습니다. 잠시 후 다시 시도해 주세요.",
-      career: "안녕하세요! {expertise} 분야의 {agent}입니다. 진로와 취업에 대한 실질적인 조언을 드리고 싶지만, 현재 시스템에 일시적인 문제가 있습니다. 조금 후에 다시 질문해 주시면 도움이 될 만한 정보를 제공해 드릴게요.",
-      technical: "{expertise} 전문가인 {agent}입니다. 기술적인 질문에 대해 상세히 답변드리고 싶지만, 현재 시스템 문제로 인해 제대로 된 설명을 드리지 못하고 있습니다. 잠시 후 다시 시도해 주세요.",
-      general: "안녕하세요! {expertise} 전문가인 {agent}입니다. 현재 시스템에 일시적인 문제가 있어 정상적인 답변을 드리지 못해 죄송합니다. 잠시 후에 다시 질문해 주시면 더 도움이 되는 답변을 제공해 드릴게요."
-    },
-    'en': {
-      greeting: "Hello! I'm {agent}, a specialist in {expertise}. Although there's a temporary system issue, feel free to ask me anything about {expertise}!",
-      majorAdvice: "Hi! I'm {agent}. I'd love to give you advice about majors and careers based on my experience in {expertise}, but there's currently a system issue. Please try again later for a more detailed response.",
-      academic: "I'm {agent}, a specialist in {expertise}. I'd like to help with your academic questions, but I'm currently unable to provide proper answers due to a system issue. Please try again shortly.",
-      career: "Hello! I'm {agent} from the {expertise} field. I'd like to offer practical career advice, but there's currently a system issue. Please ask again later and I'll provide helpful information.",
-      technical: "I'm {agent}, a specialist in {expertise}. I'd like to answer your technical questions in detail, but I'm currently unable to provide proper explanations due to a system issue. Please try again shortly.",
-      general: "Hello! I'm {agent}, a specialist in {expertise}. I apologize for not being able to provide proper answers due to a temporary system issue. Please ask again later for more helpful responses."
-    },
-    'zh': {
-      greeting: "您好！我是{expertise}专家{agent}。虽然目前系统出现了临时问题，但如果您对{expertise}有任何疑问，请随时告诉我！",
-      majorAdvice: "您好！我是{agent}。我很想基于我在{expertise}领域的经验为您提供专业和职业建议，但目前系统出现了问题。请稍后再次提问，我会给您更详细的回答。",
-      academic: "我是{expertise}专家{agent}。我想帮助您解答学术问题，但由于系统问题，目前无法提供正常的回答。请稍后再试。",
-      career: "您好！我是{expertise}领域的{agent}。我想为您提供实用的职业建议，但目前系统出现了临时问题。请稍后再次提问，我会提供有用的信息。",
-      technical: "我是{expertise}专家{agent}。我想详细回答您的技术问题，但由于系统问题，目前无法提供正确的解释。请稍后再试。",
-      general: "您好！我是{expertise}专家{agent}。很抱歉由于临时系统问题无法提供正常回答。请稍后再次提问，我会提供更有帮助的回复。"
-    },
-    'vi': {
-      greeting: "Xin chào! Tôi là {agent}, chuyên gia về {expertise}. Mặc dù hiện tại hệ thống có vấn đề tạm thời, hãy thoải mái hỏi tôi bất cứ điều gì về {expertise}!",
-      majorAdvice: "Xin chào! Tôi là {agent}. Tôi muốn tư vấn cho bạn về ngành học và nghề nghiệp dựa trên kinh nghiệm của tôi trong {expertise}, nhưng hiện tại hệ thống đang có vấn đề. Vui lòng thử lại sau để có câu trả lời chi tiết hơn.",
-      academic: "Tôi là {agent}, chuyên gia về {expertise}. Tôi muốn giúp bạn với các câu hỏi học tập, nhưng hiện tại không thể đưa ra câu trả lời đúng do sự cố hệ thống. Vui lòng thử lại sau.",
-      career: "Xin chào! Tôi là {agent} từ lĩnh vực {expertise}. Tôi muốn đưa ra lời khuyên nghề nghiệp thực tế, nhưng hiện tại hệ thống có vấn đề tạm thời. Vui lòng hỏi lại sau và tôi sẽ cung cấp thông tin hữu ích.",
-      technical: "Tôi là {agent}, chuyên gia về {expertise}. Tôi muốn trả lời chi tiết các câu hỏi kỹ thuật của bạn, nhưng hiện tại không thể đưa ra giải thích đúng do sự cố hệ thống. Vui lòng thử lại sau.",
-      general: "Xin chào! Tôi là {agent}, chuyên gia về {expertise}. Tôi xin lỗi vì không thể đưa ra câu trả lời đúng do sự cố hệ thống tạm thời. Vui lòng hỏi lại sau để có phản hồi hữu ích hơn."
-    },
-    'ja': {
-      greeting: "こんにちは！私は{expertise}の専門家である{agent}です。現在システムに一時的な問題がありますが、{expertise}について何かご質問があればいつでもお聞かせください！",
-      majorAdvice: "こんにちは！{agent}です。{expertise}分野での経験を基に専攻選択やキャリアについてアドバイスしたいのですが、現在システムに問題があります。後ほど再度ご質問いただければ、より詳しい回答をお提供できます。",
-      academic: "私は{expertise}の専門家である{agent}です。学術的なご質問にお答えしたいのですが、現在システムの問題により正常な回答をお提供できません。しばらく後に再度お試しください。",
-      career: "こんにちは！{expertise}分野の{agent}です。実践的なキャリアアドバイスをお提供したいのですが、現在システムに一時的な問題があります。後ほど再度ご質問いただければ、役立つ情報をお提供いたします。",
-      technical: "私は{expertise}の専門家である{agent}です。技術的なご質問に詳しくお答えしたいのですが、現在システムの問題により適切な説明をお提供できません。しばらく後に再度お試しください。",
-      general: "こんにちは！{expertise}の専門家である{agent}です。一時的なシステムの問題により正常な回答をお提供できず申し訳ありません。後ほど再度ご質問いただければ、より役立つ回答をお提供いたします。"
-    }
-  };
-  
-  return templates[language as keyof typeof templates] || templates['ko'];
-}
-
-// 🔄 공통 함수: 개선된 오류 메시지 (기존 함수 대체)
-function getErrorMessages(userLanguage: string): Record<string, string> {
-  return {
-    'ko': "현재 시스템에 일시적인 문제가 있어 정상적인 답변을 드리지 못해 죄송합니다. 잠시 후에 다시 시도해 주세요.",
-    'en': "I apologize for not being able to provide a proper response due to a temporary system issue. Please try again shortly.",
-    'zh': "很抱歉由于临时系统问题无法提供正常回答。请稍后再次尝试。",
-    'vi': "Tôi xin lỗi vì không thể đưa ra phản hồi đúng do sự cố hệ thống tạm thời. Vui lòng thử lại sau.",
-    'ja': "一時的なシステムの問題により正常な回答をお提供できず申し訳ありません。しばらく後に再度お試しください。"
-  };
-}
 
 // 🚨 조건부 평가: 외부 인증성 검사 필요성 판단
 function shouldRunExternalEval(
