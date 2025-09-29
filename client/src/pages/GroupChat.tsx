@@ -370,13 +370,17 @@ export default function GroupChat() {
   // ✅ 순수 계산 기반 메시지 정규화 (normalizeMessages 사용)
   
   const messages = useMemo(() => {
-    console.log(`[🚨 MESSAGES MEMO] 호출됨! rawMessages=${rawMessages?.length || 0}개`);
-    console.log(`[🚨 FIRST 3 RAW]`, rawMessages?.slice(-3)?.map(m => ({ id: m.id, content: (m.content || '').substring(0, 30) })));
+    // 🚨 즉시 실행 로그 - 항상 표시됨
+    console.log(`[🚨 USEMEMO ENTRY] rawMessages=${rawMessages?.length}개, 의존성 배열 재계산됨`);
+    
+    // 🚨 강제 실행을 위한 타임스탬프 추가
+    const timestamp = Date.now();
+    console.log(`[🚨 TIMESTAMP] ${timestamp} - normalizeMessages 호출 전`);
     
     const list = normalizeMessages(rawMessages || []);
     
-    console.log(`[🚨 FINAL RESULT] 정규화 후: ${list.length}개`);
-    console.log(`[🚨 FIRST 3 FINAL]`, list.slice(-3)?.map(m => ({ id: m.id, content: (m.content || '').substring(0, 30) })));
+    console.log(`[🚨 TIMESTAMP] ${timestamp} - normalizeMessages 완료: ${list.length}개`);
+    console.log(`[🚨 RESULT SAMPLE]`, list.slice(-5)?.map(m => ({ id: m.id, content: (m.content || '').substring(0, 30) + '...' })));
     
     // 사용자 메시지 확인
     const userMsgs = list.filter(msg => (msg as any).senderId && !(msg as any).agentId);

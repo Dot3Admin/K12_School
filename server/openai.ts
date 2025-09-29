@@ -1624,22 +1624,36 @@ function extractAgentExpertise(description: string, category: string): string {
   const desc = (description || '').toLowerCase();
   const cat = (category || '').toLowerCase();
   
-  // 더 구체적인 패턴 매칭 추가
+  // 🚨 캐릭터/인물 우선 처리 (학문 분야와 혼동 방지)
+  if (cat.includes('캐릭터') || cat.includes('인물') || cat.includes('character')) {
+    // 성경/종교 인물
+    if (desc.includes('예수') || desc.includes('christ') || desc.includes('jesus')) return '종교 지도자';
+    if (desc.includes('사도') || desc.includes('제자') || desc.includes('apostle')) return '종교 교육자';
+    if (desc.includes('배신') || desc.includes('유다') || desc.includes('judas')) return '역사적 인물';
+    
+    // 일반 캐릭터는 단순히 "캐릭터"로 분류
+    return '캐릭터';
+  }
+  
+  // 🎓 학문 분야 (캐릭터가 아닌 경우에만)
   if (cat.includes('컴퓨터') || desc.includes('컴퓨터') || desc.includes('cse') || desc.includes('computer')) return '컴퓨터공학';
   if (cat.includes('전자') || desc.includes('전자') || desc.includes('전기') || desc.includes('ee')) return '전자공학';
   if (cat.includes('재료') || desc.includes('재료') || desc.includes('mse') || desc.includes('materials')) return '재료공학';
   if (cat.includes('생명') || desc.includes('생명') || desc.includes('생물') || desc.includes('bio')) return '생명과학';
-  if (cat.includes('심리') || desc.includes('심리') || desc.includes('psychology')) return '심리학';
+  // 🚨 캐릭터가 아닌 경우에만 심리학 분류
+  if (cat.includes('심리학') || (desc.includes('psychology') && !cat.includes('캐릭터'))) return '심리학';
   if (cat.includes('경영') || desc.includes('경영') || desc.includes('business') || desc.includes('management')) return '경영학';
   if (cat.includes('학사') || desc.includes('학사') || desc.includes('행정') || desc.includes('교무')) return '학사행정';
   if (cat.includes('교수') || desc.includes('교수') || desc.includes('professor') || desc.includes('연구')) return '교육 및 연구';
   
-  // 이름에서 전문성 추출 시도
+  // 🤖 AI 및 기술
+  if (desc.includes('범용') || desc.includes('llm') || desc.includes('ai') || desc.includes('인공지능')) return 'AI 및 기술';
+  
+  // 🌍 기타 인물
   if (desc.includes('워런') || desc.includes('버핏') || desc.includes('warren') || desc.includes('buffett')) return '투자 및 경영';
   if (desc.includes('사토') || desc.includes('켄지') || desc.includes('일본')) return '국제 관계';
-  if (desc.includes('범용') || desc.includes('llm') || desc.includes('ai')) return 'AI 및 기술';
   
-  return category || description?.split(' ')[0] || '전문 분야';
+  return category || '전문 분야';
 }
 
 // 언어별 스마트 폴백 템플릿
