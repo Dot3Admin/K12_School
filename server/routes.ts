@@ -23,6 +23,7 @@ import {
 import { messageQueue } from "./messageQueue";
 import { AgentOrchestrator } from "./agentOrchestrator";
 import { sseClients, getNextEventId, type SSEClient } from "./index";
+import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix";
 
 // 🚫 Phase 1: 서버 중복 방지 시스템 (Critical)
 const processedTurnIds = new Set<string>();
@@ -4599,6 +4600,150 @@ export async function setupDocumentFix(app: Express) {
     } catch (error) {
       console.error("Error removing agent from group chat:", error);
       res.status(500).json({ message: "Failed to remove agent" });
+    }
+  });
+
+  // 🎭 관계 매트릭스 생성 및 저장
+  app.post('/api/group-chats/:groupChatId/generate-relationship-matrix', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.groupChatId);
+      const userId = req.user.id;
+
+      console.log(`[🎭 관계 매트릭스] 생성 요청: 그룹 채팅 ${groupChatId}, 사용자 ${userId}`);
+
+      // 사용자가 그룹 채팅 멤버인지 확인
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      if (!groupChat) {
+        return res.status(404).json({ message: "Group chat not found" });
+      }
+
+      const isMember = groupChat.members.some((member: any) => member.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      // 그룹 채팅의 에이전트들 조회
+      const groupAgents = await storage.getGroupChatAgents(groupChatId);
+      if (!groupAgents || groupAgents.length < 2) {
+        return res.status(400).json({ 
+          message: "최소 2개 이상의 챗봇이 있어야 관계 매트릭스를 생성할 수 있습니다" 
+        });
+      }
+
+      // 에이전트 정보를 CharacterInfo 형식으로 변환
+      const characters: CharacterInfo[] = [];
+      for (const groupAgent of groupAgents) {
+        const agent = await storage.getAgent(groupAgent.agentId);
+        if (agent) {
+          characters.push({
+            name: agent.name,
+            description: agent.description || ''
+          });
+        }
+      }
+
+      console.log(`[🎭 관계 매트릭스] ${characters.length}개 캐릭터로 매트릭스 생성 시작`);
+
+      // OpenAI를 통해 관계 매트릭스 생성
+      const relationshipMatrix = await generateRelationshipMatrix(characters, {
+        groupChatId: groupChatId,
+        useCache: false, // 강제 재생성
+        retryOnFailure: true,
+        maxRetries: 2
+      });
+
+      if (!relationshipMatrix || relationshipMatrix.length === 0) {
+        return res.status(500).json({ 
+          message: "관계 매트릭스 생성에 실패했습니다" 
+        });
+      }
+
+      // 데이터베이스에 영구 저장
+      await storage.saveRelationshipMatrix(groupChatId, relationshipMatrix);
+
+      console.log(`[🎭 관계 매트릭스] 생성 및 저장 완료: ${relationshipMatrix.length}개 관계`);
+
+      res.json({ 
+        success: true, 
+        matrix: relationshipMatrix,
+        message: `${relationshipMatrix.length}개의 관계를 분석하여 저장했습니다` 
+      });
+    } catch (error) {
+      console.error("Error generating relationship matrix:", error);
+      res.status(500).json({ message: "관계 매트릭스 생성 중 오류가 발생했습니다" });
+    }
+  });
+
+  // 🎭 관계 매트릭스 조회
+  app.get('/api/group-chats/:groupChatId/relationship-matrix', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.groupChatId);
+      const userId = req.user.id;
+
+      // 사용자가 그룹 채팅 멤버인지 확인
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      if (!groupChat) {
+        return res.status(404).json({ message: "Group chat not found" });
+      }
+
+      const isMember = groupChat.members.some((member: any) => member.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      // 관계 매트릭스 조회
+      const relationshipMatrix = await storage.getRelationshipMatrix(groupChatId);
+      
+      if (!relationshipMatrix) {
+        return res.status(404).json({ 
+          message: "관계 매트릭스가 생성되지 않았습니다",
+          hasMatrix: false 
+        });
+      }
+
+      console.log(`[🎭 관계 매트릭스] 조회 완료: 그룹 채팅 ${groupChatId}, ${relationshipMatrix.length}개 관계`);
+
+      res.json({ 
+        success: true, 
+        matrix: relationshipMatrix,
+        hasMatrix: true,
+        matrixGeneratedAt: groupChat.matrixGeneratedAt
+      });
+    } catch (error) {
+      console.error("Error fetching relationship matrix:", error);
+      res.status(500).json({ message: "관계 매트릭스 조회 중 오류가 발생했습니다" });
+    }
+  });
+
+  // 🎭 관계 매트릭스 삭제
+  app.delete('/api/group-chats/:groupChatId/relationship-matrix', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.groupChatId);
+      const userId = req.user.id;
+
+      // 사용자가 그룹 채팅 멤버인지 확인
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      if (!groupChat) {
+        return res.status(404).json({ message: "Group chat not found" });
+      }
+
+      const isMember = groupChat.members.some((member: any) => member.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      // 관계 매트릭스 삭제
+      await storage.deleteRelationshipMatrix(groupChatId);
+
+      console.log(`[🎭 관계 매트릭스] 삭제 완료: 그룹 채팅 ${groupChatId}`);
+
+      res.json({ 
+        success: true, 
+        message: "관계 매트릭스가 삭제되었습니다" 
+      });
+    } catch (error) {
+      console.error("Error deleting relationship matrix:", error);
+      res.status(500).json({ message: "관계 매트릭스 삭제 중 오류가 발생했습니다" });
     }
   });
 
