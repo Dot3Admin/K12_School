@@ -1935,46 +1935,8 @@ export async function generateChatResponse(
     
     let assistantMessage = response.choices[0].message.content || errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
     
-    // 🔄 최적화된 응답 검증 시스템: Self-Consistency + 조건부 외부 평가
-    console.log(`[${agentName}] ✨ Self-Consistency Prompting으로 응답 생성: ${assistantMessage.slice(0, 50)}...`);
-    
-    // 🚨 조건부 외부 평가 판단
-    const needsExternalEval = shouldRunExternalEval(
-      agentName,
-      '', // agentCategory - 필요시 매개변수로 추가
-      1.0, // routerConfidence - 필요시 매개변수로 추가  
-      relationship || '기본',
-      relationship === "외국어 사용자",
-      [] // policyRisks - 필요시 매개변수로 추가
-    );
-    
-    if (needsExternalEval) {
-      console.log(`[${agentName}] 🔍 고위험 상황 - 외부 평가 실행`);
-      
-      try {
-        const criticFeedback = await authenticityCheck(agentName, assistantMessage, relationship, userMessage);
-        
-        console.log(`[${agentName}] 외부 평가 완료 - 전체: ${criticFeedback.score.overallScore.toFixed(1)}/5.0 (음성: ${criticFeedback.score.authenticVoice}, 전문성: ${criticFeedback.score.expertiseSpecificity}, 일관성: ${criticFeedback.score.priorStanceConsistency}, 관계: ${criticFeedback.score.relationshipAlignment})`);
-        
-        if (criticFeedback.needsRevision && criticFeedback.revisionInstructions) {
-          console.log(`[${agentName}] 🔄 외부 평가 결과 - 재작성 필요: ${criticFeedback.score.issues.join(", ")}`);
-          
-          const refinedMessage = await refineResponse(agentName, assistantMessage, criticFeedback.revisionInstructions, relationship);
-          
-          if (refinedMessage && refinedMessage !== assistantMessage) {
-            assistantMessage = refinedMessage;
-            console.log(`[${agentName}] ✨ 외부 재작성 완료: ${assistantMessage.slice(0, 50)}...`);
-          }
-        } else {
-          console.log(`[${agentName}] ✅ 외부 평가 통과`);
-        }
-      } catch (error) {
-        console.error(`[${agentName}] ⚡ 외부 평가 실패 - Self-Consistency 응답 유지 (비용 최적화):`, error);
-        // 🔄 fail-open: 외부 평가 실패 시 추가 호출 없이 Self-Consistency 응답 사용
-      }
-    } else {
-      console.log(`[${agentName}] ⚡ 일반 상황 - Self-Consistency Prompting 응답 사용`);
-    }
+    // 🚀 성능 최적화: Self-Consistency 및 외부 평가 비활성화 (속도 우선)
+    console.log(`[${agentName}] ⚡ 빠른 응답 모드: ${assistantMessage.slice(0, 50)}...`);
     
     // 기관명 자동 교정 적용 (최종 후처리)
     assistantMessage = correctInstitutionNames(assistantMessage);

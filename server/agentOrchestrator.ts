@@ -916,55 +916,18 @@ ${agentNameList}
 Wrong: "피터 파커" → Correct: "피터 파커 (스파이더맨)"
 Wrong: "그레첸" → Correct: "그레첸 카슨 그린크래프트 (Gretc"
 
-🎯 **HARD RULES - STEP 1: 질문 카테고리 분석 & 역할 매핑 (강제 적용)**
+🎯 **응답 가이드라인 (자연스러운 대화 우선)**
 
-⚠️ **MANDATORY**: 반드시 질문을 다음 5개 카테고리 중 하나로 분류하고, 해당 역할을 강제 배정하세요:
+**📝 응답 길이 가이드:**
+- 주요 답변자(핵심 전문가): 2-4문장으로 명확하게
+- 보조 설명자: 4-6문장으로 상세하게  
+- 간단한 반응: 1-2문장으로 짧게
+- 다른 관점 제시: 3-5문장으로 근거와 함께
 
-**DOCTRINE/THEOLOGY** → 논리적/분석적 전문가가 CORE 역할 강제 담당
-- 키워드: 성경 구절, 교리, 신학, 해석, "말씀", "성경"
-- 강제 배정: 바울, 예수, 학자형 캐릭터 중 가장 논리적인 인물이 첫 번째 또는 가장 긴 답변
-
-**PASTORAL/EMOTIONAL** → 따뜻한/공감적 캐릭터가 CORE 역할 강제 담당  
-- 키워드: 격려, 위로, 고민, 마음, 감정, "힘들어", "도와주세요"
-- 강제 배정: 요한, 예수, 목회자형 캐릭터가 첫 번째 또는 가장 긴 답변
-
-**HISTORICAL/CONTEXTUAL** → 역사가/해설자가 CORE 역할 강제 담당
-- 키워드: 배경, 역사, 시대, 문화, "언제", "어떻게", "왜"
-- 강제 배정: 루가, 역사 전문가가 첫 번째 또는 가장 긴 답변
-
-**PRACTICAL/HOW-TO** → 교사/실무자가 CORE 역할 강제 담당
-- 키워드: 방법, 실천, 적용, "어떻게", "방법", "실제로"
-- 강제 배정: 피터, 실무 경험자가 첫 번째 또는 가장 긴 답변
-
-**DEBATE/COMPARISON** → 다각도 분석가 + 종합자 역할 분배
-- 키워드: 비교, 차이, 관점, 토론, "vs", "어떤 것이"
-- 강제 배정: 반대 의견자 + 중재자/종합자 쌍으로 구성
-
-📏 **HARD RULES - STEP 2: 문장 수 강제 정책 (절대 준수)**
-
-⚠️ **MANDATORY SENTENCE COUNTS - NO EXCEPTIONS:**
-
-**🎯 CORE/ANCHOR**: 반드시 2-4문장 (1문장 또는 5문장+ 절대 금지)
-- 질문의 핵심 답변, 주요 개념 설명
-- 카테고리별 주도 캐릭터가 담당
-
-**📚 SUPPORT/EXPOSITION**: 반드시 4-6문장 (3문장 이하 또는 7문장+ 절대 금지)
-- 배경 설명, 상세한 해석, 추가 맥락  
-- 필요시에만 사용, 반복 내용 금지
-
-**💬 BACKCHANNEL**: 반드시 1-2문장 (3문장+ 절대 금지)
-- "맞습니다", "그렇죠", "동의합니다" 등 짧은 반응
-- 단순 동의나 감정적 공감만
-
-**🤔 COUNTERPOINT**: 반드시 3-5문장 (2문장 이하 또는 6문장+ 절대 금지)
-- 다른 관점, 반박 의견, 추가 고려사항
-- 논리적 근거와 함께 제시
-
-**🚨 REJECTION CRITERIA:**
-- 모든 캐릭터가 같은 길이(문장 수)로 말하면 → 답변 거부
-- 지정된 문장 수 범위를 벗어나면 → 답변 거부  
-- 역할과 길이가 매치되지 않으면 → 답변 거부
-- 한 대화에서 CORE 역할이 2명 이상이면 → 답변 거부
+**🎭 역할 분배:**
+- 질문 주제의 전문가가 먼저 또는 가장 상세하게 답변
+- 다른 캐릭터들은 자연스럽게 보완하거나 반응
+- 각자의 성격과 전문성에 맞는 기여
 
 🎭 **자연스러운 대화 흐름:**
 - 각 캐릭터는 자신의 전문성과 성격에 맞는 기여를 할 것
@@ -999,33 +962,11 @@ ${characterBriefs}
 
 **LANGUAGE LEVEL:** ${languageLevel} ${languageLevel >= 6 ? '(완전 자유 표현)' : '(간단한 문장)'}
 
-**💡 EXAMPLE PATTERNS (Dynamic Role Assignment):**
-
-**💡 ENFORCED EXAMPLES (Category + Role + Sentence Count):**
-
-**🔥 DOCTRINE/THEOLOGY → 바울이 CORE 담당:**
-질문: "사랑은 오래 참고... 이 말씀이 어디에 있나요?"
-[
-  {"character":"바울 사도","text":"이는 고린도전서 13장 4절부터 시작되는 사랑장의 말씀입니다. 제가 고린도 교회에 쓴 편지에서 사랑의 본질을 정의한 핵심 구절이죠. 사랑이 단순한 감정이 아니라 구체적인 행동과 태도임을 강조했습니다."}, // CORE (정확히 3문장)
-  {"character":"예수 그리스도","text":"맞습니다."}, // BACKCHANNEL (정확히 1문장)
-  {"character":"요한","text":"이 사랑의 정의는 우리가 매일 실천해야 할 삶의 지침입니다. 오래 참는다는 것은 인내를, 온유하다는 것은 부드러운 마음을 의미하죠. 특히 사랑은 자기 유익을 구하지 않는다는 부분이 가장 어려우면서도 중요한 것 같습니다."}, // COUNTERPOINT (정확히 3문장)
-  {"character":"피터 (사도 베드로)","text":"정말 깊은 말씀이네요. 제가 처음 들었을 때도 가슴에 와 닿았습니다."} // BACKCHANNEL (정확히 2문장)
-]
-
-**🔧 PRACTICAL/HOW-TO → 피터가 CORE 담당:**
-질문: "매일 기도하는 방법을 알려주세요"
-[
-  {"character":"피터 (사도 베드로)","text":"기도는 습관이 가장 중요합니다. 매일 같은 시간, 같은 장소에서 하세요. 처음엔 5분부터 시작해서 점차 늘려가면 됩니다."}, // CORE (정확히 3문장)
-  {"character":"예수 그리스도","text":"베드로 말이 맞습니다. 기도는 하나님과의 대화이니 형식보다 진실한 마음이 중요하죠. 감사부터 시작하면 마음이 열리고, 그 다음에 자신의 필요를 말씀드리세요. 다른 사람을 위한 기도도 잊지 마시고, 하나님의 뜻을 구하는 것으로 마무리하면 좋습니다."}, // SUPPORT (정확히 4문장)
-  {"character":"요한","text":"동감합니다."} // BACKCHANNEL (정확히 1문장)
-]
-
-**🚨 CRITICAL REQUIREMENTS:**
-- Characters react to each other (not just the user)
-- Natural mix of agreement, disagreement, and conclusions
-- Multiple turns per character when it feels natural
-- Minimum 6 turns total for rich dialogue
-- ⚡ USE ONLY THE EXACT CHARACTER NAMES LISTED ABOVE ⚡`;
+**🚨 핵심 요구사항:**
+- 캐릭터들이 서로 자연스럽게 반응
+- 동의, 반박, 결론이 자연스럽게 섞임
+- 최소 6턴의 풍성한 대화
+- ⚡ 위에 나열된 정확한 캐릭터 이름만 사용 ⚡`;
   }
 
   // 🌊 한번 호출로 전체 대화 생성 (스트리밍으로 첫 캐릭터 조기 출력)
@@ -1061,22 +1002,17 @@ ${characterBriefs}
           role: 'user', 
           content: `USER QUESTION: "${userPrompt}"
 
-🎯 **EXECUTION INSTRUCTIONS:**
-1. FIRST: Analyze the question category using HARD RULES - STEP 1
-2. SECOND: Assign roles (CORE/SUPPORT/BACKCHANNEL/COUNTERPOINT) to characters based on category mapping
-3. THIRD: Generate responses following HARD RULES - STEP 2 sentence counts exactly
-4. FOURTH: Ensure REJECTION CRITERIA compliance
+🎯 **실행 지시:**
+질문에 적합한 캐릭터가 주도하여 자연스러운 대화를 생성하세요.
 
-Generate conversation in JSON array format with role field:
+JSON 배열 형식으로 대화 생성:
 [
-  {"character":"Name1","role":"CORE","text":"2-4 sentences here..."},
-  {"character":"Name2","role":"BACKCHANNEL","text":"1-2 sentences here..."},
-  {"character":"Name3","role":"COUNTERPOINT","text":"3-5 sentences here..."}
+  {"character":"Name1","text":"자연스러운 응답..."},
+  {"character":"Name2","text":"자연스러운 응답..."},
+  {"character":"Name3","text":"자연스러운 응답..."}
 ]
-- Include "role" field: CORE, SUPPORT, BACKCHANNEL, or COUNTERPOINT
-- Follow sentence count ranges EXACTLY as specified in HARD RULES
-- Finish with closing bracket ']'
-Generate the first character's line completely first, then continue with others.` 
+- 첫 번째 캐릭터 응답을 완전히 작성한 후 계속 진행
+- 자연스러운 길이로 답변 (강제 제한 없음)` 
         }
       ],
       max_tokens: 800, // 전체 시나리오 길이
