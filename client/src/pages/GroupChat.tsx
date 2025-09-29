@@ -1351,6 +1351,10 @@ export default function GroupChat() {
         matrixGeneratedAt: new Date().toISOString()
       });
       
+      // 🎭 성공 시에만 세션 키 설정 (자동 생성 방지)
+      const sessionKey = `auto_generated_matrix_${groupChatId}`;
+      sessionStorage.setItem(sessionKey, 'true');
+      
       // 🎭 생성 후 자동으로 매트릭스 보기 모달 열기
       setShowRelationshipMatrixModal(true);
       
@@ -1361,6 +1365,11 @@ export default function GroupChat() {
     },
     onError: (error: any) => {
       setIsGeneratingMatrix(false);
+      
+      // 🎭 실패 시 세션 키 제거 (재시도 가능하도록)
+      const sessionKey = `auto_generated_matrix_${groupChatId}`;
+      sessionStorage.removeItem(sessionKey);
+      
       toast({
         title: "관계 매트릭스 생성 실패",
         description: error.message || "관계 매트릭스 생성 중 오류가 발생했습니다.",
@@ -1390,6 +1399,52 @@ export default function GroupChat() {
       setHasMatrix(false);
     }
   }, [matrixData]);
+
+  // 🎭 대화방 입장 시 관계 매트릭스 자동 생성 로직
+  useEffect(() => {
+    // groupChat과 matrixData가 모두 로딩되었는지 확인
+    if (!groupChat || !groupChat.agents || matrixData === undefined) {
+      console.log('[🎭 자동 생성] 데이터 로딩 중 - 대기');
+      return;
+    }
+
+    // 챗봇이 2개 미만인 경우 매트릭스 생성 불필요
+    if (groupChat.agents.length < 2) {
+      console.log(`[🎭 자동 생성] 챗봇 수 부족 - ${groupChat.agents.length}개 < 2개`);
+      return;
+    }
+
+    // 이미 매트릭스가 존재하는 경우 생성 불필요 (서버 데이터 기준 - 레이스 없음)
+    if ((matrixData as any)?.hasMatrix) {
+      console.log('[🎭 자동 생성] 이미 매트릭스 존재 - 스킧');
+      return;
+    }
+
+    // 현재 생성 중인 경우 중복 방지
+    if (isGeneratingMatrix || generateMatrixMutation.isPending) {
+      console.log('[🎭 자동 생성] 이미 생성 중 - 스킧');
+      return;
+    }
+
+    // 세션당 한 번만 자동 생성하도록 제한 (빈번한 자동 생성 방지)
+    const sessionKey = `auto_generated_matrix_${groupChatId}`;
+    const alreadyGenerated = sessionStorage.getItem(sessionKey);
+    if (alreadyGenerated) {
+      console.log('[🎭 자동 생성] 이미 세션에서 생성됨 - 스킧');
+      return;
+    }
+
+    // 자동 생성 시작
+    console.log(`[🎭 자동 생성] 관계 매트릭스 자동 생성 시작 - 챗봇 ${groupChat.agents.length}개`);
+    generateMatrixMutation.mutate();
+
+  }, [
+    groupChatId,
+    groupChat?.agents?.length ?? 0,
+    (matrixData as any)?.hasMatrix,
+    isGeneratingMatrix,
+    generateMatrixMutation.isPending
+  ]);
 
   // 🎭 관계 매트릭스 삭제 뮤테이션
   const deleteMatrixMutation = useMutation({
