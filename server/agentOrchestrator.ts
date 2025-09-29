@@ -1102,7 +1102,10 @@ ${characterList}${relationshipInfo}
 ${availableAgents.map((agent, i) => `  {"speaker": "${agent.name}", "message": "응답 내용 (1-2문장)", "role": "${i === 0 ? '리더' : i % 3 === 1 ? '공감자' : '보완자'}"}`).join(',\n')}
 ]
 
-**⚠️ 중요**: 정확히 ${availableAgents.length}개의 응답을 생성하세요. 하나라도 빠뜨리면 안됩니다!
+**🚨 절대 필수**: 정확히 ${availableAgents.length}개의 응답을 생성하세요. 
+- ${availableAgents.length}개 보다 많으면: 잘못된 응답
+- ${availableAgents.length}개 보다 적으면: 잘못된 응답
+- 정확히 ${availableAgents.length}개만: 올바른 응답
 
 **⚡ 언어 레벨 ${languageLevel}** ${languageLevel >= 6 ? '(완전 자유 표현)' : '(간단한 문장 구조)'}
 
@@ -1137,8 +1140,8 @@ ${availableAgents.map((agent, i) => `  {"speaker": "${agent.name}", "message": "
           { role: 'system', content: unifiedSystemPrompt },
           { role: 'user', content: unifiedUserPrompt }
         ],
-        max_tokens: 1000, // 통합 응답 길이
-        temperature: 0.3, // 안정성 우선
+        max_tokens: 1200, // 통합 응답 길이 (6개 응답을 위해 증가)
+        temperature: 0.1, // 최대 일관성을 위해 매우 낮게 설정
         stream: true
       });
 
