@@ -110,12 +110,21 @@ class MessageQueue {
         // 🔍 주제별 엄격한 분리: 현재 @모두 멘션부터만 사용, 이전 주제 제외
         const currentTopicMessages = allMessages.slice(topicStartIndex);
         
+        // 🔄 중복 질문 감지 로직 (컨텍스트 다이어트)
+        const isDuplicateQuestion = this.detectDuplicateQuestion(currentTopicMessages);
+        
         // 📊 키워드 기반 주제 일관성 검증
         const topicKeywords = this.extractTopicKeywords(currentTopicContent);
         const filteredMessages = currentTopicMessages.filter((msg, index) => {
           if (index === 0) return true; // 첫 번째 @모두 메시지는 항상 포함
           
-          // 봇 응답이면 포함 (사용자 질문에 대한 답변)
+          // 🚀 컨텍스트 다이어트: 중복 질문 시 이전 봇 응답 제외
+          if (isDuplicateQuestion && (msg.isBot || msg.agentId)) {
+            console.log(`[🔄 중복 방지] 이전 봇 응답 제외: "${msg.content.substring(0, 30)}..."`);
+            return false;
+          }
+          
+          // 봇 응답이면 포함 (사용자 질문에 대한 답변) - 중복이 아닌 경우만
           if (msg.isBot || msg.agentId) return true;
           
           // 사용자 메시지면 주제 관련성 검증
@@ -135,8 +144,10 @@ class MessageQueue {
         // 최근 12개 메시지로 제한 (컨텍스트 창 관리)
         recentMessages = filteredMessages.slice(-12);
         
+        const contextInfo = isDuplicateQuestion ? '중복 질문 감지로 이전 답변 제외' : '일반 맥락';
         console.log(`[🎯 주제별 분리] 원본 ${currentTopicMessages.length}개 → 필터링 ${filteredMessages.length}개 → 최종 ${recentMessages.length}개 메시지`);
         console.log(`[🎯 주제 키워드] "${topicKeywords.join(', ')}" 기준으로 관련 메시지만 선별`);
+        console.log(`[🔄 컨텍스트 상태] ${contextInfo}`);
       }
       
       // 메시지를 역할별로 변환
@@ -319,6 +330,58 @@ class MessageQueue {
         console.log(`대화 맥락 정리: ${groupChatId}`);
       }
     }
+  }
+
+  // 🔄 중복 질문 감지 (컨텍스트 다이어트용)
+  private detectDuplicateQuestion(messages: any[]): boolean {
+    const userQuestions = messages.filter(msg => 
+      !msg.isBot && !msg.agentId && (msg.content.includes('@모두') || msg.content.includes('@all'))
+    );
+    
+    if (userQuestions.length < 2) return false; // 질문이 2개 미만이면 중복 불가능
+    
+    // 가장 최신 질문과 직전 질문 비교
+    const latestQuestion = userQuestions[userQuestions.length - 1];
+    const previousQuestion = userQuestions[userQuestions.length - 2];
+    
+    // 질문 내용 정규화 (멘션, 특수문자 제거)
+    const cleanLatest = this.cleanQuestionText(latestQuestion.content);
+    const cleanPrevious = this.cleanQuestionText(previousQuestion.content);
+    
+    // 완전히 동일하거나 90% 이상 유사하면 중복으로 판단
+    if (cleanLatest === cleanPrevious) {
+      console.log(`[🔄 중복 감지] 완전히 동일한 질문: "${cleanLatest}"`);
+      return true;
+    }
+    
+    // 키워드 기반 유사도 검사
+    const latestKeywords = this.extractTopicKeywords(cleanLatest);
+    const previousKeywords = this.extractTopicKeywords(cleanPrevious);
+    
+    if (latestKeywords.length === 0 || previousKeywords.length === 0) return false;
+    
+    const commonKeywords = latestKeywords.filter(keyword => 
+      previousKeywords.includes(keyword)
+    );
+    
+    const similarity = commonKeywords.length / Math.max(latestKeywords.length, previousKeywords.length);
+    
+    if (similarity >= 0.8) { // 80% 이상 유사하면 중복으로 판단
+      console.log(`[🔄 중복 감지] 유사도 ${Math.round(similarity * 100)}% - 키워드: ${commonKeywords.join(', ')}`);
+      return true;
+    }
+    
+    return false;
+  }
+  
+  // 질문 텍스트 정규화 (중복 감지용)
+  private cleanQuestionText(content: string): string {
+    return content
+      .replace(/@[^\s]+/g, '') // @멘션 제거
+      .replace(/[?!.,;:()\[\]{}"']/g, '') // 특수문자 제거
+      .replace(/\s+/g, ' ') // 연속 공백을 하나로
+      .toLowerCase()
+      .trim();
   }
 
   // 🎯 주제 키워드 추출 (주제 일관성 유지용)
