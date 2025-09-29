@@ -306,6 +306,12 @@ export default function GroupChat() {
   const [userSearchInput, setUserSearchInput] = useState("");
   const [showChatSettingsModal, setShowChatSettingsModal] = useState(false);
   
+  // 🎭 관계 매트릭스 상태 관리
+  const [showRelationshipMatrixModal, setShowRelationshipMatrixModal] = useState(false);
+  const [isGeneratingMatrix, setIsGeneratingMatrix] = useState(false);
+  const [relationshipMatrix, setRelationshipMatrix] = useState<any[] | null>(null);
+  const [hasMatrix, setHasMatrix] = useState(false);
+  
   // 🚀 Task 2: 통합된 useState/useRef 하이브리드 큐 시스템
   interface QueueState {
     isProcessing: boolean;
@@ -1310,6 +1316,108 @@ export default function GroupChat() {
       toast({
         title: "제목 변경 실패",
         description: error.message || "채팅방 제목 변경 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // 🎭 관계 매트릭스 생성 뮤테이션
+  const generateMatrixMutation = useMutation({
+    mutationFn: async () => {
+      const response = await fetch(`/api/group-chats/${groupChatId}/generate-relationship-matrix`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+      });
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to generate relationship matrix');
+      }
+      return response.json();
+    },
+    onMutate: () => {
+      setIsGeneratingMatrix(true);
+    },
+    onSuccess: (data) => {
+      setRelationshipMatrix(data.matrix);
+      setHasMatrix(true);
+      setIsGeneratingMatrix(false);
+      
+      // 🔄 캐시 무효화 및 즉시 업데이트
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/relationship-matrix`] });
+      queryClient.setQueryData([`/api/group-chats/${groupChatId}/relationship-matrix`], {
+        hasMatrix: true,
+        matrix: data.matrix,
+        matrixGeneratedAt: new Date().toISOString()
+      });
+      
+      // 🎭 생성 후 자동으로 매트릭스 보기 모달 열기
+      setShowRelationshipMatrixModal(true);
+      
+      toast({
+        title: "관계 매트릭스 생성 완료",
+        description: data.message || "챗봇들 간의 관계 매트릭스가 생성되었습니다.",
+      });
+    },
+    onError: (error: any) => {
+      setIsGeneratingMatrix(false);
+      toast({
+        title: "관계 매트릭스 생성 실패",
+        description: error.message || "관계 매트릭스 생성 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // 🎭 관계 매트릭스 조회 쿼리
+  const { data: matrixData } = useQuery({
+    queryKey: [`/api/group-chats/${groupChatId}/relationship-matrix`],
+    enabled: !!groupChatId,
+  });
+
+  // 매트릭스 데이터 effect로 상태 업데이트
+  useEffect(() => {
+    if (matrixData) {
+      if ((matrixData as any)?.hasMatrix) {
+        setRelationshipMatrix((matrixData as any).matrix);
+        setHasMatrix(true);
+      } else {
+        setRelationshipMatrix(null);
+        setHasMatrix(false);
+      }
+    } else {
+      setRelationshipMatrix(null);
+      setHasMatrix(false);
+    }
+  }, [matrixData]);
+
+  // 🎭 관계 매트릭스 삭제 뮤테이션
+  const deleteMatrixMutation = useMutation({
+    mutationFn: async () => {
+      const response = await fetch(`/api/group-chats/${groupChatId}/relationship-matrix`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+      });
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to delete relationship matrix');
+      }
+      return response.json();
+    },
+    onSuccess: (data) => {
+      setRelationshipMatrix(null);
+      setHasMatrix(false);
+      toast({
+        title: "관계 매트릭스 삭제 완료",
+        description: data.message || "관계 매트릭스가 삭제되었습니다.",
+      });
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/relationship-matrix`] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "관계 매트릭스 삭제 실패",
+        description: error.message || "관계 매트릭스 삭제 중 오류가 발생했습니다.",
         variant: "destructive",
       });
     },
@@ -3151,6 +3259,93 @@ export default function GroupChat() {
                 언어 레벨은 챗봇의 어휘 범위, 문장 복잡도, 응답 자유도를 조절합니다. 외국어 학습자에게 적합한 수준을 선택하세요.
               </p>
             </div>
+
+            {/* 🎭 관계 매트릭스 관리 섹션 */}
+            {groupChat && groupChat.agents.length >= 2 && (
+              <div className="border-t pt-6">
+                <label className="text-sm font-medium text-gray-700 block mb-3">
+                  🎭 관계 매트릭스 관리
+                </label>
+                <div className="space-y-3">
+                  <p className="text-sm text-gray-600">
+                    챗봇들 간의 관계를 분석하여 더 자연스러운 대화를 제공합니다.
+                  </p>
+                  
+                  {hasMatrix ? (
+                    <div className="space-y-3">
+                      <div className="flex items-center space-x-2">
+                        <div className="h-2 w-2 bg-green-500 rounded-full"></div>
+                        <span className="text-sm text-green-700">관계 매트릭스가 생성되어 있습니다</span>
+                      </div>
+                      <div className="flex space-x-2">
+                        <Button 
+                          size="sm" 
+                          variant="outline"
+                          onClick={() => setShowRelationshipMatrixModal(true)}
+                          data-testid="button-view-matrix"
+                        >
+                          <Heart className="mr-2 h-4 w-4" />
+                          매트릭스 보기
+                        </Button>
+                        <Button 
+                          size="sm" 
+                          variant="outline"
+                          onClick={() => generateMatrixMutation.mutate()}
+                          disabled={generateMatrixMutation.isPending || isGeneratingMatrix}
+                          data-testid="button-regenerate-matrix"
+                        >
+                          {(generateMatrixMutation.isPending || isGeneratingMatrix) ? "생성 중..." : "재생성"}
+                        </Button>
+                        <Button 
+                          size="sm" 
+                          variant="destructive"
+                          onClick={() => deleteMatrixMutation.mutate()}
+                          disabled={deleteMatrixMutation.isPending || isGeneratingMatrix}
+                          data-testid="button-delete-matrix"
+                        >
+                          <Trash2 className="mr-2 h-4 w-4" />
+                          삭제
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      <div className="flex items-center space-x-2">
+                        <div className="h-2 w-2 bg-gray-400 rounded-full"></div>
+                        <span className="text-sm text-gray-600">관계 매트릭스가 없습니다</span>
+                      </div>
+                      <Button 
+                        size="sm" 
+                        onClick={() => generateMatrixMutation.mutate()}
+                        disabled={generateMatrixMutation.isPending || isGeneratingMatrix}
+                        data-testid="button-generate-matrix"
+                      >
+                        <Heart className="mr-2 h-4 w-4" />
+                        {(generateMatrixMutation.isPending || isGeneratingMatrix) ? "생성 중..." : "관계 매트릭스 생성"}
+                      </Button>
+                    </div>
+                  )}
+                  
+                  <p className="text-xs text-gray-500">
+                    챗봇이 추가되거나 제거되면 관계 매트릭스가 자동으로 초기화됩니다.
+                  </p>
+                </div>
+              </div>
+            )}
+            
+            {/* 관계 매트릭스가 2개 미만일 때 안내 */}
+            {groupChat && groupChat.agents.length < 2 && (
+              <div className="border-t pt-6">
+                <label className="text-sm font-medium text-gray-700 block mb-3">
+                  🎭 관계 매트릭스
+                </label>
+                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+                  <p className="text-sm text-amber-800">
+                    관계 매트릭스를 생성하려면 최소 2개 이상의 챗봇이 필요합니다.
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
           
           <div className="flex justify-end space-x-3 pt-4 border-t border-gray-100">
@@ -3213,6 +3408,123 @@ export default function GroupChat() {
                 "저장"
               )}
             </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* 🎭 관계 매트릭스 보기 모달 */}
+      <Dialog open={showRelationshipMatrixModal} onOpenChange={setShowRelationshipMatrixModal}>
+        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-semibold text-gray-900 flex items-center">
+              <Heart className="mr-2 h-5 w-5" />
+              🎭 관계 매트릭스
+            </DialogTitle>
+            <DialogDescription className="text-gray-600">
+              챗봇들 간의 관계 정보를 확인할 수 있습니다.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            {relationshipMatrix && relationshipMatrix.length > 0 ? (
+              <div className="space-y-3">
+                {relationshipMatrix.map((relationship, index) => (
+                  <div key={index} className="bg-gray-50 rounded-lg p-3 border">
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center space-x-2">
+                        <span className="font-medium text-gray-900">{relationship.from}</span>
+                        <span className="text-gray-500">→</span>
+                        <span className="font-medium text-gray-900">{relationship.to}</span>
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <div className="text-sm">
+                        <span className="font-medium text-gray-700">관계:</span>
+                        <span className="ml-2 text-gray-600">{relationship.relation}</span>
+                      </div>
+                      <div className="text-sm">
+                        <span className="font-medium text-gray-700">말투:</span>
+                        <span className="ml-2 text-gray-600">{relationship.tone}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-8">
+                <Heart className="h-12 w-12 text-gray-400 mx-auto mb-3" />
+                <p className="text-gray-600">관계 매트릭스가 없습니다.</p>
+                <Button 
+                  className="mt-3" 
+                  onClick={() => {
+                    setShowRelationshipMatrixModal(false);
+                    generateMatrixMutation.mutate();
+                  }}
+                  data-testid="button-generate-from-modal"
+                >
+                  관계 매트릭스 생성
+                </Button>
+              </div>
+            )}
+          </div>
+          
+          <div className="flex justify-end space-x-3 pt-4 border-t border-gray-100">
+            <Button 
+              variant="outline" 
+              onClick={() => setShowRelationshipMatrixModal(false)}
+              data-testid="button-close-matrix-modal"
+            >
+              닫기
+            </Button>
+            {relationshipMatrix && relationshipMatrix.length > 0 && (
+              <Button 
+                onClick={() => {
+                  setShowRelationshipMatrixModal(false);
+                  generateMatrixMutation.mutate();
+                }}
+                disabled={generateMatrixMutation.isPending}
+                data-testid="button-regenerate-from-modal"
+              >
+                <Heart className="mr-2 h-4 w-4" />
+                재생성
+              </Button>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* 🎭 관계 매트릭스 로딩 모달 */}
+      <Dialog open={isGeneratingMatrix} onOpenChange={() => {}}>
+        <DialogContent className="sm:max-w-[400px]">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-semibold text-gray-900 flex items-center justify-center">
+              <Heart className="mr-2 h-5 w-5 animate-pulse" />
+              관계 매트릭스 생성 중
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="space-y-6 py-6">
+            <div className="flex justify-center">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
+            </div>
+            
+            <div className="text-center space-y-2">
+              <p className="text-gray-700 font-medium">
+                AI가 챗봇들 간의 관계를 분석하고 있습니다...
+              </p>
+              <p className="text-sm text-gray-500">
+                이 과정은 10-20초 정도 소요될 수 있습니다.
+              </p>
+            </div>
+            
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+              <div className="flex items-center space-x-2">
+                <div className="h-2 w-2 bg-blue-500 rounded-full animate-pulse"></div>
+                <span className="text-sm text-blue-800">
+                  더 자연스러운 대화를 위해 관계를 생성하는 중입니다.
+                </span>
+              </div>
+            </div>
           </div>
         </DialogContent>
       </Dialog>
