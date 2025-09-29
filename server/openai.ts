@@ -1626,10 +1626,14 @@ function extractAgentExpertise(description: string, category: string): string {
   
   // 🚨 캐릭터/인물 우선 처리 (학문 분야와 혼동 방지)
   if (cat.includes('캐릭터') || cat.includes('인물') || cat.includes('character')) {
-    // 성경/종교 인물
+    // 🎯 예수는 가장 우선적으로 처리 (다른 키워드와 겹치지 않도록)
     if (desc.includes('예수') || desc.includes('christ') || desc.includes('jesus')) return '종교 지도자';
-    if (desc.includes('사도') || desc.includes('제자') || desc.includes('apostle')) return '종교 교육자';
+    
+    // 🎯 유다 - 배신 관련 키워드로 구별
     if (desc.includes('배신') || desc.includes('유다') || desc.includes('judas')) return '역사적 인물';
+    
+    // 🎯 사도/제자 - 이름에 포함된 경우만 (예: "사도 베드로", "제자 요한")
+    if (desc.includes('사도 ') || desc.includes('제자 ') || desc.includes('apostle ')) return '종교 교육자';
     
     // 일반 캐릭터는 단순히 "캐릭터"로 분류
     return '캐릭터';

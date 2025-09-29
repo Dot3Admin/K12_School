@@ -370,8 +370,9 @@ export default function GroupChat() {
   // ✅ 순수 계산 기반 메시지 정규화 (normalizeMessages 사용)
   
   const messages = useMemo(() => {
-    // 🚨 즉시 실행 로그 - 항상 표시됨
-    console.log(`[🚨 USEMEMO ENTRY] rawMessages=${rawMessages?.length}개, 의존성 배열 재계산됨`);
+    // 🚨🚨🚨 강제 로그 - 반드시 실행되어야 함
+    console.log(`[🔥 USEMEMO FORCED] rawMessages=${rawMessages?.length}개, 현재시각=${new Date().toLocaleTimeString()}`);
+    console.log(`[🔥 DEBUGGING] 이 로그가 안 보이면 프론트엔드 업데이트 안됨!`);
     
     // 🚨 강제 실행을 위한 타임스탬프 추가
     const timestamp = Date.now();

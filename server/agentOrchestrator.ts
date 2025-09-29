@@ -143,6 +143,13 @@ export class AgentOrchestrator {
 
   // 🎯 시나리오 상태 관리 메서드들
   private initializeScenario(groupChatId: number, totalAgents: number): string {
+    // 🧹 새로운 시나리오 시작 시 이전 키들 강제 정리
+    const beforeClearSize = this.processedTurnIds.size;
+    if (beforeClearSize > 0) {
+      console.log(`[🧹 시나리오 시작] 이전 키 ${beforeClearSize}개 정리 중...`);
+      this.clearProcessedTurns();
+    }
+    
     const scenarioId = `scenario_${Date.now()}_${groupChatId}`;
     this.scenarioStatusMap.set(scenarioId, {
       completed: false,
