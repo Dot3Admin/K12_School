@@ -1203,8 +1203,8 @@ ${availableAgents.map((agent, i) => `  {"speaker": "${agent.name}", "message": "
       const streamTime = Date.now() - startStreamTime;
       console.log(`[🚀⚡ 통합 스트리밍] 완료: ${streamTime}ms, ${buffer.length}자 수신`);
 
-      // 7. 📝 통합 응답 파싱
-      const parsedResults = await this.parseUnifiedResponse(buffer, availableAgents);
+      // 7. 📝 통합 응답 파싱 (실시간 중복 방지 포함)
+      const parsedResults = await this.parseUnifiedResponse(buffer, availableAgents, groupChatId, userTurnId);
       
       if (parsedResults.success && parsedResults.results) {
         const totalTime = Date.now() - startTime;
@@ -1270,10 +1270,45 @@ ${availableAgents.map((agent, i) => `  {"speaker": "${agent.name}", "message": "
     }
   }
 
+  // 🧮 다국어 유사도 계산 함수 (Character 3-gram + Word Jaccard 유사도)
+  private calculateSimilarity(text1: string, text2: string): number {
+    // 텍스트 정규화 (대소문자, 공백 정리)
+    const normalize = (text: string) => text.toLowerCase().replace(/\s+/g, ' ').trim();
+    const norm1 = normalize(text1);
+    const norm2 = normalize(text2);
+    
+    // 1. Character 3-gram 유사도 (한글, 중국어, 일본어 등 지원)
+    const getCharNgrams = (text: string, n: number = 3) => {
+      const ngrams = new Set<string>();
+      for (let i = 0; i <= text.length - n; i++) {
+        ngrams.add(text.substring(i, i + n));
+      }
+      return ngrams;
+    };
+    
+    const ngrams1 = getCharNgrams(norm1);
+    const ngrams2 = getCharNgrams(norm2);
+    const ngramIntersection = new Set(Array.from(ngrams1).filter(g => ngrams2.has(g)));
+    const ngramUnion = new Set(Array.from(ngrams1).concat(Array.from(ngrams2)));
+    const ngramSimilarity = ngramUnion.size > 0 ? ngramIntersection.size / ngramUnion.size : 0;
+    
+    // 2. Word Jaccard 유사도 (공백 분리 언어 지원)
+    const words1 = new Set(norm1.split(/\s+/).filter(w => w.length > 1));
+    const words2 = new Set(norm2.split(/\s+/).filter(w => w.length > 1));
+    const wordIntersection = new Set(Array.from(words1).filter(w => words2.has(w)));
+    const wordUnion = new Set(Array.from(words1).concat(Array.from(words2)));
+    const wordSimilarity = wordUnion.size > 0 ? wordIntersection.size / wordUnion.size : 0;
+    
+    // 3. 하이브리드 점수: Character 3-gram과 Word 유사도의 최대값
+    return Math.max(ngramSimilarity, wordSimilarity);
+  }
+
   // 📝 통합 응답 파싱 함수
   private async parseUnifiedResponse(
     rawResponse: string, 
-    availableAgents: Agent[]
+    availableAgents: Agent[],
+    groupChatId?: number,
+    userTurnId?: string
   ): Promise<{
     success: boolean;
     results?: Array<{
@@ -1286,6 +1321,20 @@ ${availableAgents.map((agent, i) => `  {"speaker": "${agent.name}", "message": "
     error?: string;
   }> {
     console.log(`[📝 통합 파싱] 원시 응답 분석 중: ${rawResponse.length}자`);
+
+    // 🛡️ 실시간 중복 방지: 기존 메시지들 가져오기
+    let existingMessages: string[] = [];
+    if (groupChatId && userTurnId) {
+      try {
+        const recentMessages = await storage.getGroupChatMessages(groupChatId, 50);
+        existingMessages = recentMessages
+          .filter(msg => msg.userTurnId === userTurnId && msg.senderType === 'agent')
+          .map(msg => msg.content.toLowerCase().trim());
+        console.log(`[🛡️ 중복 방지] 기존 ${existingMessages.length}개 응답 로드`);
+      } catch (error) {
+        console.warn(`[🛡️ 중복 방지] 기존 메시지 로드 실패:`, error);
+      }
+    }
 
     try {
       // JSON 배열 추출
@@ -1337,6 +1386,20 @@ ${availableAgents.map((agent, i) => `  {"speaker": "${agent.name}", "message": "
         
         console.log(`[✅ 매칭 성공] "${turn.speaker}" → "${agent.name}"`);
         
+        // 🛡️ 실시간 중복 방지: 유사도 검사
+        const currentMessage = turn.message.toLowerCase().trim();
+        const isDuplicate = existingMessages.some(existingMsg => {
+          const similarity = this.calculateSimilarity(currentMessage, existingMsg);
+          return similarity >= 0.8; // 80% 이상 유사하면 중복으로 판단
+        });
+
+        if (isDuplicate) {
+          console.log(`[🚫 실시간 중복 방지] "${turn.speaker}" 응답 제외: "${turn.message.substring(0, 60)}..."`);
+          continue; // 중복 응답은 건너뛰기
+        }
+
+        // 중복이 아닌 경우에만 추가
+        existingMessages.push(currentMessage); // 현재 응답도 중복 검사 목록에 추가
 
         // role에 따른 reactionType 결정
         const reactionType = 
@@ -1351,6 +1414,8 @@ ${availableAgents.map((agent, i) => `  {"speaker": "${agent.name}", "message": "
           reactionType,
           order: i + 1
         });
+
+        console.log(`[✅ 실시간 중복 방지] "${turn.speaker}" 응답 승인: "${turn.message.substring(0, 60)}..."`)
       }
 
       if (results.length === 0) {
