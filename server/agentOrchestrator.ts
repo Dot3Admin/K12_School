@@ -971,16 +971,27 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
       let languageInstruction = '';
       if (agentLanguageMap) {
         const userLanguage = agentLanguageMap.get(agent.id);
+        console.log(`[🔍 언어 디버그] ${agent.name}: agentLanguageMap에서 조회된 언어=${userLanguage}`);
+        
         if (userLanguage && userLanguage !== 'ko') {
           // 언어별 지시사항 가져오기
           const languageKey = Object.keys(SUPPORTED_LANGUAGES).find(key => 
             SUPPORTED_LANGUAGES[key].code === userLanguage
           );
           
+          console.log(`[🔍 언어 디버그] ${agent.name}: 검색된 languageKey=${languageKey}, userLanguage=${userLanguage}`);
+          
           if (languageKey && SUPPORTED_LANGUAGES[languageKey]) {
             languageInstruction = `\n- 🌍 언어 지시: ${SUPPORTED_LANGUAGES[languageKey].instruction}`;
+            console.log(`[✅ 언어 적용] ${agent.name}: 언어 지시사항 생성 완료 - ${userLanguage} (${languageKey})`);
+          } else {
+            console.log(`[❌ 언어 오류] ${agent.name}: languageKey 또는 SUPPORTED_LANGUAGES 항목 없음`);
           }
+        } else {
+          console.log(`[🔍 언어 디버그] ${agent.name}: 한국어 또는 언어 없음 (${userLanguage})`);
         }
+      } else {
+        console.log(`[🔍 언어 디버그] ${agent.name}: agentLanguageMap이 없음`);
       }
       
       return `**${agent.name}** (${era}): 
