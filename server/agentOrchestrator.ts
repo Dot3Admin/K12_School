@@ -1303,8 +1303,7 @@ ${characterList}${relationshipInfo}
         order: number;
       }> = [];
 
-      const agentMap = new Map(availableAgents.map(agent => [agent.name, agent]));
-
+      // ✅ 부분 매칭 지원을 위해 Map 대신 find 사용
       for (let i = 0; i < parsedArray.length; i++) {
         const turn = parsedArray[i];
         
@@ -1313,11 +1312,22 @@ ${characterList}${relationshipInfo}
           continue;
         }
 
-        const agent = agentMap.get(turn.speaker);
+        // 🎯 부분 매칭 지원: "베드로" → "베드로 (시몬 베드로)" 매칭
+        const agent = availableAgents.find(agent => {
+          const speakerName = turn.speaker.trim().toLowerCase();
+          const agentName = agent.name.toLowerCase();
+          return agentName === speakerName || 
+                 agentName.includes(speakerName) || 
+                 speakerName.includes(agentName);
+        });
+        
         if (!agent) {
-          console.warn(`[📝 통합 파싱] 에이전트 매칭 실패: ${turn.speaker}`);
+          console.warn(`[📝 통합 파싱] 에이전트 매칭 실패: ${turn.speaker} (가능한 에이전트: ${availableAgents.map(a => a.name).join(', ')})`);
           continue;
         }
+        
+        console.log(`[✅ 매칭 성공] "${turn.speaker}" → "${agent.name}"`);
+        
 
         // role에 따른 reactionType 결정
         const reactionType = 
@@ -1429,7 +1439,21 @@ JSON 배열 형식으로 대화 생성:
               console.log(`[🎯 첫 캐릭터 조기 출력] ${firstTurn[0].character}: ${firstTurn[0].text.substring(0, 60)}...`);
             
             // 첫 캐릭터 응답을 DB에 즉시 저장 (통일된 메시지 ID 포함)
-            const matchingAgent = availableAgents.find(agent => agent.name === firstTurn[0].character);
+            // 🎯 부분 매칭 지원: "예수" → "예수 그리스도" 매칭
+            const matchingAgent = availableAgents.find(agent => {
+              const characterName = firstTurn[0].character.trim().toLowerCase();
+              const agentName = agent.name.toLowerCase();
+              return agentName === characterName || 
+                     agentName.includes(characterName) || 
+                     characterName.includes(agentName);
+            });
+            
+            if (matchingAgent) {
+              console.log(`[✅ 첫 캐릭터 매칭] "${firstTurn[0].character}" → "${matchingAgent.name}"`);
+            } else {
+              console.warn(`[❌ 첫 캐릭터 매칭 실패] "${firstTurn[0].character}" (가능한 에이전트: ${availableAgents.map(a => a.name).join(', ')})`);
+            }
+            
             if (matchingAgent) {
               const firstMessageId = this.generateMessageId(scenarioId, matchingAgent.id, 0);
               
@@ -1540,7 +1564,21 @@ JSON 배열 형식으로 대화 생성:
         
         for (let i = firstTurnDisplayed ? 1 : 0; i < allTurns.length; i++) {
           const turn = allTurns[i];
-          const matchingAgent = availableAgents.find(agent => agent.name === turn.character);
+          
+          // 🎯 부분 매칭 지원: "사울" → "사울 (후에 바울)" 매칭
+          const matchingAgent = availableAgents.find(agent => {
+            const characterName = turn.character.trim().toLowerCase();
+            const agentName = agent.name.toLowerCase();
+            return agentName === characterName || 
+                   agentName.includes(characterName) || 
+                   characterName.includes(agentName);
+          });
+          
+          if (matchingAgent) {
+            console.log(`[✅ FAST PATH 매칭] "${turn.character}" → "${matchingAgent.name}"`);
+          } else {
+            console.warn(`[❌ FAST PATH 매칭 실패] "${turn.character}" (가능한 에이전트: ${availableAgents.map(a => a.name).join(', ')})`);
+          }
           
           if (matchingAgent && !results.some(r => r.agentId === matchingAgent.id)) {
             const turnMessageId = this.generateMessageId(scenarioId, matchingAgent.id, i);
@@ -1580,7 +1618,21 @@ JSON 배열 형식으로 대화 생성:
         // 🔍 모든 턴을 순회하며 에이전트별 첫 번째 턴만 수집
         for (let i = firstTurnDisplayed ? 1 : 0; i < allTurns.length; i++) {
           const turn = allTurns[i];
-          const matchingAgent = availableAgents.find(agent => agent.name === turn.character);
+          
+          // 🎯 부분 매칭 지원: "존" → "존 (요한 복음서 저자)" 매칭
+          const matchingAgent = availableAgents.find(agent => {
+            const characterName = turn.character.trim().toLowerCase();
+            const agentName = agent.name.toLowerCase();
+            return agentName === characterName || 
+                   agentName.includes(characterName) || 
+                   characterName.includes(agentName);
+          });
+          
+          if (matchingAgent) {
+            console.log(`[✅ 복잡한 경로 매칭] "${turn.character}" → "${matchingAgent.name}"`);
+          } else {
+            console.warn(`[❌ 복잡한 경로 매칭 실패] "${turn.character}" (가능한 에이전트: ${availableAgents.map(a => a.name).join(', ')})`);
+          }
           
           if (matchingAgent && !uniqueTurnsByAgent.has(matchingAgent.id)) {
             uniqueTurnsByAgent.set(matchingAgent.id, {
