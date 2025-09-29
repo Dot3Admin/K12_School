@@ -25,6 +25,7 @@ import { AgentOrchestrator } from "./agentOrchestrator";
 import { sseClients, getNextEventId, type SSEClient } from "./index";
 import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix";
 import { createHash } from 'crypto';
+import type { Agent } from '@shared/schema';
 
 // 🚫 Phase 1: 서버 중복 방지 시스템 (Critical)
 const processedTurnIds = new Set<string>();
@@ -3291,7 +3292,8 @@ export async function setupDocumentFix(app: Express) {
                         content: response.content,
                         senderId: `agent_${response.agentId}`,
                         agentName: response.agentName,
-                        agentId: response.agentId
+                        agentId: response.agentId,
+                        userTurnId: userTurnId
                       });
                       
                       // 📡 채팅 목록 업데이트 SSE 이벤트 발송
@@ -3645,7 +3647,8 @@ export async function setupDocumentFix(app: Express) {
                           content: scenarioResponse.content,
                           senderId: `agent_${agent.id}`,
                           agentName: agent.name,
-                          agentId: agent.id
+                          agentId: agent.id,
+                          userTurnId: userTurnId
                         });
                         
                         console.log(`[🎭 백그라운드 선택 저장 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
@@ -3792,6 +3795,7 @@ export async function setupDocumentFix(app: Express) {
                         senderId: `agent_${agent.id}`,
                         agentName: agent.name,
                         agentId: agent.id,
+                        userTurnId: userTurnId,
                         replyOrder: replyOrder ? replyOrder + 1 + i : undefined
                       });
                       
@@ -4139,6 +4143,7 @@ export async function setupDocumentFix(app: Express) {
                           senderId: `agent_${agent.id}`,
                           agentName: agent.name,
                           agentId: agent.id,
+                          userTurnId: userTurnId,
                           replyOrder: replyOrder ? replyOrder + 1 + i : undefined
                         });
                         
