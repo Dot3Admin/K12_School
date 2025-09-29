@@ -1203,11 +1203,12 @@ ${characterBriefs}
 ${characterList}${relationshipInfo}
 
 **🎯 대화 원칙 (${complexity.level} 레벨):**
-1. **전문성 기반 참여**: 각 캐릭터가 자신의 전문 영역에서 의미 있는 기여를 할 때 발언
-2. **순서 최적화**: 질문과 가장 관련 높은 캐릭터부터 시작하여 자연스럽게 이어짐
-3. **차별화된 관점**: 이전 발언과 다른 새로운 시각이나 보완 정보만 추가
-4. **중복 엄격 방지**: 이미 말해진 내용은 절대 반복하지 않음
-5. **깊이 조절**: ${responseGuidance.guidance}
+1. **🚨 완전성 강제**: 모든 ${availableAgents.length}개 선택된 캐릭터는 반드시 한 번씩 응답해야 함 (절대 생략 금지!)
+2. **전문성 활용**: 각 캐릭터가 자신의 전문 영역에서 고유한 관점 제공
+3. **순서 최적화**: 질문과 가장 관련 높은 캐릭터부터 시작하여 자연스럽게 이어짐
+4. **차별화된 관점**: 이전 발언과 다른 새로운 시각이나 보완 정보만 추가
+5. **중복 엄격 방지**: 이미 말해진 내용은 절대 반복하지 않음
+6. **깊이 조절**: ${responseGuidance.guidance}
 
 **📝 출력 형식 (JSON 배열):**
 [
@@ -1236,7 +1237,7 @@ ${availableAgents.map((agent, i) => `  {"speaker": "${agent.name}", "message": "
 
 **🎯 실행 지시:**
 1. 위 질문에 가장 적합한 발언 순서를 내부적으로 결정
-2. 각 캐릭터가 **의미 있는 기여**를 할 수 있을 때만 발언하도록 구성  
+2. **🚨 필수: 모든 ${availableAgents.length}개 선택된 캐릭터가 반드시 응답해야 함 (절대 생략 금지!)**
 3. ${complexity.level} 레벨에 맞는 응답 깊이로 생성
 4. JSON 배열로만 응답 (다른 텍스트 금지)
 
@@ -1245,7 +1246,7 @@ ${availableAgents.map((agent, i) => `  {"speaker": "${agent.name}", "message": "
 - ${responseGuidance.guidance}
 - ${complexity.level === 'deep' || complexity.level === 'expert' ? 
    '감정적 공감, 구체적 해결책, 단계별 가이드 포함' : 
-   '새로운 관점이나 보완 정보가 있을 때만 발언'}
+   '각자의 전문 영역에서 고유한 관점과 새로운 정보 제공'}
 - 중복이나 반복보다는 품질과 깊이 있는 대화 우선
 
 **📏 응답 길이:** ${responseGuidance.length}
@@ -1257,20 +1258,40 @@ ${complexity.level === 'deep' ? '**상담/심리 관련 캐릭터는 감정적 �
 
 각 응답은 ${responseGuidance.length}으로 ${responseGuidance.depth}, 이전과 다른 새로운 관점을 제공하도록 작성하세요.`;
 
-      // 5. 🔥 복잡도별 맞춤 통합 스트리밍 API 호출
-      const getMaxTokens = (level: string) => {
+      // 5. 🔥 복잡도별 + 멀티-에이전트 맞춤 토큰 할당
+      const getMaxTokens = (level: string, agentCount: number) => {
+        // 기본 토큰 할당
+        let baseTokens: number;
         switch (level) {
-          case 'simple': return 800;   // 간단한 응답
-          case 'normal': return 1200;  // 기본 응답
-          case 'deep': return 1800;    // 깊이 있는 응답  
-          case 'expert': return 2400;  // 전문적 상세 응답
-          default: return 1200;
+          case 'simple': baseTokens = 800; break;   // 간단한 응답
+          case 'normal': baseTokens = 1200; break;  // 기본 응답
+          case 'deep': baseTokens = 1800; break;    // 깊이 있는 응답  
+          case 'expert': baseTokens = 2400; break;  // 전문적 상세 응답
+          default: baseTokens = 1200; break;
         }
+
+        // 🎯 멀티-에이전트 보정: 에이전트 수에 따라 토큰 증가
+        if (agentCount >= 4) {
+          // 각 에이전트당 최소 350토큰 보장 (의미 있는 응답을 위해)
+          const minTokensPerAgent = 350;
+          const requiredTokens = agentCount * minTokensPerAgent;
+          
+          // 기본 토큰과 필요 토큰 중 더 큰 값 사용
+          const adjustedTokens = Math.max(baseTokens, requiredTokens);
+          
+          // 🚀 최대 제한: API 제한 고려하여 4000토큰으로 제한
+          return Math.min(adjustedTokens, 4000);
+        }
+        
+        return baseTokens;
       };
 
-      const maxTokens = getMaxTokens(complexity.level);
-      console.log(`[🎯 토큰 조정] ${complexity.level} 레벨: ${maxTokens} 토큰 할당`);
+      const maxTokens = getMaxTokens(complexity.level, availableAgents.length);
+      console.log(`[🎯 토큰 조정] ${complexity.level} 레벨 + ${availableAgents.length}명: ${maxTokens} 토큰 할당 (에이전트당 ~${Math.round(maxTokens / availableAgents.length)}토큰)`);
 
+      // 🔄 멀티-에이전트 시나리오용 재시도 강화 (3→5번)
+      const retryCount = availableAgents.length >= 4 ? 5 : 3; // 4명 이상일 때 재시도 증가
+      
       const stream = await this.callWithRetry(
         () => this.openai.chat.completions.create({
           model: "gpt-4o",
@@ -1282,8 +1303,8 @@ ${complexity.level === 'deep' ? '**상담/심리 관련 캐릭터는 감정적 �
           temperature: 0.3, // 일관성과 창의성의 균형
           stream: true
         }),
-        "통합 시나리오 응답 생성",
-        3,
+        `통합 시나리오 응답 생성 (${availableAgents.length}명)`,
+        retryCount, // 멀티-에이전트용 증가된 재시도
         true // isStreaming
       );
 
@@ -1349,8 +1370,72 @@ ${complexity.level === 'deep' ? '**상담/심리 관련 캐릭터는 감정적 �
       const parsedResults = await this.parseUnifiedResponse(buffer, availableAgents, groupChatId, userTurnId);
       
       if (parsedResults.success && parsedResults.results) {
+        // 🔍 사후 완전성 검증: 모든 선택된 에이전트가 응답했는지 확인
+        const respondedAgentIds = new Set(parsedResults.results.map(r => r.agentId));
+        const missingAgents = availableAgents.filter(agent => !respondedAgentIds.has(agent.id));
+        
+        if (missingAgents.length > 0) {
+          console.log(`[🔧 완전성 보수] ${missingAgents.length}개 누락 에이전트 발견, 개별 생성 시작...`);
+          console.log(`[🔧 누락 목록] ${missingAgents.map(a => a.name).join(', ')}`);
+          
+          // 🚀 누락된 에이전트들을 위한 개별 응답 생성
+          const repairResponses = await Promise.allSettled(
+            missingAgents.map(async (agent) => {
+              try {
+                console.log(`[🔧 개별 생성] ${agent.name}을 위한 응답 생성 중...`);
+                const individualResponse = await this.generateSingleAgentResponse(
+                  agent, 
+                  question, 
+                  groupChatId, 
+                  userId
+                );
+                
+                return {
+                  agentId: agent.id,
+                  agentName: agent.name,
+                  content: individualResponse.content,
+                  reactionType: 'supportive' as const,
+                  order: parsedResults.results!.length + missingAgents.indexOf(agent) + 1
+                };
+              } catch (error) {
+                console.error(`[❌ 개별 생성 실패] ${agent.name}:`, error);
+                // 🚨 최후 수단: 디버그 메시지
+                return {
+                  agentId: agent.id,
+                  agentName: agent.name,
+                  content: `${agent.name}: 미안해요, 현재 시스템 문제로 응답을 생성하지 못했어요.\n디버그 정보: 개별 생성 실패 - ${error instanceof Error ? error.message : String(error)}`,
+                  reactionType: 'supportive' as const,
+                  order: parsedResults.results!.length + missingAgents.indexOf(agent) + 1
+                };
+              }
+            })
+          );
+          
+          // 🔄 성공한 보수 응답들을 결과에 추가
+          const repairedResponses = repairResponses
+            .filter((result): result is PromiseFulfilledResult<any> => result.status === 'fulfilled')
+            .map(result => result.value);
+          
+          if (repairedResponses.length > 0) {
+            parsedResults.results.push(...repairedResponses);
+            console.log(`[✅ 완전성 보수 완료] ${repairedResponses.length}개 응답 추가, 총 ${parsedResults.results.length}개`);
+          }
+          
+          // 🎯 최종 완전성 검증
+          const finalRespondedAgents = new Set(parsedResults.results.map(r => r.agentId));
+          const stillMissingAgents = availableAgents.filter(agent => !finalRespondedAgents.has(agent.id));
+          
+          if (stillMissingAgents.length === 0) {
+            console.log(`[🎉 완전성 달성] 모든 ${availableAgents.length}개 에이전트 응답 완료!`);
+          } else {
+            console.warn(`[⚠️ 부분 완전성] ${stillMissingAgents.length}개 에이전트 여전히 누락: ${stillMissingAgents.map(a => a.name).join(', ')}`);
+          }
+        } else {
+          console.log(`[✅ 초기 완전성] 모든 ${availableAgents.length}개 에이전트가 처음부터 응답함`);
+        }
+        
         const totalTime = Date.now() - startTime;
-        console.log(`[🚀⚡ 통합 성공] ${totalTime}ms, ${parsedResults.results.length}개 응답 생성`);
+        console.log(`[🚀⚡ 통합 성공] ${totalTime}ms, 최종 ${parsedResults.results.length}개 응답 생성`);
         return parsedResults;
       } else {
         console.warn(`[🚀⚡ 통합 파싱 실패] fallback 필요: ${parsedResults.error}`);
