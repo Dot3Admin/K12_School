@@ -1840,7 +1840,8 @@ export async function generateChatResponse(
   userLanguage: string = "ko",
   conversationId?: number,
   relationship?: string,
-  languageLevel?: number
+  languageLevel?: number,
+  maxTokens?: number
 ): Promise<ChatResponse> {
   try {
     const responseLanguage = getResponseLanguage(userLanguage);
@@ -1930,7 +1931,7 @@ export async function generateChatResponse(
     ];
 
     // 🎯 디코딩 다양화: 에이전트별 맞춤형 생성 파라미터
-    const maxTokens = truncatedDocs.length > 0 ? 1000 : 800;
+    const resolvedMaxTokens = maxTokens || (truncatedDocs.length > 0 ? 1000 : 800);
     const decodingProfile = generateDecodingProfile(agentName, chatbotType);
     const agentSeed = getAgentSeed(agentName);
     
@@ -1939,7 +1940,7 @@ export async function generateChatResponse(
         // 🚀 경량 모델로 교체 - 채팅 응답에 최적화 (4배 빠름)
         model: "gpt-4o-mini",
         messages,
-        max_tokens: Math.min(maxTokens, 600), // 🎯 응답 품질과 속도 균형
+        max_tokens: Math.min(resolvedMaxTokens, 2400), // 🎯 복잡도별 토큰 허용 (최대 expert 레벨)
         temperature: decodingProfile.temperature,
         top_p: decodingProfile.top_p,
         presence_penalty: decodingProfile.presence_penalty,
@@ -2051,7 +2052,7 @@ export async function generateStreamingChatResponse(
     ];
 
     // 🎯 디코딩 다양화: 에이전트별 맞춤형 생성 파라미터 - 스트리밍 모드
-    const maxTokens = truncatedDocs.length > 0 ? 1000 : 800;
+    const resolvedMaxTokens = maxTokens || (truncatedDocs.length > 0 ? 1000 : 800);
     const decodingProfile = generateDecodingProfile(agentName, chatbotType);
     const agentSeed = getAgentSeed(agentName);
 
@@ -2060,7 +2061,7 @@ export async function generateStreamingChatResponse(
         // 🚀 경량 모델로 교체 - 채팅 응답에 최적화 (4배 빠름)
         model: "gpt-4o-mini",
         messages,
-        max_tokens: Math.min(maxTokens, 600), // 🎯 응답 품질과 속도 균형
+        max_tokens: Math.min(resolvedMaxTokens, 2400), // 🎯 복잡도별 토큰 허용 (최대 expert 레벨)
         temperature: decodingProfile.temperature,
         top_p: decodingProfile.top_p,
         presence_penalty: decodingProfile.presence_penalty,

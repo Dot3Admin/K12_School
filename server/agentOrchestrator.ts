@@ -327,17 +327,39 @@ export class AgentOrchestrator {
     const { generateChatResponse } = await import('./openai');
     const { enhanceAgentPersona, generateProfessionalPrompt } = await import('./personaEnhancer');
     
+    // 🎯 질문 복잡도 분석 (단일 에이전트용)
+    const complexity = await this.analyzeQuestionComplexity(userMessage);
+    console.log(`[🎯 단일 복잡도] ${agent.name}: ${complexity.level} 레벨 (${complexity.category})`);
+    
     // 🎭 역사적 인물 우선 처리: 강건한 감지 로직
     let professionalPrompt = '';
     const agentAny = agent as any;
     const isHistoricalFigure = this.isHistoricalFigure(agent.name, agent.description || '');
     
+    // 🎯 복잡도별 응답 깊이 지시사항 생성
+    const getResponseDepthGuidance = (level: string, category: string) => {
+      switch (level) {
+        case 'simple':
+          return '\n\n🎯 응답 지침: 1-2문장으로 간결하고 명확한 직접적 답변을 제공하세요.';
+        case 'normal':
+          return '\n\n🎯 응답 지침: 2-3문장으로 적절한 설명과 실용적 조언을 포함하여 답변하세요.';
+        case 'deep':
+          return '\n\n🎯 응답 지침: 3-5문장으로 감정적 공감과 구체적 해결책, 단계별 접근법을 포함하여 깊이 있게 답변하세요. 개인적 경험이나 성찰을 포함할 수 있습니다.';
+        case 'expert':
+          return '\n\n🎯 응답 지침: 5-7문장으로 전문 지식 기반의 상세한 분석과 단계별 가이드, 근거 있는 조언과 주의사항, 후속 행동 제안을 포함하여 전문적으로 답변하세요.';
+        default:
+          return '\n\n🎯 응답 지침: 2-3문장으로 균형 잡힌 조언을 제공하세요.';
+      }
+    };
+    
+    const depthGuidance = getResponseDepthGuidance(complexity.level, complexity.category);
+
     if (isHistoricalFigure && agentAny.additionalPrompt) {
-      // 역사적 인물의 경우 기존 additional_prompt + extra_prompt 조합 사용
-      professionalPrompt = `${agentAny.additionalPrompt}\n${agentAny.extraPrompt || ''}`;
-      console.log(`[🎭 역사 인물] ${agent.name}: additional_prompt 우선 사용 (era based detection)`);
+      // 역사적 인물의 경우 기존 additional_prompt + extra_prompt + 복잡도 가이드 조합 사용
+      professionalPrompt = `${agentAny.additionalPrompt}\n${agentAny.extraPrompt || ''}${depthGuidance}`;
+      console.log(`[🎭 역사 인물] ${agent.name}: additional_prompt + 복잡도 가이드 (${complexity.level}) 적용`);
     } else {
-      // 일반 에이전트는 기존 페르소나 강화 시스템 사용
+      // 일반 에이전트는 기존 페르소나 강화 시스템 + 복잡도 가이드 사용
       const enhancedPersona = enhanceAgentPersona(
         agent.name,
         agent.description || '',
@@ -347,7 +369,8 @@ export class AgentOrchestrator {
         agent.speechStyle || '친근하고 도움이 되는 말투',
         agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
       );
-      professionalPrompt = generateProfessionalPrompt(enhancedPersona) || '';
+      professionalPrompt = (generateProfessionalPrompt(enhancedPersona) || '') + depthGuidance;
+      console.log(`[🎭 일반 에이전트] ${agent.name}: 페르소나 + 복잡도 가이드 (${complexity.level}) 적용`);
     }
     
     // 사용자 관계 조회 (간소화)
@@ -441,6 +464,20 @@ export class AgentOrchestrator {
       ? `${relationshipMatrixPrompt}\n\n${professionalPrompt || ''}`
       : professionalPrompt || '';
 
+    // 🎯 복잡도별 토큰 할당 (단일 에이전트)
+    const getMaxTokens = (level: string) => {
+      switch (level) {
+        case 'simple': return 800;
+        case 'normal': return 1200;
+        case 'deep': return 1800;
+        case 'expert': return 2400;
+        default: return 1200;
+      }
+    };
+    
+    const complexityMaxTokens = getMaxTokens(complexity.level);
+    console.log(`[🎯 단일 토큰] ${agent.name}: ${complexity.level} 레벨 → ${complexityMaxTokens} 토큰`);
+    
     const chatResponse = await generateChatResponse(
       userMessage,
       agent.name,
@@ -454,7 +491,8 @@ export class AgentOrchestrator {
       'ko', // userLanguage
       undefined, // conversationId
       relationship || undefined,
-      languageLevel
+      languageLevel,
+      complexityMaxTokens // 🎯 복잡도별 맞춤 토큰
     );
 
     // 응답 데이터 구성
@@ -1071,10 +1109,41 @@ ${characterBriefs}
     const startTime = Date.now();
 
     try {
-      // 1. 캐릭터 정보 준비
-      const characterList = availableAgents.map((agent, index) => 
-        `${index + 1}. **${agent.name}**: ${agent.description || '일반적인 조력자'}`
-      ).join('\n');
+      // 0. 🎯 질문 복잡도 분석 (새로 추가)
+      const complexity = await this.analyzeQuestionComplexity(question);
+      console.log(`[🎯 복잡도 적용] ${complexity.level} 레벨 (${complexity.category}) - ${complexity.reasoning}`);
+
+      // 1. 복잡도별 캐릭터 전문성 강화 정보 준비
+      const characterList = availableAgents.map((agent, index) => {
+        const description = agent.description || '일반적인 조력자';
+        let expertiseNote = '';
+        
+        // 복잡도가 deep 또는 expert일 때 전문성 강화
+        if (complexity.level === 'deep' || complexity.level === 'expert') {
+          // 상담/심리 관련 에이전트 판별
+          if (description.includes('상담') || description.includes('심리') || description.includes('멘탈') || description.includes('치료')) {
+            expertiseNote = ' 🧠 [감정적 공감, 심리적 접근, 단계별 해결책 제시 전문]';
+          }
+          // 의료 관련 에이전트 판별  
+          else if (description.includes('의사') || description.includes('의료') || description.includes('건강') || description.includes('병원')) {
+            expertiseNote = ' 🏥 [의학적 근거, 주의사항, 전문 진단 및 치료 지침 제시 전문]';
+          }
+          // 교육 관련 에이전트 판별
+          else if (description.includes('선생') || description.includes('교수') || description.includes('교육') || description.includes('학습')) {
+            expertiseNote = ' 📚 [학습 전략, 단계별 교육 방법, 동기 부여 전문]';
+          }
+          // 법률 관련 에이전트 판별
+          else if (description.includes('법률') || description.includes('변호사') || description.includes('법무')) {
+            expertiseNote = ' ⚖️ [법적 근거, 절차 안내, 권리 보호 방안 전문]';
+          }
+          // 기타 전문가 판별
+          else if (complexity.level === 'expert') {
+            expertiseNote = ' 🎓 [전문 지식 기반 상세 분석 및 체계적 해결책 제시]';
+          }
+        }
+        
+        return `${index + 1}. **${agent.name}**: ${description}${expertiseNote}`;
+      }).join('\n');
 
       // 2. 관계 매트릭스 정보
       const relationshipInfo = relationshipMatrix && relationshipMatrix.length > 0
@@ -1082,30 +1151,76 @@ ${characterBriefs}
           `• ${r.from} ↔ ${r.to}: ${r.relation}`).join('\n')}`
         : '';
 
-      // 3. 🌟 최고 수준 통합 프롬프트 생성
+      // 2. 🎯 복잡도별 응답 길이 및 깊이 지시사항 생성
+      const getResponseGuidance = (level: string, category: string) => {
+        switch (level) {
+          case 'simple':
+            return {
+              length: '1-2문장 간결하게',
+              depth: '직접적이고 명확한 답변',
+              guidance: '단순하고 즉시 이해 가능한 정보 제공'
+            };
+          case 'normal':
+            return {
+              length: '2-3문장으로',
+              depth: '적절한 설명과 함께',
+              guidance: '이유와 배경을 포함한 조언'
+            };
+          case 'deep':
+            return {
+              length: '3-5문장으로 깊이 있게',
+              depth: '감정적 공감과 구체적 해결책 포함',
+              guidance: '개인적 경험이나 단계별 접근법 제시'
+            };
+          case 'expert':
+            return {
+              length: '5-7문장으로 전문적이고 상세하게',
+              depth: '전문 지식 기반 심화 분석과 단계별 가이드',
+              guidance: '근거 있는 전문적 조언과 주의사항, 후속 행동 제안'
+            };
+          default:
+            return {
+              length: '2-3문장으로',
+              depth: '적절한 설명과 함께',
+              guidance: '균형 잡힌 조언'
+            };
+        }
+      };
+
+      const responseGuidance = getResponseGuidance(complexity.level, complexity.category);
+
+      // 3. 🌟 복잡도 맞춤형 통합 프롬프트 생성
       const unifiedSystemPrompt = `당신은 세계 최고 수준의 멀티 캐릭터 대화 오케스트레이터입니다.
 
 **🎯 임무:** 질문에 맞는 최적 발언 순서를 결정하고, 그 순서대로 자연스러운 대화를 생성하세요.
 
+**📊 질문 분석 결과:**
+- 복잡도: ${complexity.level.toUpperCase()} (${complexity.category})
+- 응답 깊이: ${responseGuidance.depth}
+- 길이 가이드: ${responseGuidance.length}
+
 **📋 참여 캐릭터:**
 ${characterList}${relationshipInfo}
 
-**🎯 대화 원칙:**
+**🎯 대화 원칙 (${complexity.level} 레벨):**
 1. **전문성 기반 참여**: 각 캐릭터가 자신의 전문 영역에서 의미 있는 기여를 할 때 발언
 2. **순서 최적화**: 질문과 가장 관련 높은 캐릭터부터 시작하여 자연스럽게 이어짐
 3. **차별화된 관점**: 이전 발언과 다른 새로운 시각이나 보완 정보만 추가
 4. **중복 엄격 방지**: 이미 말해진 내용은 절대 반복하지 않음
-5. **품질 우선**: 억지로 늘리지 않고, 각자의 고유한 가치 있는 기여만 포함
+5. **깊이 조절**: ${responseGuidance.guidance}
 
-**📝 출력 형식 (JSON 배열, ${availableAgents.length}개 응답 필수):**
+**📝 출력 형식 (JSON 배열):**
 [
-${availableAgents.map((agent, i) => `  {"speaker": "${agent.name}", "message": "응답 내용 (1-2문장)", "role": "${i === 0 ? '리더' : i % 3 === 1 ? '공감자' : '보완자'}"}`).join(',\n')}
+${availableAgents.map((agent, i) => `  {"speaker": "${agent.name}", "message": "응답 내용 (${responseGuidance.length})", "role": "${i === 0 ? '리더' : i % 3 === 1 ? '공감자' : '보완자'}"}`).join(',\n')}
 ]
 
-**✨ 품질 가이드**: 각 캐릭터는 자신만의 고유한 기여를 할 때 참여합니다.
-- 새로운 관점이나 보완 정보가 있는 캐릭터만 발언
-- 중복되는 내용이면 발언하지 않음 (품질 우선)
-- 목표: ${availableAgents.length}명 모두 의미 있는 참여 (강제 아님)
+**✨ ${complexity.level.toUpperCase()} 레벨 품질 기준**:
+- ${complexity.level === 'simple' ? '명확하고 직접적인 답변' : 
+   complexity.level === 'normal' ? '이해하기 쉬운 설명과 실용적 조언' :
+   complexity.level === 'deep' ? '감정적 공감과 단계적 해결책, 개인적 성찰 포함' :
+   '전문 지식 기반 상세 분석, 근거 제시, 주의사항, 후속 행동 가이드'}
+- 각 캐릭터의 고유 전문성을 살린 차별화된 기여
+- 중복 내용 절대 금지, 새로운 관점만 추가
 
 **⚡ 언어 레벨 ${languageLevel}** ${languageLevel >= 6 ? '(완전 자유 표현)' : '(간단한 문장 구조)'}
 
@@ -1115,32 +1230,54 @@ ${availableAgents.map((agent, i) => `  {"speaker": "${agent.name}", "message": "
 - 불완전한 JSON 구조
 - 순서 설명이나 부연 설명`;
 
-      // 4. 사용자 프롬프트
+      // 4. 복잡도 맞춤 사용자 프롬프트
       const unifiedUserPrompt = `**질문:** "${question}"
+**분석된 복잡도:** ${complexity.level.toUpperCase()} (${complexity.category})
 
 **🎯 실행 지시:**
 1. 위 질문에 가장 적합한 발언 순서를 내부적으로 결정
-2. 각 캐릭터가 **의미 있는 기여**를 할 수 있을 때만 발언하도록 구성
-3. JSON 배열로만 응답 (다른 텍스트 금지)
+2. 각 캐릭터가 **의미 있는 기여**를 할 수 있을 때만 발언하도록 구성  
+3. ${complexity.level} 레벨에 맞는 응답 깊이로 생성
+4. JSON 배열로만 응답 (다른 텍스트 금지)
 
-**💡 참여 원칙**: 
+**💡 ${complexity.level.toUpperCase()} 레벨 특별 지침**: 
 - 전문성과 관련성이 높은 캐릭터 우선 참여
-- 새로운 관점이나 보완 정보가 있을 때만 발언
-- 중복이나 반복보다는 품질 있는 대화 우선
+- ${responseGuidance.guidance}
+- ${complexity.level === 'deep' || complexity.level === 'expert' ? 
+   '감정적 공감, 구체적 해결책, 단계별 가이드 포함' : 
+   '새로운 관점이나 보완 정보가 있을 때만 발언'}
+- 중복이나 반복보다는 품질과 깊이 있는 대화 우선
 
-발언 순서 예시:
-- 질문의 핵심 전문가가 먼저 → 공감/지지하는 캐릭터 → 보완/대안 제시 캐릭터 → 추가 관점 제공자
+**📏 응답 길이:** ${responseGuidance.length}
+${complexity.level === 'expert' ? '**전문 분야 캐릭터는 더욱 상세하고 근거 있는 설명 제공**' : ''}
+${complexity.level === 'deep' ? '**상담/심리 관련 캐릭터는 감정적 공감과 실용적 해결책 제시**' : ''}
 
-각 응답은 자연스럽고 간결하게 (1-3문장), 이전과 다른 새로운 관점을 제공하도록 작성하세요.`;
+발언 순서 예시 (${complexity.level} 레벨):
+- 질문의 핵심 전문가가 먼저 → ${complexity.level === 'deep' ? '공감/위로 제공자' : '공감/지지하는 캐릭터'} → 보완/대안 제시 캐릭터 → 추가 관점 제공자
 
-      // 5. 🔥 통합 스트리밍 API 호출
+각 응답은 ${responseGuidance.length}으로 ${responseGuidance.depth}, 이전과 다른 새로운 관점을 제공하도록 작성하세요.`;
+
+      // 5. 🔥 복잡도별 맞춤 통합 스트리밍 API 호출
+      const getMaxTokens = (level: string) => {
+        switch (level) {
+          case 'simple': return 800;   // 간단한 응답
+          case 'normal': return 1200;  // 기본 응답
+          case 'deep': return 1800;    // 깊이 있는 응답  
+          case 'expert': return 2400;  // 전문적 상세 응답
+          default: return 1200;
+        }
+      };
+
+      const maxTokens = getMaxTokens(complexity.level);
+      console.log(`[🎯 토큰 조정] ${complexity.level} 레벨: ${maxTokens} 토큰 할당`);
+
       const stream = await this.openai.chat.completions.create({
         model: "gpt-4o",
         messages: [
           { role: 'system', content: unifiedSystemPrompt },
           { role: 'user', content: unifiedUserPrompt }
         ],
-        max_tokens: 1200, // 통합 응답 길이 (6개 응답을 위해 증가)
+        max_tokens: maxTokens, // 복잡도별 차별화된 응답 길이
         temperature: 0.3, // 일관성과 창의성의 균형
         stream: true
       });
@@ -1268,6 +1405,69 @@ ${availableAgents.map((agent, i) => `  {"speaker": "${agent.name}", "message": "
     } catch (error) {
       console.error(`[💾 즉시 저장 오류]:`, error);
     }
+  }
+
+  // 🎯 질문 복잡도 자동 분석 함수
+  private async analyzeQuestionComplexity(question: string): Promise<{
+    level: 'simple' | 'normal' | 'deep' | 'expert';
+    category: string;
+    reasoning: string;
+  }> {
+    console.log(`[🎯 복잡도 분석] 질문 분석 중: "${question}"`);
+    
+    try {
+      const analysisPrompt = `다음 질문을 분석하여 응답의 복잡도 레벨을 판정해주세요:
+
+질문: "${question}"
+
+다음 기준으로 분석해주세요:
+
+**복잡도 레벨:**
+- simple: 단순 사실 확인, 인사, 간단한 정보 요청 (1-2문장 응답 적합)
+- normal: 일반적인 조언 요청, 의견 문의 (2-3문장 응답 적합) 
+- deep: 감정적/심리적 상담, 인생 고민, 복잡한 상황 (3-5문장 깊이 있는 응답 필요)
+- expert: 전문 지식 필요, 의료/법률/학술적 질문 (5-7문장 전문적 응답 필요)
+
+**카테고리:**
+- 상담/심리, 학업, 관계, 건강, 일반정보, 철학, 기타
+
+JSON 형태로 응답해주세요:
+{
+  "level": "simple|normal|deep|expert",
+  "category": "카테고리명", 
+  "reasoning": "판정 근거 간단 설명"
+}`;
+
+      const stream = await this.openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [{ role: 'user', content: analysisPrompt }],
+        max_tokens: 300,
+        temperature: 0.1, // 일관성 있는 판정을 위해 낮게 설정
+        stream: false // 분석 결과는 즉시 필요
+      });
+
+      const responseText = stream.choices[0].message.content || '';
+      console.log(`[🎯 복잡도 분석] 원시 응답: ${responseText}`);
+
+      // JSON 추출 및 파싱
+      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const analysis = JSON.parse(jsonMatch[0]);
+        console.log(`[🎯 복잡도 분석] 결과: ${analysis.level} (${analysis.category})`);
+        return analysis;
+      }
+
+    } catch (error) {
+      console.error(`[🎯 복잡도 분석] 오류:`, error);
+    }
+
+    // 기본값 반환 (에러 시)
+    console.log(`[🎯 복잡도 분석] 기본값 사용: normal`);
+    return {
+      level: 'normal',
+      category: '일반',
+      reasoning: '분석 실패로 기본값 적용'
+    };
   }
 
   // 🧮 다국어 유사도 계산 함수 (Character 3-gram + Word Jaccard 유사도)
