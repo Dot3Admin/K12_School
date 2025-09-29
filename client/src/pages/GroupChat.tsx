@@ -158,71 +158,38 @@ const isUserMessage = (msg: GroupChatMessage) =>
  * - 원본 순서 보존: 첫 출현 순서 기준
  */
 const normalizeMessages = (raw: Msg[]): Msg[] => {
-  if (!raw?.length) return [];
+  if (!raw?.length) {
+    console.log(`[🎯 정규화] 빈 배열 입력`);
+    return [];
+  }
   
-  // 🚀 삼중 중복 제거: messageKey + ID + 내용 기반 완전 중복 방지
-  const messageMap = new Map<string, Msg>();
-  const idMap = new Map<string, Msg>();
-  const contentMap = new Map<string, Msg>(); // 내용 기반 중복 방지
-  const keyOrder: string[] = [];
+  console.log(`[🎯 정규화 시작] 원본 ${raw.length}개 메시지 처리 중...`);
+  
+  // 🚀 강력한 중복 제거: ID 기반 단순화
+  const seenIds = new Set<string>();
+  const seenKeys = new Set<string>();
+  const uniqueMessages: Msg[] = [];
 
   for (const m of raw) {
     const messageKey = makeMessageKey(m);
     const idKey = String(m.id);
-    const contentKey = `${m.agentId || 'user'}_${(m.content || '').substring(0, 50)}`;
     
-    // 🔍 삼중 검사: 키, ID, 내용 기반 중복 확인
-    const existingByKey = messageMap.get(messageKey);
-    const existingByID = idMap.get(idKey);
-    const existingByContent = messageMap.get(contentKey);
-    
-    if (!existingByKey && !existingByID && !existingByContent) {
-      // 완전히 새로운 메시지
-      keyOrder.push(messageKey);
-      messageMap.set(messageKey, m);
-      idMap.set(idKey, m);
-      contentMap.set(contentKey, m);
-    } else {
-      // 중복 발견 - 가장 풍부한 레코드로 교체
-      const existing = existingByKey || existingByID || existingByContent;
-      if (existing) {
-        const hasServerKey = Boolean((m as any).messageKey);
-        const hasTurnId = Boolean((m as any).userTurnId);
-        const hasTimestamp = Boolean((m as any).createdAt);
-        
-        const existingHasServerKey = Boolean((existing as any).messageKey);
-        const existingHasTurnId = Boolean((existing as any).userTurnId);
-        const existingHasTimestamp = Boolean((existing as any).createdAt);
-        
-        // 새 메시지가 더 완전한 정보를 가지고 있으면 교체
-        const newMessageScore = (hasServerKey ? 4 : 0) + (hasTurnId ? 2 : 0) + (hasTimestamp ? 1 : 0);
-        const existingScore = (existingHasServerKey ? 4 : 0) + (existingHasTurnId ? 2 : 0) + (existingHasTimestamp ? 1 : 0);
-        
-        if (newMessageScore > existingScore) {
-          // 기존 항목들 정리
-          const oldKey = makeMessageKey(existing);
-          const oldIndex = keyOrder.indexOf(oldKey);
-          if (oldIndex !== -1) {
-            keyOrder[oldIndex] = messageKey;
-          }
-          messageMap.delete(oldKey);
-          messageMap.set(messageKey, m);
-          idMap.set(idKey, m);
-          contentMap.set(contentKey, m);
-        }
-      }
+    // ID나 키가 이미 존재하는지 확인
+    if (seenIds.has(idKey) || seenKeys.has(messageKey)) {
+      console.log(`[🚫 SKIP] 중복 메시지 건너뜀: ID=${m.id}, key=${messageKey}`);
+      continue;
     }
-  }
-
-  // ✅ 최종 메시지 배열 구성
-  const normalizedMessages: Msg[] = [];
-  for (const key of keyOrder) {
-    const msg = messageMap.get(key);
-    if (msg) normalizedMessages.push(msg);
+    
+    // 새로운 메시지 추가
+    seenIds.add(idKey);
+    seenKeys.add(messageKey);
+    uniqueMessages.push(m);
+    
+    console.log(`[✅ ADD] 메시지 추가: ID=${m.id}, agent=${(m as any).agentId || 'user'}, content="${(m.content || '').substring(0, 30)}..."`);
   }
   
-  console.log(`[🎯 완전 정규화] 원본 ${raw.length}개 → 최종 ${normalizedMessages.length}개 (삼중 중복 제거)`);
-  return normalizedMessages;
+  console.log(`[🎯 정규화 완료] 원본 ${raw.length}개 → 최종 ${uniqueMessages.length}개 (강력한 중복 제거)`);
+  return uniqueMessages;
 };
 
 // Icon mapping for agent icons
