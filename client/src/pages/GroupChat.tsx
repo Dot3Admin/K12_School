@@ -376,11 +376,12 @@ export default function GroupChat() {
     
     // 🚨 강제 실행을 위한 타임스탬프 추가
     const timestamp = Date.now();
-    console.log(`[🚨 TIMESTAMP] ${timestamp} - normalizeMessages 호출 전`);
+    console.log(`[🚨 TIMESTAMP] ${timestamp} - mergeMessages 호출 전`);
     
-    const list = normalizeMessages(rawMessages || []);
+    // 🔑 messageKey 기반 upsert로 중복/누락 완벽 방지
+    const list = mergeMessages([], rawMessages || []);
     
-    console.log(`[🚨 TIMESTAMP] ${timestamp} - normalizeMessages 완료: ${list.length}개`);
+    console.log(`[🚨 TIMESTAMP] ${timestamp} - mergeMessages 완료: ${list.length}개`);
     console.log(`[🚨 RESULT SAMPLE]`, list.slice(-5)?.map(m => ({ id: m.id, content: (m.content || '').substring(0, 30) + '...' })));
     
     // 사용자 메시지 확인
@@ -2448,9 +2449,10 @@ export default function GroupChat() {
       >
         {/* 🚫 Phase 4 UX: 메시지와 thinking indicators 분리 렌더링 (복잡한 정렬 제거) */}
         {uniqueMessages.map((msg, index) => {
-          // 🔑 React Key 안정화: messageKey 기반 시스템 사용
+          // 🔑 React Key 안정화: 에이전트 메시지는 messageKey, 사용자 메시지는 ID 사용
           const messageKey = makeMessageKey(msg);
-          const uniqueKey = isTempId(msg.id) ? `tmp_${messageKey}` : String(msg.id);
+          const isAgentMessage = !!msg.agentId;
+          const uniqueKey = isAgentMessage ? messageKey : String(msg.id);
           
           // 🔍 사용자 메시지 렌더링 추적
           const isUser = msg.senderId && !msg.agentId;

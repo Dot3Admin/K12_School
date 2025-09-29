@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 
 export function useSSE(isAuthenticated: boolean) {
@@ -55,7 +56,9 @@ export function useSSE(isAuthenticated: boolean) {
           // ⚡ 즉시 메시지 캐시에 추가하여 실시간 반영 (기존 invalidateQueries 대신)
           const messagesQueryKey = [`/api/group-chats/${groupChatId}/messages`];
           
-          queryClient.setQueryData(messagesQueryKey, (oldMessages: any[]) => {
+          // 🔥 flushSync로 각 메시지마다 강제 렌더링 (중간 상태 스킵 방지)
+          flushSync(() => {
+            queryClient.setQueryData(messagesQueryKey, (oldMessages: any[]) => {
             // 🚀 캐시 초기화 버그 수정: 메시지로 캐시 시드
             if (!oldMessages) return [message];
             
@@ -93,6 +96,7 @@ export function useSSE(isAuthenticated: boolean) {
             
             console.log(`[⚡ INSTANT CACHE] 메시지 ${message.id} 즉시 캐시 추가`);
             return [...oldMessages, message];
+            });
           });
           
           console.log(`[🔄 INSTANT UPDATE] 그룹채팅 ${groupChatId} 메시지 즉시 업데이트 완료`);
