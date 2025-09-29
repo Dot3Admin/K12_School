@@ -3034,7 +3034,7 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
     const isQAMode = process.env.QA_MODE === 'true';
     
     // 🚨 긴급 수정: 누락된 에이전트가 있으면 반드시 보완
-    const hasIncompleteResponse = responses.length < availableAgents.length;
+    const hasIncompleteResponse = responses.length < participatingAgents.length;
     
     if (!isQAMode && !hasIncompleteResponse) {
       console.log(`[🚀 FAST PATH] QA 모드 비활성화 - 검증 건너뜀 (프로덕션 속도 최적화)`);
@@ -3049,7 +3049,7 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
     }
     
     if (hasIncompleteResponse) {
-      console.log(`[🚨 누락 감지] ${responses.length}/${availableAgents.length} 응답 → 누락된 에이전트 보완 실행`);
+      console.log(`[🚨 누락 감지] ${responses.length}/${participatingAgents.length} 응답 → 누락된 에이전트 보완 실행`);
     }
 
     console.log(`[🐌 QA MODE] 응답 검증 실행 중...`);
