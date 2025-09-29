@@ -2628,7 +2628,7 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
     return responses;
   }
 
-  // 🔥 응답 검증 및 제한 (모든 에이전트 보장) + 순서 할당 + 🧠 지식 경계 하드 포스트 프로세싱
+  // 🔥 응답 검증 및 제한 (QA 모드에서만 실행) + 순서 할당
   public async validateAndLimitResponsesWithOrder(
     responses: Array<{
       agentId: number;
@@ -2659,11 +2659,25 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
     
     console.log(`[순서 할당 검증] 원본 응답: ${responses.length}개, 참여 에이전트: ${participatingAgents.length}개`);
 
-    // 🚀 하드 포스트 프로세싱 제거 - 배치 지식 경계 점검으로 대체됨
-    let processedResponses = [...responses];
-    console.log(`[🚀 성능 최적화] 하드 포스트 프로세싱 건너뜀 - 배치 지식 경계 점검으로 이미 처리됨`);
+    // 🚀 성능 최적화: QA 모드 체크
+    const isQAMode = process.env.QA_MODE === 'true';
+    
+    if (!isQAMode) {
+      console.log(`[🚀 FAST PATH] QA 모드 비활성화 - 검증 건너뜀 (프로덕션 속도 최적화)`);
+      // 순서만 할당하고 검증 건너뜀
+      const responsesWithOrder = responses.map((response, index) => ({
+        ...response,
+        order: index + 1
+      }));
+      
+      console.log(`[FAST PATH] 순서 할당 완료: ${responsesWithOrder.length}개 응답`);
+      return responsesWithOrder;
+    }
 
-    // 기존 검증 로직 활용
+    console.log(`[🐌 QA MODE] 응답 검증 실행 중...`);
+    let processedResponses = [...responses];
+
+    // QA 모드에서만 기존 검증 로직 실행
     const validatedResponses = this.validateAndLimitResponses(processedResponses, participatingAgents, languageLevel);
     
     // 순서 할당 - 시나리오 순서대로
