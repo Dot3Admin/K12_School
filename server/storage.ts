@@ -988,25 +988,89 @@ export class DatabaseStorage implements IStorage {
     try {
       const messageCreatedAt = new Date();
       
-      // 메시지 생성
-      const [result] = await db.insert(groupChatMessages).values({
-        groupChatId: data.groupChatId,
-        content: data.content,
-        senderId: data.senderId || null,
-        agentId: data.agentId || null,
-        targetAgentIds: data.targetAgentIds || null,
-        replyOrder: data.replyOrder || null,
-        userTurnId: data.userTurnId || null,
-        createdAt: messageCreatedAt
-      }).returning();
-
-      // 그룹 채팅의 lastMessageAt 업데이트
-      await db
-        .update(groupChats)
-        .set({ lastMessageAt: messageCreatedAt })
-        .where(eq(groupChats.id, data.groupChatId));
+      // 🔒 강화된 Unicode 정규화 (한국어 조합형/분해형, 다국어 invisible chars)
+      const senderKey = data.senderId || `agent_${data.agentId}` || 'unknown';
+      const rawContent = data.content?.trim() || '';
       
-      return result;
+      // Unicode NFC 정규화 + zero-width/invisible 문자 제거 + 내부 공백 정규화
+      const normalizedContent = rawContent
+        .normalize('NFC')  // 한국어 조합형 통일
+        .replace(/[\u200B-\u200D\uFEFF]/g, '')  // zero-width chars 제거
+        .replace(/\s+/g, ' ')  // 내부 공백 정규화
+        .trim();
+      
+      // 🔑 userTurnId 기반 강력한 idempotency (재시작/다중인스턴스 안전)
+      const userTurnId = data.userTurnId;
+      if (!userTurnId) {
+        console.warn('[⚠️ IDEMPOTENCY] userTurnId가 없습니다 - 약한 중복 방지 사용');
+      }
+      
+      // 🔐 Advisory Lock을 사용한 동시성 안전 upsert (TOCTOU 완전 방지)
+      return await db.transaction(async (tx) => {
+        // 1. 메시지 내용 기반 고유 lock key 생성 (동일한 메시지는 동일한 lock)
+        const senderKey = data.senderId || `agent_${data.agentId}` || 'unknown';
+        const lockKey = createHash('sha1')
+          .update(`${data.groupChatId}|${senderKey}|${normalizedContent}`)
+          .digest('hex');
+        
+        // PostgreSQL advisory lock으로 동시 요청 직렬화 (동일 내용만)
+        const lockId = parseInt(lockKey.substring(0, 8), 16); // 32-bit integer for pg_advisory_xact_lock
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(${lockId})`);
+        
+        console.log(`[🔐 LOCK] Advisory lock 획득: ${lockId} (key=${lockKey.slice(0, 8)})`);
+        
+        // 2. Lock 보호 하에 중복 체크
+        const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+        
+        let existingMessage;
+        if (userTurnId) {
+          // userTurnId가 있으면 정확한 매칭 (클라이언트 중복 클릭 방지)
+          existingMessage = await tx.select().from(groupChatMessages)
+            .where(eq(groupChatMessages.userTurnId, userTurnId))
+            .limit(1);
+        } else {
+          // userTurnId가 없으면 content+sender+시간윈도우로 매칭
+          existingMessage = await tx.select().from(groupChatMessages)
+            .where(
+              and(
+                eq(groupChatMessages.groupChatId, data.groupChatId),
+                eq(groupChatMessages.content, normalizedContent),
+                sql`${groupChatMessages.createdAt} > ${fiveMinutesAgo}`,
+                data.senderId ? eq(groupChatMessages.senderId, data.senderId) : 
+                data.agentId ? eq(groupChatMessages.agentId, data.agentId) : sql`1=0`
+              )
+            ).limit(1);
+        }
+        
+        if (existingMessage.length > 0) {
+          console.log(`[🔒 IDEMPOTENCY] 중복 메시지 감지 - 기존 반환: lockId=${lockId}, turnId=${userTurnId?.slice(0, 8)}, ID=${existingMessage[0].id}, content="${normalizedContent.slice(0, 50)}..."`);
+          return existingMessage[0];
+        }
+        
+        // 3. 중복이 없으면 새 메시지 생성 (lock으로 보호됨)
+        const [result] = await tx.insert(groupChatMessages).values({
+          groupChatId: data.groupChatId,
+          content: normalizedContent,
+          senderId: data.senderId || null,
+          agentId: data.agentId || null,
+          targetAgentIds: data.targetAgentIds || null,
+          replyOrder: data.replyOrder || null,
+          userTurnId: userTurnId || null,
+          createdAt: messageCreatedAt
+        }).returning();
+
+        console.log(`[✅ CREATE] 새 메시지 생성: lockId=${lockId}, turnId=${userTurnId?.slice(0, 8)}, ID=${result.id}, content="${normalizedContent.slice(0, 50)}..."`);
+        
+        // 4. 그룹 채팅의 lastMessageAt 업데이트
+        await tx
+          .update(groupChats)
+          .set({ lastMessageAt: messageCreatedAt })
+          .where(eq(groupChats.id, data.groupChatId));
+        
+        // Lock은 트랜잭션 종료 시 자동 해제됨
+        return result;
+      });
+      
     } catch (error) {
       console.error('Error creating group chat message:', error);
       throw error;
