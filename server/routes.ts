@@ -3151,6 +3151,15 @@ export async function setupDocumentFix(app: Express) {
         }
       }
       
+      // 🔑 즉시 캐시 저장 (Race Condition 방지)
+      messageRunCache.set(messageRunId, {
+        messageRunId,
+        language: 'pending', // 임시값, 나중에 언어 감지 후 업데이트
+        started: true,
+        timestamp: now
+      });
+      console.log(`[🔑 MESSAGE RUN RESERVED] ${messageRunId} - 즉시 예약 (race condition 방지)`);
+      
       // 🚫 기존 사용자 메시지 중복 방지 (보조)
       if (isUserMessageDuplicate(userId, content, groupChatId)) {
         cleanupOldUserMessages(); // 메모리 정리
@@ -3261,14 +3270,16 @@ export async function setupDocumentFix(app: Express) {
         }
       }
 
-      // 🔑 MessageRunId 캐시에 언어 정보와 시작 상태 저장 (Critical Fix!)
-      messageRunCache.set(messageRunId, {
-        messageRunId,
-        language: detectedLanguage,
-        started: true,
-        timestamp: now
-      });
-      console.log(`[🔑 MESSAGE RUN STARTED] ${messageRunId} - language: ${detectedLanguage}`);
+      // 🔑 언어 감지 완료 후 캐시 업데이트 (이미 예약된 상태)
+      const runEntry = messageRunCache.get(messageRunId);
+      if (runEntry) {
+        messageRunCache.set(messageRunId, {
+          ...runEntry,
+          language: detectedLanguage,
+          timestamp: now // 언어 감지 완료 시간으로 업데이트
+        });
+        console.log(`[🔑 MESSAGE RUN LANGUAGE UPDATED] ${messageRunId} - language: ${detectedLanguage}`);
+      }
 
       // 🧹 캐시 정리 및 완료 시 정리 함수
       const cleanupCaches = () => {
