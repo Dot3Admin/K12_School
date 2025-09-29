@@ -298,13 +298,13 @@ export class AgentOrchestrator {
         responses.push(response);
         console.log(`[🎯 멘션 완료] ${agent.name}: ${response.content.slice(0, 50)}...`);
 
-      } catch (error) {
+      } catch (error: any) {
         console.error(`[🎯 멘션 오류] ${agent.name}:`, error);
-        // 오류 시에도 기본 응답 제공
+        // 개발 환경에서는 디버그 정보 제공
         responses.push({
           agentId: agent.id,
           agentName: agent.name,
-          content: "죄송합니다. 일시적인 문제가 발생했습니다. 다시 시도해 주세요.",
+          content: this.generateDebugErrorMessage(agent.name, "멘션-응답", error, { userMessage }),
           timestamp: new Date().toISOString()
         });
       }
@@ -924,14 +924,14 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
 
       return allTurns;
 
-    } catch (error) {
+    } catch (error: any) {
       console.error('[🎭 대화 시나리오 오류]:', error);
       
-      // 🆘 폴백
+      // 🆘 폴백: 개발 환경에서는 상세 에러 정보 제공
       return availableAgents.slice(0, 2).map((agent, index) => ({
         agentId: agent.id,
         agentName: agent.name,
-        content: this.generateQuickFallback(agent.name, question),
+        content: this.generateDebugErrorMessage(agent.name, "대화-시나리오", error, { question }),
         reactionType: index === 0 ? 'supportive' : 'questioning',
         order: index + 1
       }));
@@ -1357,10 +1357,13 @@ ${complexity.level === 'deep' ? '**상담/심리 관련 캐릭터는 감정적 �
         return { success: false, error: parsedResults.error };
       }
 
-    } catch (error) {
+    } catch (error: any) {
       const totalTime = Date.now() - startTime;
       console.error(`[🚀⚡ 통합 오류] ${totalTime}ms:`, error);
-      return { success: false, error: String(error) };
+      return { 
+        success: false, 
+        error: this.generateDebugErrorMessage('통합시나리오', '오케스트레이션', error, { totalTime })
+      };
     }
   }
 
@@ -1482,8 +1485,10 @@ JSON 형태로 응답해주세요:
         console.warn(`[🎯 복잡도 분석] JSON 패턴 매칭 실패. 원본:`, responseText);
       }
 
-    } catch (error) {
+    } catch (error: any) {
       console.error(`[🎯 복잡도 분석] 오류:`, error);
+      // 복잡도 분석 실패 시 기본값 사용
+      return { level: 'simple', tokens: 400 };
     }
 
     // 기본값 반환 (에러 시)
@@ -2381,7 +2386,39 @@ ${characterBriefs}
     return `안녕하세요! ${agentName}입니다.`;
   }
 
-  // 🎭 캐릭터별 개성 있는 에러 메시지 생성
+  // 🛠️ 개발자용 디버그 에러 메시지 생성
+  private generateDebugErrorMessage(
+    agentName: string,
+    errorStep: string,
+    error: any,
+    additionalContext?: any
+  ): string {
+    // 개발 환경에서는 디버그 정보 제공
+    if (process.env.NODE_ENV === 'development') {
+      const errorInfo = {
+        step: errorStep,
+        status: error.status || error.statusCode || 'unknown',
+        message: error.message || String(error),
+        type: error.type || 'unknown',
+        code: error.code || 'unknown',
+        requestId: error.requestId || this.generateRequestId(),
+        timestamp: new Date().toISOString(),
+        context: additionalContext
+      };
+
+      return `${agentName}: ${errorStep}에서 문제 발생\n[DEBUG] Step: ${errorInfo.step} | Status: ${errorInfo.status} | Message: ${errorInfo.message} | Type: ${errorInfo.type} | Code: ${errorInfo.code} | RequestID: ${errorInfo.requestId}`;
+    }
+    
+    // 프로덕션에서는 캐릭터별 개성 있는 메시지
+    return this.generateCharacterSpecificFallback(agentName, '', '', '');
+  }
+
+  // 🎯 Request ID 생성기
+  private generateRequestId(): string {
+    return `req_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  }
+
+  // 🎭 캐릭터별 개성 있는 에러 메시지 생성 (프로덕션용)
   private generateCharacterSpecificFallback(
     agentName: string, 
     description: string, 
@@ -2723,10 +2760,10 @@ ${characterBriefs}
 
       return { content: chatResponse.message };
       
-    } catch (error) {
+    } catch (error: any) {
       console.error(`[오케스트레이터] ${agent.name} API 오류:`, error);
       return {
-        content: `안녕하세요! 저는 ${agent.name}입니다. 현재 API 호출 중 오류가 발생했습니다: ${error instanceof Error ? error.message : String(error)}`
+        content: this.generateDebugErrorMessage(agent.name, "API-호출", error, { agent })
       };
     }
   }
@@ -2854,10 +2891,10 @@ ${characterBriefs}
 
       return validatedResponses;
 
-    } catch (error) {
+    } catch (error: any) {
       console.error(`[시나리오 오케스트레이터] 토론 생성 오류:`, error);
       
-      // 🚨 폴백: 스마트 폴백 응답 제공
+      // 🚨 폴백: 개발 환경 디버그 또는 캐릭터 응답 제공
       const firstAgent = selectedReactionAgents[0];
       if (firstAgent) {
         // 🌍 에이전트별 언어 감지
