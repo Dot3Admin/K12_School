@@ -213,10 +213,11 @@ export async function generateRelationshipMatrix(
     maxRetries?: number;
     groupChatId: number; // 필수로 변경
     useCache?: boolean;
+    cacheOnly?: boolean; // 캐시 미스 시 빈 배열 반환
   }
 ): Promise<RelationshipMatrix> {
   
-  const { retryOnFailure = true, maxRetries = 1, groupChatId, useCache = true } = options;
+  const { retryOnFailure = true, maxRetries = 1, groupChatId, useCache = true, cacheOnly = false } = options;
   
   // groupChatId 검증
   if (!groupChatId || groupChatId <= 0) {
@@ -240,6 +241,12 @@ export async function generateRelationshipMatrix(
         console.log(`[🎭 관계 인식] 캐시에서 매트릭스 조회 성공 - ${cachedMatrix.length}개 관계`);
         return cachedMatrix;
       }
+      
+      // cacheOnly 모드: 캐시 미스 시 빈 배열 반환 (속도 우선)
+      if (cacheOnly) {
+        console.log(`[🎭 관계 인식] cacheOnly 모드 - 캐시 미스로 빈 매트릭스 반환`);
+        return [];
+      }
     }
     
     const systemPrompt = generateSystemPrompt();
@@ -262,7 +269,7 @@ export async function generateRelationshipMatrix(
           wrapperSchema,
           RELATIONSHIP_MATRIX_JSON_SCHEMA,
           "RelationshipMatrix",
-          400
+          1200 // max_tokens 증가 (400 → 1200)
         );
         
         const matrix = response.relationships || [];
@@ -346,7 +353,7 @@ export interface SpeakingOrderResult {
 // 🎯 발언 순서 결정을 위한 Zod Schema
 const speakingOrderSchema = z.object({
   order: z.array(z.string()).describe("캐릭터들의 발언 순서 배열"),
-  reasoning: z.string().describe("순서 결정 이유 (간단히)")
+  reasoning: z.string().max(100).describe("순서 결정 이유 (1-2문장, 최대 100자)")
 });
 
 // 🎯 발언 순서 결정을 위한 JSON Schema
@@ -360,7 +367,8 @@ const SPEAKING_ORDER_JSON_SCHEMA = {
     },
     reasoning: {
       type: "string",
-      description: "순서 결정 이유 (간단히)"
+      maxLength: 100,
+      description: "순서 결정 이유 (1-2문장, 최대 100자)"
     }
   },
   required: ["order", "reasoning"],
@@ -414,7 +422,7 @@ ${characterList}${relationshipContext}
 출력 형식:
 {
   "order": ["첫번째_캐릭터", "두번째_캐릭터", "세번째_캐릭터", ...],
-  "reasoning": "순서 결정 이유 설명"
+  "reasoning": "순서 결정 이유 (1-2문장, 최대 100자)"
 }`;
 }
 
@@ -453,7 +461,7 @@ export async function determineSpeakingOrder(
           speakingOrderSchema,
           SPEAKING_ORDER_JSON_SCHEMA,
           "SpeakingOrder",
-          150 // 토큰 수 제한
+          600 // max_tokens 증가 (150 → 600)
         );
         
         console.log(`[🎯 발언순서] 순서 결정 완료: ${result.order.join(' → ')}`);

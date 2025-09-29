@@ -764,8 +764,9 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
             const characterNames = groupAgents.map(ga => ga.name);
             relationshipMatrix = await generateRelationshipMatrix(characters, {
               groupChatId: groupChatId,
-              useCache: true, // 캐시만 사용
-              retryOnFailure: false // 순서 결정 시에는 빠른 응답 우선
+              useCache: true,
+              cacheOnly: true, // 캐시 미스 시 빈 배열 반환 (속도 우선)
+              retryOnFailure: false
             });
           }
         } catch (error) {
