@@ -183,36 +183,34 @@ export function useSSE(isAuthenticated: boolean) {
       console.log(`[📤 REDUCER PROCESSING] 메시지 ${message.id} 처리 중 (seq: ${sequence})`);
 
       try {
-        flushSync(() => {
-          queryClient.setQueryData(messagesQueryKey, (oldMessages: any[]) => {
-            if (!oldMessages) return [message];
+        queryClient.setQueryData(messagesQueryKey, (oldMessages: any[]) => {
+          if (!oldMessages) return [message];
 
-            const existingByID = oldMessages.find((msg: any) => String(msg.id) === String(message.id));
-            const existingByKey = message.messageKey ? 
-              oldMessages.find((msg: any) => msg.messageKey === message.messageKey) : null;
+          const existingByID = oldMessages.find((msg: any) => String(msg.id) === String(message.id));
+          const existingByKey = message.messageKey ? 
+            oldMessages.find((msg: any) => msg.messageKey === message.messageKey) : null;
 
-            if (existingByID || existingByKey) {
-              console.log(`[🚫 REDUCER DUPLICATE] 메시지 ${message.id} 중복 감지 - 스킵`);
-              
-              if (existingByID && existingByKey) {
-                return oldMessages;
-              }
-
-              return oldMessages.map((msg: any) => {
-                const sameID = String(msg.id) === String(message.id);
-                const sameKey = message.messageKey && msg.messageKey === message.messageKey;
-                
-                if (sameID || sameKey) {
-                  const hasRicherData = message.messageKey || message.userTurnId || message.createdAt;
-                  return hasRicherData ? message : msg;
-                }
-                return msg;
-              });
+          if (existingByID || existingByKey) {
+            console.log(`[🚫 REDUCER DUPLICATE] 메시지 ${message.id} 중복 감지 - 스킵`);
+            
+            if (existingByID && existingByKey) {
+              return oldMessages;
             }
 
-            console.log(`[✅ REDUCER ADD] 메시지 ${message.id} 캐시 추가 (seq: ${sequence})`);
-            return [...oldMessages, message];
-          });
+            return oldMessages.map((msg: any) => {
+              const sameID = String(msg.id) === String(message.id);
+              const sameKey = message.messageKey && msg.messageKey === message.messageKey;
+              
+              if (sameID || sameKey) {
+                const hasRicherData = message.messageKey || message.userTurnId || message.createdAt;
+                return hasRicherData ? message : msg;
+              }
+              return msg;
+            });
+          }
+
+          console.log(`[✅ REDUCER ADD] 메시지 ${message.id} 캐시 추가 (seq: ${sequence})`);
+          return [...oldMessages, message];
         });
 
         dispatch({ type: 'PROCESS_MESSAGE', payload: { eventId, sequence } });
