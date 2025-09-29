@@ -59,21 +59,31 @@ export function useSSE(isAuthenticated: boolean) {
             // 🚀 캐시 초기화 버그 수정: 메시지로 캐시 시드
             if (!oldMessages) return [message];
             
-            // 🚫 강화된 중복 방지: 타입 안전 ID + messageKey 기반 이중 체크
+            // 🚫 삼중 중복 방지: ID + messageKey + content 기반 엄격한 체크
             const existingByID = oldMessages.find((msg: any) => String(msg.id) === String(message.id));
             const existingByKey = message.messageKey ? 
               oldMessages.find((msg: any) => msg.messageKey === message.messageKey) : null;
+            const existingByContent = oldMessages.find((msg: any) => 
+              msg.content === message.content && 
+              (msg.senderId || msg.agentId) === (message.senderId || message.agentId) && 
+              Math.abs(new Date(msg.createdAt || Date.now()).getTime() - new Date(message.createdAt || Date.now()).getTime()) < 5000
+            );
             
-            if (existingByID || existingByKey) {
-              console.log(`[🚫 DUPLICATE] 메시지 ${message.id} 중복 감지 - 더 풍부한 레코드로 교체`);
+            if (existingByID || existingByKey || existingByContent) {
+              console.log(`[🚫 STRICT DUPLICATE] 메시지 ${message.id} 엄격한 중복 감지 - 스킵 (ID: ${!!existingByID}, Key: ${!!existingByKey}, Content: ${!!existingByContent})`);
               
-              // 🔄 업서트: 더 풍부한 레코드로 교체
+              // 🔄 더 엄격한 업서트: 진짜 중복은 완전히 무시
+              if (existingByID && existingByKey && existingByContent) {
+                console.log(`[🚫 FULL DUPLICATE] 메시지 ${message.id} 완전 중복 - 무시`);
+                return oldMessages; // 변경하지 않음
+              }
+              
+              // 부분 중복인 경우만 업데이트
               return oldMessages.map((msg: any) => {
                 const sameID = String(msg.id) === String(message.id);
                 const sameKey = message.messageKey && msg.messageKey === message.messageKey;
                 
                 if (sameID || sameKey) {
-                  // 더 풍부한 레코드 선택 (messageKey/userTurnId/createdAt 우선)
                   const hasRicherData = message.messageKey || message.userTurnId || message.createdAt;
                   return hasRicherData ? message : msg;
                 }

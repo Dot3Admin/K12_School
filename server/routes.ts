@@ -3284,12 +3284,8 @@ export async function setupDocumentFix(app: Express) {
                         continue; // 이미 처리된 응답은 스킵
                       }
                       
-                      // 자연스러운 시간 간격 대기
-                      const messageLength = response.content.length;
-                      const naturalDelay = 50; // 🚀 최적화: 1.2초 → 50ms
-                      
-                      console.log(`[⚡ 최적화 대기] ${response.agentName} 응답까지 ${naturalDelay}ms 대기 (${messageLength}자)`);
-                      await new Promise(resolve => setTimeout(resolve, naturalDelay));
+                      // 🚀 타이밍 일관성: 모든 메시지 즉시 처리 (대기 제거)
+                      console.log(`[⚡ 즉시 처리] ${response.agentName} 응답 즉시 저장`);
                       
                       await storage.createGroupChatMessage({
                         groupChatId,
@@ -3487,12 +3483,9 @@ export async function setupDocumentFix(app: Express) {
                       
                       // 🔒 SSE 브로드캐스트 단일 실행 보장 및 안전한 저장
                       if (canBroadcast) {
-                        // 자연스러운 시간 간격 대기
-                        const messageLength = scenarioResponse.content.length;
-                        const naturalDelay = 50; // 🚀 최적화: 1.2초 → 50ms
+                        // 🚀 타이밍 일관성: 즉시 처리
                         
-                        console.log(`[⚡ 최적화 대기] ${agent.name} 응답까지 ${naturalDelay}ms 대기 (${messageLength}자)`);
-                        await new Promise(resolve => setTimeout(resolve, naturalDelay));
+                        console.log(`[⚡ 즉시 처리] ${agent.name} 응답 즉시 저장`);
                         
                         try {
                           const savedMessage = await storage.createGroupChatMessage({
@@ -3644,12 +3637,9 @@ export async function setupDocumentFix(app: Express) {
                       const agent = selectedAgents.find(a => a.id === scenarioResponse.agentId);
                       
                       if (agent && orchestrator.shouldProcessTurn(groupChatId, selectedScenarioRunId, agent.id, i)) {
-                        // 자연스러운 시간 간격 대기
-                        const messageLength = scenarioResponse.content.length;
-                        const naturalDelay = 50; // 🚀 최적화: 1.2초 → 50ms
+                        // 🚀 타이밍 일관성: 즉시 처리
                         
-                        console.log(`[⚡ 최적화 대기] ${agent.name} 응답까지 ${naturalDelay}ms 대기 (${messageLength}자)`);
-                        await new Promise(resolve => setTimeout(resolve, naturalDelay));
+                        console.log(`[⚡ 즉시 처리] ${agent.name} 응답 즉시 저장`);
                         
                         await storage.createGroupChatMessage({
                           groupChatId,
@@ -3794,12 +3784,8 @@ export async function setupDocumentFix(app: Express) {
                     for (let j = 1; j < scenarioResponses.length; j++) {
                       const scenarioResponse = scenarioResponses[j];
                       
-                      // 자연스러운 시간 간격 대기
-                      const messageLength = scenarioResponse.content.length;
-                      const naturalDelay = 50; // 🚀 최적화: 1.2초 → 50ms
-                      
-                      console.log(`[⚡ 최적화 대기] ${agent.name} 추가 응답까지 ${naturalDelay}ms 대기 (${messageLength}자)`);
-                      await new Promise(resolve => setTimeout(resolve, naturalDelay));
+                      // 🚀 타이밍 일관성: 즉시 처리
+                      console.log(`[⚡ 즉시 처리] ${agent.name} 추가 응답 즉시 저장`);
                       
                       await storage.createGroupChatMessage({
                         groupChatId,
@@ -4144,12 +4130,9 @@ export async function setupDocumentFix(app: Express) {
                       const canBroadcast = await orchestrator.broadcastTurn(groupChatId, scenarioRunIdShared, agent.id, i);
                       
                       if (canBroadcast) {
-                        // 자연스러운 시간 간격 대기
-                        const messageLength = scenarioResponse.content.length;
-                        const naturalDelay = 50; // 🚀 최적화: 1.2초 → 50ms
+                        // 🚀 타이밍 일관성: 즉시 처리
                         
-                        console.log(`[⚡ 최적화 대기] ${agent.name} 응답까지 ${naturalDelay}ms 대기 (${messageLength}자)`);
-                        await new Promise(resolve => setTimeout(resolve, naturalDelay));
+                        console.log(`[⚡ 즉시 처리] ${agent.name} 응답 즉시 저장`);
                         
                         await storage.createGroupChatMessage({
                           groupChatId,
