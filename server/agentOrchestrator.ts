@@ -1271,16 +1271,21 @@ ${complexity.level === 'deep' ? '**상담/심리 관련 캐릭터는 감정적 �
       const maxTokens = getMaxTokens(complexity.level);
       console.log(`[🎯 토큰 조정] ${complexity.level} 레벨: ${maxTokens} 토큰 할당`);
 
-      const stream = await this.openai.chat.completions.create({
-        model: "gpt-4o",
-        messages: [
-          { role: 'system', content: unifiedSystemPrompt },
-          { role: 'user', content: unifiedUserPrompt }
-        ],
-        max_tokens: maxTokens, // 복잡도별 차별화된 응답 길이
-        temperature: 0.3, // 일관성과 창의성의 균형
-        stream: true
-      });
+      const stream = await this.callWithRetry(
+        () => this.openai.chat.completions.create({
+          model: "gpt-4o",
+          messages: [
+            { role: 'system', content: unifiedSystemPrompt },
+            { role: 'user', content: unifiedUserPrompt }
+          ],
+          max_tokens: maxTokens, // 복잡도별 차별화된 응답 길이
+          temperature: 0.3, // 일관성과 창의성의 균형
+          stream: true
+        }),
+        "통합 시나리오 응답 생성",
+        3,
+        true // isStreaming
+      );
 
       // 6. 🌊 스트리밍 + 첫 캐릭터 조기 출력
       let buffer = '';
@@ -1438,13 +1443,16 @@ JSON 형태로 응답해주세요:
   "reasoning": "판정 근거 간단 설명"
 }`;
 
-      const stream = await this.openai.chat.completions.create({
-        model: "gpt-4o",
-        messages: [{ role: 'user', content: analysisPrompt }],
-        max_tokens: 300,
-        temperature: 0.1, // 일관성 있는 판정을 위해 낮게 설정
-        stream: false // 분석 결과는 즉시 필요
-      });
+      const stream = await this.callWithRetry(
+        () => this.openai.chat.completions.create({
+          model: "gpt-4o",
+          messages: [{ role: 'user', content: analysisPrompt }],
+          max_tokens: 300,
+          temperature: 0.1, // 일관성 있는 판정을 위해 낮게 설정
+          stream: false // 분석 결과는 즉시 필요
+        }),
+        "질문 복잡도 분석"
+      );
 
       const responseText = stream.choices[0].message.content || '';
       console.log(`[🎯 복잡도 분석] 원시 응답: ${responseText}`);
@@ -1673,13 +1681,14 @@ JSON 형태로 응답해주세요:
     order: number;
   }>> {
     // 🔥 한번의 스트리밍 API 호출로 전체 대화 생성
-    const stream = await this.openai.chat.completions.create({
-      model: "gpt-4o",
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { 
-          role: 'user', 
-          content: `USER QUESTION: "${userPrompt}"
+    const stream = await this.callWithRetry(
+      () => this.openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { 
+            role: 'user', 
+            content: `USER QUESTION: "${userPrompt}"
 
 🎯 **실행 지시:**
 질문에 적합한 캐릭터가 주도하여 자연스러운 대화를 생성하세요.
@@ -1692,12 +1701,16 @@ JSON 배열 형식으로 대화 생성:
 ]
 - 첫 번째 캐릭터 응답을 완전히 작성한 후 계속 진행
 - 자연스러운 길이로 답변 (강제 제한 없음)` 
-        }
-      ],
-      max_tokens: 800, // 전체 시나리오 길이
-      temperature: 0.5,
-      stream: true // 🔥 실제 스트리밍 활성화!
-    });
+          }
+        ],
+        max_tokens: 800, // 전체 시나리오 길이
+        temperature: 0.5,
+        stream: true // 🔥 실제 스트리밍 활성화!
+      }),
+      "풀 시나리오 스트리밍",
+      3,
+      true // isStreaming
+    );
 
     // 🌊 스트리밍 응답 수집 + 첫 캐릭터 조기 출력
     let buffer = '';
@@ -2105,16 +2118,21 @@ ${characterBriefs}
     order: number;
   }>> {
     // 🔥 실제 스트리밍 API 호출 - 첫 토큰 즉시 처리!
-    const stream = await this.openai.chat.completions.create({
-      model: "gpt-4o",
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userPrompt }
-      ],
-      max_tokens: 250, // 🎯 Part 1은 매우 간결
-      temperature: 0.5, // 🎯 일관된 품질
-      stream: true // 🔥 실제 스트리밍 활성화!
-    });
+    const stream = await this.callWithRetry(
+      () => this.openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt }
+        ],
+        max_tokens: 250, // 🎯 Part 1은 매우 간결
+        temperature: 0.5, // 🎯 일관된 품질
+        stream: true // 🔥 실제 스트리밍 활성화!
+      }),
+      "단일 시나리오 스트리밍",
+      3,
+      true // isStreaming
+    );
 
     // 🌊 스트리밍 응답 수집
     let rawContent = '';
@@ -3097,43 +3115,46 @@ ${agentPersonas.map(p => `
 - 역사적 인물은 현대 용어 사용 금지
 - JSON 외의 텍스트 절대 금지`;
 
-    const response = await this.openai.chat.completions.create({
-      model: "gpt-4o-mini", // 🚀 경량 모델로 교체 - 시나리오 생성에 최적화 (4배 빠름)
-      messages: [
-        { role: 'system', content: scenarioPrompt },
-        { role: 'user', content: `위의 상황에서 ${participatingAgents.map(a => a.name).join(', ')}가 참여하는 토론 시나리오를 작성해주세요.` }
-      ],
-      max_tokens: 400, // 🚀 토큰 극한 최적화 (800→400)
-      response_format: {
-        type: "json_schema",
-        json_schema: {
-          name: "discussion_scenario",
-          schema: {
-            type: "object",
-            properties: {
-              scenario: {
-                type: "array",
-                items: {
-                  type: "object",
-                  properties: {
-                    speaker: { type: "string" },
-                    text: { type: "string" },
-                    reactionType: { 
-                      type: "string", 
-                      enum: ["supportive", "questioning", "complementary"] 
-                    }
-                  },
-                  required: ["speaker", "text", "reactionType"],
-                  additionalProperties: false
+    const response = await this.callWithRetry(
+      () => this.openai.chat.completions.create({
+        model: "gpt-4o-mini", // 🚀 경량 모델로 교체 - 시나리오 생성에 최적화 (4배 빠름)
+        messages: [
+          { role: 'system', content: scenarioPrompt },
+          { role: 'user', content: `위의 상황에서 ${participatingAgents.map(a => a.name).join(', ')}가 참여하는 토론 시나리오를 작성해주세요.` }
+        ],
+        max_tokens: 400, // 🚀 토큰 극한 최적화 (800→400)
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: "discussion_scenario",
+            schema: {
+              type: "object",
+              properties: {
+                scenario: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      speaker: { type: "string" },
+                      text: { type: "string" },
+                      reactionType: { 
+                        type: "string", 
+                        enum: ["supportive", "questioning", "complementary"] 
+                      }
+                    },
+                    required: ["speaker", "text", "reactionType"],
+                    additionalProperties: false
+                  }
                 }
-              }
-            },
-            required: ["scenario"],
-            additionalProperties: false
+              },
+              required: ["scenario"],
+              additionalProperties: false
+            }
           }
         }
-      }
-    });
+      }),
+      "관계형 토론 시나리오 생성"
+    );
 
     const scenario = response.choices[0].message.content || '';
     console.log(`[시나리오 생성] 완료된 시나리오 길이: ${scenario.length}자`);
@@ -3248,43 +3269,46 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
 - 빠뜨린 캐릭터가 없는지 확인 - 모든 참여자가 반드시 포함되어야 함
 - JSON 형식 외의 다른 텍스트는 절대 포함하지 말 것`;
 
-    const response = await this.openai.chat.completions.create({
-      model: "gpt-4o-mini", // 🚀 경량 모델로 교체 - 시나리오 생성에 최적화 (4배 빠름)
-      messages: [
-        { role: 'system', content: scenarioPrompt },
-        { role: 'user', content: `위의 상황에서 ${participatingAgents.map(a => a.name).join(', ')}가 참여하는 토론 시나리오를 작성해주세요.` }
-      ],
-      max_tokens: 400, // 🚀 토큰 극한 최적화 (800→400)
-      response_format: {
-        type: "json_schema",
-        json_schema: {
-          name: "discussion_scenario",
-          schema: {
-            type: "object",
-            properties: {
-              scenario: {
-                type: "array",
-                items: {
-                  type: "object",
-                  properties: {
-                    speaker: { type: "string" },
-                    text: { type: "string" },
-                    reactionType: { 
-                      type: "string", 
-                      enum: ["supportive", "questioning", "complementary"] 
-                    }
-                  },
-                  required: ["speaker", "text", "reactionType"],
-                  additionalProperties: false
+    const response = await this.callWithRetry(
+      () => this.openai.chat.completions.create({
+        model: "gpt-4o-mini", // 🚀 경량 모델로 교체 - 시나리오 생성에 최적화 (4배 빠름)
+        messages: [
+          { role: 'system', content: scenarioPrompt },
+          { role: 'user', content: `위의 상황에서 ${participatingAgents.map(a => a.name).join(', ')}가 참여하는 토론 시나리오를 작성해주세요.` }
+        ],
+        max_tokens: 400, // 🚀 토큰 극한 최적화 (800→400)
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: "discussion_scenario",
+            schema: {
+              type: "object",
+              properties: {
+                scenario: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      speaker: { type: "string" },
+                      text: { type: "string" },
+                      reactionType: { 
+                        type: "string", 
+                        enum: ["supportive", "questioning", "complementary"] 
+                      }
+                    },
+                    required: ["speaker", "text", "reactionType"],
+                    additionalProperties: false
+                  }
                 }
-              }
-            },
-            required: ["scenario"],
-            additionalProperties: false
+              },
+              required: ["scenario"],
+              additionalProperties: false
+            }
           }
         }
-      }
-    });
+      }),
+      "토론 시나리오 생성"
+    );
 
     const scenario = response.choices[0].message.content || '';
     console.log(`[시나리오 생성] 완료된 시나리오 길이: ${scenario.length}자`);
@@ -3779,6 +3803,216 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
 
     // 일반적인 관점에서 참여
     return { level: 'general', reason: `${expertise || '일반'} 분야 관점에서 의견 제시` };
+  }
+
+  // 🔄 OpenAI API 재시도 로직 with Jittered Exponential Backoff
+  private async callWithRetry<T>(
+    operation: () => Promise<T>,
+    context: string,
+    maxRetries: number = 3,
+    isStreaming: boolean = false
+  ): Promise<T> {
+    let lastError: any;
+    let streamStarted = false;
+    
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        if (attempt > 0) {
+          // 🎲 Jittered Exponential Backoff (AWS 권장 방식)
+          const baseDelay = Math.pow(2, attempt - 1) * 1000; // 1초, 2초, 4초...
+          const jitter = Math.random() * 0.3 * baseDelay; // 최대 30% 지터
+          const finalDelay = Math.min(baseDelay + jitter, 16000); // 최대 16초 캡
+          
+          console.log(`[🔄 API 재시도] ${context} - ${attempt}/${maxRetries} 시도, ${Math.round(finalDelay)}ms 대기 (jitter 포함)`);
+          await new Promise(resolve => setTimeout(resolve, finalDelay));
+        }
+        
+        const startTime = Date.now();
+        console.log(`[📡 API 호출] ${context} 시작 ${attempt > 0 ? `(재시도 ${attempt}/${maxRetries})` : ''}`);
+        
+        if (isStreaming) {
+          // 🌊 스트리밍: 첫 청크까지만 재시도 가능
+          const stream = await operation();
+          let firstChunk = true;
+          
+          // 스트림 프록시 생성
+          const proxiedStream = {
+            [Symbol.asyncIterator]: async function* () {
+              try {
+                for await (const chunk of stream as any) {
+                  if (firstChunk) {
+                    streamStarted = true;
+                    firstChunk = false;
+                    console.log(`[🌊 스트리밍] 첫 청크 수신 - 재시도 불가 지점 통과 (${Date.now() - startTime}ms)`);
+                  }
+                  yield chunk;
+                }
+              } catch (streamError: any) {
+                if (streamStarted) {
+                  console.error(`[🚨 스트리밍 중단] ${context} - 중간 에러, 재시도 불가:`, {
+                    error: streamError.message || String(streamError),
+                    streamStarted: true,
+                    elapsed: Date.now() - startTime
+                  });
+                  throw streamError; // 스트림 시작 후에는 재시도 안 함
+                }
+                throw streamError; // 첫 청크 전이면 상위에서 재시도
+              }
+            }
+          };
+          
+          return proxiedStream as T;
+        } else {
+          // 📤 일반 호출
+          const result = await operation();
+          
+          if (attempt > 0) {
+            console.log(`[✅ API 재시도 성공] ${context} - ${attempt}번째 시도 성공 (${Date.now() - startTime}ms)`);
+          }
+          
+          return result;
+        }
+        
+      } catch (error: any) {
+        lastError = error;
+        
+        // 🚫 재시도하지 않을 에러들
+        const isRetryableError = this.isRetryableError(error);
+        
+        // 📊 구조화된 에러 로깅
+        const errorDetails = {
+          context,
+          attempt: attempt + 1,
+          maxRetries: maxRetries + 1,
+          error: error.message || String(error),
+          type: error.type || 'unknown',
+          status: error.status || error.statusCode || 'unknown',
+          code: error.code || 'unknown',
+          isRetryable: isRetryableError,
+          isStreaming,
+          streamStarted,
+          timestamp: new Date().toISOString()
+        };
+        
+        if (!isRetryableError || (isStreaming && streamStarted)) {
+          console.error(`[🚫 API 비재시도 에러] 최종 실패:`, errorDetails);
+          throw error;
+        }
+        
+        if (attempt >= maxRetries) {
+          console.error(`[🚨 API 최종 실패] 모든 재시도 소진:`, errorDetails);
+          break;
+        }
+        
+        console.warn(`[⚠️ API 재시도 예정]`, { ...errorDetails, willRetry: true });
+      }
+    }
+    
+    throw lastError;
+  }
+  
+  // 🔒 민감한 데이터 마스킹 (로깅 보안)
+  private sanitizeForLogging(data: any, maxLength: number = 200): any {
+    if (typeof data === 'string') {
+      // 사용자 질문이나 모델 응답 내용 길이 제한
+      const truncated = data.length > maxLength ? data.substring(0, maxLength) + '...[truncated]' : data;
+      
+      // 개발 환경에서만 전체 내용 표시
+      if (process.env.NODE_ENV === 'development') {
+        return truncated;
+      }
+      
+      // 프로덕션에서는 더 엄격한 마스킹
+      return truncated.length > 50 ? truncated.substring(0, 50) + '...[redacted]' : truncated;
+    }
+    
+    if (typeof data === 'object' && data !== null) {
+      const sanitized: any = {};
+      for (const [key, value] of Object.entries(data)) {
+        // API 키, 토큰 등 민감한 필드 마스킹
+        if (key.toLowerCase().includes('key') || 
+            key.toLowerCase().includes('token') || 
+            key.toLowerCase().includes('secret') ||
+            key.toLowerCase().includes('password')) {
+          sanitized[key] = '[MASKED]';
+        } else if (typeof value === 'string' && value.length > maxLength) {
+          sanitized[key] = this.sanitizeForLogging(value, maxLength);
+        } else {
+          sanitized[key] = value;
+        }
+      }
+      return sanitized;
+    }
+    
+    return data;
+  }
+
+  // 🔍 재시도 가능한 에러인지 판별 (OpenAI 특화)
+  private isRetryableError(error: any): boolean {
+    // 1️⃣ 네트워크 관련 에러 (항상 재시도)
+    const networkErrors = ['ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN'];
+    if (networkErrors.includes(error.code)) {
+      return true;
+    }
+    
+    // 2️⃣ HTTP 상태 코드 기반 판별  
+    const status = error.status || error.statusCode;
+    if (status) {
+      // ✅ 재시도 가능: 서버 에러, 레이트 리밋, 타임아웃
+      if (status >= 500 || status === 429 || status === 408 || status === 502 || status === 503 || status === 504) {
+        return true;
+      }
+      
+      // 🚫 재시도 불가능: 클라이언트 에러 (잘못된 요청, 인증, 권한)
+      if (status === 400 || status === 401 || status === 403 || status === 404 || status === 422) {
+        return false;
+      }
+    }
+    
+    // 3️⃣ OpenAI 특정 에러 타입 (정확한 분류)
+    const errorType = error.type || error.error?.type;
+    switch (errorType) {
+      // 🚫 재시도 불가능 - 구성 문제
+      case 'insufficient_quota':
+      case 'invalid_api_key': 
+      case 'invalid_request_error':
+      case 'authentication_error':
+      case 'permission_error':
+      case 'not_found_error':
+      case 'unprocessable_entity_error':
+        return false;
+        
+      // ✅ 재시도 가능 - 일시적 문제
+      case 'rate_limit_error':
+      case 'api_error':
+      case 'overloaded_error':
+      case 'timeout_error':
+      case 'connection_error':
+        return true;
+        
+      // 4️⃣ OpenAI 에러 메시지 기반 판별
+      case 'invalid_request':
+        const message = (error.message || '').toLowerCase();
+        // 컨텐츠 정책 위반은 재시도 불가
+        if (message.includes('content policy') || 
+            message.includes('safety') ||
+            message.includes('inappropriate') ||
+            message.includes('harmful')) {
+          return false;
+        }
+        // 토큰 수 초과도 재시도 불가  
+        if (message.includes('maximum context length') ||
+            message.includes('token limit') ||
+            message.includes('too long')) {
+          return false;
+        }
+        // 기타 invalid_request는 재시도
+        return true;
+        
+      default:
+        // 5️⃣ 알 수 없는 에러는 안전하게 재시도 (최대 3회 제한 있음)
+        return true;
+    }
   }
 }
 
