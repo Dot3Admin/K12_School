@@ -738,7 +738,9 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
     availableAgents: Agent[],
     groupChatId: number,
     userId: string,
-    userTurnId?: string // 🎯 messageKey 시스템용 userTurnId 추가
+    userTurnId?: string, // 🎯 messageKey 시스템용 userTurnId 추가
+    detectedLanguage?: string, // 🔑 이미 감지된 언어 (중복 방지)
+    messageRunId?: string // 🔑 messageRunId (중복 방지)
   ): Promise<Array<{
     agentId: number;
     agentName: string;
@@ -759,45 +761,17 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
       const groupChat = await storage.getGroupChatById(groupChatId);
       const languageLevel = groupChat?.languageLevel || 6;
 
-      // 3. 🌍 사용자별 에이전트 언어 설정 해결
+      // 3. 🔑 사용자별 에이전트 언어 설정 해결 (이미 감지된 언어 사용)
       const agentLanguageMap = new Map<number, string>();
-      const { resolveUserLanguage } = await import('./routes');
+      const finalLanguage = detectedLanguage || 'ko'; // 전달받은 언어 또는 기본값
       
-      // 🚀 FAST PATH: 완벽한 응답 예상시 언어 감지 최적화
-      if (availableAgents.length >= 4) { // 다중 에이전트 시나리오
-        console.log(`[🚀 FAST PATH] 다중 에이전트 언어 감지 최적화 - 한번만 실행`);
-        
-        try {
-          // 첫 번째 에이전트로만 언어 감지 (1번만)
-          const commonLanguage = await resolveUserLanguage(groupChatId, userId, availableAgents[0].id, question, storage);
-          
-          // 모든 에이전트에 동일한 언어 적용
-          for (const agent of availableAgents) {
-            agentLanguageMap.set(agent.id, commonLanguage);
-          }
-          console.log(`[🚀 언어 최적화] 모든 ${availableAgents.length}개 에이전트에 ${commonLanguage} 적용`);
-        } catch (error) {
-          console.error(`[🚀 언어 최적화 오류]:`, error);
-          // 폴백: 모든 에이전트에 기본값
-          for (const agent of availableAgents) {
-            agentLanguageMap.set(agent.id, 'ko');
-          }
-        }
-      } else {
-        // 🐌 기존 방식: 적은 수의 에이전트 (1-3개)
-        console.log(`[🐌 기존 언어 감지] ${availableAgents.length}개 에이전트 개별 처리`);
-        
-        for (const agent of availableAgents) {
-          try {
-            const resolvedLanguage = await resolveUserLanguage(groupChatId, userId, agent.id, question, storage);
-            agentLanguageMap.set(agent.id, resolvedLanguage);
-            console.log(`[🌍 언어 설정 적용] ${agent.name}: ${resolvedLanguage}`);
-          } catch (error) {
-            console.error(`[🌍 언어 설정 오류] ${agent.name}:`, error);
-            agentLanguageMap.set(agent.id, 'ko'); // 기본값
-          }
-        }
+      // 🔑 전달받은 언어를 모든 에이전트에 적용 (중복 감지 방지)
+      for (const agent of availableAgents) {
+        agentLanguageMap.set(agent.id, finalLanguage);
       }
+      console.log(`[🔑 언어 재사용] 모든 ${availableAgents.length}개 에이전트에 ${finalLanguage} 적용 (messageRunId: ${messageRunId || 'N/A'})`);
+      
+      // 🚨 중복 방지: 더 이상 언어 감지를 수행하지 않음
 
       // 4. 🎭 관계 매트릭스 조회 (캐시된 것)  
       relationshipMatrix = [];
