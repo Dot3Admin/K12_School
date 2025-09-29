@@ -3430,6 +3430,7 @@ export async function setupDocumentFix(app: Express) {
                 if (canBroadcast) {
                   // 🔒 SSE 브로드캐스트 단일 실행 보장
                   try {
+                    console.log(`[🐛 DEBUG] 첫 번째 응답 저장 전 - userTurnId=${userTurnId}, agentId=${firstAgent.id}`);
                     const firstMessage = await storage.createGroupChatMessage({
                       groupChatId,
                       content: firstResponse.content,
