@@ -81,44 +81,34 @@ const hash = (s: string) => {
   return (h >>> 0).toString(36);
 };
 
-// 🎯 일관된 messageKey 시스템 (서버 표준 키 우선 사용)
+// 🎯 강력한 messageKey 시스템 (레거시 키 완전 제거)
 const makeMessageKey = (m: Msg) => {
   // 🚀 서버에서 제공하는 표준 messageKey 우선 사용 (중복 문제 해결)
   if ((m as any).messageKey) {
-    const key = `server_${(m as any).messageKey}`;
-    console.log(`[🔧 MAKE KEY] 서버 표준 키: ${key}`);
-    return key;
+    return (m as any).messageKey; // 서버 키는 이미 완전한 형태임
   }
   
   // 사용자 메시지: 고유 ID 기반
   if (isUserMessage(m as GroupChatMessage)) {
-    const key = `user_${m.id}`;
-    console.log(`[🔧 MAKE KEY] 사용자 메시지: ${key}`);
-    return key;
+    return `user_${m.id}`;
   }
   
-  // 챗봇 메시지: 일관된 키 생성 (userTurnId 기반 통합)
+  // 챗봇 메시지: 표준 키 강제 생성
   if (m.agentId) {
     const turnIndex = m.replyOrder || 0;
     const userTurnId = (m as any).userTurnId;
     
     if (userTurnId) {
       // 서버 표준과 동일한 형식으로 생성
-      const key = `server_${m.groupChatId}:${userTurnId}:${m.agentId}:${turnIndex}`;
-      console.log(`[🔧 MAKE KEY] 챗봇 메시지 (표준): ${key}`);
-      return key;
+      return `${m.groupChatId}:${userTurnId}:${m.agentId}:${turnIndex}`;
     }
     
-    // 폴백: ID 기반 (구 메시지 호환)
-    const key = `legacy_${m.id}`;
-    console.log(`[🔧 MAKE KEY] 챗봇 메시지 (레거시): ${key}`);
-    return key;
+    // 🚨 userTurnId가 없는 챗봇 메시지는 강제로 에이전트_ID 형태로 생성
+    return `agent_${m.agentId}_${m.id}`;
   }
   
-  // 폴백: 기존 ID 기반
-  const key = `msg_${m.id}`;
-  console.log(`[🔧 MAKE KEY] 폴백: ${key}`);
-  return key;
+  // 🚨 완전 폴백: 메시지 ID만으로 처리
+  return `msg_${m.id}`;
 };
 
 // 🛠️ Step 2: messageKey 기반 merge 시스템 (append-only → upsert)
@@ -170,52 +160,68 @@ const isUserMessage = (msg: GroupChatMessage) =>
 const normalizeMessages = (raw: Msg[]): Msg[] => {
   if (!raw?.length) return [];
   
-  // 💡 이중 중복 제거: messageKey 기반 + ID 기반 안전망
+  // 🚀 삼중 중복 제거: messageKey + ID + 내용 기반 완전 중복 방지
   const messageMap = new Map<string, Msg>();
   const idMap = new Map<string, Msg>();
+  const contentMap = new Map<string, Msg>(); // 내용 기반 중복 방지
   const keyOrder: string[] = [];
 
   for (const m of raw) {
     const messageKey = makeMessageKey(m);
     const idKey = String(m.id);
+    const contentKey = `${m.agentId || 'user'}_${(m.content || '').substring(0, 50)}`;
     
-    // 🔍 기존 메시지 확인 (키 또는 ID 기반)
+    // 🔍 삼중 검사: 키, ID, 내용 기반 중복 확인
     const existingByKey = messageMap.get(messageKey);
     const existingByID = idMap.get(idKey);
+    const existingByContent = messageMap.get(contentKey);
     
-    if (!existingByKey && !existingByID) {
+    if (!existingByKey && !existingByID && !existingByContent) {
       // 완전히 새로운 메시지
       keyOrder.push(messageKey);
       messageMap.set(messageKey, m);
       idMap.set(idKey, m);
+      contentMap.set(contentKey, m);
     } else {
-      // 중복 발견 - 더 풍부한 레코드로 교체
-      const existing = existingByKey || existingByID!; // 조건문에서 하나는 반드시 존재함
-      const isRicher = (m as any).messageKey || (m as any).userTurnId || (m as any).createdAt;
-      const existingIsRicher = (existing as any).messageKey || (existing as any).userTurnId || (existing as any).createdAt;
-      
-      if (isRicher && !existingIsRicher) {
-        // 새 메시지가 더 풍부함 - 교체
-        const oldKey = makeMessageKey(existing);
-        const oldIndex = keyOrder.indexOf(oldKey);
-        if (oldIndex !== -1) {
-          keyOrder[oldIndex] = messageKey; // 순서 보존하며 키 교체
+      // 중복 발견 - 가장 풍부한 레코드로 교체
+      const existing = existingByKey || existingByID || existingByContent;
+      if (existing) {
+        const hasServerKey = Boolean((m as any).messageKey);
+        const hasTurnId = Boolean((m as any).userTurnId);
+        const hasTimestamp = Boolean((m as any).createdAt);
+        
+        const existingHasServerKey = Boolean((existing as any).messageKey);
+        const existingHasTurnId = Boolean((existing as any).userTurnId);
+        const existingHasTimestamp = Boolean((existing as any).createdAt);
+        
+        // 새 메시지가 더 완전한 정보를 가지고 있으면 교체
+        const newMessageScore = (hasServerKey ? 4 : 0) + (hasTurnId ? 2 : 0) + (hasTimestamp ? 1 : 0);
+        const existingScore = (existingHasServerKey ? 4 : 0) + (existingHasTurnId ? 2 : 0) + (existingHasTimestamp ? 1 : 0);
+        
+        if (newMessageScore > existingScore) {
+          // 기존 항목들 정리
+          const oldKey = makeMessageKey(existing);
+          const oldIndex = keyOrder.indexOf(oldKey);
+          if (oldIndex !== -1) {
+            keyOrder[oldIndex] = messageKey;
+          }
+          messageMap.delete(oldKey);
+          messageMap.set(messageKey, m);
+          idMap.set(idKey, m);
+          contentMap.set(contentKey, m);
         }
-        messageMap.delete(oldKey);
-        messageMap.set(messageKey, m);
-        idMap.set(idKey, m);
       }
     }
   }
 
-  // ✅ 순서 보존하면서 최종 메시지 배열 구성
+  // ✅ 최종 메시지 배열 구성
   const normalizedMessages: Msg[] = [];
   for (const key of keyOrder) {
     const msg = messageMap.get(key);
     if (msg) normalizedMessages.push(msg);
   }
   
-  console.log(`[🎯 정규화 완료] 원본 ${raw.length}개 → 최종 ${normalizedMessages.length}개`);
+  console.log(`[🎯 완전 정규화] 원본 ${raw.length}개 → 최종 ${normalizedMessages.length}개 (삼중 중복 제거)`);
   return normalizedMessages;
 };
 
