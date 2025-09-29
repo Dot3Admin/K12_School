@@ -36,7 +36,7 @@ interface UserMessageEntry {
   timestamp: number;
 }
 const recentUserMessages = new Map<string, UserMessageEntry>();
-const MESSAGE_DUPLICATE_WINDOW_MS = 30000; // 30초 중복 방지 창
+const MESSAGE_DUPLICATE_WINDOW_MS = 10000; // 🔧 10초로 단축 (락 해제 대기 시간 단축)
 
 // 🚫 사용자 메시지 중복 체크 함수 (내용 기반)
 function isUserMessageDuplicate(userId: string, content: string, groupChatId: number): boolean {

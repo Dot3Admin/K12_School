@@ -263,6 +263,12 @@ app.use((req, res, next) => {
   }, async () => {
     log(`serving on port ${port}`);
 
+    // 🕐 멀티-에이전트 처리를 위한 HTTP 타임아웃 증가 (기본 2분 → 10분)
+    server.timeout = 600000; // 10분
+    server.keepAliveTimeout = 605000; // 10분 5초
+    server.headersTimeout = 610000; // 10분 10초
+    console.log('[⏱️ TIMEOUT] HTTP 타임아웃 10분으로 설정 (멀티-에이전트 처리용)');
+
     // System now uses admin center managed database files only
     console.log("LoBo AI messenger now using admin center managed database files");
   });
