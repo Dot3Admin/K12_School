@@ -81,8 +81,15 @@ const hash = (s: string) => {
   return (h >>> 0).toString(36);
 };
 
-// 🎯 messageKey 기반 시스템 (Architect 권장) + 스마트 중복 해결
+// 🎯 일관된 messageKey 시스템 (서버 표준 키 우선 사용)
 const makeMessageKey = (m: Msg) => {
+  // 🚀 서버에서 제공하는 표준 messageKey 우선 사용 (중복 문제 해결)
+  if ((m as any).messageKey) {
+    const key = `server_${(m as any).messageKey}`;
+    console.log(`[🔧 MAKE KEY] 서버 표준 키: ${key}`);
+    return key;
+  }
+  
   // 사용자 메시지: 고유 ID 기반
   if (isUserMessage(m as GroupChatMessage)) {
     const key = `user_${m.id}`;
@@ -90,27 +97,27 @@ const makeMessageKey = (m: Msg) => {
     return key;
   }
   
-  // 챗봇 메시지: 스마트 키 생성 (중복 해결을 위한 표준화)
+  // 챗봇 메시지: 일관된 키 생성 (userTurnId 기반 통합)
   if (m.agentId) {
     const turnIndex = m.replyOrder || 0;
-    
-    // userTurnId가 있으면 그것을 사용 (새로운 메시지)
     const userTurnId = (m as any).userTurnId;
+    
     if (userTurnId) {
-      const key = `${m.groupChatId}_${userTurnId}_${m.agentId}_${turnIndex}`;
-      console.log(`[🔧 MAKE KEY] 챗봇 메시지 (userTurnId): ${key}`);
+      // 서버 표준과 동일한 형식으로 생성
+      const key = `server_${m.groupChatId}:${userTurnId}:${m.agentId}:${turnIndex}`;
+      console.log(`[🔧 MAKE KEY] 챗봇 메시지 (표준): ${key}`);
       return key;
     }
     
-    // userTurnId가 없으면 통합 키 사용 (이전 메시지와 호환)
-    const key = `agent_${m.groupChatId}_${m.agentId}_${turnIndex}`;
-    console.log(`[🔧 MAKE KEY] 챗봇 메시지 (통합): ${key}, id=${m.id}`);
+    // 폴백: ID 기반 (구 메시지 호환)
+    const key = `legacy_${m.id}`;
+    console.log(`[🔧 MAKE KEY] 챗봇 메시지 (레거시): ${key}`);
     return key;
   }
   
   // 폴백: 기존 ID 기반
   const key = `msg_${m.id}`;
-  console.log(`[🔧 MAKE KEY] 폴백: ${key}, agentId=${(m as any).agentId}, userTurnId=${(m as any).userTurnId}`);
+  console.log(`[🔧 MAKE KEY] 폴백: ${key}`);
   return key;
 };
 
