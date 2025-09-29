@@ -391,11 +391,17 @@ export class AgentOrchestrator {
       if (groupAgents && groupAgents.length > 1) {
         console.log(`[🎭 관계 인식] 그룹 채팅 ${groupChatId}에 ${groupAgents.length}개 에이전트 발견`);
         
-        // 캐릭터 정보 구성
-        const characters: CharacterInfo[] = groupAgents.map(ga => ({
-          name: ga.name,
-          description: ga.description || ''
-        }));
+        // 캐릭터 정보 구성 (에이전트 상세 정보 조회)
+        const characters: CharacterInfo[] = [];
+        for (const ga of groupAgents) {
+          const agentDetail = await storage.getAgent(ga.agentId);
+          if (agentDetail) {
+            characters.push({
+              name: agentDetail.name,
+              description: agentDetail.description || ''
+            });
+          }
+        }
         
         console.log(`[🎭 디버그] 캐릭터 정보 구성 완료:`, characters.map(c => c.name));
         
@@ -761,13 +767,38 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
         try {
           const groupAgents = await storage.getGroupChatAgents(groupChatId);
           if (groupAgents && groupAgents.length > 1) {
-            const characterNames = groupAgents.map(ga => ga.name);
+            // 🚀 캐시 전용 모드: 캐시 미스 시 빈 배열 반환 (속도 우선)
+            const characters: CharacterInfo[] = [];
+            for (const ga of groupAgents) {
+              const agentDetail = await storage.getAgent(ga.agentId);
+              if (agentDetail) {
+                characters.push({
+                  name: agentDetail.name,
+                  description: agentDetail.description || ''
+                });
+              }
+            }
+            
             relationshipMatrix = await generateRelationshipMatrix(characters, {
               groupChatId: groupChatId,
               useCache: true,
               cacheOnly: true, // 캐시 미스 시 빈 배열 반환 (속도 우선)
               retryOnFailure: false
             });
+            
+            // 🔥 백그라운드 사전 생성: 캐시가 없으면 다음 번을 위해 백그라운드에서 생성 시작
+            if (relationshipMatrix.length === 0) {
+              console.log(`[🎭 관계 인식] 캐시 미스 감지 - 백그라운드 사전 생성 시작`);
+              // 백그라운드에서 생성 (await 하지 않음)
+              generateRelationshipMatrix(characters, {
+                groupChatId: groupChatId,
+                useCache: true,
+                retryOnFailure: true,
+                maxRetries: 1
+              }).catch(error => {
+                console.error(`[🎭 관계 인식] 백그라운드 생성 실패:`, error);
+              });
+            }
           }
         } catch (error) {
           console.warn(`[🎯 발언순서] 관계 매트릭스 조회 실패, 순서 결정 계속 진행:`, error);
