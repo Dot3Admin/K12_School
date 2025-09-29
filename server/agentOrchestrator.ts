@@ -2309,6 +2309,80 @@ ${characterBriefs}
     return `안녕하세요! ${agentName}입니다.`;
   }
 
+  // 🎭 캐릭터별 개성 있는 에러 메시지 생성
+  private generateCharacterSpecificFallback(
+    agentName: string, 
+    description: string, 
+    category: string, 
+    question: string
+  ): string {
+    const name = agentName.toLowerCase();
+    const desc = description.toLowerCase();
+    const questionLower = question.toLowerCase();
+    
+    // 🏥 의료진 캐릭터
+    if (desc.includes('의사') || desc.includes('의료') || desc.includes('병원') || desc.includes('간호')) {
+      return "죄송합니다. 진료 시스템에 일시적인 문제가 발생했습니다. 잠시 후 다시 말씀해 주시면 정확한 의료 조언을 드리겠습니다.";
+    }
+    
+    // 👨‍🏫 교육자/선생님 캐릭터  
+    if (desc.includes('선생') || desc.includes('교수') || desc.includes('교육') || desc.includes('강사')) {
+      return "아, 잠깐만요. 수업 자료를 정리하느라 답변이 늦어지고 있네요. 조금만 기다려주시면 좋은 설명을 준비해드릴게요.";
+    }
+    
+    // ⚖️ 법률 전문가
+    if (desc.includes('변호사') || desc.includes('법률') || desc.includes('법무') || desc.includes('판사')) {
+      return "죄송합니다. 법률 검토 중 시스템 지연이 발생했습니다. 정확한 법적 조언을 위해 잠시 후 다시 문의해 주시기 바랍니다.";
+    }
+    
+    // 🧠 상담사/심리 전문가
+    if (desc.includes('상담') || desc.includes('심리') || desc.includes('치료사') || desc.includes('멘탈')) {
+      return "지금 마음이 복잡하실 텐데요. 시스템이 잠시 불안정해서 답변이 늦어지고 있어요. 조금만 기다려주시면 차근차근 이야기 나눠보겠습니다.";
+    }
+    
+    // 📊 비즈니스/경영 전문가
+    if (desc.includes('경영') || desc.includes('사업') || desc.includes('컨설팅') || desc.includes('매니저')) {
+      return "업무 처리 중 시스템 이슈가 발생했습니다. 효율적인 솔루션을 제공하기 위해 재정비 중이니 잠시만 기다려주세요.";
+    }
+    
+    // 🎭 역사적 인물들
+    if (name.includes('이순신')) {
+      return "죄송하오. 바다에 풍랑이 일어나 전령이 늦어지고 있사옵니다. 잠시 후 다시 명을 내려주시오.";
+    }
+    if (name.includes('세종') || name.includes('대왕')) {
+      return "경들아, 잠시 국정을 정리하느라 답변이 늦어지고 있다. 조금만 기다려라.";
+    }
+    if (name.includes('도요토미') || name.includes('히데요시')) {
+      return "잠깐! 전략을 다시 짜느라 바쁘다. 조금만 기다려라!";
+    }
+    if (name.includes('공자') || name.includes('맹자')) {
+      return "아, 잠깐 생각을 정리하고 있노라. 현명한 답을 주기 위해서는 신중해야 하느니라.";
+    }
+    
+    // 🤖 AI/기술 관련
+    if (desc.includes('ai') || desc.includes('인공지능') || desc.includes('로봇') || name.includes('범용') || name.includes('llm')) {
+      return "시스템 업데이트 중입니다. 더 나은 답변을 제공하기 위해 학습 데이터를 재정비하고 있어요. 잠시만 기다려주세요.";
+    }
+    
+    // 🎨 예술가/창작자
+    if (desc.includes('예술') || desc.includes('화가') || desc.includes('음악') || desc.includes('작가')) {
+      return "영감이 막 떠오르려고 하는데... 잠시 창작 과정이 지연되고 있어요. 곧 멋진 아이디어로 돌아올게요.";
+    }
+    
+    // 🍳 요리사/서비스업
+    if (desc.includes('요리') || desc.includes('셰프') || desc.includes('서비스') || desc.includes('판매')) {
+      return "죄송합니다, 주방(시스템)에서 잠시 문제가 생겼어요. 최고의 서비스로 곧 돌아오겠습니다!";
+    }
+    
+    // 💪 운동/스포츠 관련
+    if (desc.includes('운동') || desc.includes('트레이너') || desc.includes('코치') || desc.includes('선수')) {
+      return "잠깐! 운동 루틴을 점검하고 있어요. 더 효과적인 훈련법으로 곧 돌아올게요!";
+    }
+    
+    // 📱 기본 fallback (일반적인 상황)
+    return `죄송해요. 잠시 생각을 정리하고 있어서 답변이 늦어지고 있어요. 조금만 기다려주시면 ${agentName}다운 답변으로 돌아올게요.`;
+  }
+
   // 🔥 브래킷 카운팅으로 JSON 배열 추출 (최후의 수단)
   private extractJsonArrayByBracketCounting(content: string): any[] {
     try {
@@ -2454,31 +2528,41 @@ ${characterBriefs}
       return result;
 
     } catch (error) {
-      console.error('[오케스트레이터] 오류:', error);
-      log.push(`[오케스트레이터] 오류 발생: ${error instanceof Error ? error.message : String(error)}`);
+      // 🔍 상세한 에러 로깅 강화
+      const errorDetails = {
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : 'No stack trace',
+        question: request.question,
+        questionLength: request.question.length,
+        timestamp: new Date().toISOString(),
+        agentCount: request.availableAgents.length,
+        step: 'orchestrator_main_execution',
+        userId: request.senderId,
+        conversationHistoryLength: request.conversationHistory?.length || 0,
+        requestId: Math.random().toString(36).substring(7) // 추적용 ID
+      };
       
-      // 오류 시 기본 응답 반환
+      console.error('[🔥 오케스트레이터 상세 오류]:', errorDetails);
+      log.push(`[🔥 오케스트레이터 상세 오류] ${JSON.stringify(errorDetails)}`);
+      
+      // 오류 시 캐릭터별 개성 있는 폴백 응답
       const fallbackAgent = request.availableAgents[0];
       
-      // 🌍 폴백 에이전트 언어 감지 및 스마트 폴백 응답
-      const agentLanguage = analyzeAgentLanguage(fallbackAgent.name, fallbackAgent.description || '', '외국어 사용자').detectedLanguage;
-      const langCode = getLangCode(agentLanguage);
-      const smartContent = generateSmartFallbackResponse(
-        request.question,
+      // 🎭 에이전트별 개성 있는 에러 메시지 생성
+      const characterFallback = this.generateCharacterSpecificFallback(
         fallbackAgent.name,
         fallbackAgent.description || '',
         fallbackAgent.category || '',
-        langCode,
-        languageLevel // 🎯 그룹 채팅 언어 레벨 적용
+        request.question
       );
       
       return {
         mainResponse: {
           agentId: fallbackAgent.id,
           agentName: fallbackAgent.name,
-          content: smartContent,
+          content: characterFallback,
           confidence: 0.3,
-          reasoning: '시스템 오류로 인한 스마트 폴백 응답'
+          reasoning: `시스템 오류 (RequestID: ${errorDetails.requestId})`
         },
         orchestrationLog: log
       };
