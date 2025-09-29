@@ -277,8 +277,10 @@ export const groupChats = pgTable("group_chats", {
   createdBy: varchar("created_by").references(() => users.id).notNull(),
   isResponseBlocked: boolean("is_response_blocked").default(false), // 챗봇 응답 중 다른 사용자 입력 차단
   currentRespondingAgent: integer("current_responding_agent"), // 현재 응답 중인 에이전트 ID
-  responseStartedAt: timestamp("response_started_at"), // 응답 시작 시간
+  responseStartedAt: timestamp("response_started_at"), // 응답 시간
   languageLevel: integer("language_level").default(3), // 챗봇 언어 레벨 (1-5단계, 기본값: 3)
+  relationshipMatrix: jsonb("relationship_matrix"), // 챗봇 간 관계 매트릭스 (OpenAI 생성)
+  matrixGeneratedAt: timestamp("matrix_generated_at"), // 관계 매트릭스 생성 시간
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
   lastMessageAt: timestamp("last_message_at").defaultNow(),
