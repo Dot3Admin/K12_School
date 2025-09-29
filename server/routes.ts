@@ -4540,6 +4540,14 @@ export async function setupDocumentFix(app: Express) {
       // 에이전트 추가
       await storage.addAgentToGroupChat(groupChatId, agentId);
       
+      // 🎭 챗봇 구성 변경으로 기존 관계 매트릭스 삭제
+      try {
+        await storage.deleteRelationshipMatrix(groupChatId);
+        console.log(`[🎭 관계 매트릭스] 챗봇 추가로 인한 매트릭스 삭제: 그룹 채팅 ${groupChatId}`);
+      } catch (error) {
+        console.warn(`[🎭 관계 매트릭스] 삭제 실패 (무시): ${error}`);
+      }
+      
       // 에이전트 정보 조회
       const agent = await storage.getAgent(agentId);
       
@@ -4584,6 +4592,14 @@ export async function setupDocumentFix(app: Express) {
       
       // 에이전트 제거
       await storage.removeAgentFromGroupChat(groupChatId, agentId);
+      
+      // 🎭 챗봇 구성 변경으로 기존 관계 매트릭스 삭제
+      try {
+        await storage.deleteRelationshipMatrix(groupChatId);
+        console.log(`[🎭 관계 매트릭스] 챗봇 제거로 인한 매트릭스 삭제: 그룹 채팅 ${groupChatId}`);
+      } catch (error) {
+        console.warn(`[🎭 관계 매트릭스] 삭제 실패 (무시): ${error}`);
+      }
       
       // 퇴장 알림 메시지 생성 (시스템 메시지)
       const leaveMessage = `👋 ${agent?.name || '챗봇'}이 대화방을 나갔습니다.`;
