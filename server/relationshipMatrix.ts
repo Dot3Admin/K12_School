@@ -15,20 +15,27 @@ export interface CharacterInfo {
   description?: string;
 }
 
-// 🎭 관계 매트릭스 생성을 위한 JSON Schema
+// 🎭 관계 매트릭스 생성을 위한 JSON Schema (OpenAI structured output 호환)
 const RELATIONSHIP_MATRIX_JSON_SCHEMA = {
-  type: "array",
-  items: {
-    type: "object",
-    properties: {
-      from: { type: "string", description: "발화자 챗봇 이름" },
-      to: { type: "string", description: "청자 챗봇 이름" },
-      relation: { type: "string", description: "관계 설명 (예: '스승과 제자', '동료 제자')" },
-      tone: { type: "string", description: "말투/호칭 규칙 (예: '항상 존댓말, 존칭 주님')" }
-    },
-    required: ["from", "to", "relation", "tone"],
-    additionalProperties: false
-  }
+  type: "object",
+  properties: {
+    relationships: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          from: { type: "string", description: "발화자 챗봇 이름" },
+          to: { type: "string", description: "청자 챗봇 이름" },
+          relation: { type: "string", description: "관계 설명 (예: '스승과 제자', '동료 제자')" },
+          tone: { type: "string", description: "말투/호칭 규칙 (예: '항상 존댓말, 존칭 주님')" }
+        },
+        required: ["from", "to", "relation", "tone"],
+        additionalProperties: false
+      }
+    }
+  },
+  required: ["relationships"],
+  additionalProperties: false
 };
 
 // 🎯 시스템 프롬프트 템플릿 (엄격한 규칙 포함)
@@ -244,15 +251,21 @@ export async function generateRelationshipMatrix(
       try {
         console.log(`[🎭 관계 인식] 생성 시도 ${attempt + 1}/${maxRetries + 1}`);
         
-        const matrix = await generateStructuredResponse<RelationshipMatrix>(
+        // 새로운 wrapper 스키마 사용
+        const wrapperSchema = z.object({
+          relationships: relationshipMatrixSchema
+        });
+        
+        const response = await generateStructuredResponse<{relationships: RelationshipMatrix}>(
           systemPrompt,
           userPrompt,
-          relationshipMatrixSchema,
+          wrapperSchema,
           RELATIONSHIP_MATRIX_JSON_SCHEMA,
           "RelationshipMatrix",
           400
         );
         
+        const matrix = response.relationships || [];
         console.log(`[🎭 관계 인식] 매트릭스 생성 완료 - ${matrix.length}개 관계`);
         
         // 완전성 검증

@@ -695,6 +695,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
   }>> {
     console.log(`[🎭 대화 시나리오] 한번 호출로 전체 ${availableAgents.length}명 대화 생성`);
     const startTime = Date.now();
+    let relationshipMatrix: any[] = []; // 관계 매트릭스 변수 선언
 
     try {
       // 1. 🎬 시나리오 초기화 (scenarioStatusMap 시스템)
@@ -755,8 +756,8 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
           description: agent.description || ''
         }));
         
-        // 기존 관계 매트릭스 조회 (캐시된 것)
-        let relationshipMatrix: any[] = [];
+        // 기존 관계 매트릭스 조회 (캐시된 것)  
+        relationshipMatrix = [];
         try {
           const groupAgents = await storage.getGroupChatAgents(groupChatId);
           if (groupAgents && groupAgents.length > 1) {
@@ -769,6 +770,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
           }
         } catch (error) {
           console.warn(`[🎯 발언순서] 관계 매트릭스 조회 실패, 순서 결정 계속 진행:`, error);
+          relationshipMatrix = []; // 오류 시 빈 배열로 초기화
         }
         
         // OpenAI로 발언 순서 결정
