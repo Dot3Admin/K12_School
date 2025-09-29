@@ -4660,7 +4660,13 @@ export async function setupDocumentFix(app: Express) {
           await storage.unlockGroupChatResponse(groupChatId);
           await safeTypingEnd();
           cleanupOldTurnIds(); // 메모리 정리
-          // cleanupCaches는 스코프 내에서만 사용 가능 - 필요시 별도 정리
+          // MessageRun 캐시 별도 정리 (cleanupCaches 스코프 외부)
+          const now = Date.now();
+          for (const [key, entry] of Array.from(messageRunCache.entries())) {
+            if (now - entry.timestamp > MESSAGE_RUN_WINDOW_MS || !entry.started) {
+              messageRunCache.delete(key);
+            }
+          }
         } catch (cleanupError) {
           console.error('Error during cleanup:', cleanupError);
           // Don't throw from finally block - just log the error
