@@ -719,6 +719,10 @@ export default function GroupChat() {
   // 🔥 Task 4: Advanced Conversation Flow States
   const [turnCount, setTurnCount] = useState(0);
   const [discussionHeat, setDiscussionHeat] = useState(0); // 0-10 scale
+  
+  // 🚫 클라이언트 중복 메시지 방지 시스템
+  const [lastSentMessage, setLastSentMessage] = useState<{content: string, timestamp: number} | null>(null);
+  const CLIENT_DUPLICATE_WINDOW_MS = 5000; // 5초 중복 방지
   const [conversationMilestone, setConversationMilestone] = useState<string | null>(null);
 
   // 캐릭터 추천 관련 상태
@@ -2070,6 +2074,19 @@ export default function GroupChat() {
     if ((!messageRef.current.trim() && selectedAgents.length === 0) || isSendingDisabled) return;
 
     const messageContent = messageRef.current.trim();
+    
+    // 🚫 클라이언트 사이드 중복 메시지 방지
+    if (lastSentMessage && 
+        lastSentMessage.content === messageContent && 
+        Date.now() - lastSentMessage.timestamp < CLIENT_DUPLICATE_WINDOW_MS) {
+      console.log('[🚫 CLIENT BLOCKED] 중복 메시지 차단:', messageContent.slice(0, 30));
+      toast({
+        title: "대기 중인 메시지입니다",
+        description: "잔시만 기다리신 후 다시 시도해 주세요.",
+        variant: "destructive"
+      });
+      return;
+    }
 
     // # 접두사 감지 - 캐릭터 추천 시스템
     if (messageContent.startsWith('#')) {
@@ -2154,6 +2171,9 @@ export default function GroupChat() {
     setMessage("");
     setSelectedAgents([]);
     setShowMentionList(false);
+
+    // 🎯 중복 방지를 위한 마지막 전송 메시지 기록
+    setLastSentMessage({ content: messageToSend, timestamp: Date.now() });
 
     sendMessageMutation.mutate({
       content: messageToSend,

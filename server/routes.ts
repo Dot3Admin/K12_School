@@ -28,6 +28,42 @@ import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix"
 // 🚫 Phase 1: 서버 중복 방지 시스템 (Critical)
 const processedTurnIds = new Set<string>();
 
+// 🚫 사용자 메시지 중복 방지 시스템 (내용 기반)
+interface UserMessageEntry {
+  userId: string;
+  content: string;
+  groupChatId: number;
+  timestamp: number;
+}
+const recentUserMessages = new Map<string, UserMessageEntry>();
+const MESSAGE_DUPLICATE_WINDOW_MS = 30000; // 30초 중복 방지 창
+
+// 🚫 사용자 메시지 중복 체크 함수 (내용 기반)
+function isUserMessageDuplicate(userId: string, content: string, groupChatId: number): boolean {
+  const now = Date.now();
+  const messageKey = `${userId}_${groupChatId}_${content.trim()}`;
+  const messageHash = Buffer.from(messageKey).toString('base64').slice(0, 16); // 메모리 효율적 해시
+  
+  // 기존 메시지 확인
+  const existingMessage = recentUserMessages.get(messageHash);
+  if (existingMessage && (now - existingMessage.timestamp) < MESSAGE_DUPLICATE_WINDOW_MS) {
+    console.log(`🚫 [USER MSG DUPLICATE] 같은 메시지 ${(now - existingMessage.timestamp)/1000}초 전 전송됨`);
+    console.log(`🚫 [BLOCKED] userId=${userId}, content="${content.slice(0, 30)}..."`);
+    return true;
+  }
+  
+  // 새 메시지 등록
+  recentUserMessages.set(messageHash, {
+    userId,
+    content,
+    groupChatId,
+    timestamp: now
+  });
+  
+  console.log(`✅ [USER MSG ALLOWED] 새 메시지 등록: "${content.slice(0, 30)}...", key=${messageHash}`);
+  return false;
+}
+
 // 🚫 turnId 중복 방지 함수 (상세 로깅 강화)
 function isAlreadyProcessed(turnId: string): boolean {
   const currentSize = processedTurnIds.size;
@@ -44,12 +80,32 @@ function isAlreadyProcessed(turnId: string): boolean {
   return false;
 }
 
+// 🚫 중복 메시지 정리 함수 (메모리 누수 방지)
+function cleanupOldUserMessages() {
+  const now = Date.now();
+  let cleanedCount = 0;
+  
+  // Map.entries()를 배열로 변환하여 반복
+  const entries = Array.from(recentUserMessages.entries());
+  for (const [key, entry] of entries) {
+    if (now - entry.timestamp > MESSAGE_DUPLICATE_WINDOW_MS * 2) { // 2배 시간 지난 것들 정리
+      recentUserMessages.delete(key);
+      cleanedCount++;
+    }
+  }
+  
+  if (cleanedCount > 0) {
+    console.log(`[🧹 USER MSG CLEANUP] ${cleanedCount}개 오래된 메시지 키 정리 (남은: ${recentUserMessages.size}개)`);
+  }
+}
+
 // 🚫 중복 ID 정리 함수 (메모리 누수 방지)
 function cleanupOldTurnIds() {
   if (processedTurnIds.size > 1000) {
     console.log(`[🧹 CLEANUP] processedTurnIds size: ${processedTurnIds.size} - clearing old entries`);
     processedTurnIds.clear();
   }
+  cleanupOldUserMessages(); // 사용자 메시지도 함께 정리
 }
 
 // 🎯 Architect 권장: scenarioTurns 통일을 위한 헬퍼 함수
@@ -3056,11 +3112,21 @@ export async function setupDocumentFix(app: Express) {
         senderId: userId
       });
 
+      // 🚫 사용자 메시지 내용 기반 중복 방지 (핵심 수정)
+      if (isUserMessageDuplicate(userId, content, groupChatId)) {
+        cleanupOldUserMessages(); // 메모리 정리
+        return res.status(409).json({ 
+          message: "같은 내용의 메시지를 최근에 보내셨습니다. 잠시 후 다시 시도해 주세요.",
+          isDuplicate: true,
+          waitTime: MESSAGE_DUPLICATE_WINDOW_MS / 1000
+        });
+      }
+      
       // 🎯 userTurnId 생성 (안정적인 messageKey 시스템)
       const userTurnId = `${Date.now()}_${userId}_${Math.random().toString(36).substring(2, 8)}`;
       console.log(`[🔑 MESSAGE KEY] userTurnId 생성: ${userTurnId}`);
       
-      // 🚫 중복 요청 방지 (Critical Fix)
+      // 🚫 turnId 기반 중복 방지 (추가 보안)
       if (isAlreadyProcessed(userTurnId)) {
         return res.status(409).json({ message: "Duplicate request detected", userTurnId });
       }

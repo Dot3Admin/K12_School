@@ -304,7 +304,7 @@ export class AgentOrchestrator {
         responses.push({
           agentId: agent.id,
           agentName: agent.name,
-          content: this.generateDebugErrorMessage(agent.name, "멘션-응답", error, { userMessage }),
+          content: "죄송합니다. 일시적인 문제가 발생했습니다. 다시 시도해 주세요.",
           timestamp: new Date().toISOString()
         });
       }
@@ -931,7 +931,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
       return availableAgents.slice(0, 2).map((agent, index) => ({
         agentId: agent.id,
         agentName: agent.name,
-        content: this.generateDebugErrorMessage(agent.name, "대화-시나리오", error, { question }),
+        content: this.generateQuickFallback(agent.name, question),
         reactionType: index === 0 ? 'supportive' : 'questioning',
         order: index + 1
       }));
@@ -1362,7 +1362,7 @@ ${complexity.level === 'deep' ? '**상담/심리 관련 캐릭터는 감정적 �
       console.error(`[🚀⚡ 통합 오류] ${totalTime}ms:`, error);
       return { 
         success: false, 
-        error: this.generateDebugErrorMessage('통합시나리오', '오케스트레이션', error, { totalTime })
+        error: String(error)
       };
     }
   }
@@ -1488,7 +1488,7 @@ JSON 형태로 응답해주세요:
     } catch (error: any) {
       console.error(`[🎯 복잡도 분석] 오류:`, error);
       // 복잡도 분석 실패 시 기본값 사용
-      return { level: 'simple', tokens: 400 };
+      return { level: 'simple', category: '일반', reasoning: '에러로 인한 기본값 적용' };
     }
 
     // 기본값 반환 (에러 시)
@@ -2763,7 +2763,7 @@ ${characterBriefs}
     } catch (error: any) {
       console.error(`[오케스트레이터] ${agent.name} API 오류:`, error);
       return {
-        content: this.generateDebugErrorMessage(agent.name, "API-호출", error, { agent })
+        content: `안녕하세요! 저는 ${agent.name}입니다. 현재 API 호출 중 오류가 발생했습니다: ${error instanceof Error ? error.message : String(error)}`
       };
     }
   }
