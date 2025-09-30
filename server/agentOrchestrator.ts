@@ -26,12 +26,22 @@ export interface OrchestrationResponse {
     content: string;
     confidence: number;
     reasoning: string;
+    meta?: {
+      action?: string;
+      emotion?: string;
+      tone?: string;
+    };
   };
   reactionResponses?: Array<{
     agentId: number;
     agentName: string;
     content: string;
     reactionType: 'supportive' | 'questioning' | 'complementary';
+    meta?: {
+      action?: string;
+      emotion?: string;
+      tone?: string;
+    };
   }>;
   orchestrationLog: string[];
 }
@@ -513,13 +523,17 @@ export class AgentOrchestrator {
       complexityMaxTokens // 🎯 복잡도별 맞춤 토큰
     );
 
+    // 🎭 META 정보 추출
+    const { cleanContent, meta } = this.extractMetaInfo(chatResponse.message);
+    
     // 응답 데이터 구성
     return {
       agentId: agent.id,
       agentName: agent.name,
-      content: chatResponse.message,
+      content: cleanContent,
       timestamp: new Date().toISOString(),
-      usedDocuments: chatResponse.usedDocuments || []
+      usedDocuments: chatResponse.usedDocuments || [],
+      ...(meta && { meta })
     };
   }
 
@@ -1695,6 +1709,43 @@ JSON 형태로 응답해주세요:
     };
   }
 
+  // 🎭 META 정보 추출 함수
+  private extractMetaInfo(content: string): { 
+    cleanContent: string; 
+    meta?: { action?: string; emotion?: string; tone?: string } 
+  } {
+    const metaPattern = /\[META:(.*?)\]/g;
+    const matches = content.match(metaPattern);
+    
+    if (!matches) {
+      return { cleanContent: content };
+    }
+    
+    const meta: { action?: string; emotion?: string; tone?: string } = {};
+    let cleanContent = content;
+    
+    matches.forEach(match => {
+      // [META:action=고개를 끄덕이며|emotion=공감|tone=따뜻한] 형식 파싱
+      const metaContent = match.replace(/\[META:|]/g, '');
+      const pairs = metaContent.split('|');
+      
+      pairs.forEach(pair => {
+        const [key, value] = pair.split('=').map(s => s.trim());
+        if (key && value) {
+          if (key === 'action') meta.action = value;
+          else if (key === 'emotion') meta.emotion = value;
+          else if (key === 'tone') meta.tone = value;
+        }
+      });
+      
+      // META 태그 제거
+      cleanContent = cleanContent.replace(match, '').trim();
+    });
+    
+    console.log(`[🎭 META 추출] 원본: ${content.length}자 → 정제: ${cleanContent.length}자`, meta);
+    return { cleanContent, meta: Object.keys(meta).length > 0 ? meta : undefined };
+  }
+
   // 🎲 주제별 동적 확률 계산 함수
   private calculateVariabilityScore(
     topicType: '감정/고민' | '사회/경제' | '신앙/철학' | 'general',
@@ -1915,12 +1966,16 @@ JSON 형태로 응답해주세요:
           turn.role === '공감자' ? 'supportive' :
           turn.role === '보완자' ? 'complementary' : 'questioning';
 
+        // 🎭 META 정보 추출
+        const { cleanContent, meta } = this.extractMetaInfo(turn.message);
+
         results.push({
           agentId: agent.id,
           agentName: agent.name,
-          content: turn.message,
+          content: cleanContent,
           reactionType,
-          order: i + 1
+          order: i + 1,
+          ...(meta && { meta })
         });
 
         console.log(`[✅ 실시간 중복 방지] "${turn.speaker}" 응답 승인: "${turn.message.substring(0, 60)}..."`)

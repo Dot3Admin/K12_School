@@ -1192,6 +1192,16 @@ export class DatabaseStorage implements IStorage {
         agentId,
         addedAt: new Date()
       });
+      
+      // 🔄 관계 매트릭스 무효화: 참가자 변경 시 기존 매트릭스 제거
+      await db.update(groupChats)
+        .set({ 
+          relationshipMatrix: null,
+          matrixGeneratedAt: null 
+        })
+        .where(eq(groupChats.id, groupChatId));
+      
+      console.log(`[🔄 매트릭스 무효화] 그룹 ${groupChatId}에 에이전트 ${agentId} 추가 - 관계 매트릭스 재생성 필요`);
     } catch (error) {
       console.error('Error adding agent to group chat:', error);
       throw error;
@@ -1202,6 +1212,16 @@ export class DatabaseStorage implements IStorage {
     try {
       await db.delete(groupChatAgents)
         .where(and(eq(groupChatAgents.groupChatId, groupChatId), eq(groupChatAgents.agentId, agentId)));
+      
+      // 🔄 관계 매트릭스 무효화: 참가자 변경 시 기존 매트릭스 제거
+      await db.update(groupChats)
+        .set({ 
+          relationshipMatrix: null,
+          matrixGeneratedAt: null 
+        })
+        .where(eq(groupChats.id, groupChatId));
+      
+      console.log(`[🔄 매트릭스 무효화] 그룹 ${groupChatId}에서 에이전트 ${agentId} 제거 - 관계 매트릭스 재생성 필요`);
     } catch (error) {
       console.error('Error removing agent from group chat:', error);
       throw error;
