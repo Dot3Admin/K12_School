@@ -1306,117 +1306,55 @@ ${constrainedAgents.join('\n')}
 
       const responseGuidance = getResponseGuidance(complexity.level, complexity.category);
 
-      // 4. 🌟 복잡도 맞춤형 통합 프롬프트 생성 (상호참조 강화)
-      const unifiedSystemPrompt = `당신은 세계 최고 수준의 멀티 캐릭터 대화 오케스트레이터입니다.
+      // 4. ⚡ 최적화된 통합 프롬프트 (핵심 + 필수 스키마 유지)
+      const unifiedSystemPrompt = `Multi-character dialogue orchestrator. Generate ${availableAgents.length} responses.
 ${languageConstraints}
-**🎯 임무:** 질문에 맞는 최적 발언 순서를 결정하고, 그 순서대로 자연스러운 대화를 생성하세요.
+COMPLEXITY: ${complexity.level} (${complexity.category})
+- Depth: ${responseGuidance.depth}
+- Length: ${responseGuidance.length}
+- Guidance: ${responseGuidance.guidance}
 
-**📊 질문 분석 결과:**
-- 복잡도: ${complexity.level.toUpperCase()} (${complexity.category})
-- 응답 깊이: ${responseGuidance.depth}
-- 길이 가이드: ${responseGuidance.length}
-
-**📋 참여 캐릭터:**
+CHARACTERS:
 ${characterList}${relationshipInfo}
 
-**🎯 대화 원칙 - 자연스러운 상호작용 (${complexity.level} 레벨):**
-1. **🚨 완전성 강제**: 모든 ${availableAgents.length}개 선택된 캐릭터는 반드시 한 번씩 응답해야 함 (절대 생략 금지!)
-2. **관계 매트릭스 기반 자연스러운 반응**:
-   - 존경 관계 → 정중하되 자신의 관점도 제시
-   - 경쟁 관계 → 직접적 반박이나 다른 관점 제시
-   - 협력 관계 → 보완하거나 확장하는 의견
-   - 스승-제자 → 가르침을 주거나 질문하기
-   - 친밀 관계 → 솔직한 동의/반대, 개인적 이야기
-3. **내용 중심 응답**:
-   - 질문의 내용과 이전 대화를 보고 자연스럽게 반응
-   - 자신의 전문 분야면 깊이 있게 답변
-   - 낯선 분야면 질문하거나 자신의 경험과 연결
-4. **캐릭터별 차별화된 톤과 관점**:
-   - 논리적 캐릭터 → 차갑고 분석적, 데이터 중심
-   - 공동체적 캐릭터 → 따뜻하지만 때로 엄격, 실용과 윤리 중심
-   - 감성적 캐릭터 → 시적 비유, 감정과 예술 중심
-   - **각 캐릭터는 자기 성격에 맞게 반응** (독립적 답변도 가능)
-5. **변주와 다양성**:
-   - 답변 길이를 다양하게 (어떤 이는 짧게, 어떤 이는 길게)
-   - 때로는 질문으로 답하기
-   - **형식적 동의 금지**: "저도 같은 생각입니다" 같은 무의미한 반복 금지
-6. **깊이 조절**: ${responseGuidance.guidance}
+CORE RULES:
+1. ALL ${availableAgents.length} characters MUST respond once (no omissions)
+2. Relationship behaviors:
+   - Respect/admiration → polite but add own perspective
+   - Rivalry/competition → direct challenge, contrasting view
+   - Cooperation/teamwork → complement, expand ideas
+   - Mentor/mentee → teach or question
+   - Intimate/friendly → candid agreement/disagreement
+3. Persona differentiation (critical):
+   - Logical/analytical: cold analysis, data-driven
+   - Emotional/empathetic: warm empathy, experience-based
+   - Practical/action: solution-focused, pragmatic
+4. Vary length (1-3 brief to 4-7 detailed based on expertise)
+5. NO formulaic agreement ("I agree")
 
-**✅ 자연스러운 상호작용 예시:**
-- 관계가 경쟁적이면: "시스템적 접근도 중요하지만, 인간의 감정을 무시할 수는 없습니다."
-- 관계가 존경이면: "공감합니다. 하지만 한 가지 더 고려해야 할 점이 있습니다..."
-- 전문 분야면: "제 전문 분야에서 말씀드리자면, 이 문제는..."
-- 내용 중심 독립 답변: "사랑이란 기다림입니다. 떠나는 이를 보내며 알았습니다..."
-
-**❌ 기계적 패턴 금지:**
-- A→B→C→D 순차적으로 이전 발언자만 언급 (너무 기계적!)
-- "저도 같은 생각입니다." (형식적 동의)
-- "좋은 의견이네요." (무의미한 칭찬)
-
-**📝 출력 형식 (JSON 배열):**
+OUTPUT (strict JSON only, exact character names):
 [
-${availableAgents.map((agent, i) => `  {"speaker": "${agent.name}", "message": "응답 내용 (${responseGuidance.length})", "role": "${i === 0 ? '리더' : i % 3 === 1 ? '공감자' : '보완자'}"}`).join(',\n')}
+  {"speaker":"${availableAgents[0]?.name || 'Name1'}","message":"response","role":"supportive"}
 ]
+Each entry MUST have: speaker (exact name), message, role (supportive/questioning/complementary).
 
-**✨ ${complexity.level.toUpperCase()} 레벨 품질 기준**:
-- ${complexity.level === 'simple' ? '명확하고 직접적인 답변' : 
-   complexity.level === 'normal' ? '이해하기 쉬운 설명과 실용적 조언' :
-   complexity.level === 'deep' ? '감정적 공감과 단계적 해결책, 개인적 성찰 포함' :
-   '전문 지식 기반 상세 분석, 근거 제시, 주의사항, 후속 행동 가이드'}
-- 각 캐릭터의 고유 전문성을 살린 차별화된 기여
-- 중복 내용 절대 금지, 새로운 관점만 추가
+FORBIDDEN: Text outside JSON, name changes, incomplete JSON.
+LANGUAGE LEVEL: ${languageLevel}`;
 
-**⚡ 언어 레벨 ${languageLevel}** ${languageLevel >= 6 ? '(완전 자유 표현)' : '(간단한 문장 구조)'}
+      // ⚡ 경량화된 사용자 프롬프트  
+      const unifiedUserPrompt = `QUESTION: "${question}"
+COMPLEXITY: ${complexity.level} (${complexity.category})
 
-**🚨 절대 금지:**
-- JSON 외 다른 텍스트 출력
-- 캐릭터 이름 변경 또는 오타
-- 불완전한 JSON 구조
-- 순서 설명이나 부연 설명`;
+EXECUTE:
+1. Determine optimal speaking order based on expertise
+2. Generate ALL ${availableAgents.length} responses (no omissions)
+3. Apply relationship matrix for natural interactions
+4. Match ${complexity.level} depth: ${responseGuidance.guidance}
+5. Character-specific tone and perspective
+6. Vary length (brief reactions to detailed analysis)
+7. Output JSON array only
 
-      // 4. 복잡도 맞춤 사용자 프롬프트 (역동적 토론형)
-      const unifiedUserPrompt = `**질문:** "${question}"
-**분석된 복잡도:** ${complexity.level.toUpperCase()} (${complexity.category})
-
-**🎯 실행 지시 - 자연스러운 상호작용 생성:**
-1. 위 질문에 가장 적합한 발언 순서를 내부적으로 결정
-2. **🚨 필수: 모든 ${availableAgents.length}개 선택된 캐릭터가 반드시 응답해야 함 (절대 생략 금지!)**
-3. **🚨 관계 매트릭스를 바탕으로 자연스러운 상호작용 생성**
-   - 관계와 내용을 고려하여 자연스럽게 반응 (기계적 순차 언급 금지)
-   - 필요시 다른 캐릭터를 언급할 수 있지만, 강제하지 않음
-4. **🚨 필수: 캐릭터 성격에 맞는 톤으로 자연스럽게 표현**
-   - 논리적 vs 감성적 관점 차이
-   - 실용적 vs 이상적 대립
-   - 개인 vs 공동체 관점 차이
-5. **🚨 필수: 관계 매트릭스 반영** (존경→정중한 의문, 경쟁→직접 반박, 협력→보완)
-6. ${complexity.level} 레벨에 맞는 응답 깊이로 생성
-7. JSON 배열로만 응답 (다른 텍스트 금지)
-
-**💡 ${complexity.level.toUpperCase()} 레벨 역동성 강화**: 
-- 전문성과 관련성이 높은 캐릭터 우선 참여
-- ${responseGuidance.guidance}
-- ${complexity.level === 'deep' || complexity.level === 'expert' ? 
-   '감정적 공감, 구체적 해결책, 단계별 가이드 포함' : 
-   '각자의 전문 영역에서 고유한 관점과 새로운 정보 제공'}
-- **동의보다는 반박·의문·보완을 우선** (토론의 깊이 증가)
-- 답변 길이를 다양하게 (짧은 반박 vs 긴 설명)
-
-**📏 응답 길이:** ${responseGuidance.length} (다양하게 조절)
-${complexity.level === 'expert' ? '**전문 분야 캐릭터는 더욱 상세하고 근거 있는 설명 제공**' : ''}
-${complexity.level === 'deep' ? '**상담/심리 관련 캐릭터는 감정적 공감과 실용적 해결책 제시**' : ''}
-
-**🎭 자연스러운 대화 패턴 가이드:**
-- 각 캐릭터는 자신의 전문성과 관점에서 응답
-- 관계 매트릭스를 고려하여 자연스럽게 반응
-- 필요시 다른 캐릭터를 언급할 수 있지만 강제하지 않음
-- 내용이 중요할 때는 독립적으로 답변해도 됨
-
-**🔥 포함할 요소:**
-- 캐릭터 성격에 맞는 톤과 관점 (차가운 분석 vs 따뜻한 공감 vs 시적 비유)
-- 다양한 답변 길이 (1-2문장 짧은 반응 ~ 4-5문장 긴 설명)
-- 형식적 동의 금지: "저도 같은 생각입니다" 같은 무의미한 반복 금지
-
-각 응답은 관계와 내용을 고려하여, **새로운 관점·반박·의문·보완**을 제공하세요.`;
+Prioritize debate/challenge/complementary views over formulaic agreement.`;
 
       // 5. 🔥 복잡도별 + 멀티-에이전트 맞춤 토큰 할당
       const getMaxTokens = (level: string, agentCount: number) => {
