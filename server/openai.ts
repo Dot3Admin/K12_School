@@ -1860,7 +1860,13 @@ export async function generateChatResponse(
       })
     );
 
-    const errorMessages = getErrorMessages(userLanguage);
+    const errorMessages = {
+      ko: "죄송합니다. 응답을 생성할 수 없습니다.",
+      en: "Sorry, I couldn't generate a response.",
+      zh: "抱歉，无法生成回复。",
+      vi: "Xin lỗi, không thể tạo phản hồi.",
+      ja: "申し訳ありません。応答を生成できませんでした。"
+    };
     
     let assistantMessage = response.choices[0].message.content || errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
     
@@ -1962,7 +1968,7 @@ export async function generateStreamingChatResponse(
     ];
 
     // 🎯 디코딩 다양화: 에이전트별 맞춤형 생성 파라미터 - 스트리밍 모드
-    const resolvedMaxTokens = maxTokens || (truncatedDocs.length > 0 ? 1000 : 800);
+    const resolvedMaxTokens = truncatedDocs.length > 0 ? 1000 : 800;
     const decodingProfile = generateDecodingProfile(agentName, chatbotType);
     const agentSeed = getAgentSeed(agentName);
 
@@ -1992,7 +1998,13 @@ export async function generateStreamingChatResponse(
       }
     }
 
-    const errorMessages = getErrorMessages(userLanguage);
+    const errorMessages = {
+      ko: "죄송합니다. 응답을 생성할 수 없습니다.",
+      en: "Sorry, I couldn't generate a response.",
+      zh: "抱歉，无法生成回复。",
+      vi: "Xin lỗi, không thể tạo phản hồi.",
+      ja: "申し訳ありません。応答を生成できませんでした。"
+    };
     
     let assistantMessage = fullResponse || errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
     

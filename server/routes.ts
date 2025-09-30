@@ -3526,12 +3526,20 @@ export async function setupDocumentFix(app: Express) {
               
               // 🔥 단일 에이전트는 OpenAI 직접 호출 (orchestrator 불필요)
               const response = await generateChatResponse(
-                conversationHistory,
-                professionalPrompt,
-                content,
-                availableDocuments,
-                relationship,
-                detectedLanguage
+                content,                // userMessage
+                agent.name,             // agentName
+                professionalPrompt,     // agentDescription
+                conversationHistory,    // conversationHistory
+                availableDocuments,     // availableDocuments
+                agent.category || "general-llm",  // chatbotType
+                agent.speechStyle || "친근하고 도움이 되는 말투",  // speechStyle
+                agent.personality || "친절하고 전문적인 성격으로 정확한 정보를 제공",  // personality
+                "",                     // additionalPrompt
+                detectedLanguage,       // userLanguage
+                undefined,              // conversationId
+                relationship,           // relationship
+                undefined,              // languageLevel
+                undefined               // maxTokens
               );
 
               const agentMessage = await storage.createGroupChatMessage({
