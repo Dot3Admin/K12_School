@@ -1,7 +1,7 @@
 // AI 응답 생성 전용 큐 시스템
 // 메시지 중복 처리와 순차 실행을 보장
 
-import type { Agent } from '@db/schema';
+import type { Agent } from '@shared/schema';
 
 interface AIResponseTask {
   id: string;
@@ -69,13 +69,17 @@ class AIResponseQueue {
     const { groupChatId, content, availableAgents, userId, userTurnId, detectedLanguage } = task;
     
     try {
-      // orchestrator 임포트 및 싱글톤 가져오기
+      // 필요한 모듈 임포트
       const { AgentOrchestrator } = await import('./agentOrchestrator');
+      const storageModule = await import('./storage');
+      const { broadcastGroupChatMessage, broadcastGroupChatStatus } = await import('./index');
+      
       const orchestrator = AgentOrchestrator.getInstance();
+      const storage = storageModule.storage;
 
       console.log(`[🔥 AI 큐 워커] @모두 메시지 처리 시작 - ${availableAgents.length}개 에이전트`);
 
-      // AI 응답 생성 (orchestrator가 내부에서 SSE 브로드캐스트 처리)
+      // 🎭 AI 응답 생성
       const scenarioResponses = await orchestrator.generateScenarioBasedResponse(
         content,
         availableAgents,
@@ -85,7 +89,82 @@ class AIResponseQueue {
         detectedLanguage
       );
 
-      console.log(`[✅ AI 큐 워커] ${scenarioResponses.length}개 응답 생성 완료`);
+      console.log(`[✅ AI 큐 워커] ${scenarioResponses.length}개 응답 생성 완료 - 저장 및 브로드캐스트 시작`);
+
+      // 🎭 시나리오 실행 ID 생성 (중복 방지용)
+      const scenarioRunId = `scenario_${groupChatId}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+
+      // ⚡ PHASE 1: 첫 번째 응답 즉시 저장 + 브로드캐스트
+      if (scenarioResponses.length > 0) {
+        const firstResponse = scenarioResponses[0];
+        const firstAgent = availableAgents.find(a => a.id === firstResponse.agentId);
+        
+        if (firstAgent) {
+          const canBroadcast = await orchestrator.broadcastTurn(groupChatId, scenarioRunId, firstAgent.id, 0);
+          
+          if (canBroadcast) {
+            const firstMessage = await storage.createGroupChatMessage({
+              groupChatId,
+              content: firstResponse.content,
+              senderId: `agent_${firstAgent.id}`,
+              agentName: firstAgent.name,
+              agentId: firstAgent.id,
+              userTurnId: userTurnId,
+              replyOrder: undefined
+            });
+            
+            // 🚀 SSE 브로드캐스트 (중요!)
+            broadcastGroupChatMessage(groupChatId, firstMessage);
+            
+            console.log(`[⚡ AI 큐 즉시 저장] ${firstAgent.name}: ${firstResponse.content.slice(0, 60)}...`);
+          }
+        }
+      }
+      
+      // 🚀 PHASE 2: 나머지 응답들 백그라운드 순차 처리
+      if (scenarioResponses.length > 1) {
+        setImmediate(async () => {
+          try {
+            for (let i = 1; i < scenarioResponses.length; i++) {
+              const scenarioResponse = scenarioResponses[i];
+              const agent = availableAgents.find(a => a.id === scenarioResponse.agentId);
+              
+              if (agent) {
+                const canBroadcast = await orchestrator.broadcastTurn(groupChatId, scenarioRunId, agent.id, i);
+                
+                if (canBroadcast) {
+                  console.log(`[⚡ AI 큐 처리] ${agent.name} 응답 즉시 저장`);
+                  
+                  const agentMessage = await storage.createGroupChatMessage({
+                    groupChatId,
+                    content: scenarioResponse.content,
+                    senderId: `agent_${agent.id}`,
+                    agentName: agent.name,
+                    agentId: agent.id,
+                    userTurnId: userTurnId,
+                    replyOrder: undefined
+                  });
+                  
+                  // 🚀 SSE 브로드캐스트 (중요!)
+                  broadcastGroupChatMessage(groupChatId, agentMessage);
+                  
+                  console.log(`[🎭 AI 큐 백그라운드 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
+                }
+              }
+            }
+            
+            // 모든 응답 완료 후 typing_end 발송
+            console.log(`[🏁 AI 큐 완료] 모든 ${scenarioResponses.length}개 메시지 처리 완료`);
+            await broadcastGroupChatStatus(groupChatId, 'typing_end');
+          } catch (error) {
+            console.error('[🎭 AI 큐 백그라운드 오류]:', error);
+            await broadcastGroupChatStatus(groupChatId, 'typing_end');
+          }
+        });
+      } else {
+        // 단일 응답인 경우 즉시 typing_end
+        await broadcastGroupChatStatus(groupChatId, 'typing_end');
+      }
 
     } catch (error) {
       console.error(`[❌ AI 큐 워커 오류] groupChatId=${groupChatId}:`, error);
