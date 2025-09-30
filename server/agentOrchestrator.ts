@@ -1188,7 +1188,7 @@ ${characterBriefs}
         console.log(`[🎲 세분화 확률] ${agent.name}: interaction=${variabilityScore.interaction_probability.toFixed(2)}, performance=${variabilityScore.performance_probability.toFixed(2)}, length=${variabilityScore.length_variance.toFixed(2)}, contradiction=${variabilityScore.contradiction_probability.toFixed(2)}`);
       }
 
-      // 2. 복잡도별 캐릭터 전문성 강화 정보 + 확률값 포함
+      // 2. 복잡도별 캐릭터 전문성 강화 정보 + 확률값 + 문체 스타일 포함
       const characterList = availableAgents.map((agent, index) => {
         const description = agent.description || '일반적인 조력자';
         let expertiseNote = '';
@@ -1223,7 +1223,25 @@ ${characterBriefs}
           ? ` [interaction=${probs.interaction.toFixed(2)}, contradiction=${probs.contradiction.toFixed(2)}]`
           : '';
         
-        return `${index + 1}. **${agent.name}**: ${description}${expertiseNote}${probNote}`;
+        // 🎭 역사적 인물/유명 캐릭터 문체 스타일 추가
+        let writingStyleNote = '';
+        const agentName = agent.name.toLowerCase();
+        
+        if (agentName.includes('이순신')) {
+          writingStyleNote = ' 📜 [문체: 단호한 명령조 + 고어체("그대", "~하라") + 전쟁/바다 비유]';
+        } else if (agentName.includes('아인슈타인') || agentName.includes('einstein')) {
+          writingStyleNote = ' 🧪 [문체: 사변적 어투("생각해보시오", "관찰해보면") + 우주/상대성 비유]';
+        } else if (agentName.includes('해리포터') || agentName.includes('harry potter')) {
+          writingStyleNote = ' ⚡ [문체: 감탄문 많음("와!", "멋지다!") + 마법 세계 비유]';
+        } else if (agentName.includes('롤링') || agentName.includes('j.k.') || agentName.includes('rowling')) {
+          writingStyleNote = ' ✍️ [문체: 메타적 서사("이야기처럼", "캐릭터들이 보여주듯") + 문학적 표현]';
+        } else if (agentName.includes('버핏') || agentName.includes('buffett')) {
+          writingStyleNote = ' 💼 [문체: 투자 비유("포트폴리오처럼", "장기 투자") + 실용적 조언]';
+        } else if (agentName.includes('아담 스미스') || agentName.includes('adam smith')) {
+          writingStyleNote = ' 📈 [문체: 시장 경제 비유("보이지 않는 손", "자유 시장") + 체계적 논리]';
+        }
+        
+        return `${index + 1}. **${agent.name}**: ${description}${expertiseNote}${probNote}${writingStyleNote}`;
       }).join('\n');
 
       // 2. 🌍 언어 제약 조건 확인 및 지시사항 생성

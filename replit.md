@@ -23,6 +23,11 @@ LoBo is a Korean university AI chatbot system providing intelligent assistance t
   - Probability values injected into character list prompts
   - CORE RULES updated with explicit probability thresholds and pattern prohibition
   - Cross-reference and contradiction rules now structurally enforced in LLM output
+- **Phase 6 - Writing Style Library Integration**:
+  - Writing style instructions injected directly into characterList for unified prompts
+  - Historical personas: 이순신 (단호체+고어), 아인슈타인 (사변적), 버핏 (투자), 아담 스미스 (시장)
+  - Fictional characters: 해리포터 (감탄문+마법), J.K. 롤링 (메타 서사)
+  - Each character's unique linguistic patterns now visible to LLM in every scenario
 - **Expected Results**: Natural cross-references, diverse sentence structures, authentic character voices reducing generic LLM feel
 
 ### 2025-09-30: User Profile System Implementation
