@@ -1680,6 +1680,89 @@ JSON 형태로 응답해주세요:
     };
   }
 
+  // 🎲 주제별 동적 확률 계산 함수
+  private calculateVariabilityScore(
+    topicType: '감정/고민' | '사회/경제' | '신앙/철학' | 'general',
+    rolePosition: '종합자' | '동의형' | '논쟁형' | '감성형' | '분석형' | null,
+    userRelationship: number = 50
+  ): {
+    interaction_score: number;
+    performance_score: number;
+    length_variance: number;
+    total_score: number;
+  } {
+    console.log(`[🎲 확률 계산] topic: ${topicType}, role: ${rolePosition}, relationship: ${userRelationship}`);
+
+    // 1️⃣ Interaction Score: 관계도 기반 상호작용 확률
+    let interaction_score = 0;
+    if (userRelationship >= 80) {
+      interaction_score = 0.9; // 친밀한 관계: 높은 반응 확률
+    } else if (userRelationship >= 60) {
+      interaction_score = 0.7;
+    } else if (userRelationship >= 40) {
+      interaction_score = 0.5; // 중립적 관계
+    } else {
+      interaction_score = 0.3; // 낮은 관계: 낮은 반응 확률
+    }
+
+    // 2️⃣ Performance Score: 역할별 발화 확률
+    let performance_score = 0.5; // 기본값
+    
+    if (rolePosition === '종합자') {
+      // 종합자는 항상 균형잡힌 확률
+      performance_score = 0.5;
+    } else if (rolePosition === '동의형') {
+      // 동의형은 감정/고민 주제에서 높은 확률
+      performance_score = (topicType === '감정/고민') ? 0.7 : 0.4;
+    } else if (rolePosition === '논쟁형') {
+      // 논쟁형은 사회/경제, 신앙/철학에서 높은 확률
+      if (topicType === '사회/경제' || topicType === '신앙/철학') {
+        performance_score = 0.6;
+      } else {
+        performance_score = 0.3;
+      }
+    } else if (rolePosition === '감성형') {
+      // 감성형은 감정/고민에서 매우 높은 확률
+      performance_score = (topicType === '감정/고민') ? 0.8 : 0.3;
+    } else if (rolePosition === '분석형') {
+      // 분석형은 사회/경제에서 높은 확률
+      performance_score = (topicType === '사회/경제') ? 0.7 : 0.5;
+    }
+
+    // 3️⃣ Length Variance: 응답 길이 변주
+    let length_variance = 0.5; // 기본값: 중간 길이
+    
+    if (topicType === '감정/고민') {
+      // 감정 주제: 길고 공감적인 응답 선호
+      length_variance = 0.7;
+    } else if (topicType === '사회/경제') {
+      // 사회 주제: 구조화된 중간 길이 응답
+      length_variance = 0.6;
+    } else if (topicType === '신앙/철학') {
+      // 철학 주제: 깊이 있는 긴 응답
+      length_variance = 0.8;
+    } else {
+      // 일반 주제: 간결한 응답
+      length_variance = 0.4;
+    }
+
+    // 4️⃣ Total Score: 종합 점수 (가중평균)
+    const total_score = (
+      interaction_score * 0.3 +
+      performance_score * 0.5 +
+      length_variance * 0.2
+    );
+
+    console.log(`[🎲 확률 결과] interaction: ${interaction_score.toFixed(2)}, performance: ${performance_score.toFixed(2)}, length: ${length_variance.toFixed(2)}, total: ${total_score.toFixed(2)}`);
+
+    return {
+      interaction_score,
+      performance_score,
+      length_variance,
+      total_score
+    };
+  }
+
   // 🧮 다국어 유사도 계산 함수 (Character 3-gram + Word Jaccard 유사도)
   private calculateSimilarity(text1: string, text2: string): number {
     // 텍스트 정규화 (대소문자, 공백 정리)
