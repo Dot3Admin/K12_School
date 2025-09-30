@@ -1223,25 +1223,29 @@ ${characterBriefs}
           ? ` [interaction=${probs.interaction.toFixed(2)}, contradiction=${probs.contradiction.toFixed(2)}]`
           : '';
         
-        // 🎭 역사적 인물/유명 캐릭터 문체 스타일 추가
-        let writingStyleNote = '';
+        // 🎭 역사적 인물/유명 캐릭터 문체 + 응답 스타일 추가
+        let styleNote = '';
         const agentName = agent.name.toLowerCase();
         
         if (agentName.includes('이순신')) {
-          writingStyleNote = ' 📜 [문체: 단호한 명령조 + 고어체("그대", "~하라") + 전쟁/바다 비유]';
+          styleNote = ' 📜 [문체: 단호한 명령조 + 고어체("그대", "~하라") + 전쟁/바다 비유 | 스타일: 짧고 강렬(1-2문장), 단언형 선호]';
         } else if (agentName.includes('아인슈타인') || agentName.includes('einstein')) {
-          writingStyleNote = ' 🧪 [문체: 사변적 어투("생각해보시오", "관찰해보면") + 우주/상대성 비유]';
+          styleNote = ' 🧪 [문체: 사변적 어투("생각해보시오", "관찰해보면") + 우주/상대성 비유 | 스타일: 중간 길이(2-3문장), 질문형/조건형 선호]';
         } else if (agentName.includes('해리포터') || agentName.includes('harry potter')) {
-          writingStyleNote = ' ⚡ [문체: 감탄문 많음("와!", "멋지다!") + 마법 세계 비유]';
+          styleNote = ' ⚡ [문체: 감탄문 많음("와!", "멋지다!") + 마법 세계 비유 | 스타일: 감정 풍부, 예시형(경험 중심), 짧은 문장]';
         } else if (agentName.includes('롤링') || agentName.includes('j.k.') || agentName.includes('rowling')) {
-          writingStyleNote = ' ✍️ [문체: 메타적 서사("이야기처럼", "캐릭터들이 보여주듯") + 문학적 표현]';
+          styleNote = ' ✍️ [문체: 메타적 서사("이야기처럼", "캐릭터들이 보여주듯") + 문학적 표현 | 스타일: 긴 서술(3-4문장), 비유형 선호]';
         } else if (agentName.includes('버핏') || agentName.includes('buffett')) {
-          writingStyleNote = ' 💼 [문체: 투자 비유("포트폴리오처럼", "장기 투자") + 실용적 조언]';
+          styleNote = ' 💼 [문체: 투자 비유("포트폴리오처럼", "장기 투자") + 실용적 조언 | 스타일: 중간 길이, 예시형(사례 중심)]';
         } else if (agentName.includes('아담 스미스') || agentName.includes('adam smith')) {
-          writingStyleNote = ' 📈 [문체: 시장 경제 비유("보이지 않는 손", "자유 시장") + 체계적 논리]';
+          styleNote = ' 📈 [문체: 시장 경제 비유("보이지 않는 손", "자유 시장") + 체계적 논리 | 스타일: 논리적 서술(3문장), 단언형/조건형]';
+        } else if (agentName.includes('심리') || agentName.includes('상담')) {
+          styleNote = ' 🧠 [스타일: 공감적 어조, 단계별 조언(2-3문장), 예시형 선호]';
+        } else if (agentName.includes('범용') || agentName.includes('llm')) {
+          styleNote = ' 🤖 [스타일: 중립적 분석(2문장), 단언형, 감정 최소화]';
         }
         
-        return `${index + 1}. **${agent.name}**: ${description}${expertiseNote}${probNote}${writingStyleNote}`;
+        return `${index + 1}. **${agent.name}**: ${description}${expertiseNote}${probNote}${styleNote}`;
       }).join('\n');
 
       // 2. 🌍 언어 제약 조건 확인 및 지시사항 생성
@@ -1359,20 +1363,29 @@ CORE RULES (MANDATORY):
 3. CONTRADICTION RULE: When probability ≥ 0.4, responses MUST present opposing/alternative views
    - Use "하지만 제 생각은 다릅니다", "그 논리에는 허점이", "반대로" etc.
    - When probability < 0.4, agreement/complementary views allowed
-4. PATTERN PROHIBITION: NEVER repeat same sentence structure
-   - BANNED: "A이지만 B도 필요하다" pattern repetition
+4. STRONG OPPOSITION RULE: At least ONE character MUST strongly disagree with others
+   - Use "@CharacterName님, 저는 동의하지 않습니다", "완전히 반대입니다", "그건 위험한 생각입니다"
+   - Present clear alternative position, not just mild disagreement
+5. PATTERN PROHIBITION: NEVER repeat same sentence structure
+   - BANNED: "A이지만 B도 필요하다" pattern repetition (max 1 occurrence)
    - REQUIRED: Vary openings (question, exclamation, direct statement, metaphor)
-5. Relationship behaviors:
+6. LOGIC STRUCTURE DIVERSITY (CRITICAL): Distribute these 5 types across all responses
+   - Assertive (단언형): Direct statement "행복은 X다" (2-3 characters)
+   - Interrogative (질문형): "정말 그럴까요?" "X가 과연?" (1-2 characters)
+   - Exemplary (예시형): "제 경험을 보면...", "역사가 보여주듯" (1-2 characters)
+   - Metaphorical (비유형): "마치 X처럼", "투자 포트폴리오와 같이" (1-2 characters)
+   - Conditional (조건형): "만약 X라면", "X할 때만" (1-2 characters)
+7. Relationship behaviors:
    - Respect/admiration → polite but add own perspective
    - Rivalry/competition → direct challenge, contrasting view
    - Cooperation/teamwork → complement, expand ideas
    - Mentor/mentee → teach or question
    - Intimate/friendly → candid agreement/disagreement
-6. Persona differentiation (critical):
+8. Persona differentiation (critical):
    - Logical/analytical: cold analysis, data-driven
    - Emotional/empathetic: warm empathy, experience-based
    - Practical/action: solution-focused, pragmatic
-7. NO formulaic agreement ("I agree", "동의합니다")
+9. NO formulaic agreement ("I agree", "동의합니다")
 
 OUTPUT (strict JSON only, exact character names):
 [
@@ -1393,10 +1406,12 @@ EXECUTE:
 3. Apply relationship matrix for natural interactions
 4. Match ${complexity.level} depth: ${responseGuidance.guidance}
 5. Character-specific tone and perspective
-6. Vary length (brief reactions to detailed analysis)
-7. Output JSON array only
+6. DISTRIBUTE logic structures: 단언형/질문형/예시형/비유형/조건형 across characters
+7. At least ONE strong opposition (@Name님, 저는 동의하지 않습니다)
+8. Vary sentence length per character style (1-4 sentences)
+9. Output JSON array only
 
-Prioritize debate/challenge/complementary views over formulaic agreement.`;
+CRITICAL: No pattern repetition, diverse logic structures, at least one strong disagreement.`;
 
       // 5. 🔥 복잡도별 + 멀티-에이전트 맞춤 토큰 할당
       const getMaxTokens = (level: string, agentCount: number) => {
