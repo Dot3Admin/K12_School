@@ -34,7 +34,12 @@ LoBo is a Korean university AI chatbot system providing intelligent assistance t
   - **Response Style Differentiation**: Character-specific sentence length (1-4), emotion intensity
   - **Pattern Prohibition Enhanced**: "A이지만 B도" pattern limited to max 1 occurrence
   - Character styles: 이순신 (1-2문장 단언), 아인슈타인 (2-3문장 질문), 해리포터 (감정 풍부), 롤링 (3-4문장 비유), 심리 (단계별 조언), 범용 (2문장 분석)
-- **Expected Results**: Natural cross-references, diverse sentence structures, authentic character voices, genuine debate dynamics with clear opposition
+- **Phase 8 - Role Position Enforcement & Meta Performance**:
+  - **Role Position System**: 6 distinct positions enforced - 명령형/결단형, 탐구형/사색형, 감정형/체험형, 안내형/공감형, 실용형/사례형, 분석형/중립형
+  - **Enhanced Opposition**: "완전히 반대합니다", "절대 동의할 수 없습니다" with specific naming required
+  - **Meta Performance Layer**: 10-20% probability for non-verbal expressions (단호하게), (사색하며), (눈을 빛내며) matched to character personality
+  - **Immersive Engagement**: Character-specific meta expressions add depth without overwhelming (이순신: 칼을 쥔 듯, 아인슈타인: 턱을 쓰다듬으며, 해리: 눈을 빛내며)
+- **Expected Results**: Natural cross-references, diverse sentence structures, authentic character voices, genuine debate dynamics with clear opposition, immersive meta expressions
 
 ### 2025-09-30: User Profile System Implementation
 - **Data Model Enhancement**: Added user profile fields (nickname, age, country, religion, occupation) to users table for personalized AI interactions
