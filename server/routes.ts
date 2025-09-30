@@ -441,8 +441,11 @@ async function checkExpertiseAdvantage(agents: any[], question: string, storage:
   return (maxScore > avgScore * 1.25 && maxScore > 3) || maxScore > 10;
 }
 
-// 질문 복잡도 분석 함수
-function analyzeQuestionComplexity(question: string): 'simple' | 'medium' | 'complex' {
+// 질문 복잡도 및 주제 분석 함수
+function analyzeQuestionComplexity(question: string): {
+  level: 'simple' | 'medium' | 'complex';
+  topic_type: '감정/고민' | '사회/경제' | '신앙/철학' | 'general';
+} {
   const lowerQuestion = question.toLowerCase();
   
   // 복잡한 질문 키워드들
@@ -458,19 +461,55 @@ function analyzeQuestionComplexity(question: string): 'simple' | 'medium' | 'com
     '고마워', '감사', '미안', '죄송', '괜찮', '좋은', '나쁜', '맛있'
   ];
   
+  // 🎯 주제 카테고리 키워드
+  const emotionalKeywords = [
+    '고민', '걱정', '불안', '우울', '슬픔', '외로', '힘들', '스트레스', '감정', '마음',
+    '상처', '아픔', '괴로', '힘들어', '속상', '답답', '후회', '미움', '사랑', '관계'
+  ];
+  
+  const socialEconomicKeywords = [
+    '경제', '정치', '사회', '시장', '주식', '투자', '금리', '부동산', '세금', '정책',
+    '정부', '선거', '법률', '제도', '국가', '산업', '기업', '경영', '무역', '환율'
+  ];
+  
+  const faithPhilosophyKeywords = [
+    '신', '종교', '신앙', '기독교', '불교', '이슬람', '철학', '가치관', '윤리', '도덕',
+    '진리', '삶의 의미', '죽음', '영혼', '구원', '깨달음', '명상', '기도', '성경', '경전'
+  ];
+  
   const complexMatches = complexKeywords.filter(keyword => lowerQuestion.includes(keyword)).length;
   const simpleMatches = simpleKeywords.filter(keyword => lowerQuestion.includes(keyword)).length;
   
   // 질문 길이도 고려
   const questionLength = question.length;
   
+  // 복잡도 판별
+  let level: 'simple' | 'medium' | 'complex';
   if (complexMatches >= 2 || (complexMatches >= 1 && questionLength > 50)) {
-    return 'complex';
+    level = 'complex';
   } else if (simpleMatches >= 1 || questionLength < 15) {
-    return 'simple';
+    level = 'simple';
   } else {
-    return 'medium';
+    level = 'medium';
   }
+  
+  // 주제 유형 판별
+  const emotionalMatches = emotionalKeywords.filter(keyword => lowerQuestion.includes(keyword)).length;
+  const socialEconomicMatches = socialEconomicKeywords.filter(keyword => lowerQuestion.includes(keyword)).length;
+  const faithPhilosophyMatches = faithPhilosophyKeywords.filter(keyword => lowerQuestion.includes(keyword)).length;
+  
+  let topic_type: '감정/고민' | '사회/경제' | '신앙/철학' | 'general';
+  if (emotionalMatches > 0) {
+    topic_type = '감정/고민';
+  } else if (socialEconomicMatches > 0) {
+    topic_type = '사회/경제';
+  } else if (faithPhilosophyMatches > 0) {
+    topic_type = '신앙/철학';
+  } else {
+    topic_type = 'general';
+  }
+  
+  return { level, topic_type };
 }
 
 // 에이전트별 맞춤 프롬프트 생성 함수
