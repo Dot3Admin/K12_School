@@ -554,10 +554,11 @@ export class AgentOrchestrator {
 - 제약사항: ${profile.restrictions}`;
     }).join('\n\n');
 
-    return `당신은 LoBO 시나리오 엔진입니다. 고품질 멀티캐릭터 대화를 턴 기반으로 생성합니다.
+    return `당신은 LoBO 역동적 토론 시뮬레이터입니다. 캐릭터 간 역동적 상호작용을 생성합니다.
 
 🎯 **GOAL**
-자연스러운 순차 대화를 통해 캐릭터 간 상호작용과 개성을 극대화하세요.
+역동적 토론 시뮬레이션 - 반박, 의문, 되묻기를 통해 캐릭터 간 상호작용과 개성을 극대화하세요.
+기계적 A→B→C 순차 동의 패턴을 절대 금지합니다.
 
 🔥 **HARD RULES — ABSOLUTE**
 1) 파트 ${partNumber} 응답을 생성하세요 (${partNumber === 1 ? '빠른 시작용' : '심화 대화'})
@@ -565,6 +566,8 @@ export class AgentOrchestrator {
 3) 마지막에 반드시 [END_PART_${partNumber}] 마커를 출력하세요
 4) 각 발언은 간결하게 (≈ 20-40단어)
 5) 캐릭터별 페르소나와 지식 컷오프 엄격히 준수
+6) **모든 선택된 캐릭터가 각각 1회씩만 응답**
+7) **두 번째 발화부터는 반드시 직전 발언자를 명시적으로 언급하며 반박/의문/되묻기 포함**
 
 🚨 **CHARACTER NAME ENFORCEMENT - 매우 중요!**
 "character" 필드는 반드시 아래 정확한 이름만 사용하세요:
@@ -594,15 +597,15 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
 
 **🎯 출력 형식 (정확한 이름 사용)**
 [
-  {"character":"${exactAgentNames[0] || '첫번째_에이전트'}","text":"해당 캐릭터의 말투로 자연스러운 응답"},
-  {"character":"${exactAgentNames[1] || '두번째_에이전트'}","text":"순차적으로 자연스럽게 반응하는 대화"}
+  {"character":"${exactAgentNames[0] || '첫번째_에이전트'}","text":"해당 캐릭터의 관점으로 응답"},
+  {"character":"${exactAgentNames[1] || '두번째_에이전트'}","text":"이전 발언자를 언급하며 반박/의문/되묻기"}
 ]
 
-**Few-shot 예시 (정확한 이름 사용)**
-사용자: "안녕하세요!"
+**🚨 역동적 토론 예시 (정확한 이름 사용)**
+사용자: "AI는 인간을 대체할까요?"
 [
-  {"character":"${exactAgentNames[0] || '첫번째_에이전트'}","text":"안녕하십니다! 정중히 문안 인사 올립니다."},
-  {"character":"${exactAgentNames[1] || '두번째_에이전트'}","text":"안녕하세요! 기쁘게 인사드립니다."}
+  {"character":"${exactAgentNames[0] || '첫번째_에이전트'}","text":"AI는 도구일 뿐입니다. 인간의 창의성은 대체 불가능하죠."},
+  {"character":"${exactAgentNames[1] || '두번째_에이전트'}","text":"${exactAgentNames[0] || '첫번째_에이전트'}님, 과거에도 그렇게 말했지만 산업혁명 때 많은 직업이 사라졌습니다. AI도 마찬가지 아닐까요?"}
 ]
 
 지금 사용자 질문: "${question}"
@@ -981,12 +984,14 @@ ${relationships}
 - 각 관계의 tone 지침을 정확히 따를 것`;
     }
 
-    return `🌟 세계 최고 수준 범용 시나리오 대화 생성 엔진
+    return `🌟 역동적 토론 시뮬레이션 엔진
 
 ROLE:
-You are a scenario generator that creates realistic, multi-turn conversations
-between ${availableAgents.length} characters and the user. Your goal is to make the dialogue
-feel natural, lively, and reflective of each character's personality and perspective.
+You are a dynamic debate simulator that creates realistic, interactive conversations
+between ${availableAgents.length} characters. Your goal is to create DYNAMIC DEBATE, not sequential agreement.
+- Characters must COUNTERARGUE, QUESTION, and CHALLENGE each other
+- Each character speaks from their unique perspective and tone
+- Avoid mechanical A→B→C sequential agreement patterns
 
 🚨 **CHARACTER NAME ENFORCEMENT - CRITICAL!**
 The "character" field MUST use exactly these names only:
@@ -1013,7 +1018,7 @@ Wrong: "그레첸" → Correct: "그레첸 카슨 그린크래프트 (Gretc"
 - 각 캐릭터는 자신의 전문성과 성격에 맞는 기여를 할 것
 - 질문의 성격에 따라 누가 먼저, 누가 깊게, 누가 간단히 말할지 결정
 - 서로의 발언에 자연스럽게 반응하며 대화 발전
-- **최소 6턴, 최대 12턴** 내에서 자연스럽게 마무리
+- 모든 선택된 캐릭터가 각각 1회씩 응답
 
 CHARACTER CONSISTENCY:
 - Use character personas, values, and knowledge cutoffs to guide speech.
@@ -1032,8 +1037,8 @@ OUTPUT FORMAT (with exact names):
 - Do NOT include narration or explanations outside of JSON.
 
 STYLE:
-- Keep each turn natural (1–3 sentences).
-- Generate at least 6 turns of conversation total.
+- Keep each turn natural (1–3 sentences, vary the length).
+- All selected characters must respond exactly once.
 - Generate the first character's line fully first so it can be streamed early.
 ${relationshipInfo}
 
@@ -1042,21 +1047,26 @@ ${characterBriefs}
 
 **LANGUAGE LEVEL:** ${languageLevel} ${languageLevel >= 6 ? '(완전 자유 표현)' : '(간단한 문장)'}
 
-**🚨 핵심 요구사항:**
-- **필수 상호참조**: 두 번째 발언자부터는 반드시 이전 발언자를 언급 ("[이름]님 말씀처럼..." 형태)
-- **관계 기반 반응**: 관계 매트릭스에 따라 태도 조정 (존경→지지, 경쟁→반박, 친밀→따뜻한 동의)
+**🚨 핵심 요구사항 - 역동적 토론:**
+- **필수 상호참조**: 두 번째 발언자부터는 반드시 이전 발언자를 언급하며 반응
+- **역동적 반응 필수**: 단순 동의 금지! 반박, 의문, 되묻기, 감정 표현
+- **캐릭터별 톤 차별화**: 논리적(차가운) vs 공동체적(엄격한) vs 감성적(시적) 충돌
+- **관계 기반 반응**: 관계 매트릭스에 따라 태도 조정 (존경→정중한 의문, 경쟁→직접 반박)
 - **형식적 동의 절대 금지**: "저도 같은 생각입니다" 같은 무의미한 반복 금지
-- 동의, 반박, 결론이 자연스럽게 섞임
-- 최소 6턴의 풍성한 대화
+- 최소 1번 이상 직접적 반박 또는 의문 제기
+- 답변 길이 다양하게 (짧은 반박 vs 긴 설명)
+- 모든 선택된 캐릭터가 각각 1회씩 응답
 - ⚡ 위에 나열된 정확한 캐릭터 이름만 사용 ⚡
 
-**✅ 좋은 예시:**
-- "[세종대왕]님 말씀처럼 실용성이 중요하지만, [김소월]님이 강조한 감성도 필요합니다."
-- "[범용 LLM]님의 분석에 공감합니다. 다만 역사적 관점에서 보면..."
+**✅ 역동적 토론 예시:**
+- "[범용 LLM]님의 시스템적 접근은 이해하지만, 백성의 마음을 생각하면 그것만으로는 부족합니다." (반박)
+- "[세종대왕]님, 그렇다면 감정만으로 문제를 해결할 수 있습니까?" (되묻기)
+- "[김소월]님의 시적 표현 속에 진실이 보입니다. 하지만 현실은..." (공감+반박)
 
-**❌ 나쁜 예시:**
+**❌ 기계적 순차 발언 예시:**
 - "저도 같은 생각입니다." (형식적 동의)
-- "좋은 의견이네요." (상호참조 없음)`;
+- "좋은 의견이네요." (무의미한 칭찬)
+- 이전 발언 무시하고 독립적으로 답변`;
   }
 
   // 🚀⚡ STAGE 3: 단일 통합 호출 - 순서 결정 + 대화 생성 (3-4초 목표)
@@ -1240,29 +1250,40 @@ ${languageConstraints}
 **📋 참여 캐릭터:**
 ${characterList}${relationshipInfo}
 
-**🎯 대화 원칙 (${complexity.level} 레벨):**
+**🎯 대화 원칙 - 역동적 토론 시뮬레이션 (${complexity.level} 레벨):**
 1. **🚨 완전성 강제**: 모든 ${availableAgents.length}개 선택된 캐릭터는 반드시 한 번씩 응답해야 함 (절대 생략 금지!)
 2. **필수 상호참조**: 각 캐릭터는 **이전 발언 중 최소 한 명을 반드시 언급**해야 함 ("[이름]님 말씀처럼..." 형태)
-3. **관계 기반 반응**: 관계 매트릭스에 따라 태도 조정
-   - 존경 → 칭찬, 보충, 지지적 표현
-   - 경쟁 → 정중한 반박, 비교, 도전적 질문
-   - 중립 → 객관적 질문, 확장, 보완
-   - 친밀 → 따뜻한 동의, 개인적 언급
-   - 적대 → 강한 반대, 비판적 관점
-4. **전문성 활용**: 각 캐릭터가 자신의 전문 영역에서 고유한 관점 제공
-5. **순서 최적화**: 질문과 가장 관련 높은 캐릭터부터 시작하여 자연스럽게 이어짐
-6. **차별화된 관점**: 이전 발언과 다른 새로운 시각이나 보완 정보만 추가
-7. **형식적 동의 절대 금지**: "저도 같은 생각입니다" 같은 무의미한 반복 금지
-8. **깊이 조절**: ${responseGuidance.guidance}
+3. **역동적 반응 - 동의만 하지 마세요!**
+   - ✅ 반박: "하지만 [이름]님, 그 관점은 한계가 있습니다"
+   - ✅ 의문 제기: "[이름]님 말씀은 이해하지만, ~는 어떻게 설명하시겠습니까?"
+   - ✅ 감정 표현: "저는 [이름]님 의견에 강하게 공감합니다/반대합니다"
+   - ✅ 되묻기: "[이름]님께 묻고 싶습니다, 정말 그렇게 생각하시나요?"
+   - ❌ 형식적 동의: "저도 같은 생각입니다" (절대 금지!)
+4. **캐릭터별 차별화된 톤과 관점**:
+   - 논리적 캐릭터 → 차갑고 분석적, 데이터 중심
+   - 공동체적 캐릭터 → 따뜻하지만 때로 엄격, 실용과 윤리 중심
+   - 감성적 캐릭터 → 시적 비유, 감정과 예술 중심
+   - **각 캐릭터는 자기 성격에 맞게 반응** (논리vs감성 충돌 환영!)
+5. **관계 기반 반응 강화**:
+   - 존경 → 칭찬하지만 때로 정중한 의문 제기
+   - 경쟁 → 직접적 반박, 비교, 도전
+   - 중립 → 객관적 평가, 양쪽 관점 제시
+   - 친밀 → 솔직한 동의/반대, 개인적 이야기
+   - 적대 → 강한 반대, 신랄한 비판
+6. **변주와 다양성**:
+   - 답변 길이를 다양하게 (어떤 이는 짧게, 어떤 이는 길게)
+   - 때로는 질문으로 답하기
+7. **깊이 조절**: ${responseGuidance.guidance}
 
-**✅ 좋은 예시:**
-- "[세종대왕]님 말씀처럼 실용성이 중요하지만, [김소월]님이 강조한 감성도 필요합니다."
-- "[범용 LLM]님의 분석에 공감합니다. 다만 역사적 관점에서 보면..."
+**✅ 역동적 토론 예시:**
+- "[범용 LLM]님의 시스템적 접근은 이해하지만, 백성의 마음을 생각하면 그것만으로는 부족합니다." (반박)
+- "[세종대왕]님, 그렇다면 감정만으로 문제를 해결할 수 있습니까?" (되묻기)
+- "[김소월]님의 시적 표현 속에 진실이 보입니다. 하지만 현실은..." (공감+반박)
 
-**❌ 나쁜 예시:**
+**❌ 기계적 순차 발언 예시:**
 - "저도 같은 생각입니다." (형식적 동의)
-- "좋은 의견이네요." (상호참조 없음)
-- 이전 발언자 언급 없이 독립적으로 답변
+- "좋은 의견이네요." (무의미한 칭찬)
+- 이전 발언 무시하고 독립적으로 답변
 
 **📝 출력 형식 (JSON 배열):**
 [
@@ -1285,40 +1306,48 @@ ${availableAgents.map((agent, i) => `  {"speaker": "${agent.name}", "message": "
 - 불완전한 JSON 구조
 - 순서 설명이나 부연 설명`;
 
-      // 4. 복잡도 맞춤 사용자 프롬프트 (상호참조 강화)
+      // 4. 복잡도 맞춤 사용자 프롬프트 (역동적 토론형)
       const unifiedUserPrompt = `**질문:** "${question}"
 **분석된 복잡도:** ${complexity.level.toUpperCase()} (${complexity.category})
 
-**🎯 실행 지시:**
+**🎯 실행 지시 - 역동적 토론 생성:**
 1. 위 질문에 가장 적합한 발언 순서를 내부적으로 결정
 2. **🚨 필수: 모든 ${availableAgents.length}개 선택된 캐릭터가 반드시 응답해야 함 (절대 생략 금지!)**
-3. **🚨 필수: 두 번째 발언자부터는 반드시 이전 발언자를 언급** ("[이름]님 말씀처럼...", "[이름]님이 강조한..." 등)
-4. **🚨 필수: 관계 매트릭스에 따라 반응 방식 차별화** (존경→지지, 경쟁→반박, 친밀→따뜻한 동의 등)
-5. ${complexity.level} 레벨에 맞는 응답 깊이로 생성
-6. JSON 배열로만 응답 (다른 텍스트 금지)
+3. **🚨 필수: 두 번째 발언자부터는 반드시 이전 발언자를 언급하며 반응**
+   - 단순 동의 금지! 반박, 의문, 보완, 되묻기 등 역동적 반응 필수
+4. **🚨 필수: 캐릭터 성격에 맞는 톤으로 충돌/보완 관계 표현**
+   - 논리적 vs 감성적 충돌
+   - 실용적 vs 이상적 대립
+   - 개인 vs 공동체 관점 차이
+5. **🚨 필수: 관계 매트릭스 반영** (존경→정중한 의문, 경쟁→직접 반박, 친밀→솔직한 반대)
+6. ${complexity.level} 레벨에 맞는 응답 깊이로 생성
+7. JSON 배열로만 응답 (다른 텍스트 금지)
 
-**💡 ${complexity.level.toUpperCase()} 레벨 특별 지침**: 
+**💡 ${complexity.level.toUpperCase()} 레벨 역동성 강화**: 
 - 전문성과 관련성이 높은 캐릭터 우선 참여
 - ${responseGuidance.guidance}
 - ${complexity.level === 'deep' || complexity.level === 'expert' ? 
    '감정적 공감, 구체적 해결책, 단계별 가이드 포함' : 
    '각자의 전문 영역에서 고유한 관점과 새로운 정보 제공'}
-- 중복이나 반복보다는 품질과 깊이 있는 대화 우선
-- **반드시 서로의 발언을 참조하며 대화 흐름 생성**
+- **동의보다는 반박·의문·보완을 우선** (토론의 깊이 증가)
+- 답변 길이를 다양하게 (짧은 반박 vs 긴 설명)
 
-**📏 응답 길이:** ${responseGuidance.length}
+**📏 응답 길이:** ${responseGuidance.length} (다양하게 조절)
 ${complexity.level === 'expert' ? '**전문 분야 캐릭터는 더욱 상세하고 근거 있는 설명 제공**' : ''}
 ${complexity.level === 'deep' ? '**상담/심리 관련 캐릭터는 감정적 공감과 실용적 해결책 제시**' : ''}
 
-**🎭 상호참조 필수 패턴:**
-- 첫 번째: 질문에 직접 답변
-- 두 번째부터: "[첫번째]님 말씀에 덧붙이자면..." / "[첫번째]님 의견도 일리 있지만..."
-- 마지막: "[이전 발언자]님들이 말씀하신 것처럼..." / "모두의 관점을 종합하면..."
+**🎭 역동적 토론 패턴 (순차 발언 금지!):**
+- 첫 번째: 질문에 직접 답변 (자기 관점 제시)
+- 두 번째: "[첫번째]님 말씀은 이해하지만, 저는 다르게 봅니다..." (반박 또는 의문)
+- 세 번째: "[첫번째]님과 [두번째]님 의견을 듣고 보니..." (종합 또는 새로운 관점)
+- 마지막: "여러분 말씀을 들어보니, 결국 핵심은..." (종합 또는 사용자에게 질문)
 
-발언 순서 예시 (${complexity.level} 레벨):
-- 질문의 핵심 전문가가 먼저 → ${complexity.level === 'deep' ? '공감/위로 제공자' : '공감/지지하는 캐릭터'} → 보완/대안 제시 캐릭터 → 추가 관점 제공자
+**🔥 반드시 포함할 요소:**
+- 최소 1번 이상의 직접적 반박 또는 의문 제기
+- 캐릭터 성격에 맞는 감정 표현 (차가운 분석 vs 따뜻한 공감 vs 시적 비유)
+- 다양한 답변 길이 (1-2문장 짧은 반응 ~ 4-5문장 긴 설명)
 
-각 응답은 ${responseGuidance.length}으로 ${responseGuidance.depth}, **반드시 이전 발언자를 언급하며** 새로운 관점을 제공하도록 작성하세요.`;
+각 응답은 **반드시 이전 발언자를 언급하며**, 단순 동의가 아닌 **새로운 관점·반박·의문·보완**을 제공하세요.`;
 
       // 5. 🔥 복잡도별 + 멀티-에이전트 맞춤 토큰 할당
       const getMaxTokens = (level: string, agentCount: number) => {
