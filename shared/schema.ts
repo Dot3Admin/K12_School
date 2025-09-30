@@ -158,6 +158,13 @@ export const users = pgTable("users", {
   // 사용자 메모
   userMemo: text("user_memo"),
   
+  // 개인 프로필 정보 (AI 응답 개인화용)
+  nickname: varchar("nickname", { length: 50 }), // 호칭 (예: 대표님, 홍교수)
+  age: integer("age"), // 연령 (설명 수준 조정용)
+  country: varchar("country", { length: 100 }), // 국가 (역사·인물 평가, 가치관 반영)
+  religion: varchar("religion", { length: 100 }), // 종교 (세계관 반영)
+  occupation: varchar("occupation", { length: 200 }), // 직업/하는일/역할 (맥락 적합성)
+  
   // 3. 역할 및 권한 정보
   role: varchar("role").notNull().default("user"), // 시스템 내 역할 (System Role)
   position: varchar("position"), // 조직 내 직책/역할 (Organization Role/Position)
