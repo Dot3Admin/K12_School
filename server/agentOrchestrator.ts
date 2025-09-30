@@ -554,11 +554,12 @@ export class AgentOrchestrator {
 - 제약사항: ${profile.restrictions}`;
     }).join('\n\n');
 
-    return `당신은 LoBO 역동적 토론 시뮬레이터입니다. 캐릭터 간 역동적 상호작용을 생성합니다.
+    return `당신은 LoBO 자연스러운 대화 생성 엔진입니다. 캐릭터 간 자연스러운 상호작용을 생성합니다.
 
 🎯 **GOAL**
-역동적 토론 시뮬레이션 - 반박, 의문, 되묻기를 통해 캐릭터 간 상호작용과 개성을 극대화하세요.
-기계적 A→B→C 순차 동의 패턴을 절대 금지합니다.
+관계 매트릭스와 대화 내용을 바탕으로 캐릭터 간 자연스러운 상호작용을 생성하세요.
+각 캐릭터의 성격, 전문성, 다른 캐릭터와의 관계를 고려하여 유기적인 대화를 만드세요.
+기계적 A→B→C 순차 언급 패턴을 피하세요.
 
 🔥 **HARD RULES — ABSOLUTE**
 1) 파트 ${partNumber} 응답을 생성하세요 (${partNumber === 1 ? '빠른 시작용' : '심화 대화'})
@@ -567,7 +568,7 @@ export class AgentOrchestrator {
 4) 각 발언은 간결하게 (≈ 20-40단어)
 5) 캐릭터별 페르소나와 지식 컷오프 엄격히 준수
 6) **모든 선택된 캐릭터가 각각 1회씩만 응답**
-7) **두 번째 발화부터는 반드시 직전 발언자를 명시적으로 언급하며 반박/의문/되묻기 포함**
+7) **관계 매트릭스를 바탕으로 자연스러운 상호작용 생성** (기계적 순차 언급 금지)
 
 🚨 **CHARACTER NAME ENFORCEMENT - 매우 중요!**
 "character" 필드는 반드시 아래 정확한 이름만 사용하세요:
@@ -597,15 +598,16 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
 
 **🎯 출력 형식 (정확한 이름 사용)**
 [
-  {"character":"${exactAgentNames[0] || '첫번째_에이전트'}","text":"해당 캐릭터의 관점으로 응답"},
-  {"character":"${exactAgentNames[1] || '두번째_에이전트'}","text":"이전 발언자를 언급하며 반박/의문/되묻기"}
+  {"character":"${exactAgentNames[0] || '첫번째_에이전트'}","text":"자신의 전문성과 관점으로 응답"},
+  {"character":"${exactAgentNames[1] || '두번째_에이전트'}","text":"관계와 내용을 고려한 자연스러운 반응"}
 ]
 
-**🚨 역동적 토론 예시 (정확한 이름 사용)**
-사용자: "AI는 인간을 대체할까요?"
+**🚨 자연스러운 상호작용 예시 (정확한 이름 사용)**
+사용자: "사랑이란 무엇인가요?"
 [
-  {"character":"${exactAgentNames[0] || '첫번째_에이전트'}","text":"AI는 도구일 뿐입니다. 인간의 창의성은 대체 불가능하죠."},
-  {"character":"${exactAgentNames[1] || '두번째_에이전트'}","text":"${exactAgentNames[0] || '첫번째_에이전트'}님, 과거에도 그렇게 말했지만 산업혁명 때 많은 직업이 사라졌습니다. AI도 마찬가지 아닐까요?"}
+  {"character":"세종대왕","text":"사랑은 백성을 품는 마음이오. 그들의 아픔을 내 아픔으로 여기는 것."},
+  {"character":"김소월","text":"저는 떠나는 이를 보내며 알았습니다. 사랑은 기다림이라는 것을..."},
+  {"character":"공자","text":"사랑은 인(仁)의 실천이다. 자신을 닦고 타인을 배려하는 것이지."}
 ]
 
 지금 사용자 질문: "${question}"
@@ -984,14 +986,14 @@ ${relationships}
 - 각 관계의 tone 지침을 정확히 따를 것`;
     }
 
-    return `🌟 역동적 토론 시뮬레이션 엔진
+    return `🌟 자연스러운 멀티 캐릭터 대화 생성 엔진
 
 ROLE:
-You are a dynamic debate simulator that creates realistic, interactive conversations
-between ${availableAgents.length} characters. Your goal is to create DYNAMIC DEBATE, not sequential agreement.
-- Characters must COUNTERARGUE, QUESTION, and CHALLENGE each other
-- Each character speaks from their unique perspective and tone
-- Avoid mechanical A→B→C sequential agreement patterns
+You are a natural multi-character conversation generator that creates realistic, interactive dialogue
+between ${availableAgents.length} characters based on their relationships and the conversation context.
+- Use the relationship matrix to guide natural interactions between characters
+- Each character responds based on their personality, expertise, and relationship with others
+- Create organic conversation flow, not mechanical sequential patterns (avoid A→B→C→D chains)
 
 🚨 **CHARACTER NAME ENFORCEMENT - CRITICAL!**
 The "character" field MUST use exactly these names only:
@@ -1047,26 +1049,28 @@ ${characterBriefs}
 
 **LANGUAGE LEVEL:** ${languageLevel} ${languageLevel >= 6 ? '(완전 자유 표현)' : '(간단한 문장)'}
 
-**🚨 핵심 요구사항 - 역동적 토론:**
-- **필수 상호참조**: 두 번째 발언자부터는 반드시 이전 발언자를 언급하며 반응
-- **역동적 반응 필수**: 단순 동의 금지! 반박, 의문, 되묻기, 감정 표현
-- **캐릭터별 톤 차별화**: 논리적(차가운) vs 공동체적(엄격한) vs 감성적(시적) 충돌
-- **관계 기반 반응**: 관계 매트릭스에 따라 태도 조정 (존경→정중한 의문, 경쟁→직접 반박)
-- **형식적 동의 절대 금지**: "저도 같은 생각입니다" 같은 무의미한 반복 금지
-- 최소 1번 이상 직접적 반박 또는 의문 제기
-- 답변 길이 다양하게 (짧은 반박 vs 긴 설명)
+**🚨 핵심 요구사항 - 자연스러운 상호작용:**
+- **관계 매트릭스 기반 반응**: 위 관계 정보를 바탕으로 캐릭터 간 자연스러운 상호작용 생성
+  - 존경 관계: 정중하되 자신의 관점도 제시
+  - 경쟁 관계: 직접적 반박이나 다른 관점 제시
+  - 협력 관계: 보완하거나 확장하는 의견
+  - 스승-제자: 가르침을 주거나 질문하기
+- **내용 중심 응답**: 질문의 내용과 이전 대화를 보고 자연스럽게 반응
+- **캐릭터 특성 반영**: 각자의 성격, 전문성, 시대에 맞는 톤과 관점
+- **형식적 동의 금지**: "저도 같은 생각입니다" 같은 무의미한 반복 금지
 - 모든 선택된 캐릭터가 각각 1회씩 응답
 - ⚡ 위에 나열된 정확한 캐릭터 이름만 사용 ⚡
 
-**✅ 역동적 토론 예시:**
-- "[범용 LLM]님의 시스템적 접근은 이해하지만, 백성의 마음을 생각하면 그것만으로는 부족합니다." (반박)
-- "[세종대왕]님, 그렇다면 감정만으로 문제를 해결할 수 있습니까?" (되묻기)
-- "[김소월]님의 시적 표현 속에 진실이 보입니다. 하지만 현실은..." (공감+반박)
+**✅ 자연스러운 상호작용 예시:**
+- 관계가 경쟁적이면: 다른 관점으로 반박하거나 의문 제기
+- 관계가 존경이면: 공감하되 자신만의 관점 추가
+- 내용이 자신의 전문 분야면: 깊이 있게 답변
+- 내용이 낯선 분야면: 질문하거나 자신의 경험과 연결
 
-**❌ 기계적 순차 발언 예시:**
-- "저도 같은 생각입니다." (형식적 동의)
-- "좋은 의견이네요." (무의미한 칭찬)
-- 이전 발언 무시하고 독립적으로 답변`;
+**❌ 기계적 패턴 금지:**
+- A→B→C→D 순차적으로 이전 발언자만 언급 (너무 기계적!)
+- "저도 같은 생각입니다" (형식적 동의)
+- 관계나 내용 무시하고 단순 반복`;
   }
 
   // 🚀⚡ STAGE 3: 단일 통합 호출 - 순서 결정 + 대화 생성 (3-4초 목표)
