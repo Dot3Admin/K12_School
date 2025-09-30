@@ -1052,6 +1052,8 @@ export default function GroupChat() {
       return { previousMessages };
     },
     onSuccess: (response) => {
+      console.log(`[✅ POST SUCCESS] 메시지 전송 성공, scenarioTurns:`, response?.scenarioTurns?.length);
+      
       // 🎭 서버 응답이 새로운 한번 호출 시스템인지 확인
       if (response?.scenarioTurns?.length > 0) {
         // 🎯 시나리오 데이터를 localStorage에 저장 (SSE에서 확인용)
@@ -1066,7 +1068,11 @@ export default function GroupChat() {
         console.log(`[🔍 API 중복 체크] isProcessing = ${queueManager.isCurrentlyProcessing()}`);
         if (queueManager.isCurrentlyProcessing()) {
           console.log(`[⚠️ API 중복 차단] SSE 순차 연출이 이미 진행 중이므로 API 연출 건너뛰기`);
-          return; // SSE가 처리하도록 함
+          
+          // ✅ SSE가 메시지를 추가하므로 invalidateQueries 불필요
+          console.log(`[✅ SSE 처리] 메시지 재조회 생략 - SSE가 실시간 업데이트`);
+          queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
+          return;
         }
         
         // 새로운 시스템: 전체 대화를 한번에 받아서 순차 연출
@@ -1075,16 +1081,17 @@ export default function GroupChat() {
         
         // ⚠️ localStorage 정리는 순차 연출 완료 후에 실행됨 (displayTurnsSequentially 내부에서)
         
-        // 그룹 채팅 목록 업데이트
+        // ✅ SSE가 메시지를 추가하므로 메시지 재조회 불필요, 채팅 목록만 업데이트
+        console.log(`[✅ SSE 처리] 메시지 재조회 생략 - 채팅 목록만 업데이트`);
         queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
       } else {
         // 기존 시스템: 개별 메시지들을 서버에서 받음
         console.log(`[🔄 기존 시스템] 서버에서 개별 메시지 처리`);
         
-        // 서버에서 최신 데이터 가져와서 optimistic update 덮어쓰기
-        queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
+        // ✅ SSE가 메시지를 추가하므로 메시지 재조회 생략
+        console.log(`[✅ SSE 처리] 메시지 재조회 생략 - SSE가 실시간 업데이트`);
         
-        // 그룹 채팅 목록도 업데이트 (대화 목록 정렬을 위해)
+        // 그룹 채팅 목록만 업데이트 (대화 목록 정렬을 위해)
         queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
       }
       
