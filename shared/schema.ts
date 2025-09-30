@@ -33,6 +33,17 @@ export const RELATIONSHIP_TYPES = [
 
 export type RelationshipType = typeof RELATIONSHIP_TYPES[number];
 
+// 역할 포지션 타입 (대화 스타일)
+export const ROLE_POSITIONS = [
+  "종합자",     // 균형잡힌 톤, 종합 정리
+  "동의형",     // 직선적 동의, 가끔 열정적
+  "논쟁형",     // 논쟁적, 자주 질문/반박
+  "감성형",     // 시적 표현, 감정적 공감
+  "분석형"      // 데이터/팩트 중심, 짧고 간결
+] as const;
+
+export type RolePosition = typeof ROLE_POSITIONS[number];
+
 // 언어 설정 상수 정의
 export const LANGUAGE_OPTIONS = [
   "question_language", // 질문 언어 (기본값)
@@ -224,6 +235,10 @@ export const agents = pgTable("agents", {
   personality: text("personality").default("친절하고 도움이 되는 성격"), // 성격특성
   additionalPrompt: text("additional_prompt"), // 추가 프롬프트
   extraPrompt: text("extra_prompt"), // 추가 프롬프트 영역
+  
+  // 🎭 대화 스타일 및 관계 설정 (확률적 변주 시스템용)
+  rolePosition: varchar("role_position").default("분석형"), // 대화 역할: 종합자/동의형/논쟁형/감성형/분석형
+  defaultUserRelationship: varchar("default_user_relationship").default("친구"), // 사용자와의 기본 관계
   
   // 파일 업로드 설정 추가
   documentType: varchar("document_type").default("manual"), // 문서 유형 (manual, faq, policy, etc.)
@@ -696,6 +711,10 @@ export const insertAgentSchema = createInsertSchema(agents).omit({
   forbiddenResponseStyle: z.string().optional(),
   additionalPrompt: z.string().optional(),
   extraPrompt: z.string().optional(),
+  
+  // 🎭 대화 스타일 및 관계 설정
+  rolePosition: z.enum(ROLE_POSITIONS).optional(),
+  defaultUserRelationship: z.enum(RELATIONSHIP_TYPES).optional(),
   
   // 파일 업로드 설정
   documentType: z.string().optional(),
