@@ -777,13 +777,75 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
     return `⚡ **언어 레벨 ${languageLevel}**: 완전 자유 표현 허용`;
   }
 
-  // 🎯 에이전트 그룹 분할 함수 (Hybrid 병렬 처리용)
-  private splitAgentsIntoGroups(agents: Agent[], groupSize: number = 3): Agent[][] {
-    const groups: Agent[][] = [];
-    for (let i = 0; i < agents.length; i += groupSize) {
-      groups.push(agents.slice(i, i + groupSize));
+  // 🎯 캐릭터 응답 스타일 분류 (2단계 앵커 시스템용)
+  private classifyAgentResponseStyle(agent: Agent): 'concise' | 'main' | 'deep' {
+    const name = agent.name.toLowerCase();
+    
+    // 간결형 (1-2문장): 빠른 첫 응답용
+    if (name.includes('해리') || name.includes('harry') || name.includes('범용') || name.includes('llm')) {
+      return 'concise';
     }
-    console.log(`[🎯 그룹 분할] ${agents.length}명 → ${groups.length}개 그룹 (크기: ${groupSize}명)`);
+    
+    // 심화형 (3-4문장): 긴 서술, 후반 배치
+    if (name.includes('롤링') || name.includes('rolling') || 
+        name.includes('심리') || name.includes('psychology') ||
+        name.includes('이순신')) {
+      return 'deep';
+    }
+    
+    // 본론형 (2-3문장): 중간 그룹, 정식 앵커
+    return 'main';
+  }
+
+  // 🎯 2단계 앵커 시스템: 캐릭터 정렬 (간결형 → 본론형 → 심화형)
+  private sortAgentsByResponseStyle(agents: Agent[]): Agent[] {
+    const concise: Agent[] = [];
+    const main: Agent[] = [];
+    const deep: Agent[] = [];
+    
+    agents.forEach(agent => {
+      const style = this.classifyAgentResponseStyle(agent);
+      if (style === 'concise') concise.push(agent);
+      else if (style === 'main') main.push(agent);
+      else deep.push(agent);
+    });
+    
+    const sorted = [...concise, ...main, ...deep];
+    console.log(`[🎯 2단계 앵커] 정렬 완료 - 간결형: ${concise.length}, 본론형: ${main.length}, 심화형: ${deep.length}`);
+    console.log(`[🎯 정렬 순서] ${sorted.map(a => `${a.name}(${this.classifyAgentResponseStyle(a)})`).join(' → ')}`);
+    
+    return sorted;
+  }
+
+  // 🎯 에이전트 그룹 분할 함수 (가변 그룹 크기 지원)
+  private splitAgentsIntoGroups(agents: Agent[], groupSizes?: number[]): Agent[][] {
+    const groups: Agent[][] = [];
+    
+    if (groupSizes && groupSizes.length > 0) {
+      // 가변 크기 모드: [1, 2, 3] 패턴
+      let currentIndex = 0;
+      for (const size of groupSizes) {
+        if (currentIndex >= agents.length) break;
+        const group = agents.slice(currentIndex, currentIndex + size);
+        groups.push(group);
+        currentIndex += size;
+      }
+      // 남은 에이전트들은 마지막 크기로 계속 분할
+      const lastSize = groupSizes[groupSizes.length - 1];
+      while (currentIndex < agents.length) {
+        const group = agents.slice(currentIndex, currentIndex + lastSize);
+        groups.push(group);
+        currentIndex += lastSize;
+      }
+    } else {
+      // 기존 고정 크기 모드 (하위 호환성)
+      const defaultSize = 3;
+      for (let i = 0; i < agents.length; i += defaultSize) {
+        groups.push(agents.slice(i, i + defaultSize));
+      }
+    }
+    
+    console.log(`[🎯 그룹 분할] ${agents.length}명 → ${groups.length}개 그룹`);
     groups.forEach((group, idx) => {
       console.log(`[🎯 그룹 ${idx + 1}] ${group.map(a => a.name).join(', ')}`);
     });
@@ -884,15 +946,21 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
         reactionType: 'supportive' | 'questioning' | 'complementary';
         order: number;
         messageId?: string;
-      }>;
+      }> = [];
 
       // 🎯 Hybrid 모드: 5명 이상일 때 그룹 분할 후 병렬 처리 + 즉시 브로드캐스트
       if (availableAgents.length >= HYBRID_THRESHOLD) {
         console.log(`[🚀 HYBRID MODE] ${availableAgents.length}명 감지 → 그룹 병렬 처리 시작`);
         const hybridStartTime = Date.now();
         
-        // 그룹 분할
-        const agentGroups = this.splitAgentsIntoGroups(availableAgents, HYBRID_GROUP_SIZE);
+        // 🎯 2단계 앵커 시스템: 캐릭터 정렬 (간결형 → 본론형 → 심화형)
+        const sortedAgents = this.sortAgentsByResponseStyle(availableAgents);
+        
+        // 🎯 가변 그룹 분할: [1, 2, 3, ...] 패턴
+        // 첫 그룹(1명): 간결형 앵커 - 빠른 첫 응답 (목표 3-5초)
+        // 둘째 그룹(2명): 본론형 앵커 - 정식 화두 제시
+        // 나머지 그룹(3명씩): 심화/반박
+        const agentGroups = this.splitAgentsIntoGroups(sortedAgents, [1, 2, 3]);
         
         // 🎯 시나리오 실행 ID 생성 (중복 방지용)
         const scenarioRunId = `scenario_${groupChatId}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
