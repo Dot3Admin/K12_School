@@ -1153,7 +1153,42 @@ ${characterBriefs}
       const complexity = await this.analyzeQuestionComplexity(question);
       console.log(`[🎯 복잡도 적용] ${complexity.level} 레벨 (${complexity.category}) - ${complexity.reasoning}`);
 
-      // 1. 복잡도별 캐릭터 전문성 강화 정보 준비
+      // 1. 🎲 먼저 확률값 계산 (characterList에 포함하기 위해)
+      console.log(`[🎲 통합 시나리오] ${availableAgents.length}개 에이전트 확률 계산 시작`);
+      
+      const topicTypeMap: { [key: string]: '감정/고민' | '사회/경제' | '신앙/철학' | 'general' } = {
+        '감정/고민': '감정/고민',
+        '사회/경제': '사회/경제',
+        '신앙/철학': '신앙/철학',
+        '철학': '신앙/철학',
+        '사회': '사회/경제'
+      };
+      const topicType = topicTypeMap[complexity.category] || 'general';
+      
+      const agentProbabilities = new Map<number, {
+        interaction: number;
+        contradiction: number;
+      }>();
+      
+      for (const agent of availableAgents) {
+        const agentAny = agent as any;
+        const variabilityScore = this.calculateVariabilityScore(
+          question,
+          topicType,
+          agentAny.rolePosition || null,
+          agentAny.defaultUserRelationship || 50,
+          undefined
+        );
+        
+        agentProbabilities.set(agent.id, {
+          interaction: variabilityScore.interaction_probability,
+          contradiction: variabilityScore.contradiction_probability
+        });
+        
+        console.log(`[🎲 세분화 확률] ${agent.name}: interaction=${variabilityScore.interaction_probability.toFixed(2)}, performance=${variabilityScore.performance_probability.toFixed(2)}, length=${variabilityScore.length_variance.toFixed(2)}, contradiction=${variabilityScore.contradiction_probability.toFixed(2)}`);
+      }
+
+      // 2. 복잡도별 캐릭터 전문성 강화 정보 + 확률값 포함
       const characterList = availableAgents.map((agent, index) => {
         const description = agent.description || '일반적인 조력자';
         let expertiseNote = '';
@@ -1182,7 +1217,13 @@ ${characterBriefs}
           }
         }
         
-        return `${index + 1}. **${agent.name}**: ${description}${expertiseNote}`;
+        // ⚡ 확률값 추가
+        const probs = agentProbabilities.get(agent.id);
+        const probNote = probs 
+          ? ` [interaction=${probs.interaction.toFixed(2)}, contradiction=${probs.contradiction.toFixed(2)}]`
+          : '';
+        
+        return `${index + 1}. **${agent.name}**: ${description}${expertiseNote}${probNote}`;
       }).join('\n');
 
       // 2. 🌍 언어 제약 조건 확인 및 지시사항 생성
@@ -1235,31 +1276,6 @@ ${constrainedAgents.join('\n')}
 
 `;
         }
-      }
-
-      // 🎲 통합 시나리오: 각 에이전트의 세분화 확률 계산 및 로그 출력
-      console.log(`[🎲 통합 시나리오] ${availableAgents.length}개 에이전트 확률 계산 시작`);
-      
-      // complexity.category를 topic_type으로 매핑 (순환 의존성 방지)
-      const topicTypeMap: { [key: string]: '감정/고민' | '사회/경제' | '신앙/철학' | 'general' } = {
-        '감정/고민': '감정/고민',
-        '사회/경제': '사회/경제',
-        '신앙/철학': '신앙/철학',
-        '철학': '신앙/철학',
-        '사회': '사회/경제'
-      };
-      const topicType = topicTypeMap[complexity.category] || 'general';
-      
-      for (const agent of availableAgents) {
-        const agentAny = agent as any;
-        const variabilityScore = this.calculateVariabilityScore(
-          question,
-          topicType,
-          agentAny.rolePosition || null,
-          agentAny.defaultUserRelationship || 50,
-          undefined
-        );
-        console.log(`[🎲 세분화 확률] ${agent.name}: interaction=${variabilityScore.interaction_probability.toFixed(2)}, performance=${variabilityScore.performance_probability.toFixed(2)}, length=${variabilityScore.length_variance.toFixed(2)}, contradiction=${variabilityScore.contradiction_probability.toFixed(2)}`);
       }
 
       // 3. 관계 매트릭스 정보
@@ -1317,28 +1333,36 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
 CHARACTERS:
 ${characterList}${relationshipInfo}
 
-CORE RULES:
+CORE RULES (MANDATORY):
 1. ALL ${availableAgents.length} characters MUST respond once (no omissions)
-2. Relationship behaviors:
+2. CROSS-REFERENCE RULE: When probability ≥ 0.6, responses MUST directly mention another character by name
+   - Start with "@CharacterName, ..." OR embed "CharacterName님이 말씀하신 것처럼..." in message
+   - When probability < 0.6, cross-referencing is optional
+3. CONTRADICTION RULE: When probability ≥ 0.4, responses MUST present opposing/alternative views
+   - Use "하지만 제 생각은 다릅니다", "그 논리에는 허점이", "반대로" etc.
+   - When probability < 0.4, agreement/complementary views allowed
+4. PATTERN PROHIBITION: NEVER repeat same sentence structure
+   - BANNED: "A이지만 B도 필요하다" pattern repetition
+   - REQUIRED: Vary openings (question, exclamation, direct statement, metaphor)
+5. Relationship behaviors:
    - Respect/admiration → polite but add own perspective
    - Rivalry/competition → direct challenge, contrasting view
    - Cooperation/teamwork → complement, expand ideas
    - Mentor/mentee → teach or question
    - Intimate/friendly → candid agreement/disagreement
-3. Persona differentiation (critical):
+6. Persona differentiation (critical):
    - Logical/analytical: cold analysis, data-driven
    - Emotional/empathetic: warm empathy, experience-based
    - Practical/action: solution-focused, pragmatic
-4. Vary length (1-3 brief to 4-7 detailed based on expertise)
-5. NO formulaic agreement ("I agree")
+7. NO formulaic agreement ("I agree", "동의합니다")
 
 OUTPUT (strict JSON only, exact character names):
 [
-  {"speaker":"${availableAgents[0]?.name || 'Name1'}","message":"response","role":"supportive"}
+  {"speaker":"${availableAgents[0]?.name || 'Name1'}","message":"response","mentions":"@OtherName or embedded reference","role":"supportive"}
 ]
-Each entry MUST have: speaker (exact name), message, role (supportive/questioning/complementary).
+Each entry MUST have: speaker (exact name), message, mentions (character reference or "none"), role (supportive/questioning/complementary).
 
-FORBIDDEN: Text outside JSON, name changes, incomplete JSON.
+FORBIDDEN: Text outside JSON, name changes, incomplete JSON, pattern repetition.
 LANGUAGE LEVEL: ${languageLevel}`;
 
       // ⚡ 경량화된 사용자 프롬프트  
