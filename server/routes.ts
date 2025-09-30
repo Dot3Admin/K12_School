@@ -5305,6 +5305,72 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
+  // 사용자 프로필 업데이트 (이름, 이메일, 호칭, 연령, 국가, 종교, 직업)
+  app.patch('/api/user/profile', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const { name, email, nickname, age, country, religion, occupation } = req.body;
+      
+      const updates: any = {};
+      if (name !== undefined) updates.name = name;
+      if (email !== undefined) updates.email = email;
+      if (nickname !== undefined) updates.nickname = nickname;
+      if (age !== undefined) updates.age = age;
+      if (country !== undefined) updates.country = country;
+      if (religion !== undefined) updates.religion = religion;
+      if (occupation !== undefined) updates.occupation = occupation;
+      
+      const updatedUser = await storage.updateUser(userId, updates);
+      
+      if (!updatedUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      res.json({ 
+        message: "Profile updated successfully",
+        user: updatedUser
+      });
+    } catch (error) {
+      console.error("Error updating user profile:", error);
+      res.status(500).json({ message: "Failed to update profile" });
+    }
+  });
+
+  // 비밀번호 변경
+  app.patch('/api/user/password', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const { currentPassword, newPassword } = req.body;
+      
+      if (!currentPassword || !newPassword) {
+        return res.status(400).json({ message: "Current password and new password are required" });
+      }
+      
+      // 현재 비밀번호 확인
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      // 비밀번호 변경 로직 (실제 구현에서는 bcrypt 등을 사용해야 함)
+      const bcrypt = await import('bcrypt');
+      const isValidPassword = await bcrypt.compare(currentPassword, user.password);
+      
+      if (!isValidPassword) {
+        return res.status(401).json({ message: "Current password is incorrect" });
+      }
+      
+      // 새 비밀번호 해시화
+      const hashedPassword = await bcrypt.hash(newPassword, 10);
+      await storage.updateUser(userId, { password: hashedPassword });
+      
+      res.json({ message: "Password changed successfully" });
+    } catch (error) {
+      console.error("Error changing password:", error);
+      res.status(500).json({ message: "Failed to change password" });
+    }
+  });
+
   // ============================================================================
   // Unified Chat System API Routes
   // ============================================================================
