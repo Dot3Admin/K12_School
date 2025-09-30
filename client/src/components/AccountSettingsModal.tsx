@@ -269,13 +269,18 @@ export function AccountSettingsModal({ isOpen, onClose }: AccountSettingsModalPr
       religion?: string;
       occupation?: string;
     }) => {
-      return apiRequest('/api/user/profile', {
+      const response = await fetch('/api/user/profile', {
         method: 'PATCH',
         body: JSON.stringify(data),
         headers: {
           'Content-Type': 'application/json',
         },
+        credentials: 'include',
       });
+      if (!response.ok) {
+        throw new Error('Failed to update profile');
+      }
+      return response.json();
     },
     onSuccess: () => {
       toast({
@@ -283,7 +288,7 @@ export function AccountSettingsModal({ isOpen, onClose }: AccountSettingsModalPr
         description: language === 'ko' ? '프로필이 성공적으로 업데이트되었습니다.' : 'Your profile has been updated successfully.',
       });
       setHasChanges(false);
-      refetch();
+      queryClient.invalidateQueries({ queryKey: ['/api/user'] });
     },
     onError: () => {
       toast({
@@ -300,13 +305,18 @@ export function AccountSettingsModal({ isOpen, onClose }: AccountSettingsModalPr
       currentPassword: string;
       newPassword: string;
     }) => {
-      return apiRequest('/api/user/password', {
+      const response = await fetch('/api/user/password', {
         method: 'PATCH',
         body: JSON.stringify(data),
         headers: {
           'Content-Type': 'application/json',
         },
+        credentials: 'include',
       });
+      if (!response.ok) {
+        throw new Error('Failed to change password');
+      }
+      return response.json();
     },
     onSuccess: () => {
       toast({

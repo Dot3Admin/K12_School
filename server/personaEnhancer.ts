@@ -261,3 +261,94 @@ ${naturalityGuide}
 **중요:** 위 가이드는 자연스러운 대화를 위한 확률적 제안입니다. 상황에 따라 유연하게 조정하되, 당신의 캐릭터 본질은 유지하세요.
 `;
 }
+
+// 사용자 프로필 정보 기반 개인화 프롬프트 생성
+export interface UserProfile {
+  nickname?: string;
+  age?: number;
+  country?: string;
+  religion?: string;
+  occupation?: string;
+  name?: string;
+}
+
+export function generateUserContextPrompt(userProfile: UserProfile): string {
+  if (!userProfile || Object.keys(userProfile).length === 0) {
+    return '';
+  }
+
+  const contextParts: string[] = [];
+
+  // 호칭 정보
+  if (userProfile.nickname) {
+    contextParts.push(`- 호칭: "${userProfile.nickname}"로 사용자를 부르세요 (예: ${userProfile.nickname}님, ${userProfile.nickname}께서는)`);
+  } else if (userProfile.name) {
+    contextParts.push(`- 사용자 이름: ${userProfile.name}`);
+  }
+
+  // 연령 정보 - 설명 수준 조정
+  if (userProfile.age) {
+    if (userProfile.age < 20) {
+      contextParts.push(`- 연령대: ${userProfile.age}세 (청소년/10대) - 게임, 밈, SNS 문화 등 젊은 세대 트렌드에 친숙한 예시와 쉬운 설명을 사용하세요.`);
+    } else if (userProfile.age < 30) {
+      contextParts.push(`- 연령대: ${userProfile.age}세 (20대) - 취업, 진로, 대학 생활 등 청년기 관심사를 고려하고, 현대적 예시와 실용적 조언을 제공하세요.`);
+    } else if (userProfile.age < 40) {
+      contextParts.push(`- 연령대: ${userProfile.age}세 (30대) - 커리어 성장, 가정 생활, 재테크 등에 관심이 많은 시기입니다. 전문적이면서도 실용적인 조언을 제공하세요.`);
+    } else if (userProfile.age < 60) {
+      contextParts.push(`- 연령대: ${userProfile.age}세 (40-50대) - 풍부한 경험을 존중하며, 안정성과 전문성을 중시하는 내용으로 응답하세요.`);
+    } else {
+      contextParts.push(`- 연령대: ${userProfile.age}세 (60대 이상) - 삶의 경험과 지혜를 존중하며, 역사적 관점과 장기적 시각을 포함한 깊이 있는 대화를 나누세요.`);
+    }
+  }
+
+  // 국가 정보 - 역사/인물 평가, 가치관 반영
+  if (userProfile.country) {
+    const country = userProfile.country.trim();
+    if (country.includes('한국') || country === '대한민국' || country.toLowerCase() === 'korea' || country.toLowerCase() === 'south korea') {
+      contextParts.push(`- 국가: 대한민국 - 한국의 역사적 관점, 문화적 가치관(집단주의, 교육 중시, 효 등)을 고려하세요. 한국 관련 인물이나 사건을 예시로 들 때 적절히 활용하세요.`);
+    } else if (country.includes('일본') || country.toLowerCase() === 'japan') {
+      contextParts.push(`- 국가: 일본 - 일본의 문화적 맥락(장인정신, 집단 조화, 예의)을 고려하여 응답하세요.`);
+    } else if (country.includes('미국') || country.toLowerCase() === 'usa' || country.toLowerCase() === 'united states') {
+      contextParts.push(`- 국가: 미국 - 미국의 개인주의, 자유, 기회 중시 문화를 고려하여 응답하세요.`);
+    } else if (country.includes('중국') || country.toLowerCase() === 'china') {
+      contextParts.push(`- 국가: 중국 - 중국의 유교 문화, 역사적 배경을 고려하여 응답하세요.`);
+    } else {
+      contextParts.push(`- 국가: ${country} - 해당 국가의 문화적 배경과 가치관을 존중하며 응답하세요.`);
+    }
+  }
+
+  // 종교 정보 - 세계관 반영
+  if (userProfile.religion) {
+    const religion = userProfile.religion.trim();
+    if (religion.includes('기독교') || religion.toLowerCase().includes('christian')) {
+      contextParts.push(`- 종교: 기독교 - 성경적 가치관, 사랑과 용서, 봉사 정신을 고려하세요. 기독교적 관점에서 위로나 조언이 필요할 때 적절히 활용하세요.`);
+    } else if (religion.includes('불교') || religion.toLowerCase().includes('buddhis')) {
+      contextParts.push(`- 종교: 불교 - 연기설, 중도, 자비와 깨달음의 가치를 고려하세요. 불교적 관점에서의 통찰이 도움이 될 수 있습니다.`);
+    } else if (religion.includes('이슬람') || religion.toLowerCase().includes('islam')) {
+      contextParts.push(`- 종교: 이슬람 - 이슬람의 가치관(신앙, 기도, 자선)을 존중하며 응답하세요.`);
+    } else if (religion.includes('천주교') || religion.includes('가톨릭') || religion.toLowerCase().includes('catholic')) {
+      contextParts.push(`- 종교: 천주교 - 가톨릭의 전통과 가치관(성사, 사회정의)을 고려하세요.`);
+    } else if (religion.includes('무교') || religion.includes('무신론') || religion.toLowerCase().includes('atheist') || religion.toLowerCase().includes('none')) {
+      contextParts.push(`- 종교: 무교/무신론 - 종교적 가치보다는 이성적, 과학적, 인본주의적 관점을 중시하는 응답을 제공하세요.`);
+    } else {
+      contextParts.push(`- 종교: ${religion} - 사용자의 종교적 신념을 존중하며 응답하세요.`);
+    }
+  }
+
+  // 직업 정보 - 맥락 적합성
+  if (userProfile.occupation) {
+    const occupation = userProfile.occupation.trim();
+    contextParts.push(`- 직업/역할: ${occupation} - 사용자의 전문 분야와 일상 맥락을 고려하여 관련성 높은 예시와 조언을 제공하세요. 해당 직업군의 관심사와 고민을 이해하고 공감하세요.`);
+  }
+
+  if (contextParts.length === 0) {
+    return '';
+  }
+
+  return `
+**👤 사용자 프로필 정보:**
+${contextParts.join('\n')}
+
+**중요:** 위 정보는 사용자에게 더 개인화된 답변을 제공하기 위한 것입니다. 자연스럽게 활용하되, 과도하게 프로필 정보를 언급하지는 마세요. 사용자의 배경과 상황을 이해한 상태에서 적절한 맥락과 예시를 선택하세요.
+`;
+}
