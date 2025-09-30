@@ -400,7 +400,7 @@ class MessageQueue {
       .filter(word => !this.isStopWord(word));
     
     // 중복 제거 후 최대 5개 키워드 반환
-    const uniqueWords = [...new Set(words)].slice(0, 5);
+    const uniqueWords = Array.from(new Set(words)).slice(0, 5);
     
     return uniqueWords;
   }

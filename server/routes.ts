@@ -3354,221 +3354,48 @@ export async function setupDocumentFix(app: Express) {
       if (targetAgentIds && targetAgentIds.length > 0) {
         // @모두 선택된 경우 (-1이 포함된 경우) - 문자열과 숫자 모두 처리
         if (targetAgentIds.some((id: any) => Number(id) === -1)) {
-          console.log('[모든 에이전트 응답] @모두가 선택됨 - 여러 에이전트 대화 생성');
+          console.log('[모든 에이전트 응답] @모두가 선택됨 - AI 응답 큐에 추가');
           
-          // 🎭 새로운 시나리오 기반 다중 에이전트 시스템 사용
-          let scenarioResponses: any[] = [];
           try {
+            // 🔥 typing_start 발송
             broadcastGroupChatStatus(groupChatId, 'typing_start', {
               name: '모든 에이전트',
               icon: '👥',
               backgroundColor: '#6366f1'
             });
 
-            console.log('[🔥 새로운 스트리밍 엔진] @모두 메시지 처리 시작');
-
-            // 🔥 새로운 스트리밍 + 순차 출력 시스템 사용 (싱글톤 사용)
-            const { AgentOrchestrator } = await import('./agentOrchestrator');
-            const orchestrator = AgentOrchestrator.getInstance();
-
-            // 🔥 스트리밍 + 순차 출력 엔진: Part 1 빠른 응답 → Part 2-3 백그라운드
-            scenarioResponses = await orchestrator.generateScenarioBasedResponse(
+            // 🎭 AI 응답 작업을 큐에 추가 (직렬화 보장)
+            const { aiResponseQueue } = await import('./aiResponseQueue');
+            aiResponseQueue.enqueue({
+              groupChatId,
               content,
               availableAgents,
-              groupChatId,
               userId,
-              userTurnId, // 🎯 userTurnId 전달
-              detectedLanguage // 🔑 감지된 언어 전달
-            );
+              userTurnId,
+              detectedLanguage
+            });
 
-            // 🚀 FAST PATH: 완벽한 응답일 때는 검증 우회 (성능 최적화)
-            if (scenarioResponses.length === availableAgents.length) {
-              console.log(`[🚀 FAST PATH] 완벽한 ${scenarioResponses.length}개 응답 → 검증 우회 (속도 최적화)`);
-              
-              // 간단한 형식 통일만 수행
-              scenarioResponses = scenarioResponses.map(r => ({
-                agentId: r.agentId,
-                agentName: r.agentName,
-                content: r.content,
-                reactionType: r.reactionType || 'supportive'
-              }));
-            } else {
-              console.log(`[🐌 검증 경로] 불완전한 응답 (${scenarioResponses.length}/${availableAgents.length}) → fallback 검증 실행`);
-              
-              // 🔥 누락된 에이전트 fallback 시스템 적용 (validateAndLimitResponses)
-              const validatedResponses = await orchestrator.validateAndLimitResponsesWithOrder(
-                scenarioResponses.map(r => ({
-                  agentId: r.agentId,
-                  agentName: r.agentName,
-                  content: r.content,
-                  reactionType: r.reactionType || 'supportive'
-                })),
-                availableAgents,
-                undefined,  // agentPersonas
-                content,    // originalQuestion
-                languageLevel
-              );
-
-              // 원본 scenarioResponses를 검증된 응답으로 교체
-              scenarioResponses = validatedResponses;
-            }
-
-            console.log(`[🎭 시나리오 시스템] 검증 완료 → ${scenarioResponses.length}개 최종 응답 (누락 에이전트 자동 보완)`);
-
-            // 🚨 이전 방식 복원: 첫 번째 응답 즉시 저장 → 빠른 응답, 나머지는 백그라운드 처리
-            const scenarioRunId = `scenario_${groupChatId}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-            const savedMessages = [];
-            
-            // ⚡ PHASE 1: 첫 번째 응답만 즉시 저장 (빠른 첫 답변)
-            if (scenarioResponses.length > 0) {
-              const firstResponse = scenarioResponses[0];
-              const firstAgent = availableAgents.find(a => a.id === firstResponse.agentId);
-              
-              if (firstAgent && orchestrator.shouldProcessTurn(groupChatId, scenarioRunId, firstAgent.id, 0)) {
-                const canBroadcast = await orchestrator.broadcastTurn(groupChatId, scenarioRunId, firstAgent.id, 0);
-                
-                if (canBroadcast) {
-                  // 🔒 SSE 브로드캐스트 단일 실행 보장
-                  try {
-                    console.log(`[🐛 DEBUG] 첫 번째 응답 저장 전 - userTurnId=${userTurnId}, agentId=${firstAgent.id}`);
-                    const firstMessage = await storage.createGroupChatMessage({
-                      groupChatId,
-                      content: firstResponse.content,
-                      senderId: `agent_${firstAgent.id}`,
-                      agentName: firstAgent.name,
-                      agentId: firstAgent.id,
-                      userTurnId: userTurnId
-                    });
-                    
-                    savedMessages.push(firstMessage);
-                    
-                    // 📊 상세 성공 로그 (messageId, turnId, messageKey)
-                    const messageKey = `${groupChatId}:${firstMessage.userTurnId || 'N/A'}:${firstAgent.id}:0`;
-                    console.log(`[⚡ 즉시 저장 성공] ${firstAgent.name}: ${firstResponse.content.slice(0, 60)}...`);
-                    console.log(`[📊 SAVE SUCCESS] messageId=${firstMessage.id}, turnId=${firstMessage.userTurnId || 'N/A'}, messageKey=${messageKey}, agentId=${firstAgent.id}, order=1`);
-                    
-                    // 🚀 실시간 메시지 브로드캐스트 (즉시 저장)
-                    try {
-                      const { broadcastGroupChatMessage } = await import('./index');
-                      broadcastGroupChatMessage(groupChatId, firstMessage);
-                    } catch (broadcastError) {
-                      console.error(`[🚀 BROADCAST ERROR] 즉시 브로드캐스트 실패:`, broadcastError);
-                    }
-                    
-                  } catch (saveError) {
-                    // 🚨 저장 실패 처리 - 예외를 로그로만 기록하고 계속 진행
-                    console.error(`[❌ 즉시 저장 실패] agentId=${firstAgent.id}, error:`, saveError);
-                    console.log(`[🔄 FALLBACK] 첫 번째 응답 저장 실패했지만 시스템 계속 진행`);
-                  }
-                }
-              }
-            }
-            
-            // 🚀 PHASE 2: 나머지 응답들은 백그라운드에서 순차 처리 (HTTP 응답 반환 후)
-            if (scenarioResponses.length > 1) {
-              // 백그라운드 비동기 처리 - HTTP 응답을 먼저 반환하고 나서 처리
-              setImmediate(async () => {
-                try {
-                  for (let i = 1; i < scenarioResponses.length; i++) {
-                    const scenarioResponse = scenarioResponses[i];
-                    const agent = availableAgents.find(a => a.id === scenarioResponse.agentId);
-                    
-                    // 🚫 첫 번째 에이전트 중복 저장 방지: 이미 즉시 저장되었으면 제외
-                    const isFirstAgent = (i === 1 && scenarioResponse.agentId === scenarioResponses[0]?.agentId);
-                    if (isFirstAgent) {
-                      console.log(`[⏭️ 중복 방지] 첫 번째 에이전트 ${agent?.name}는 이미 즉시 저장됨, 백그라운드에서 제외`);
-                      continue;
-                    }
-                    
-                    if (agent && orchestrator.shouldProcessTurn(groupChatId, scenarioRunId, agent.id, i)) {
-                      const canBroadcast = await orchestrator.broadcastTurn(groupChatId, scenarioRunId, agent.id, i);
-                      
-                      // 🔒 SSE 브로드캐스트 단일 실행 보장 및 안전한 저장
-                      if (canBroadcast) {
-                        // 🚀 타이밍 일관성: 즉시 처리
-                        
-                        console.log(`[⚡ 즉시 처리] ${agent.name} 응답 즉시 저장`);
-                        
-                        try {
-                          const savedMessage = await storage.createGroupChatMessage({
-                            groupChatId,
-                            content: scenarioResponse.content,
-                            senderId: `agent_${agent.id}`,
-                            agentName: agent.name,
-                            agentId: agent.id,
-                            userTurnId: userTurnId,
-                            replyOrder: i
-                          });
-                          
-                          // 📊 상세 성공 로그 (messageId, turnId, messageKey 모두 포함)
-                          const messageKey = `${groupChatId}:${savedMessage.userTurnId || 'N/A'}:${agent.id}:${i}`;
-                          console.log(`[🎭 백그라운드 저장 성공 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
-                          console.log(`[📊 SAVE SUCCESS] messageId=${savedMessage.id}, turnId=${savedMessage.userTurnId || 'N/A'}, messageKey=${messageKey}, agentId=${agent.id}, order=${i+1}`);
-                          
-                          // 🚀 실시간 메시지 브로드캐스트 (백그라운드 저장)
-                          try {
-                            const { broadcastGroupChatMessage } = await import('./index');
-                            broadcastGroupChatMessage(groupChatId, savedMessage);
-                          } catch (broadcastError) {
-                            console.error(`[🚀 BROADCAST ERROR] 백그라운드 브로드캐스트 실패:`, broadcastError);
-                          }
-                          
-                        } catch (saveError) {
-                          // 🚨 저장 실패 처리 - 예외를 로그로만 기록하고 시스템 중단 방지
-                          console.error(`[❌ 백그라운드 저장 실패] agentId=${agent.id}, order=${i+1}, error:`, saveError);
-                          console.log(`[🔄 FALLBACK] ${agent.name} 응답 저장 실패했지만 다음 에이전트 계속 처리`);
-                        }
-                      }
-                    }
-                  }
-                  
-                  // 🏁 모든 백그라운드 처리 완료 후 typing_end 발송
-                  console.log(`[🏁 백그라운드 완료] 모든 ${scenarioResponses.length}개 메시지 처리 완료 - typing_end 발송`);
-                  try {
-                    const { broadcastGroupChatStatus } = await import('./index');
-                    await broadcastGroupChatStatus(groupChatId, 'typing_end');
-                    console.log(`[✅ 완료 알림] typing_end 백그라운드 완료 후 발송 성공`);
-                  } catch (endError) {
-                    console.error(`[❌ 완료 알림 실패] typing_end 발송 오류:`, endError);
-                  }
-                } catch (error) {
-                  console.error('[🎭 백그라운드 처리 오류]:', error);
-                  // 오류 발생 시에도 typing_end 발송
-                  try {
-                    const { broadcastGroupChatStatus } = await import('./index');
-                    await broadcastGroupChatStatus(groupChatId, 'typing_end');
-                    console.log(`[🚨 오류 복구] typing_end 오류 후 발송 완료`);
-                  } catch (emergencyError) {
-                    console.error(`[🚨 긴급 오류] typing_end 긴급 발송 실패:`, emergencyError);
-                  }
-                }
-              });
-            } else {
-              // 🏁 단일 메시지인 경우 즉시 typing_end 발송
-              console.log(`[🏁 단일 메시지] 1개 메시지만 있음 - 즉시 typing_end 발송`);
-              try {
-                const { broadcastGroupChatStatus } = await import('./index');
-                await broadcastGroupChatStatus(groupChatId, 'typing_end');
-                console.log(`[✅ 단일 완료] typing_end 즉시 발송 성공`);
-              } catch (endError) {
-                console.error(`[❌ 단일 완료 실패] typing_end 발송 오류:`, endError);
-              }
-            }
+            console.log(`[🎭 AI 큐 등록] @모두 작업 큐에 추가 완료 - 큐 워커가 순차 처리`);
 
           } catch (error) {
-            console.error('[🎭 시나리오 시스템 오류]:', error);
+            console.error('[🎭 AI 큐 등록 오류]:', error);
+            
+            // 오류 시 typing_end 발송 및 잠금 해제
+            try {
+              const { broadcastGroupChatStatus } = await import('./index');
+              await broadcastGroupChatStatus(groupChatId, 'typing_end');
+            } catch (broadcastError) {
+              console.error(`[🚨 typing_end 발송 실패]:`, broadcastError);
+            }
           } finally {
-            // 🔓 그룹 채팅 잠금 해제 (중요! 이게 빠져있어서 오류 발생)
+            // 🔓 그룹 채팅 잠금 해제 (큐 워커가 새로운 잠금 획득)
             await storage.unlockGroupChatResponse(groupChatId);
-            // 🚫 typing_end는 백그라운드 처리 완료 후에 발송 (조기 발송 제거)
             cleanupOldTurnIds(); // 메모리 정리
           }
           
-          // ✅ SSE가 실시간으로 메시지를 브로드캐스트하므로 scenarioTurns 불필요
-          // POST 응답에 scenarioTurns를 포함하면 SSE와 중복되어 클라이언트에서 6개 메시지가 표시됨
+          // ✅ 즉시 응답 반환 (큐 워커가 백그라운드에서 AI 응답 생성)
           return res.json({
             ...userMessage
-            // scenarioTurns 제거: SSE가 이미 실시간으로 전송함
           });
         }
         
@@ -3580,7 +3407,7 @@ export async function setupDocumentFix(app: Express) {
         if (selectedAgents.length > 0) {
           // 여러 에이전트 선택된 경우 다중 에이전트 대화 사용
           if (selectedAgents.length > 1) {
-            console.log(`[여러 에이전트 선택] ${selectedAgents.length}개 에이전트 - 다중 대화 생성`);
+            console.log(`[여러 에이전트 선택] ${selectedAgents.length}개 에이전트 - AI 큐에 추가`);
             
             try {
               broadcastGroupChatStatus(groupChatId, 'typing_start', {
@@ -3589,92 +3416,39 @@ export async function setupDocumentFix(app: Express) {
                 backgroundColor: '#6366f1'
               });
 
-              // 🎭 새로운 시나리오 기반 시스템으로 전환 (통일성, 싱글톤 사용)
-              const { AgentOrchestrator } = await import('./agentOrchestrator');
-              const orchestrator = AgentOrchestrator.getInstance();
-
-              console.log('[🎭 선택된 에이전트 시나리오] 새로운 시스템 사용');
-              
-              let scenarioResponses: any[] = [];
-              scenarioResponses = await orchestrator.generateScenarioBasedResponse(
-                content,
-                selectedAgents,
+              // 🎭 AI 응답 작업을 큐에 추가 (직렬화 보장)
+              const { aiResponseQueue } = await import('./aiResponseQueue');
+              aiResponseQueue.enqueue({
                 groupChatId,
+                content,
+                availableAgents: selectedAgents,
                 userId,
-                userTurnId, // 🎯 userTurnId 전달
-                detectedLanguage // 🔑 감지된 언어 전달
-              );
+                userTurnId,
+                detectedLanguage
+              });
 
-              console.log(`[🎭 선택 시나리오] ${scenarioResponses.length}개 응답 생성됨 - 순차 연출용 데이터 반환`);
-
-              // 🚨 이전 방식 복원: 선택된 에이전트도 첫 답변 즉시, 나머지는 백그라운드
-              const selectedScenarioRunId = `selected_${groupChatId}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-              const savedMessages = [];
-              
-              // ⚡ PHASE 1: 첫 번째 선택 응답 즉시 저장
-              if (scenarioResponses.length > 0) {
-                const firstResponse = scenarioResponses[0];
-                const firstAgent = selectedAgents.find(a => a.id === firstResponse.agentId);
-                
-                if (firstAgent && orchestrator.shouldProcessTurn(groupChatId, selectedScenarioRunId, firstAgent.id, 0)) {
-                  const firstMessage = await storage.createGroupChatMessage({
-                    groupChatId,
-                    content: firstResponse.content,
-                    senderId: `agent_${firstAgent.id}`,
-                    agentName: firstAgent.name,
-                    agentId: firstAgent.id,
-                    userTurnId: userTurnId
-                  });
-                  
-                  savedMessages.push(firstMessage);
-                  console.log(`[⚡ 즉시 선택 저장] 첫 번째: ${firstAgent.name}: ${firstResponse.content.slice(0, 60)}...`);
-                }
-              }
-              
-              // 🚀 PHASE 2: 나머지 선택 응답들은 백그라운드에서 순차 처리
-              if (scenarioResponses.length > 1) {
-                setImmediate(async () => {
-                  try {
-                    for (let i = 1; i < scenarioResponses.length; i++) {
-                      const scenarioResponse = scenarioResponses[i];
-                      const agent = selectedAgents.find(a => a.id === scenarioResponse.agentId);
-                      
-                      if (agent && orchestrator.shouldProcessTurn(groupChatId, selectedScenarioRunId, agent.id, i)) {
-                        // 🚀 타이밍 일관성: 즉시 처리
-                        
-                        console.log(`[⚡ 즉시 처리] ${agent.name} 응답 즉시 저장`);
-                        
-                        await storage.createGroupChatMessage({
-                          groupChatId,
-                          content: scenarioResponse.content,
-                          senderId: `agent_${agent.id}`,
-                          agentName: agent.name,
-                          agentId: agent.id,
-                          userTurnId: userTurnId
-                        });
-                        
-                        console.log(`[🎭 백그라운드 선택 저장 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
-                      }
-                    }
-                  } catch (error) {
-                    console.error('[🎭 백그라운드 선택 처리 오류]:', error);
-                  }
-                });
-              }
+              console.log(`[🎭 AI 큐 등록] 선택된 ${selectedAgents.length}개 에이전트 작업 큐에 추가 완료`);
 
             } catch (error) {
-              console.error('[🎭 선택 시나리오 오류]:', error);
+              console.error('[🎭 AI 큐 등록 오류]:', error);
+              
+              // 오류 시 typing_end 발송
+              try {
+                const { broadcastGroupChatStatus } = await import('./index');
+                await broadcastGroupChatStatus(groupChatId, 'typing_end');
+              } catch (broadcastError) {
+                console.error(`[🚨 typing_end 발송 실패]:`, broadcastError);
+              }
             } finally {
-              // 🔓 그룹 채팅 잠금 해제 (중요!)
+              // 🔓 그룹 채팅 잠금 해제 (큐 워커가 새로운 잠금 획득)
               await storage.unlockGroupChatResponse(groupChatId);
-              await safeTypingEnd();
               cleanupOldTurnIds(); // 메모리 정리
             }
 
-            // 🎭 클라이언트에 순차 연출용 데이터 반환 (서버가 이미 저장 완료)
+            // ✅ 즉시 응답 반환 (큐 워커가 백그라운드에서 AI 응답 생성)
             return res.json({
               ...userMessage,
-              scenarioTurns: []  // 🎯 다중 선택은 빈 배열 (orchestrator 전환 완료)
+              scenarioTurns: []  // 🎯 다중 선택은 빈 배열 (큐 기반 시스템)
             });
           }
           
@@ -3750,66 +3524,27 @@ export async function setupDocumentFix(app: Express) {
                 content: msg.content
               }));
               
-              // 🎭 orchestrator 시스템으로 전환 (Architect 권장, 싱글톤 사용)
-              const { AgentOrchestrator } = await import('./agentOrchestrator');
-              const orchestrator = AgentOrchestrator.getInstance();
-              
-              const scenarioResponses = await orchestrator.generateScenarioBasedResponse(
+              // 🔥 단일 에이전트는 OpenAI 직접 호출 (orchestrator 불필요)
+              const response = await generateChatResponse(
+                conversationHistory,
+                professionalPrompt,
                 content,
-                [agent], // 단일 에이전트
-                groupChatId,
-                userId,
-                userTurnId, // 🎯 userTurnId 전달
-                detectedLanguage // 🔑 감지된 언어 전달
+                availableDocuments,
+                relationship,
+                detectedLanguage
               );
 
-              // 🚨 이전 방식 복원: 단일 에이전트도 첫 답변 즉시, 나머지는 백그라운드
+              const agentMessage = await storage.createGroupChatMessage({
+                groupChatId,
+                content: response.message,
+                senderId: `agent_${agent.id}`,
+                agentName: agent.name,
+                agentId: agent.id,
+                userTurnId: userTurnId,
+                replyOrder: replyOrder ? replyOrder + 1 + i : undefined
+              });
               
-              // ⚡ PHASE 1: 첫 번째 단일 응답 즉시 저장
-              if (scenarioResponses.length > 0) {
-                const firstResponse = scenarioResponses[0];
-                const firstMessage = await storage.createGroupChatMessage({
-                  groupChatId,
-                  content: firstResponse.content,
-                  senderId: `agent_${agent.id}`,
-                  agentName: agent.name,
-                  agentId: agent.id,
-                  userTurnId: userTurnId,
-                  replyOrder: replyOrder ? replyOrder + 1 + i : undefined
-                });
-                
-                console.log(`[⚡ 즉시 단일 저장] 첫 번째: ${agent.name}: ${firstResponse.content.slice(0, 60)}...`);
-              }
-              
-              // 🚀 PHASE 2: 나머지 단일 응답들은 백그라운드에서 순차 처리
-              if (scenarioResponses.length > 1) {
-                setImmediate(async () => {
-                  try {
-                    for (let j = 1; j < scenarioResponses.length; j++) {
-                      const scenarioResponse = scenarioResponses[j];
-                      
-                      // 🚀 타이밍 일관성: 즉시 처리
-                      console.log(`[⚡ 즉시 처리] ${agent.name} 추가 응답 즉시 저장`);
-                      
-                      await storage.createGroupChatMessage({
-                        groupChatId,
-                        content: scenarioResponse.content,
-                        senderId: `agent_${agent.id}`,
-                        agentName: agent.name,
-                        agentId: agent.id,
-                        userTurnId: userTurnId,
-                        replyOrder: replyOrder ? replyOrder + 1 + i : undefined
-                      });
-                      
-                      console.log(`[🎭 백그라운드 단일 저장 ${j+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
-                    }
-                  } catch (error) {
-                    console.error('[🎭 백그라운드 단일 처리 오류]:', error);
-                  }
-                });
-              }
-              
-              console.log(`[🎭 orchestrator 응답 ${i+1}/${selectedAgents.length}] ${agent.name}: ${scenarioResponses[0]?.content.slice(0, 100) || 'No response'}...`);
+              console.log(`[단일 에이전트 응답 ${i+1}/${selectedAgents.length}] ${agent.name}: ${response.message.slice(0, 100)}...`);
               
             } catch (error) {
               console.error(`[사용자 지정 응답 오류] ${agent.name}:`, error);
@@ -4034,168 +3769,48 @@ export async function setupDocumentFix(app: Express) {
         
         // 인사/일반 소통 질문 또는 전공 선택 질문인 경우 모든 챗봇이 응답
         if (routerAnalysis.specialization === 'none' || shouldAllMajorsRespond) {
-          console.log(shouldAllMajorsRespond ? '[전공 상담] 모든 전공 챗봇이 개인 경험으로 응답' : '[일반 소통] 모든 챗봇이 응답');
+          console.log(shouldAllMajorsRespond ? '[전공 상담] 모든 전공 챗봇이 개인 경험으로 응답 - AI 큐에 추가' : '[일반 소통] 모든 챗봇이 응답 - AI 큐에 추가');
           
-          // 🎭 시나리오 기반 다중 에이전트 응답 시스템 사용 (싱글톤 사용)
-          const { AgentOrchestrator } = await import('./agentOrchestrator');
-          const orchestrator = AgentOrchestrator.getInstance();
-
-          let scenarioResponses: any[] = [];
           try {
-            console.log(`[🔥 새로운 스트리밍 엔진] 다중 에이전트 토론 시작 - ${availableAgents.length}개 에이전트 참여`);
+            // 🔥 typing_start 발송
+            broadcastGroupChatStatus(groupChatId, 'typing_start', {
+              name: shouldAllMajorsRespond ? '전공 챗봇들' : '모든 챗봇',
+              icon: '👥',
+              backgroundColor: '#6366f1'
+            });
 
-            // 🔥 스트리밍 + 순차 출력 엔진: Part 1 빠른 응답 → Part 2-3 백그라운드
-            scenarioResponses = await orchestrator.generateScenarioBasedResponse(
+            // 🎭 AI 응답 작업을 큐에 추가 (직렬화 보장)
+            const { aiResponseQueue } = await import('./aiResponseQueue');
+            aiResponseQueue.enqueue({
+              groupChatId,
               content,
               availableAgents,
-              groupChatId,
               userId,
-              userTurnId, // 🎯 userTurnId 전달
-              detectedLanguage // 🔑 감지된 언어 전달
-            );
+              userTurnId,
+              detectedLanguage
+            });
 
-            // 🚀 FAST PATH: 완벽한 응답일 때는 검증 우회 (성능 최적화)
-            if (scenarioResponses.length === availableAgents.length) {
-              console.log(`[🚀 FAST PATH] 완벽한 ${scenarioResponses.length}개 응답 → 검증 우회 (속도 최적화)`);
-              
-              // 간단한 형식 통일만 수행
-              scenarioResponses = scenarioResponses.map(r => ({
-                agentId: r.agentId,
-                agentName: r.agentName,
-                content: r.content,
-                reactionType: r.reactionType || 'supportive'
-              }));
-            } else {
-              console.log(`[🐌 검증 경로] 불완전한 응답 (${scenarioResponses.length}/${availableAgents.length}) → fallback 검증 실행`);
-              
-              // 🔥 누락된 에이전트 fallback 시스템 적용 (validateAndLimitResponses)
-              const validatedResponses = await orchestrator.validateAndLimitResponsesWithOrder(
-                scenarioResponses.map(r => ({
-                  agentId: r.agentId,
-                  agentName: r.agentName,
-                  content: r.content,
-                  reactionType: r.reactionType || 'supportive'
-                })),
-                availableAgents,
-                undefined,  // agentPersonas
-                content,    // originalQuestion
-                languageLevel
-              );
-
-              // 원본 scenarioResponses를 검증된 응답으로 교체
-              scenarioResponses = validatedResponses;
-            }
-
-            console.log(`[🎭 시나리오 시스템] 검증 완료 → ${scenarioResponses.length}개 최종 응답 (누락 에이전트 자동 보완)`);
-
-            // 🚨 이전 방식 복원: 전체 에이전트도 첫 답변 즉시, 나머지는 백그라운드
-            const scenarioRunIdShared = `scenario_${groupChatId}_all_agents_${Date.now()}`;
-            const savedMessages = [];
-            
-            // ⚡ PHASE 1: 첫 번째 전체 응답 즉시 저장
-            if (scenarioResponses.length > 0) {
-              const firstResponse = scenarioResponses[0];
-              const firstAgent = availableAgents.find(a => a.id === firstResponse.agentId);
-              
-              if (firstAgent) {
-                const canBroadcast = await orchestrator.broadcastTurn(groupChatId, scenarioRunIdShared, firstAgent.id, 0);
-                
-                if (canBroadcast) {
-                  const firstMessage = await storage.createGroupChatMessage({
-                    groupChatId,
-                    content: firstResponse.content,
-                    senderId: `agent_${firstAgent.id}`,
-                    agentName: firstAgent.name,
-                    agentId: firstAgent.id,
-                    userTurnId: userTurnId,
-                    replyOrder: replyOrder ? replyOrder + 1 : undefined
-                  });
-                  
-                  savedMessages.push(firstMessage);
-                  console.log(`[⚡ 즉시 전체 저장] 첫 번째: ${firstAgent.name}: ${firstResponse.content.slice(0, 60)}...`);
-                }
-              }
-            }
-            
-            // 🚀 PHASE 2: 나머지 전체 응답들은 백그라운드에서 순차 처리
-            if (scenarioResponses.length > 1) {
-              setImmediate(async () => {
-                try {
-                  for (let i = 1; i < scenarioResponses.length; i++) {
-                    const scenarioResponse = scenarioResponses[i];
-                    const agent = availableAgents.find(a => a.id === scenarioResponse.agentId);
-                    
-                    if (agent) {
-                      // 🚫 Phase 1: turnId 생성 및 중복 방지  
-                      const turnId = `scenario_${groupChatId}_${agent.id}_${Date.now()}_${i}`;
-                      if (isAlreadyProcessed(turnId)) {
-                        continue; // 이미 처리된 응답은 스킵
-                      }
-                      
-                      const canBroadcast = await orchestrator.broadcastTurn(groupChatId, scenarioRunIdShared, agent.id, i);
-                      
-                      if (canBroadcast) {
-                        // 🚀 타이밍 일관성: 즉시 처리
-                        
-                        console.log(`[⚡ 즉시 처리] ${agent.name} 응답 즉시 저장`);
-                        
-                        await storage.createGroupChatMessage({
-                          groupChatId,
-                          content: scenarioResponse.content,
-                          senderId: `agent_${agent.id}`,
-                          agentName: agent.name,
-                          agentId: agent.id,
-                          userTurnId: userTurnId,
-                          replyOrder: replyOrder ? replyOrder + 1 + i : undefined
-                        });
-                        
-                        cleanupOldTurnIds(); // 메모리 정리
-                        
-                        console.log(`[🎭 백그라운드 전체 저장 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
-                      }
-                    }
-                  }
-                } catch (error) {
-                  console.error('[🎭 백그라운드 전체 처리 오류]:', error);
-                }
-              });
-            }
+            console.log(`[🎭 AI 큐 등록] 일반 소통/전공 상담 작업 큐에 추가 완료 - 큐 워커가 순차 처리`);
 
           } catch (error) {
-            console.error('[🎭 시나리오 시스템 오류]:', error);
+            console.error('[🎭 AI 큐 등록 오류]:', error);
             
-            // 폴백: 첫 번째 에이전트가 대표 응답
-            const fallbackAgent = availableAgents[0];
-            if (fallbackAgent) {
-              broadcastGroupChatStatus(groupChatId, 'typing_start', {
-                name: fallbackAgent.name,
-                icon: fallbackAgent.icon || '🤖',
-                backgroundColor: fallbackAgent.backgroundColor || '#6B7280'
-              });
-
-              const fallbackMessage = await storage.createGroupChatMessage({
-                groupChatId,
-                content: shouldAllMajorsRespond 
-                  ? `안녕하세요! 저희가 함께 ${content}에 대해 조언드리고 싶은데, 현재 시스템에 일시적인 문제가 있어 정상적인 토론을 진행하지 못하겠습니다. 조금 후에 다시 시도해주세요.`
-                  : `안녕하세요! 저희가 함께 인사드리고 싶은데, 현재 시스템에 일시적인 문제가 있네요. 조금 후에 다시 시도해주세요.`,
-                agentId: fallbackAgent.id,
-                replyOrder: replyOrder ? replyOrder + 1 : undefined
-              });
-
-              console.log(`[시나리오 폴백] ${fallbackAgent.name}: 시스템 오류로 폴백 메시지 전송`);
+            // 오류 시 typing_end 발송
+            try {
+              const { broadcastGroupChatStatus } = await import('./index');
+              await broadcastGroupChatStatus(groupChatId, 'typing_end');
+            } catch (broadcastError) {
+              console.error(`[🚨 typing_end 발송 실패]:`, broadcastError);
             }
           } finally {
-            // 🔓 그룹 채팅 잠금 해제 (중요!)
+            // 🔓 그룹 채팅 잠금 해제 (큐 워커가 새로운 잠금 획득)
             await storage.unlockGroupChatResponse(groupChatId);
-            await safeTypingEnd();
             cleanupOldTurnIds(); // 메모리 정리
           }
 
-          // ✅ SSE가 실시간으로 메시지를 브로드캐스트하므로 scenarioTurns 불필요
-          // POST 응답에 scenarioTurns를 포함하면 SSE와 중복되어 클라이언트에서 6개 메시지가 표시됨
+          // ✅ 즉시 응답 반환 (큐 워커가 백그라운드에서 AI 응답 생성)
           return res.json({
             ...userMessage
-            // scenarioTurns 제거: SSE가 이미 실시간으로 전송함
           });
           
         } else {
