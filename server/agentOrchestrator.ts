@@ -777,6 +777,19 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
     return `⚡ **언어 레벨 ${languageLevel}**: 완전 자유 표현 허용`;
   }
 
+  // 🎯 에이전트 그룹 분할 함수 (Hybrid 병렬 처리용)
+  private splitAgentsIntoGroups(agents: Agent[], groupSize: number = 3): Agent[][] {
+    const groups: Agent[][] = [];
+    for (let i = 0; i < agents.length; i += groupSize) {
+      groups.push(agents.slice(i, i + groupSize));
+    }
+    console.log(`[🎯 그룹 분할] ${agents.length}명 → ${groups.length}개 그룹 (크기: ${groupSize}명)`);
+    groups.forEach((group, idx) => {
+      console.log(`[🎯 그룹 ${idx + 1}] ${group.map(a => a.name).join(', ')}`);
+    });
+    return groups;
+  }
+
   // 🚀 완전히 새로운 한번 호출 + 스트리밍 + 순차 연출 시스템
   async generateScenarioBasedResponse(
     question: string,
@@ -860,20 +873,10 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
         relationshipMatrix = []; // 오류 시 빈 배열로 초기화
       }
 
-      // 5. 🚀⚡ STAGE 3: 단일 통합 호출 시도 (순서 결정 + 대화 생성)
-      console.log(`[🚀⚡ 통합 시도] 단일 호출로 순서 결정 + 대화 생성 시도`);
-      const unifiedResult = await this.generateUnifiedScenarioResponse({
-        question,
-        availableAgents,
-        groupChatId,
-        userId,
-        scenarioId,
-        userTurnId,
-        relationshipMatrix,
-        languageLevel,
-        agentLanguageMap
-      });
-
+      // 5. 🚀⚡ STAGE 3: Hybrid 병렬 그룹 처리 또는 단일 통합 호출
+      const HYBRID_THRESHOLD = 5; // 5명 이상일 때 Hybrid 모드 활성화
+      const HYBRID_GROUP_SIZE = 3; // 그룹당 3명
+      
       let allTurns: Array<{
         agentId: number;
         agentName: string;
@@ -883,13 +886,103 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
         messageId?: string;
       }>;
 
-      if (unifiedResult.success && unifiedResult.results) {
-        // 🎉 통합 호출 성공
-        console.log(`[🚀⚡ 통합 성공] ${unifiedResult.results.length}개 응답 생성 완료`);
-        allTurns = unifiedResult.results;
-      } else {
+      // 🎯 Hybrid 모드: 5명 이상일 때 그룹 분할 후 병렬 처리
+      if (availableAgents.length >= HYBRID_THRESHOLD) {
+        console.log(`[🚀 HYBRID MODE] ${availableAgents.length}명 감지 → 그룹 병렬 처리 시작`);
+        const hybridStartTime = Date.now();
+        
+        // 그룹 분할
+        const agentGroups = this.splitAgentsIntoGroups(availableAgents, HYBRID_GROUP_SIZE);
+        
+        // 각 그룹별 병렬 API 호출
+        console.log(`[🚀 HYBRID] ${agentGroups.length}개 그룹 병렬 호출 시작...`);
+        const groupPromises = agentGroups.map(async (group, groupIndex) => {
+          const groupStartTime = Date.now();
+          console.log(`[🚀 그룹 ${groupIndex + 1}/${agentGroups.length}] ${group.map(a => a.name).join(', ')} 호출 시작`);
+          
+          const result = await this.generateUnifiedScenarioResponse({
+            question,
+            availableAgents: group,
+            groupChatId,
+            userId,
+            scenarioId,
+            userTurnId,
+            relationshipMatrix,
+            languageLevel,
+            agentLanguageMap
+          });
+          
+          const groupTime = Date.now() - groupStartTime;
+          console.log(`[🚀 그룹 ${groupIndex + 1}] 완료 (${groupTime}ms): ${result.success ? result.results?.length || 0 : 0}개 응답`);
+          
+          return { groupIndex, result, completedAt: Date.now() - hybridStartTime };
+        });
+        
+        // Promise.allSettled로 모든 그룹 결과 수집
+        const groupResults = await Promise.allSettled(groupPromises);
+        
+        // 성공한 그룹들의 응답 합치기
+        allTurns = [];
+        let currentOrder = 1;
+        
+        groupResults.forEach((settledResult, idx) => {
+          if (settledResult.status === 'fulfilled') {
+            const { groupIndex, result, completedAt } = settledResult.value;
+            
+            if (result.success && result.results) {
+              console.log(`[✅ 그룹 ${groupIndex + 1}] ${result.results.length}개 응답 수집 완료 (${completedAt}ms)`);
+              
+              // order 값 재조정
+              result.results.forEach(turn => {
+                allTurns.push({
+                  ...turn,
+                  order: currentOrder++
+                });
+              });
+            } else {
+              console.warn(`[⚠️ 그룹 ${groupIndex + 1}] 응답 생성 실패: ${result.error}`);
+            }
+          } else {
+            console.error(`[❌ 그룹 ${idx + 1}] Promise 실패:`, settledResult.reason);
+          }
+        });
+        
+        const hybridTotalTime = Date.now() - hybridStartTime;
+        console.log(`[🎉 HYBRID 완료] 총 ${hybridTotalTime}ms, ${allTurns.length}개 응답 생성`);
+        
+        // Hybrid 모드에서 일부라도 성공했다면 계속 진행
+        if (allTurns.length === 0) {
+          console.error(`[🆘 HYBRID 실패] 모든 그룹 실패 → Fallback으로 전환`);
+          // 아래 fallback 로직으로 진행
+        }
+      }
+      
+      // 🎯 기존 단일 통합 호출 모드 (5명 미만 또는 Hybrid 실패 시)
+      if (!allTurns || allTurns.length === 0) {
+        console.log(`[🚀⚡ 통합 시도] 단일 호출로 순서 결정 + 대화 생성 시도`);
+        const unifiedResult = await this.generateUnifiedScenarioResponse({
+          question,
+          availableAgents,
+          groupChatId,
+          userId,
+          scenarioId,
+          userTurnId,
+          relationshipMatrix,
+          languageLevel,
+          agentLanguageMap
+        });
+
+        if (unifiedResult.success && unifiedResult.results) {
+          // 🎉 통합 호출 성공
+          console.log(`[🚀⚡ 통합 성공] ${unifiedResult.results.length}개 응답 생성 완료`);
+          allTurns = unifiedResult.results;
+        }
+      }
+
+      // Fallback 체크
+      if (!allTurns || allTurns.length === 0) {
         // 🆘 Fallback: 기존 로직 사용
-        console.warn(`[🆘 Fallback] 통합 실패, 기존 순차 로직 사용: ${unifiedResult.error}`);
+        console.warn(`[🆘 Fallback] 모든 통합 방식 실패, 기존 순차 로직 사용`);
         
         // 순서 결정
         let orderedAgents = availableAgents;
