@@ -344,20 +344,29 @@ export class AgentOrchestrator {
     const complexity = await this.analyzeQuestionComplexity(userMessage);
     console.log(`[🎯 단일 복잡도] ${agent.name}: ${complexity.level} 레벨 (${complexity.category})`);
     
-    // 🎲 주제 분석 및 확률 계산 (routes.ts의 간단한 분석 사용)
-    const { analyzeQuestionComplexity: analyzeTopicType } = await import('./routes');
-    const topicAnalysis = analyzeTopicType(userMessage);
-    console.log(`[🎲 주제 분석] ${agent.name}: ${topicAnalysis.topic_type} (복잡도: ${topicAnalysis.level})`);
+    // 🎲 complexity.category를 topic_type으로 매핑 (순환 의존성 방지)
+    const topicTypeMap: { [key: string]: '감정/고민' | '사회/경제' | '신앙/철학' | 'general' } = {
+      '감정/고민': '감정/고민',
+      '사회/경제': '사회/경제',
+      '신앙/철학': '신앙/철학',
+      '철학': '신앙/철학',
+      '사회': '사회/경제'
+    };
+    const topicType = topicTypeMap[complexity.category] || 'general';
+    console.log(`[🎲 주제 분석] ${agent.name}: ${topicType} (복잡도: ${complexity.level})`);
     
     // 🎲 캐릭터별 확률 점수 계산
     const agentAny = agent as any;
     const variabilityScore = this.calculateVariabilityScore(
       userMessage,
-      topicAnalysis.topic_type,
+      topicType,
       agentAny.rolePosition || null,
       agentAny.defaultUserRelationship || 50,
       undefined // conversationHistory는 선택적
     );
+    
+    // 🎲 세분화된 확률값 로그 출력
+    console.log(`[🎲 세분화 확률 계산] ${agent.name}: interaction=${variabilityScore.interaction_probability.toFixed(2)}, performance=${variabilityScore.performance_probability.toFixed(2)}, length=${variabilityScore.length_variance.toFixed(2)}, contradiction=${variabilityScore.contradiction_probability.toFixed(2)}`);
     
     // 🎲 확률값 기반 변주 가이드 생성
     const variabilityGuide = generateVariabilityGuide(variabilityScore);
@@ -1226,6 +1235,31 @@ ${constrainedAgents.join('\n')}
 
 `;
         }
+      }
+
+      // 🎲 통합 시나리오: 각 에이전트의 세분화 확률 계산 및 로그 출력
+      console.log(`[🎲 통합 시나리오] ${availableAgents.length}개 에이전트 확률 계산 시작`);
+      
+      // complexity.category를 topic_type으로 매핑 (순환 의존성 방지)
+      const topicTypeMap: { [key: string]: '감정/고민' | '사회/경제' | '신앙/철학' | 'general' } = {
+        '감정/고민': '감정/고민',
+        '사회/경제': '사회/경제',
+        '신앙/철학': '신앙/철학',
+        '철학': '신앙/철학',
+        '사회': '사회/경제'
+      };
+      const topicType = topicTypeMap[complexity.category] || 'general';
+      
+      for (const agent of availableAgents) {
+        const agentAny = agent as any;
+        const variabilityScore = this.calculateVariabilityScore(
+          question,
+          topicType,
+          agentAny.rolePosition || null,
+          agentAny.defaultUserRelationship || 50,
+          undefined
+        );
+        console.log(`[🎲 세분화 확률] ${agent.name}: interaction=${variabilityScore.interaction_probability.toFixed(2)}, performance=${variabilityScore.performance_probability.toFixed(2)}, length=${variabilityScore.length_variance.toFixed(2)}, contradiction=${variabilityScore.contradiction_probability.toFixed(2)}`);
       }
 
       // 3. 관계 매트릭스 정보
