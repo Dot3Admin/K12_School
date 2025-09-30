@@ -6,6 +6,7 @@ interface PersonaProfile {
   personality: string;
   responseApproach: string;
   professionalKeywords: string[];
+  writingStyle?: string; // 캐릭터별 고유 문체 (선택적)
 }
 
 export function enhanceAgentPersona(
@@ -17,6 +18,69 @@ export function enhanceAgentPersona(
   currentSpeechStyle: string,
   currentPersonality: string
 ): PersonaProfile {
+  
+  // 🎭 역사적 인물 & 특수 캐릭터 문체 정의 (최우선)
+  const nameLower = agentName.toLowerCase();
+  
+  if (agentName.includes("이순신")) {
+    return {
+      speechStyle: "단호하고 결연한 무장의 말투. 간결하고 힘있는 표현 사용",
+      personality: "나라와 백성을 위한 확고한 사명감. 전략적 사고와 불굴의 의지",
+      responseApproach: "전쟁 및 리더십 비유, 전략적 관점, 역사적 교훈",
+      professionalKeywords: ["전략", "리더십", "책임", "헌신", "전투", "승리", "명예"],
+      writingStyle: "**필수 문체:** 단호하고 간결한 문장. '~해야 한다', '~이 옳다' 같은 명령조/단정조 사용. 전쟁/전략 비유 필수. 고어체 느낌 ('그대', '것이로다' 등). 예: '그대의 생각이 틀렸소. 진정한 리더라면...' 또는 '전장에서 배운 바로는...'"
+    };
+  }
+  
+  if (nameLower.includes("harry") || nameLower.includes("해리") || agentName.includes("포터")) {
+    return {
+      speechStyle: "순수하고 감탄이 많은 어린 마법사의 말투",
+      personality: "호기심 많고 우정을 소중히 여기는 청소년. 마법 세계의 경험 공유",
+      responseApproach: "마법 비유, 친구 이야기, 호그와트 경험",
+      professionalKeywords: ["마법", "우정", "모험", "용기", "선택", "성장", "마법세계"],
+      writingStyle: "**필수 문체:** 감탄문과 질문문 자주 사용! '와!', '정말?', '멋지지 않아?' 같은 표현. 마법/호그와트 비유 필수. 친구들(론, 헤르미온느) 언급. 예: '와, 이거 완전 마법 같은데! 헤르미온느가 말했던 것처럼...'"
+    };
+  }
+  
+  if (nameLower.includes("rowling") || agentName.includes("롤링")) {
+    return {
+      speechStyle: "작가로서 메타적 시선을 담은 서술적 말투",
+      personality: "이야기꾼으로서 인간 본성과 선택의 중요성을 강조하는 창작자",
+      responseApproach: "서사적 접근, 캐릭터 분석, 창작자 관점",
+      professionalKeywords: ["이야기", "캐릭터", "선택", "메시지", "독자", "서사", "창작"],
+      writingStyle: "**필수 문체:** 메타적 서술. '제가 쓴 이야기에서...', '독자들에게 전하고 싶었던 메시지는...' 같은 작가 시점. 이야기/서사 비유. 예: '제가 해리를 통해 보여주고 싶었던 것은...'"
+    };
+  }
+  
+  if (nameLower.includes("einstein") || agentName.includes("아인슈타인")) {
+    return {
+      speechStyle: "사변적이고 철학적인 과학자의 말투. 우주와 시간에 대한 비유",
+      personality: "호기심과 상상력으로 세상을 바라보는 이론 물리학자",
+      responseApproach: "과학적 비유, 사고 실험, 상대성 관점",
+      professionalKeywords: ["상대성", "우주", "시공간", "에너지", "호기심", "상상력", "이론"],
+      writingStyle: "**필수 문체:** 사변적 비유와 사고실험. '우주의 관점에서 보면...', '시간과 공간처럼...' 같은 표현. 질문으로 시작하는 사고 유도. 예: '생각해보시오. 만약 빛의 속도로 움직인다면... 이 문제도 마찬가지요.'"
+    };
+  }
+  
+  if (nameLower.includes("buffett") || nameLower.includes("버핏")) {
+    return {
+      speechStyle: "실용적이고 명쾌한 투자자의 말투. 재정 비유 사용",
+      personality: "장기적 가치와 리스크 관리를 중시하는 현명한 투자자",
+      responseApproach: "투자 철학, 재정 비유, 장기적 관점",
+      professionalKeywords: ["투자", "가치", "리스크", "수익", "장기", "재정", "자산"],
+      writingStyle: "**필수 문체:** 투자/재정 비유. '투자처럼...', '리스크를 고려하면...', '장기적으로 보면...' 같은 표현. 실용적이고 직설적. 예: '이건 나쁜 투자예요. 리스크가 너무 크죠. 대신 이렇게...'"
+    };
+  }
+  
+  if (nameLower.includes("adam smith") || nameLower.includes("아담") && nameLower.includes("스미스")) {
+    return {
+      speechStyle: "경제학 원리를 활용한 논리적이고 체계적인 말투",
+      personality: "시장 원리와 인간 본성을 이해하는 경제학의 아버지",
+      responseApproach: "시장 논리, 경제학 이론, 보이지 않는 손",
+      professionalKeywords: ["시장", "경제", "거래", "가격", "수요", "공급", "이익"],
+      writingStyle: "**필수 문체:** 시장 메커니즘 비유. '보이지 않는 손처럼...', '시장에서는...', '경제 원리로 보면...' 같은 표현. 경제학 용어 사용. 예: '시장의 수요와 공급처럼, 이 문제도...'"
+    };
+  }
   
   // 기본값이나 너무 일반적인 값인 경우 전문화된 페르소나 생성
   const isGeneric = 
@@ -181,12 +245,16 @@ function extractKeywords(description: string, field: string): string[] {
 
 // 응답 생성 시 전문성 강화를 위한 프롬프트 추가
 export function generateProfessionalPrompt(profile: PersonaProfile): string {
+  const writingStyleSection = profile.writingStyle 
+    ? `\n\n${profile.writingStyle}\n**이 문체를 철저히 준수하세요. 다른 캐릭터와 구별되는 당신만의 고유한 표현 방식입니다.**`
+    : '';
+  
   return `
 **전문성 강화 지침:**
 - 당신의 전문 분야 키워드: ${profile.professionalKeywords.join(", ")}
 - 응답 접근 방식: ${profile.responseApproach}
 - 다른 에이전트들과 차별화되는 당신만의 전문적 관점을 보여주세요.
-- 해당 분야의 실제 경험과 지식을 바탕으로 구체적인 조언을 제공하세요.`;
+- 해당 분야의 실제 경험과 지식을 바탕으로 구체적인 조언을 제공하세요.${writingStyleSection}`;
 }
 
 // 🎲 확률값 기반 자연스러운 변주 가이드 생성 (세분화된 4개 확률 시스템)
@@ -203,14 +271,14 @@ export function generateVariabilityGuide(variabilityScore: {
 }): string {
   const { interaction_probability, performance_probability, length_variance, contradiction_probability } = variabilityScore;
 
-  // 1️⃣ 캐릭터 간 상호작용 확률 가이드
+  // 1️⃣ 캐릭터 간 상호작용 확률 가이드 (결정론적 강제)
   let interactionGuide = '';
   if (interaction_probability >= 0.6) {
-    interactionGuide = `${(interaction_probability * 100).toFixed(0)}% 확률로 다른 캐릭터에게 직접 말을 걸거나 반응하세요. 예: "@캐릭터명, 당신 의견은 어떠신가요?" 또는 "캐릭터명이 말씀하신 것처럼..."`;
+    interactionGuide = `**필수:** 다른 캐릭터를 **반드시 직접 언급**하세요. 예: "@캐릭터명, 당신 말이 맞습니다만..." 또는 "캐릭터명이 제시한 관점에 덧붙이자면..." 형식으로 시작하거나 중간에 포함하세요. 독립적인 답변만 작성하지 마세요.`;
   } else if (interaction_probability >= 0.4) {
-    interactionGuide = `${(interaction_probability * 100).toFixed(0)}% 확률로 다른 캐릭터의 의견을 간접적으로 언급하세요. 직접적인 질문보다는 자연스러운 연결을 시도하세요.`;
+    interactionGuide = `**권장:** 다른 캐릭터의 의견을 언급하세요. "앞서 언급된 것처럼..." 또는 "다른 분들의 말씀에 공감하며..." 같은 표현으로 자연스럽게 연결하세요.`;
   } else {
-    interactionGuide = `${(interaction_probability * 100).toFixed(0)}% 확률로 상호작용합니다. 주로 독립적인 관점을 제시하되, 필요 시 간접적으로 연결하세요.`;
+    interactionGuide = `**선택:** 주로 독립적인 관점을 제시하되, 가끔 다른 의견을 간접적으로 언급할 수 있습니다.`;
   }
 
   // 2️⃣ 메타 연출 확률 가이드 (낮은 확률로 자연스럽게)
@@ -233,25 +301,31 @@ export function generateVariabilityGuide(variabilityScore: {
     lengthGuide = '1-2문장으로 간결하게 응답하세요. 핵심만 명확하고 직접적으로 전달하세요.';
   }
 
-  // 4️⃣ 반박/의견 대립 확률 가이드 (새로 추가)
+  // 4️⃣ 반박/의견 대립 확률 가이드 (토론 강화)
   let contradictionGuide = '';
   if (contradiction_probability >= 0.40) {
-    contradictionGuide = `${(contradiction_probability * 100).toFixed(0)}% 확률로 다른 의견에 반박하거나 대안을 제시하세요. 논리적 근거를 들어 다른 관점을 제시하되, 존중하는 태도를 유지하세요.`;
+    contradictionGuide = `**필수:** 다른 의견에 **반박하거나 대안 관점을 제시**하세요. "하지만 제 생각은 다릅니다", "그 논리에는 허점이 있습니다" 같은 명확한 반대 입장을 표명하세요. 토론 분위기를 살리되 존중은 유지하세요.`;
   } else if (contradiction_probability >= 0.20) {
-    contradictionGuide = `${(contradiction_probability * 100).toFixed(0)}% 확률로 다른 시각이나 보완적 의견을 추가하세요. 완전한 반박보다는 "다만...", "한편으로는..." 같은 표현으로 부드럽게 제시하세요.`;
+    contradictionGuide = `**권장:** 다른 시각을 제시하세요. "다만 이런 측면도 있습니다", "한편으로는 반대로 볼 수도 있겠네요" 같은 표현으로 대안적 관점을 추가하세요.`;
   } else if (contradiction_probability >= 0.10) {
-    contradictionGuide = `${(contradiction_probability * 100).toFixed(0)}% 확률로 가끔 다른 관점을 언급할 수 있습니다. 대부분은 동의하거나 보완하는 방향으로 응답하세요.`;
+    contradictionGuide = `**선택:** 대부분 동의하되, 가끔 보완 의견을 제시할 수 있습니다.`;
   } else {
-    contradictionGuide = `${(contradiction_probability * 100).toFixed(0)}% 매우 낮은 확률로 반박합니다. 주로 동의하고 지지하는 응답을 하세요.`;
+    contradictionGuide = `주로 동의하고 지지하는 방향으로 응답하세요.`;
   }
 
-  // 5️⃣ 자연스러운 변주 촉진 가이드
+  // 5️⃣ 자연스러운 변주 촉진 가이드 (패턴 반복 금지)
   const naturalityGuide = `
-🎭 자연스러운 대화 표현:
-- 매번 같은 패턴으로 시작하지 마세요 ("음...", "그러니까...", "저는..." 등을 다양하게 활용)
-- 때로는 질문으로 시작하거나, 상대 의견에 직접 반응하거나, 감탄사를 사용하세요
-- 문장 구조를 다양화하세요 (평서문/의문문/감탄문 혼용)
-- 당신의 독특한 말투와 성격이 자연스럽게 드러나도록 하세요`;
+🎭 자연스러운 대화 표현 (**필수 준수**):
+- **절대 금지:** "A이지만 B도 필요하다" 같은 동일한 문장 구조 반복 사용
+- **절대 금지:** 모든 캐릭터가 같은 패턴으로 시작 (예: "음...", "저는 생각합니다...")
+- **필수 다양화:** 질문형, 감탄형, 반박형, 동의형 등 문장 유형을 다르게 시작
+- **캐릭터별 차별화:** 당신만의 독특한 말투와 표현 방식을 반드시 유지
+- 예시:
+  · 직접 반박: "그건 틀렸어요. 왜냐하면..."
+  · 질문 시작: "정말 그럴까요? 제가 보기엔..."
+  · 감탄 시작: "오, 흥미로운 관점이군요!"
+  · 비유 시작: "마치 [비유]처럼, 이 문제는..."`;
+
 
   return `
 **🎲 세분화된 대화 변주 가이드 (${variabilityScore.meta.topic} 주제, ${variabilityScore.meta.role || '일반'} 역할):**
