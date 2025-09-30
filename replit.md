@@ -4,6 +4,15 @@
 LoBo is a Korean university AI chatbot system providing intelligent assistance to students and faculty. It features a modern, mobile-first React frontend with real-time chat, document analysis, and comprehensive agent management. Built as a full-stack TypeScript application, LoBo aims to provide seamless multilingual support and advanced document handling for an enhanced educational experience, improving academic interaction and information accessibility.
 
 ## Recent Changes
+### 2025-09-30: User Profile System Implementation
+- **Data Model Enhancement**: Added user profile fields (nickname, age, country, religion, occupation) to users table for personalized AI interactions
+- **API Endpoints**: Implemented PATCH /api/user/profile and PATCH /api/user/password with authentication and validation
+- **UI/UX Update**: Created comprehensive profile management interface in AccountSettingsModal with inline editing
+- **Personalization Foundation**: Built generateUserContextPrompt() in personaEnhancer.ts to customize AI responses based on user demographics
+- **Cache Management**: Added queryClient invalidation after profile updates for real-time UI synchronization
+- **Security Note**: Password system uses bcrypt hashing; both password and password_hash columns currently exist (cleanup recommended)
+- **Integration Status**: Profile infrastructure complete; orchestrator integration pending for full personalization
+
 ### 2025-09-29: Critical Idempotency System Overhaul
 - **Root Cause Identified**: Fixed critical bug where userTurnId was incorrectly shared between user messages and agent responses, causing all agent responses to be treated as duplicates
 - **Architecture Fix**: Removed userTurnId from agent response storage - now only used for user messages as intended
@@ -52,6 +61,7 @@ Performance optimization priority: Fast startup and responsive UI.
     - **AI Response Enhancement**: Advanced conversational diversity, prevention of repetitive openings, robust handling of incomplete responses, prevention of mid-sentence truncations, and prevention of consecutive bot responses from the same agent. Chatbots provide personal experiences for major selection questions.
     - **Knowledge Boundary System**: DECIDE prompt-based intelligent response routing - agents assess their knowledge boundaries before responding, generating character-appropriate "curiosity/unknown" responses when questions fall outside their expertise or world knowledge, significantly improving authenticity and user trust.
     - **World-Class Multi-Turn Conversation System**: Revolutionary sequential orchestration with advanced duplication prevention, delivering the most natural group chat experience. Features fingerprint-based cache reconciliation, robust duplicate key system, comprehensive fallback mechanisms, and optimized UX with intelligent scroll management and simplified thinking indicators.
+    - **User Profile System**: Comprehensive profile management with nickname, age, country, religion, and occupation fields. Infrastructure ready for personalized AI responses based on user demographics (orchestrator integration pending).
 
 ### Database Layer
 - **ORM**: Drizzle ORM with PostgreSQL.
