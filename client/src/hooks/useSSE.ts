@@ -186,30 +186,35 @@ export function useSSE(isAuthenticated: boolean) {
         queryClient.setQueryData(messagesQueryKey, (oldMessages: any[]) => {
           if (!oldMessages) return [message];
 
-          const existingByID = oldMessages.find((msg: any) => String(msg.id) === String(message.id));
-          const existingByKey = message.messageKey ? 
-            oldMessages.find((msg: any) => msg.messageKey === message.messageKey) : null;
-
-          if (existingByID || existingByKey) {
-            console.log(`[🚫 REDUCER DUPLICATE] 메시지 ${message.id} 중복 감지 - 스킵`);
+          // 🔑 messageKey 우선 중복 체크 (가장 신뢰할 수 있는 식별자)
+          if (message.messageKey) {
+            const existingByKey = oldMessages.find((msg: any) => msg.messageKey === message.messageKey);
             
-            if (existingByID && existingByKey) {
-              return oldMessages;
-            }
-
-            return oldMessages.map((msg: any) => {
-              const sameID = String(msg.id) === String(message.id);
-              const sameKey = message.messageKey && msg.messageKey === message.messageKey;
+            if (existingByKey) {
+              console.log(`[🚫 REDUCER DUPLICATE] 메시지 key=${message.messageKey} 이미 존재 - UPSERT`);
               
-              if (sameID || sameKey) {
-                const hasRicherData = message.messageKey || message.userTurnId || message.createdAt;
-                return hasRicherData ? message : msg;
-              }
-              return msg;
-            });
+              // UPSERT: 기존 메시지를 새 메시지로 교체 (실제 ID가 있는 메시지로 업데이트)
+              return oldMessages.map((msg: any) => {
+                if (msg.messageKey === message.messageKey) {
+                  // 새 메시지가 더 완전한 데이터를 가지고 있으면 교체
+                  const hasRicherData = message.id && (!msg.id || message.createdAt);
+                  return hasRicherData ? message : msg;
+                }
+                return msg;
+              });
+            }
           }
 
-          console.log(`[✅ REDUCER ADD] 메시지 ${message.id} 캐시 추가 (seq: ${sequence})`);
+          // ID 기반 중복 체크 (messageKey가 없는 경우 fallback)
+          const existingByID = oldMessages.find((msg: any) => String(msg.id) === String(message.id));
+          
+          if (existingByID) {
+            console.log(`[🚫 REDUCER DUPLICATE] 메시지 ID=${message.id} 이미 존재 - 스킵`);
+            return oldMessages;
+          }
+
+          // 새 메시지 추가
+          console.log(`[✅ REDUCER ADD] 메시지 ${message.id} 캐시 추가 (seq: ${sequence}, key: ${message.messageKey})`);
           return [...oldMessages, message];
         });
 

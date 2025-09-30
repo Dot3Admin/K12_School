@@ -3564,10 +3564,11 @@ export async function setupDocumentFix(app: Express) {
             cleanupOldTurnIds(); // 메모리 정리
           }
           
-          // 🎭 클라이언트에 순차 연출용 데이터 반환 (서버가 이미 저장 완료)
+          // ✅ SSE가 실시간으로 메시지를 브로드캐스트하므로 scenarioTurns 불필요
+          // POST 응답에 scenarioTurns를 포함하면 SSE와 중복되어 클라이언트에서 6개 메시지가 표시됨
           return res.json({
-            ...userMessage,
-            scenarioTurns: scenarioResponses  // 🎯 순차 연출용 메타데이터
+            ...userMessage
+            // scenarioTurns 제거: SSE가 이미 실시간으로 전송함
           });
         }
         
@@ -4190,10 +4191,11 @@ export async function setupDocumentFix(app: Express) {
             cleanupOldTurnIds(); // 메모리 정리
           }
 
-          // 🎭 클라이언트에 순차 연출용 데이터 반환 (서버가 이미 저장 완료)
+          // ✅ SSE가 실시간으로 메시지를 브로드캐스트하므로 scenarioTurns 불필요
+          // POST 응답에 scenarioTurns를 포함하면 SSE와 중복되어 클라이언트에서 6개 메시지가 표시됨
           return res.json({
-            ...userMessage,
-            scenarioTurns: scenarioResponses  // 🎯 순차 연출용 메타데이터
+            ...userMessage
+            // scenarioTurns 제거: SSE가 이미 실시간으로 전송함
           });
           
         } else {
