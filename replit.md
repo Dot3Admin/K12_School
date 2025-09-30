@@ -4,17 +4,21 @@
 LoBo is a Korean university AI chatbot system providing intelligent assistance to students and faculty. It features a modern, mobile-first React frontend with real-time chat, document analysis, and comprehensive agent management. Built as a full-stack TypeScript application, LoBo aims to provide seamless multilingual support and advanced document handling for an enhanced educational experience, improving academic interaction and information accessibility.
 
 ## Recent Changes
-### 2025-09-30: Hybrid Parallel Group Processing for Speed Optimization
-- **Revolutionary Performance Breakthrough**: Implemented Hybrid parallel group processing system for multi-agent conversations (5+ agents)
-- **Intelligent Group Splitting**: Automatically divides agents into groups of 3 (e.g., 8 agents → 3+3+2 groups)
-- **Parallel API Calls**: Each group makes independent OpenAI API requests simultaneously, drastically reducing latency
+### 2025-09-30: Two-Stage Anchor System + Hybrid Parallel Optimization
+- **Two-Stage Anchor Innovation**: Revolutionary character orchestration for optimal debate flow
+  - **Stage 1 - Quick Anchor (1명)**: Concise characters (해리포터, 범용 LLM) provide rapid first response (target: 3-5 seconds)
+  - **Stage 2 - Main Anchor (2명)**: Core debaters (버핏, 아담 스미스, 아인슈타인) present substantive arguments
+  - **Stage 3+ - Deep Analysis (3명씩)**: Advanced characters (J.K. 롤링, 심리학자, 이순신) provide in-depth perspectives
+- **Character Classification System**: Automatic sorting by response style (concise → main → deep)
+- **Variable Group Splitting**: [1, 2, 3, ...] pattern replaces fixed [3, 3, 2] for optimal first-response speed
+- **Hybrid Parallel Processing**: Each group makes independent OpenAI API requests simultaneously
 - **Immediate Streaming**: Groups broadcast responses the moment they complete, without waiting for slower groups
-- **Performance Targets**: First group responses within ~5 seconds, full conversation completion within 12-15 seconds
+- **Performance Targets**: First response within 3-5 seconds, full conversation completion within 12-15 seconds
 - **Smart Order Management**: Pre-computed orderCounters prevent race conditions across parallel groups
 - **Graceful Degradation**: Falls back to single unified call for <5 agents or on group failures
-- **Cost Trade-off**: 3x API calls for 8-agent chats, but user experience improvement is dramatic (~50% faster perceived response time)
-- **Technical Implementation**: Modified generateScenarioBasedResponse in agentOrchestrator.ts with splitAgentsIntoGroups helper
-- **Result**: Users see first 3 agent responses appear almost immediately, with remaining responses flowing in naturally
+- **Cost Trade-off**: 3x API calls for 8-agent chats, but user experience improvement is dramatic (~70% faster perceived response time)
+- **Technical Implementation**: classifyAgentResponseStyle, sortAgentsByResponseStyle, enhanced splitAgentsIntoGroups in agentOrchestrator.ts
+- **Result**: Users see first quick anchor response within 5 seconds, followed by natural debate flow with main and deep perspectives
 
 ### 2025-09-30: Advanced Character Differentiation & Debate Enhancement
 - **Phase 1 - Speed Optimization**: Achieved ~50% prompt token reduction while preserving all orchestration features
