@@ -1435,12 +1435,10 @@ CRITICAL: One strong disagreement, diverse logic, role differentiation.`;
         true // isStreaming
       );
 
-      // 6. 🌊 스트리밍 + 캐릭터 단위 즉시 출력
+      // 6. 🌊 스트리밍 응답 수집
       let buffer = '';
       const startStreamTime = Date.now();
       let firstChunkReceived = false;
-      const processedCharacters = new Set<string>(); // 이미 처리된 캐릭터 추적
-      let characterCount = 0;
 
       for await (const chunk of stream) {
         const delta = chunk.choices[0]?.delta?.content || '';
@@ -1452,104 +1450,18 @@ CRITICAL: One strong disagreement, diverse logic, role differentiation.`;
           console.log(`[🚀⚡ 통합 스트리밍] 첫 토큰 수신: ${firstTokenTime}ms`);
           firstChunkReceived = true;
         }
-
-        // 🎯 모든 캐릭터 조기 출력 - 완성된 JSON 객체 감지
-        // Pattern: {"speaker":"Name","message":"...","mentions":"...","role":"..."}
-        const characterBlockPattern = /\{"speaker":"([^"]+)","message":"((?:[^"\\]|\\.)*)","mentions":"([^"]*)","role":"([^"]+)"\}/g;
-        
-        let match;
-        while ((match = characterBlockPattern.exec(buffer)) !== null) {
-          const [fullMatch, speaker, message, mentions, role] = match;
-          
-          // 이미 처리한 캐릭터는 건너뛰기 (중복 방지)
-          const blockKey = `${speaker}_${message.substring(0, 30)}`;
-          if (processedCharacters.has(blockKey)) {
-            continue;
-          }
-          
-          // 충분한 내용이 있고 유효한 JSON인지 확인
-          if (message && message.length > 20) {
-            try {
-              // JSON 파싱 검증
-              const testParse = JSON.parse(fullMatch);
-              
-              // 에이전트 찾기
-              const agent = availableAgents.find(a => a.name === speaker);
-              if (agent && userTurnId) {
-                characterCount++;
-                processedCharacters.add(blockKey);
-                
-                const characterResponse = {
-                  agentId: agent.id,
-                  agentName: agent.name,
-                  content: message,
-                  order: characterCount
-                };
-                
-                const elapsedTime = Date.now() - startStreamTime;
-                console.log(`[⚡ 캐릭터 #${characterCount}] ${speaker} 즉시 전송 (${elapsedTime}ms): ${message.substring(0, 60)}...`);
-                
-                // 즉시 저장 및 브로드캐스트 (병렬 처리 방지)
-                await this.saveAndBroadcastMessage(
-                  characterResponse,
-                  groupChatId,
-                  userTurnId,
-                  scenarioId
-                );
-              }
-            } catch (e) {
-              // JSON 파싱 실패 - 아직 불완전한 블록
-            }
-          }
-        }
       }
 
       const streamTime = Date.now() - startStreamTime;
-      console.log(`[🚀⚡ 통합 스트리밍] 완료: ${streamTime}ms, ${buffer.length}자 수신, ${characterCount}개 캐릭터 즉시 전송됨`);
+      console.log(`[🚀⚡ 통합 스트리밍] 완료: ${streamTime}ms, ${buffer.length}자 수신`);
 
-      // 7. 📝 이미 저장된 에이전트 확인
-      const streamSavedAgentIds = new Set<number>();
-      for (const blockKey of Array.from(processedCharacters)) {
-        const speakerName = blockKey.split('_')[0];
-        const agent = availableAgents.find(a => a.name === speakerName);
-        if (agent) streamSavedAgentIds.add(agent.id);
-      }
-
-      // 8. 🔍 완전성 검증: 모든 선택된 에이전트가 응답했는지 확인
-      const missingAgents = availableAgents.filter(agent => !streamSavedAgentIds.has(agent.id));
+      // 7. 📝 통합 응답 파싱 (실시간 중복 방지 포함)
+      const parsedResults = await this.parseUnifiedResponse(buffer, availableAgents, groupChatId, userTurnId);
       
-      let parsedResults: any = {
-        success: true,
-        results: []
-      };
-      
-      if (missingAgents.length > 0) {
-        console.log(`[⚠️ 스트리밍 누락] ${missingAgents.length}개 에이전트 미전송: ${missingAgents.map(a => a.name).join(', ')}`);
-        
-        // 📝 최종 파싱으로 누락된 캐릭터 찾기
-        const finalParse = await this.parseUnifiedResponse(buffer, missingAgents, groupChatId, userTurnId);
-        
-        if (finalParse.success && finalParse.results && userTurnId) {
-          // 누락된 캐릭터들 저장
-          for (const result of finalParse.results) {
-            await this.saveAndBroadcastMessage(
-              result,
-              groupChatId,
-              userTurnId,
-              scenarioId
-            );
-          }
-          parsedResults.results = finalParse.results;
-        }
-      } else {
-        console.log(`[✅ 스트리밍 완전성] 모든 ${availableAgents.length}개 에이전트 즉시 전송 완료!`);
-      }
-      
-      // 9. 🔧 여전히 누락된 에이전트가 있다면 개별 생성
-      const finalRespondedAgents = new Set([...Array.from(streamSavedAgentIds), ...parsedResults.results.map((r: any) => r.agentId)]);
-      const stillMissingAgents = availableAgents.filter(agent => !finalRespondedAgents.has(agent.id));
-      
-      if (stillMissingAgents.length > 0) {
+      if (parsedResults.success && parsedResults.results) {
+        // 🔍 사후 완전성 검증: 모든 선택된 에이전트가 응답했는지 확인
+        const respondedAgentIds = new Set(parsedResults.results.map(r => r.agentId));
+        const missingAgents = availableAgents.filter(agent => !respondedAgentIds.has(agent.id));
         
         if (missingAgents.length > 0) {
           console.log(`[🔧 완전성 보수] ${missingAgents.length}개 누락 에이전트 발견, 개별 생성 시작...`);
