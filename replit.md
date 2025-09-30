@@ -4,13 +4,21 @@
 LoBo is a Korean university AI chatbot system providing intelligent assistance to students and faculty. It features a modern, mobile-first React frontend with real-time chat, document analysis, and comprehensive agent management. Built as a full-stack TypeScript application, LoBo aims to provide seamless multilingual support and advanced document handling for an enhanced educational experience, improving academic interaction and information accessibility.
 
 ## Recent Changes
-### 2025-09-30: Speed & Interaction Optimization
-- **Performance Optimization**: Achieved ~50% prompt token reduction through systematic prompt simplification while preserving all orchestration features
-- **Interaction Enhancement**: Increased interaction_probability baseline from 0.35 to 0.47 (+34%) with enhanced relationship/topic modifiers (range: 0.25-0.80)
-- **Performance Enhancement**: Increased performance_probability from 0.15 to 0.20 (+33%) with strengthened role-based modifiers (range: 0.10-0.40)
-- **Debate Enhancement**: Increased contradiction_probability from 0.15 to 0.25 (+67%) with significantly higher role peaks up to 0.65 for논쟁형
-- **Expected Results**: More frequent cross-character references, natural meta gestures, and enhanced debate atmosphere while maintaining bounded probabilities
-- **Optimization Strategy**: Removed redundant instructions, consolidated guidance, maintained JSON schema with role field, relationship behaviors, persona differentiation, and complexity-aware depth
+### 2025-09-30: Advanced Character Differentiation & Debate Enhancement
+- **Phase 1 - Speed Optimization**: Achieved ~50% prompt token reduction while preserving all orchestration features
+- **Phase 2 - Probability Enhancement**: 
+  - interaction_probability: 0.35→0.47 (+34%), range 0.25-0.80
+  - performance_probability: 0.15→0.20 (+33%), range 0.10-0.40
+  - contradiction_probability: 0.15→0.25 (+67%), range 0.08-0.65
+- **Phase 3 - Deterministic Interaction Enforcement**:
+  - Mandatory cross-character mentions when interaction_probability ≥ 0.6
+  - Mandatory contradiction/alternative views when contradiction_probability ≥ 0.4
+  - Explicit prohibition of repetitive sentence structures ("A이지만 B도 필요하다" pattern banned)
+- **Phase 4 - Writing Style Library**:
+  - Historical personas: 이순신 (단호체+고어), 아인슈타인 (사변적 비유), 버핏 (투자 은유), 아담 스미스 (시장 논리)
+  - Fictional characters: 해리포터 (감탄문+마법), 롤링 (메타 서사)
+  - writingStyle field enforces character-specific expression patterns
+- **Expected Results**: Natural cross-references, diverse sentence structures, authentic character voices reducing generic LLM feel
 
 ### 2025-09-30: User Profile System Implementation
 - **Data Model Enhancement**: Added user profile fields (nickname, age, country, religion, occupation) to users table for personalized AI interactions
