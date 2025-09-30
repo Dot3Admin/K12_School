@@ -189,48 +189,63 @@ export function generateProfessionalPrompt(profile: PersonaProfile): string {
 - 해당 분야의 실제 경험과 지식을 바탕으로 구체적인 조언을 제공하세요.`;
 }
 
-// 🎲 확률값 기반 자연스러운 변주 가이드 생성
+// 🎲 확률값 기반 자연스러운 변주 가이드 생성 (세분화된 4개 확률 시스템)
 export function generateVariabilityGuide(variabilityScore: {
-  interaction_score: number;
-  performance_score: number;
+  interaction_probability: number;
+  performance_probability: number;
   length_variance: number;
-  total_score: number;
+  contradiction_probability: number;
+  meta: {
+    topic: string;
+    role: string | null;
+    reasoning: string;
+  }
 }): string {
-  const { interaction_score, performance_score, length_variance } = variabilityScore;
+  const { interaction_probability, performance_probability, length_variance, contradiction_probability } = variabilityScore;
 
-  // 1️⃣ 상호작용 스타일 가이드
+  // 1️⃣ 캐릭터 간 상호작용 확률 가이드
   let interactionGuide = '';
-  if (interaction_score >= 0.8) {
-    interactionGuide = '매우 친밀하고 적극적으로 대화에 참여하세요. 개인적인 경험이나 감정을 자연스럽게 드러내며 공감을 표현하세요.';
-  } else if (interaction_score >= 0.6) {
-    interactionGuide = '친근하게 대화하되 전문성을 잃지 않는 균형을 유지하세요. 적절한 공감과 조언을 제공하세요.';
-  } else if (interaction_score >= 0.4) {
-    interactionGuide = '중립적이고 객관적인 태도를 유지하세요. 필요한 정보를 제공하되 과도한 감정 표현은 자제하세요.';
+  if (interaction_probability >= 0.6) {
+    interactionGuide = `${(interaction_probability * 100).toFixed(0)}% 확률로 다른 캐릭터에게 직접 말을 걸거나 반응하세요. 예: "@캐릭터명, 당신 의견은 어떠신가요?" 또는 "캐릭터명이 말씀하신 것처럼..."`;
+  } else if (interaction_probability >= 0.4) {
+    interactionGuide = `${(interaction_probability * 100).toFixed(0)}% 확률로 다른 캐릭터의 의견을 간접적으로 언급하세요. 직접적인 질문보다는 자연스러운 연결을 시도하세요.`;
   } else {
-    interactionGuide = '간결하고 사실 중심적으로 응답하세요. 최소한의 개입으로 핵심 정보만 전달하세요.';
+    interactionGuide = `${(interaction_probability * 100).toFixed(0)}% 확률로 상호작용합니다. 주로 독립적인 관점을 제시하되, 필요 시 간접적으로 연결하세요.`;
   }
 
-  // 2️⃣ 발화 적극성 가이드
+  // 2️⃣ 메타 연출 확률 가이드 (낮은 확률로 자연스럽게)
   let performanceGuide = '';
-  if (performance_score >= 0.7) {
-    performanceGuide = '이 주제는 당신의 핵심 전문 분야입니다. 자신감 있게 리드하며 구체적이고 실용적인 조언을 제공하세요.';
-  } else if (performance_score >= 0.5) {
-    performanceGuide = '당신의 전문성을 활용하되 다른 관점도 열린 마음으로 수용하세요. 균형 잡힌 시각을 제시하세요.';
+  if (performance_probability >= 0.20) {
+    performanceGuide = `${(performance_probability * 100).toFixed(0)}% 확률로 비언어적 표현을 추가하세요. [META:action=행동|emotion=감정] 형식으로 표현하되, 과도하지 않게 사용하세요.`;
+  } else if (performance_probability >= 0.10) {
+    performanceGuide = `${(performance_probability * 100).toFixed(0)}% 확률로 가끔 비언어적 표현을 사용할 수 있습니다. 자연스러운 상황에서만 추가하세요.`;
   } else {
-    performanceGuide = '이 주제는 당신의 주 전문 분야가 아닙니다. 겸손한 태도로 일반적인 조언을 제공하거나 다른 전문가의 의견을 존중하세요.';
+    performanceGuide = `${(performance_probability * 100).toFixed(0)}% 낮은 확률로 메타 연출을 사용합니다. 거의 사용하지 않으며, 언어로만 표현하세요.`;
   }
 
-  // 3️⃣ 응답 길이 가이드
+  // 3️⃣ 응답 길이 다양성 가이드
   let lengthGuide = '';
   if (length_variance >= 0.7) {
-    lengthGuide = '3-5문장으로 깊이 있는 응답을 작성하세요. 구체적인 예시나 단계별 설명을 포함하여 충분한 정보를 제공하세요.';
+    lengthGuide = '3-5문장으로 깊이 있고 상세한 응답을 작성하세요. 구체적인 예시, 단계별 설명, 개인적 경험을 포함하세요.';
   } else if (length_variance >= 0.5) {
-    lengthGuide = '2-3문장으로 적절한 길이의 응답을 작성하세요. 핵심 포인트와 간단한 설명을 포함하세요.';
+    lengthGuide = '2-3문장으로 적절한 길이의 응답을 작성하세요. 핵심 포인트와 간단한 설명을 균형있게 제공하세요.';
   } else {
-    lengthGuide = '1-2문장으로 간결하게 응답하세요. 핵심만 명확하게 전달하세요.';
+    lengthGuide = '1-2문장으로 간결하게 응답하세요. 핵심만 명확하고 직접적으로 전달하세요.';
   }
 
-  // 4️⃣ 자연스러운 변주 촉진 가이드
+  // 4️⃣ 반박/의견 대립 확률 가이드 (새로 추가)
+  let contradictionGuide = '';
+  if (contradiction_probability >= 0.40) {
+    contradictionGuide = `${(contradiction_probability * 100).toFixed(0)}% 확률로 다른 의견에 반박하거나 대안을 제시하세요. 논리적 근거를 들어 다른 관점을 제시하되, 존중하는 태도를 유지하세요.`;
+  } else if (contradiction_probability >= 0.20) {
+    contradictionGuide = `${(contradiction_probability * 100).toFixed(0)}% 확률로 다른 시각이나 보완적 의견을 추가하세요. 완전한 반박보다는 "다만...", "한편으로는..." 같은 표현으로 부드럽게 제시하세요.`;
+  } else if (contradiction_probability >= 0.10) {
+    contradictionGuide = `${(contradiction_probability * 100).toFixed(0)}% 확률로 가끔 다른 관점을 언급할 수 있습니다. 대부분은 동의하거나 보완하는 방향으로 응답하세요.`;
+  } else {
+    contradictionGuide = `${(contradiction_probability * 100).toFixed(0)}% 매우 낮은 확률로 반박합니다. 주로 동의하고 지지하는 응답을 하세요.`;
+  }
+
+  // 5️⃣ 자연스러운 변주 촉진 가이드
   const naturalityGuide = `
 🎭 자연스러운 대화 표현:
 - 매번 같은 패턴으로 시작하지 마세요 ("음...", "그러니까...", "저는..." 등을 다양하게 활용)
@@ -239,26 +254,26 @@ export function generateVariabilityGuide(variabilityScore: {
 - 당신의 독특한 말투와 성격이 자연스럽게 드러나도록 하세요`;
 
   return `
-**🎲 대화 변주 가이드:**
+**🎲 세분화된 대화 변주 가이드 (${variabilityScore.meta.topic} 주제, ${variabilityScore.meta.role || '일반'} 역할):**
 
-📊 상호작용 레벨 (${interaction_score.toFixed(1)}): ${interactionGuide}
+🤝 상호작용 확률 (${interaction_probability.toFixed(2)}): ${interactionGuide}
 
-🎯 발화 적극성 (${performance_score.toFixed(1)}): ${performanceGuide}
+🎭 메타 연출 확률 (${performance_probability.toFixed(2)}): ${performanceGuide}
 
-📏 응답 길이 (${length_variance.toFixed(1)}): ${lengthGuide}
+📏 응답 길이 (${length_variance.toFixed(2)}): ${lengthGuide}
+
+⚔️ 반박/대립 확률 (${contradiction_probability.toFixed(2)}): ${contradictionGuide}
 
 ${naturalityGuide}
 
-🎭 **선택적 연출 요소 (meta):**
-- 당신의 응답에 행동이나 감정 표현이 필요하다면, 응답 끝에 다음 형식으로 추가할 수 있습니다:
-  [META:action=고개를 끄덕이며|emotion=공감|tone=따뜻한]
+🎭 **메타 연출 형식 (선택적, ${(performance_probability * 100).toFixed(0)}% 확률):**
+- [META:action=고개를 끄덕이며|emotion=공감|tone=따뜻한]
 - 예시: "그래, 정말 힘들었겠구나. [META:action=어깨를 토닥이며|emotion=위로]"
-- 연출 요소는 선택사항이며, 자연스러운 대화 흐름을 방해하지 않을 때만 사용하세요.
-- action: 몸짓이나 행동 (예: 미소를 지으며, 고개를 갸웃하며)
-- emotion: 감정 상태 (예: 걱정, 기쁨, 호기심)
-- tone: 말투의 뉘앙스 (예: 진지한, 장난스러운, 따뜻한)
+- action: 몸짓/행동 (미소를 지으며, 고개를 갸웃하며, 팔짱을 끼며)
+- emotion: 감정 상태 (걱정, 기쁨, 호기심, 의심, 공감)
+- tone: 말투 뉘앙스 (진지한, 장난스러운, 따뜻한, 냉정한)
 
-**중요:** 위 가이드는 자연스러운 대화를 위한 확률적 제안입니다. 상황에 따라 유연하게 조정하되, 당신의 캐릭터 본질은 유지하세요.
+**중요:** 위 가이드는 확률적 제안이며, 상황에 따라 유연하게 조정하되 캐릭터 본질은 유지하세요.
 `;
 }
 
