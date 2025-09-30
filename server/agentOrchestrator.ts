@@ -328,15 +328,30 @@ export class AgentOrchestrator {
   ): Promise<any> {
     
     const { generateChatResponse } = await import('./openai');
-    const { enhanceAgentPersona, generateProfessionalPrompt } = await import('./personaEnhancer');
+    const { enhanceAgentPersona, generateProfessionalPrompt, generateVariabilityGuide } = await import('./personaEnhancer');
     
     // 🎯 질문 복잡도 분석 (단일 에이전트용)
     const complexity = await this.analyzeQuestionComplexity(userMessage);
     console.log(`[🎯 단일 복잡도] ${agent.name}: ${complexity.level} 레벨 (${complexity.category})`);
     
+    // 🎲 주제 분석 및 확률 계산 (routes.ts의 간단한 분석 사용)
+    const { analyzeQuestionComplexity: analyzeTopicType } = await import('./routes');
+    const topicAnalysis = analyzeTopicType(userMessage);
+    console.log(`[🎲 주제 분석] ${agent.name}: ${topicAnalysis.topic_type} (복잡도: ${topicAnalysis.level})`);
+    
+    // 🎲 캐릭터별 확률 점수 계산
+    const agentAny = agent as any;
+    const variabilityScore = this.calculateVariabilityScore(
+      topicAnalysis.topic_type,
+      agentAny.rolePosition || null,
+      agentAny.defaultUserRelationship || 50
+    );
+    
+    // 🎲 확률값 기반 변주 가이드 생성
+    const variabilityGuide = generateVariabilityGuide(variabilityScore);
+    
     // 🎭 역사적 인물 우선 처리: 강건한 감지 로직
     let professionalPrompt = '';
-    const agentAny = agent as any;
     const isHistoricalFigure = this.isHistoricalFigure(agent.name, agent.description || '');
     
     // 🎯 복잡도별 응답 깊이 지시사항 생성
@@ -358,11 +373,11 @@ export class AgentOrchestrator {
     const depthGuidance = getResponseDepthGuidance(complexity.level, complexity.category);
 
     if (isHistoricalFigure && agentAny.additionalPrompt) {
-      // 역사적 인물의 경우 기존 additional_prompt + extra_prompt + 복잡도 가이드 조합 사용
-      professionalPrompt = `${agentAny.additionalPrompt}\n${agentAny.extraPrompt || ''}${depthGuidance}`;
-      console.log(`[🎭 역사 인물] ${agent.name}: additional_prompt + 복잡도 가이드 (${complexity.level}) 적용`);
+      // 역사적 인물의 경우 기존 additional_prompt + extra_prompt + 복잡도 가이드 + 변주 가이드 조합
+      professionalPrompt = `${agentAny.additionalPrompt}\n${agentAny.extraPrompt || ''}${depthGuidance}\n${variabilityGuide}`;
+      console.log(`[🎭 역사 인물] ${agent.name}: additional_prompt + 복잡도 + 변주 가이드 (total: ${variabilityScore.total_score.toFixed(2)}) 적용`);
     } else {
-      // 일반 에이전트는 기존 페르소나 강화 시스템 + 복잡도 가이드 사용
+      // 일반 에이전트는 기존 페르소나 강화 시스템 + 복잡도 가이드 + 변주 가이드 사용
       const enhancedPersona = enhanceAgentPersona(
         agent.name,
         agent.description || '',
@@ -372,8 +387,8 @@ export class AgentOrchestrator {
         agent.speechStyle || '친근하고 도움이 되는 말투',
         agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
       );
-      professionalPrompt = (generateProfessionalPrompt(enhancedPersona) || '') + depthGuidance;
-      console.log(`[🎭 일반 에이전트] ${agent.name}: 페르소나 + 복잡도 가이드 (${complexity.level}) 적용`);
+      professionalPrompt = (generateProfessionalPrompt(enhancedPersona) || '') + depthGuidance + '\n' + variabilityGuide;
+      console.log(`[🎭 일반 에이전트] ${agent.name}: 페르소나 + 복잡도 + 변주 가이드 (total: ${variabilityScore.total_score.toFixed(2)}) 적용`);
     }
     
     // 사용자 관계 조회 (간소화)

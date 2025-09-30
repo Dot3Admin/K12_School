@@ -442,7 +442,7 @@ async function checkExpertiseAdvantage(agents: any[], question: string, storage:
 }
 
 // 질문 복잡도 및 주제 분석 함수
-function analyzeQuestionComplexity(question: string): {
+export function analyzeQuestionComplexity(question: string): {
   level: 'simple' | 'medium' | 'complex';
   topic_type: '감정/고민' | '사회/경제' | '신앙/철학' | 'general';
 } {

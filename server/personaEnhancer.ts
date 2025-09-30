@@ -188,3 +188,67 @@ export function generateProfessionalPrompt(profile: PersonaProfile): string {
 - 다른 에이전트들과 차별화되는 당신만의 전문적 관점을 보여주세요.
 - 해당 분야의 실제 경험과 지식을 바탕으로 구체적인 조언을 제공하세요.`;
 }
+
+// 🎲 확률값 기반 자연스러운 변주 가이드 생성
+export function generateVariabilityGuide(variabilityScore: {
+  interaction_score: number;
+  performance_score: number;
+  length_variance: number;
+  total_score: number;
+}): string {
+  const { interaction_score, performance_score, length_variance } = variabilityScore;
+
+  // 1️⃣ 상호작용 스타일 가이드
+  let interactionGuide = '';
+  if (interaction_score >= 0.8) {
+    interactionGuide = '매우 친밀하고 적극적으로 대화에 참여하세요. 개인적인 경험이나 감정을 자연스럽게 드러내며 공감을 표현하세요.';
+  } else if (interaction_score >= 0.6) {
+    interactionGuide = '친근하게 대화하되 전문성을 잃지 않는 균형을 유지하세요. 적절한 공감과 조언을 제공하세요.';
+  } else if (interaction_score >= 0.4) {
+    interactionGuide = '중립적이고 객관적인 태도를 유지하세요. 필요한 정보를 제공하되 과도한 감정 표현은 자제하세요.';
+  } else {
+    interactionGuide = '간결하고 사실 중심적으로 응답하세요. 최소한의 개입으로 핵심 정보만 전달하세요.';
+  }
+
+  // 2️⃣ 발화 적극성 가이드
+  let performanceGuide = '';
+  if (performance_score >= 0.7) {
+    performanceGuide = '이 주제는 당신의 핵심 전문 분야입니다. 자신감 있게 리드하며 구체적이고 실용적인 조언을 제공하세요.';
+  } else if (performance_score >= 0.5) {
+    performanceGuide = '당신의 전문성을 활용하되 다른 관점도 열린 마음으로 수용하세요. 균형 잡힌 시각을 제시하세요.';
+  } else {
+    performanceGuide = '이 주제는 당신의 주 전문 분야가 아닙니다. 겸손한 태도로 일반적인 조언을 제공하거나 다른 전문가의 의견을 존중하세요.';
+  }
+
+  // 3️⃣ 응답 길이 가이드
+  let lengthGuide = '';
+  if (length_variance >= 0.7) {
+    lengthGuide = '3-5문장으로 깊이 있는 응답을 작성하세요. 구체적인 예시나 단계별 설명을 포함하여 충분한 정보를 제공하세요.';
+  } else if (length_variance >= 0.5) {
+    lengthGuide = '2-3문장으로 적절한 길이의 응답을 작성하세요. 핵심 포인트와 간단한 설명을 포함하세요.';
+  } else {
+    lengthGuide = '1-2문장으로 간결하게 응답하세요. 핵심만 명확하게 전달하세요.';
+  }
+
+  // 4️⃣ 자연스러운 변주 촉진 가이드
+  const naturalityGuide = `
+🎭 자연스러운 대화 표현:
+- 매번 같은 패턴으로 시작하지 마세요 ("음...", "그러니까...", "저는..." 등을 다양하게 활용)
+- 때로는 질문으로 시작하거나, 상대 의견에 직접 반응하거나, 감탄사를 사용하세요
+- 문장 구조를 다양화하세요 (평서문/의문문/감탄문 혼용)
+- 당신의 독특한 말투와 성격이 자연스럽게 드러나도록 하세요`;
+
+  return `
+**🎲 대화 변주 가이드:**
+
+📊 상호작용 레벨 (${interaction_score.toFixed(1)}): ${interactionGuide}
+
+🎯 발화 적극성 (${performance_score.toFixed(1)}): ${performanceGuide}
+
+📏 응답 길이 (${length_variance.toFixed(1)}): ${lengthGuide}
+
+${naturalityGuide}
+
+**중요:** 위 가이드는 자연스러운 대화를 위한 확률적 제안입니다. 상황에 따라 유연하게 조정하되, 당신의 캐릭터 본질은 유지하세요.
+`;
+}
