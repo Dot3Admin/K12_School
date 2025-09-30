@@ -886,7 +886,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
         messageId?: string;
       }>;
 
-      // 🎯 Hybrid 모드: 5명 이상일 때 그룹 분할 후 병렬 처리
+      // 🎯 Hybrid 모드: 5명 이상일 때 그룹 분할 후 병렬 처리 + 즉시 브로드캐스트
       if (availableAgents.length >= HYBRID_THRESHOLD) {
         console.log(`[🚀 HYBRID MODE] ${availableAgents.length}명 감지 → 그룹 병렬 처리 시작`);
         const hybridStartTime = Date.now();
@@ -894,67 +894,103 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
         // 그룹 분할
         const agentGroups = this.splitAgentsIntoGroups(availableAgents, HYBRID_GROUP_SIZE);
         
-        // 각 그룹별 병렬 API 호출
+        // 🎯 시나리오 실행 ID 생성 (중복 방지용)
+        const scenarioRunId = `scenario_${groupChatId}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        
+        // 각 그룹별 병렬 API 호출 + 완료 즉시 저장/브로드캐스트
         console.log(`[🚀 HYBRID] ${agentGroups.length}개 그룹 병렬 호출 시작...`);
+        
+        let firstGroupCompleted = false;
+        const orderCounters: number[] = agentGroups.map((_, idx) => 
+          agentGroups.slice(0, idx).reduce((sum, g) => sum + g.length, 0)
+        );
+        
         const groupPromises = agentGroups.map(async (group, groupIndex) => {
           const groupStartTime = Date.now();
-          console.log(`[🚀 그룹 ${groupIndex + 1}/${agentGroups.length}] ${group.map(a => a.name).join(', ')} 호출 시작`);
+          const startOrder = orderCounters[groupIndex];
+          console.log(`[🚀 그룹 ${groupIndex + 1}/${agentGroups.length}] ${group.map(a => a.name).join(', ')} 호출 시작 (order: ${startOrder}~)`);
           
-          const result = await this.generateUnifiedScenarioResponse({
-            question,
-            availableAgents: group,
-            groupChatId,
-            userId,
-            scenarioId,
-            userTurnId,
-            relationshipMatrix,
-            languageLevel,
-            agentLanguageMap
-          });
-          
-          const groupTime = Date.now() - groupStartTime;
-          console.log(`[🚀 그룹 ${groupIndex + 1}] 완료 (${groupTime}ms): ${result.success ? result.results?.length || 0 : 0}개 응답`);
-          
-          return { groupIndex, result, completedAt: Date.now() - hybridStartTime };
-        });
-        
-        // Promise.allSettled로 모든 그룹 결과 수집
-        const groupResults = await Promise.allSettled(groupPromises);
-        
-        // 성공한 그룹들의 응답 합치기
-        allTurns = [];
-        let currentOrder = 1;
-        
-        groupResults.forEach((settledResult, idx) => {
-          if (settledResult.status === 'fulfilled') {
-            const { groupIndex, result, completedAt } = settledResult.value;
+          try {
+            const result = await this.generateUnifiedScenarioResponse({
+              question,
+              availableAgents: group,
+              groupChatId,
+              userId,
+              scenarioId,
+              userTurnId,
+              relationshipMatrix,
+              languageLevel,
+              agentLanguageMap
+            });
             
-            if (result.success && result.results) {
-              console.log(`[✅ 그룹 ${groupIndex + 1}] ${result.results.length}개 응답 수집 완료 (${completedAt}ms)`);
+            const groupTime = Date.now() - groupStartTime;
+            const totalElapsed = Date.now() - hybridStartTime;
+            
+            if (result.success && result.results && result.results.length > 0) {
+              console.log(`[⚡ 그룹 ${groupIndex + 1}] 완료 (${groupTime}ms / 총 ${totalElapsed}ms): ${result.results.length}개 응답 → 즉시 저장 시작`);
               
-              // order 값 재조정
-              result.results.forEach(turn => {
-                allTurns.push({
-                  ...turn,
-                  order: currentOrder++
-                });
-              });
+              // 🔥 완료된 즉시 DB 저장 + 브로드캐스트 (백그라운드 아님!)
+              const { broadcastGroupChatMessage } = await import('./index');
+              
+              let localOrder = startOrder;
+              for (const turn of result.results) {
+                const agent = group.find(a => a.id === turn.agentId);
+                if (agent && userTurnId) {
+                  const canBroadcast = await this.broadcastTurn(groupChatId, scenarioRunId, agent.id, localOrder);
+                  
+                  if (canBroadcast) {
+                    const savedMessage = await storage.createGroupChatMessage({
+                      groupChatId,
+                      content: turn.content,
+                      senderId: `agent_${agent.id}`,
+                      agentName: agent.name,
+                      agentId: agent.id,
+                      userTurnId: userTurnId,
+                      replyOrder: undefined
+                    });
+                    
+                    // 🚀 SSE 브로드캐스트
+                    broadcastGroupChatMessage(groupChatId, savedMessage);
+                    
+                    localOrder++;
+                    
+                    console.log(`[⚡ 즉시 저장 ${groupIndex + 1}-${localOrder}] ${agent.name}: ${turn.content.slice(0, 50)}...`);
+                  }
+                }
+              }
+              
+              // 첫 그룹 완료 시간 측정
+              if (!firstGroupCompleted) {
+                firstGroupCompleted = true;
+                console.log(`[🎉 첫 그룹 완료!] ${totalElapsed}ms - 사용자가 첫 ${result.results.length}개 응답 확인 가능`);
+              }
+              
+              return { success: true, count: result.results.length, time: groupTime };
             } else {
               console.warn(`[⚠️ 그룹 ${groupIndex + 1}] 응답 생성 실패: ${result.error}`);
+              return { success: false, error: result.error };
             }
-          } else {
-            console.error(`[❌ 그룹 ${idx + 1}] Promise 실패:`, settledResult.reason);
+          } catch (error) {
+            console.error(`[❌ 그룹 ${groupIndex + 1}] 처리 오류:`, error);
+            return { success: false, error: String(error) };
           }
         });
         
-        const hybridTotalTime = Date.now() - hybridStartTime;
-        console.log(`[🎉 HYBRID 완료] 총 ${hybridTotalTime}ms, ${allTurns.length}개 응답 생성`);
+        // Promise.allSettled로 모든 그룹 완료 대기 (로깅용)
+        const groupResults = await Promise.allSettled(groupPromises);
         
-        // Hybrid 모드에서 일부라도 성공했다면 계속 진행
-        if (allTurns.length === 0) {
-          console.error(`[🆘 HYBRID 실패] 모든 그룹 실패 → Fallback으로 전환`);
-          // 아래 fallback 로직으로 진행
-        }
+        const successCount = groupResults.filter(r => r.status === 'fulfilled' && r.value.success).length;
+        const hybridTotalTime = Date.now() - hybridStartTime;
+        console.log(`[🎉 HYBRID 완료] 총 ${hybridTotalTime}ms, ${successCount}/${agentGroups.length}개 그룹 성공`);
+        
+        // 🔥 typing_end 발송 (Hybrid 모드에서는 직접 처리)
+        const { broadcastGroupChatStatus } = await import('./index');
+        await broadcastGroupChatStatus(groupChatId, 'typing_end');
+        console.log(`[🏁 HYBRID typing_end] 모든 그룹 처리 완료`);
+        
+        // Hybrid 모드에서는 이미 저장/브로드캐스트가 완료되었으므로 빈 배열 반환
+        // (aiResponseQueue에서 중복 저장하지 않도록)
+        allTurns = [];
       }
       
       // 🎯 기존 단일 통합 호출 모드 (5명 미만 또는 Hybrid 실패 시)
