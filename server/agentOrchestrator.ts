@@ -1741,20 +1741,20 @@ JSON 형태로 응답해주세요:
     console.log(`[🎲 세분화 확률 계산] topic: ${topicType}, role: ${rolePosition}, relationship: ${userRelationship}`);
 
     // 1️⃣ Interaction Probability: 캐릭터 간 상호작용 확률 (다른 캐릭터 언급, 질문/반박)
-    let interaction_probability = 0.35; // 기본값
+    let interaction_probability = 0.47; // 기본값 상향 (0.35 → 0.47, +12% 상호참조 강화)
     
-    // 관계도 기반 조정
+    // 관계도 기반 조정 (상향)
     if (userRelationship >= 80) {
-      interaction_probability += 0.25; // 친밀한 관계: 높은 상호작용
+      interaction_probability += 0.30; // 친밀한 관계: 높은 상호작용 (0.25 → 0.30)
     } else if (userRelationship >= 60) {
-      interaction_probability += 0.15;
+      interaction_probability += 0.18; // 0.15 → 0.18
     } else if (userRelationship >= 40) {
-      interaction_probability += 0.05;
+      interaction_probability += 0.08; // 0.05 → 0.08
     }
     
-    // 주제별 조정
+    // 주제별 조정 (상향)
     if (topicType === '사회/경제' || topicType === '신앙/철학') {
-      interaction_probability += 0.15; // 논쟁적 주제는 상호작용 증가
+      interaction_probability += 0.18; // 논쟁적 주제는 상호작용 증가 (0.15 → 0.18)
     }
     
     // 대화 히스토리 기반 조정 (이미 상호작용이 많았다면 확률 감소)
@@ -1762,28 +1762,28 @@ JSON 형태로 응답해주세요:
       interaction_probability -= 0.1;
     }
     
-    // 0.2 ~ 0.7 범위로 제한
-    interaction_probability = Math.max(0.2, Math.min(0.7, interaction_probability));
+    // 0.25 ~ 0.80 범위로 제한 (상한 상향: 0.7 → 0.8)
+    interaction_probability = Math.max(0.25, Math.min(0.80, interaction_probability));
 
     // 2️⃣ Performance Probability: 메타 연출 확률 (고개 끄덕임, 표정, 동작 등)
-    let performance_probability = 0.15; // 기본값 (낮은 확률로 자연스럽게)
+    let performance_probability = 0.20; // 기본값 상향 (0.15 → 0.20, 연출 강화)
     
-    // 역할별 조정
+    // 역할별 조정 (상향)
     if (rolePosition === '감성형') {
-      performance_probability = 0.25; // 감성형은 표현이 풍부
+      performance_probability = 0.30; // 감성형은 표현이 풍부 (0.25 → 0.30)
     } else if (rolePosition === '동의형') {
-      performance_probability = 0.20; // 동의형도 비언어적 표현 활용
+      performance_probability = 0.25; // 동의형도 비언어적 표현 활용 (0.20 → 0.25)
     } else if (rolePosition === '분석형' || rolePosition === '논쟁형') {
-      performance_probability = 0.10; // 분석형/논쟁형은 메타 연출 적게
+      performance_probability = 0.15; // 분석형/논쟁형도 약간 상향 (0.10 → 0.15)
     }
     
     // 주제별 조정
     if (topicType === '감정/고민') {
-      performance_probability += 0.05; // 감정 주제는 공감 표현 증가
+      performance_probability += 0.07; // 감정 주제는 공감 표현 증가 (0.05 → 0.07)
     }
     
-    // 0.05 ~ 0.30 범위로 제한
-    performance_probability = Math.max(0.05, Math.min(0.30, performance_probability));
+    // 0.10 ~ 0.40 범위로 제한 (상한 상향: 0.30 → 0.40)
+    performance_probability = Math.max(0.10, Math.min(0.40, performance_probability));
 
     // 3️⃣ Length Variance: 응답 길이 다양성
     let length_variance = 0.5; // 기본값: 중간 길이
@@ -1806,27 +1806,27 @@ JSON 형태로 응답해주세요:
     // 0.3 ~ 0.9 범위로 제한
     length_variance = Math.max(0.3, Math.min(0.9, length_variance));
 
-    // 4️⃣ Contradiction Probability: 반박/의견 대립 확률 (새로 추가)
-    let contradiction_probability = 0.15; // 기본값
+    // 4️⃣ Contradiction Probability: 반박/의견 대립 확률 (진짜 토론 느낌 강화)
+    let contradiction_probability = 0.25; // 기본값 대폭 상향 (0.15 → 0.25, 반박/토론 강화)
     
-    // 역할별 조정
+    // 역할별 조정 (상향)
     if (rolePosition === '논쟁형') {
-      contradiction_probability = 0.45; // 논쟁형은 반박 확률 높음
+      contradiction_probability = 0.55; // 논쟁형은 반박 확률 매우 높음 (0.45 → 0.55)
     } else if (rolePosition === '분석형') {
-      contradiction_probability = 0.30; // 분석형도 논리적 반박
+      contradiction_probability = 0.40; // 분석형도 논리적 반박 증가 (0.30 → 0.40)
     } else if (rolePosition === '동의형') {
-      contradiction_probability = 0.05; // 동의형은 반박 거의 안 함
+      contradiction_probability = 0.08; // 동의형도 약간 상향 (0.05 → 0.08)
     } else if (rolePosition === '감성형') {
-      contradiction_probability = 0.10; // 감성형은 낮은 반박
+      contradiction_probability = 0.15; // 감성형도 상향 (0.10 → 0.15)
     }
     
-    // 주제별 조정
+    // 주제별 조정 (상향)
     if (topicType === '사회/경제' || topicType === '신앙/철학') {
-      contradiction_probability += 0.15; // 논쟁적 주제는 반박 증가
+      contradiction_probability += 0.20; // 논쟁적 주제는 반박 대폭 증가 (0.15 → 0.20)
     }
     
-    // 0.05 ~ 0.50 범위로 제한
-    contradiction_probability = Math.max(0.05, Math.min(0.50, contradiction_probability));
+    // 0.08 ~ 0.65 범위로 제한 (상한 대폭 상향: 0.50 → 0.65)
+    contradiction_probability = Math.max(0.08, Math.min(0.65, contradiction_probability));
 
     const reasoning = `주제: ${topicType}, 역할: ${rolePosition || '일반'}, 관계: ${userRelationship}`;
     
