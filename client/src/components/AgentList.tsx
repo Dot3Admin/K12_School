@@ -79,28 +79,30 @@ export default function AgentList({ agents, conversations, groupChats = [], sear
         const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000);
         const messageDay = new Date(messageDate.getFullYear(), messageDate.getMonth(), messageDate.getDate());
         
+        const locale = language === 'ko' ? 'ko-KR' : language === 'jp' ? 'ja-JP' : 'en-US';
+        
         if (messageDay.getTime() === today.getTime()) {
           // 오늘 메시지: 시간만 표시 (오후 6:05)
-          return messageDate.toLocaleTimeString('ko-KR', {
+          return messageDate.toLocaleTimeString(locale, {
             hour: 'numeric',
             minute: '2-digit',
             hour12: true
           });
         } else if (messageDay.getTime() === yesterday.getTime()) {
           // 어제 메시지: "어제"로 표시
-          return '어제';
+          return t('chat:time.yesterday');
         } else if (now.getTime() - messageDate.getTime() < 7 * 24 * 60 * 60 * 1000) {
           // 일주일 이내: 요일로 표시
-          return messageDate.toLocaleDateString('ko-KR', { weekday: 'short' });
+          return messageDate.toLocaleDateString(locale, { weekday: 'short' });
         } else {
           // 그 이전: 날짜로 표시 (1/15)
-          return messageDate.toLocaleDateString('ko-KR', {
+          return messageDate.toLocaleDateString(locale, {
             month: 'numeric',
             day: 'numeric'
           });
         }
       } catch {
-        return t('time.recent');
+        return t('chat:time.recent');
       }
     };
   }, [language, t]);

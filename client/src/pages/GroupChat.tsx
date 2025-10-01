@@ -1213,8 +1213,8 @@ export default function GroupChat() {
     },
     onSuccess: () => {
       toast({
-        title: "사용자 추가 완료",
-        description: "그룹 채팅에 사용자가 추가되었습니다.",
+        title: t('chat:userModal.addSuccess'),
+        description: t('chat:userModal.addSuccessDesc'),
       });
       setShowUserModal(false);
       setSelectedUserToAdd("");
@@ -1223,8 +1223,8 @@ export default function GroupChat() {
     },
     onError: () => {
       toast({
-        title: "사용자 추가 실패",
-        description: "사용자 추가 중 오류가 발생했습니다.",
+        title: t('chat:userModal.addFailed'),
+        description: t('chat:userModal.addFailedDesc'),
         variant: "destructive",
       });
     },
@@ -1368,8 +1368,8 @@ export default function GroupChat() {
       setShowRelationshipMatrixModal(true);
       
       toast({
-        title: "관계 매트릭스 생성 완료",
-        description: data.message || "챗봇들 간의 관계 매트릭스가 생성되었습니다.",
+        title: t('chat:chatSettings.matrixGenerateSuccess'),
+        description: data.message || t('chat:chatSettings.matrixGenerateSuccessDesc'),
       });
     },
     onError: (error: any) => {
@@ -1380,8 +1380,8 @@ export default function GroupChat() {
       sessionStorage.removeItem(sessionKey);
       
       toast({
-        title: "관계 매트릭스 생성 실패",
-        description: error.message || "관계 매트릭스 생성 중 오류가 발생했습니다.",
+        title: t('chat:chatSettings.matrixGenerateFailed'),
+        description: error.message || t('chat:chatSettings.matrixGenerateFailedDesc'),
         variant: "destructive",
       });
     },
@@ -1473,15 +1473,15 @@ export default function GroupChat() {
       setRelationshipMatrix(null);
       setHasMatrix(false);
       toast({
-        title: "관계 매트릭스 삭제 완료",
-        description: data.message || "관계 매트릭스가 삭제되었습니다.",
+        title: t('chat:chatSettings.matrixDeleteSuccess'),
+        description: data.message || t('chat:chatSettings.matrixDeleteSuccessDesc'),
       });
       queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/relationship-matrix`] });
     },
     onError: (error: any) => {
       toast({
-        title: "관계 매트릭스 삭제 실패",
-        description: error.message || "관계 매트릭스 삭제 중 오류가 발생했습니다.",
+        title: t('chat:chatSettings.matrixDeleteFailed'),
+        description: error.message || t('chat:chatSettings.matrixDeleteFailedDesc'),
         variant: "destructive",
       });
     },
@@ -1517,14 +1517,14 @@ export default function GroupChat() {
       };
       
       toast({
-        title: "언어 레벨 변경 완료",
-        description: `챗봇 언어 레벨이 변경되었습니다.`,
+        title: t('chat:chatSettings.languageLevelChangeSuccess'),
+        description: t('chat:chatSettings.languageLevelChangeSuccessDesc'),
       });
     },
     onError: (error: any) => {
       toast({
-        title: "언어 레벨 변경 실패",
-        description: error.message || "언어 레벨 변경 중 오류가 발생했습니다.",
+        title: t('chat:chatSettings.languageLevelChangeFailed'),
+        description: error.message || t('chat:chatSettings.languageLevelChangeFailedDesc'),
         variant: "destructive",
       });
     },
@@ -2744,13 +2744,13 @@ export default function GroupChat() {
       <Dialog open={showUserModal} onOpenChange={setShowUserModal}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>사용자 추가</DialogTitle>
+            <DialogTitle>{t('chat:userModal.title')}</DialogTitle>
           </DialogHeader>
           <div className="space-y-6">
             {/* 현재 참여자 목록 - 항상 표시 */}
             {groupChat && (
               <div>
-                <h3 className="text-sm font-medium mb-3 text-gray-700">현재 참여 중인 사용자 ({groupChat?.members?.length || 0}명)</h3>
+                <h3 className="text-sm font-medium mb-3 text-gray-700">{t('chat:userModal.currentParticipants')} ({t('chat:userModal.memberCount', {count: groupChat?.members?.length || 0})})</h3>
                 <div className="max-h-32 overflow-y-auto space-y-2 bg-gray-50 rounded-lg p-3">
                   {groupChat?.members && groupChat.members.length > 0 ? (
                     groupChat.members.map((member: any) => (
@@ -2770,7 +2770,7 @@ export default function GroupChat() {
                         </div>
                         <div className="flex items-center gap-2">
                           {member.userId === groupChat?.createdBy && (
-                            <Badge variant="secondary" className="text-xs">방장</Badge>
+                            <Badge variant="secondary" className="text-xs">{t('chat:userModal.owner')}</Badge>
                           )}
                           {/* 방장이 아니면서 본인이 방장이거나 본인 계정인 경우 제거 버튼 표시 */}
                           {member.userId !== groupChat?.createdBy && (user?.id === groupChat?.createdBy || member.userId === user?.id) && (
@@ -2798,12 +2798,12 @@ export default function GroupChat() {
 
             {/* 새 사용자 추가 */}
             <div>
-              <h3 className="text-sm font-medium mb-3 text-gray-700">새 사용자 초대</h3>
+              <h3 className="text-sm font-medium mb-3 text-gray-700">{t('chat:userModal.newUserInvite')}</h3>
               <div className="flex gap-2">
                 <div className="flex-1 relative">
                   <Input
                     type="text"
-                    placeholder="사용자 이름, 이메일 또는 ID 입력"
+                    placeholder={t('chat:userModal.userSearchPlaceholder')}
                     value={userSearchInput}
                     onChange={(e) => setUserSearchInput(e.target.value)}
                     onBlur={() => {
@@ -3147,7 +3147,7 @@ export default function GroupChat() {
                           <span className="text-gray-600 ml-1">{character.personality}</span>
                         </div>
                         <div>
-                          <span className="font-medium text-gray-700">말투:</span>
+                          <span className="font-medium text-gray-700">{t('chat:chatSettings.tone')}:</span>
                           <span className="text-gray-600 ml-1">{character.speechStyle}</span>
                         </div>
                       </div>
@@ -3245,7 +3245,7 @@ export default function GroupChat() {
           
           <div className="flex justify-end mt-6 pt-4 border-t border-gray-100">
             <Button variant="outline" onClick={() => setShowCharacterModal(false)}>
-              닫기
+              {t('chat:chatSettings.close')}
             </Button>
           </div>
         </DialogContent>
@@ -3256,17 +3256,17 @@ export default function GroupChat() {
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
             <DialogTitle className="text-xl font-semibold text-gray-900">
-              대화방 설정
+              {t('chat:chatSettings.title')}
             </DialogTitle>
             <DialogDescription className="text-gray-600">
-              채팅방의 설정을 변경할 수 있습니다.
+              {t('chat:chatSettings.description')}
             </DialogDescription>
           </DialogHeader>
           
           <div className="space-y-6 py-4">
             <div>
               <label className="text-sm font-medium text-gray-700 block mb-2">
-                대화방 제목
+                {t('chat:chatSettings.chatTitle')}
               </label>
               <input
                 type="text"
@@ -3278,20 +3278,20 @@ export default function GroupChat() {
                     updateTitleMutation.mutate(newChatTitle.trim());
                   }
                 }}
-                placeholder={groupChat?.title || "대화방 제목을 입력하세요"}
+                placeholder={groupChat?.title || t('chat:chatSettings.chatTitlePlaceholder')}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 maxLength={100}
                 data-testid="input-chat-title"
               />
               <p className="text-xs text-gray-500 mt-1">
-                {newChatTitle.length}/100자
+                {t('chat:chatSettings.characterCount', {count: newChatTitle.length})}
               </p>
             </div>
 
             {/* 언어 레벨 설정 */}
             <div>
               <label className="text-sm font-medium text-gray-700 block mb-2">
-                챗봇 언어 레벨
+                {t('chat:chatSettings.languageLevel')}
               </label>
               <Select value={newLanguageLevel.toString()} onValueChange={(value) => setNewLanguageLevel(parseInt(value))}>
                 <SelectTrigger className="w-full" data-testid="select-language-level">
@@ -3337,7 +3337,7 @@ export default function GroupChat() {
                 </SelectContent>
               </Select>
               <p className="text-xs text-gray-500 mt-2">
-                언어 레벨은 챗봇의 어휘 범위, 문장 복잡도, 응답 자유도를 조절합니다. 외국어 학습자에게 적합한 수준을 선택하세요.
+                {t('chat:chatSettings.languageLevelDesc')}
               </p>
             </div>
 
@@ -3345,18 +3345,18 @@ export default function GroupChat() {
             {groupChat && groupChat.agents.length >= 2 && (
               <div className="border-t pt-6">
                 <label className="text-sm font-medium text-gray-700 block mb-3">
-                  🎭 관계 매트릭스 관리
+                  {t('chat:chatSettings.relationshipMatrix')}
                 </label>
                 <div className="space-y-3">
                   <p className="text-sm text-gray-600">
-                    챗봇들 간의 관계를 분석하여 더 자연스러운 대화를 제공합니다.
+                    {t('chat:chatSettings.relationshipMatrixDesc')}
                   </p>
                   
                   {hasMatrix ? (
                     <div className="space-y-3">
                       <div className="flex items-center space-x-2">
                         <div className="h-2 w-2 bg-green-500 rounded-full"></div>
-                        <span className="text-sm text-green-700">관계 매트릭스가 생성되어 있습니다</span>
+                        <span className="text-sm text-green-700">{t('chat:chatSettings.matrixExists')}</span>
                       </div>
                       <div className="flex space-x-2">
                         <Button 
@@ -3366,7 +3366,7 @@ export default function GroupChat() {
                           data-testid="button-view-matrix"
                         >
                           <Heart className="mr-2 h-4 w-4" />
-                          매트릭스 보기
+                          {t('chat:chatSettings.matrixView')}
                         </Button>
                         <Button 
                           size="sm" 
@@ -3375,7 +3375,7 @@ export default function GroupChat() {
                           disabled={generateMatrixMutation.isPending || isGeneratingMatrix}
                           data-testid="button-regenerate-matrix"
                         >
-                          {(generateMatrixMutation.isPending || isGeneratingMatrix) ? "생성 중..." : "재생성"}
+                          {(generateMatrixMutation.isPending || isGeneratingMatrix) ? t('chat:chatSettings.matrixGenerating') : t('chat:chatSettings.matrixRegenerate')}
                         </Button>
                         <Button 
                           size="sm" 
@@ -3385,7 +3385,7 @@ export default function GroupChat() {
                           data-testid="button-delete-matrix"
                         >
                           <Trash2 className="mr-2 h-4 w-4" />
-                          삭제
+                          {t('chat:chatSettings.matrixDelete')}
                         </Button>
                       </div>
                     </div>
@@ -3393,7 +3393,7 @@ export default function GroupChat() {
                     <div className="space-y-3">
                       <div className="flex items-center space-x-2">
                         <div className="h-2 w-2 bg-gray-400 rounded-full"></div>
-                        <span className="text-sm text-gray-600">관계 매트릭스가 없습니다</span>
+                        <span className="text-sm text-gray-600">{t('chat:chatSettings.matrixNone')}</span>
                       </div>
                       <Button 
                         size="sm" 
@@ -3402,13 +3402,13 @@ export default function GroupChat() {
                         data-testid="button-generate-matrix"
                       >
                         <Heart className="mr-2 h-4 w-4" />
-                        {(generateMatrixMutation.isPending || isGeneratingMatrix) ? "생성 중..." : "관계 매트릭스 생성"}
+                        {(generateMatrixMutation.isPending || isGeneratingMatrix) ? t('chat:chatSettings.matrixGenerating') : t('chat:chatSettings.matrixGenerate')}
                       </Button>
                     </div>
                   )}
                   
                   <p className="text-xs text-gray-500">
-                    챗봇이 추가되거나 제거되면 관계 매트릭스가 자동으로 초기화됩니다.
+                    {t('chat:chatSettings.matrixAutoReset')}
                   </p>
                 </div>
               </div>
@@ -3418,11 +3418,11 @@ export default function GroupChat() {
             {groupChat && groupChat.agents.length < 2 && (
               <div className="border-t pt-6">
                 <label className="text-sm font-medium text-gray-700 block mb-3">
-                  🎭 관계 매트릭스
+                  {t('chat:chatSettings.relationshipMatrix')}
                 </label>
                 <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
                   <p className="text-sm text-amber-800">
-                    관계 매트릭스를 생성하려면 최소 2개 이상의 챗봇이 필요합니다.
+                    {t('chat:chatSettings.matrixMinRequired')}
                   </p>
                 </div>
               </div>
@@ -3439,7 +3439,7 @@ export default function GroupChat() {
               }}
               data-testid="button-cancel-settings"
             >
-              취소
+              {t('chat:chatSettings.cancel')}
             </Button>
             <Button 
               onClick={async () => {
@@ -3483,10 +3483,10 @@ export default function GroupChat() {
               {(updateTitleMutation.isPending || updateLanguageLevelMutation.isPending) ? (
                 <>
                   <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
-                  저장 중...
+                  {t('chat:chatSettings.saving')}
                 </>
               ) : (
-                "저장"
+                t('chat:chatSettings.save')
               )}
             </Button>
           </div>
@@ -3499,10 +3499,10 @@ export default function GroupChat() {
           <DialogHeader>
             <DialogTitle className="text-xl font-semibold text-gray-900 flex items-center">
               <Heart className="mr-2 h-5 w-5" />
-              🎭 관계 매트릭스
+              {t('chat:chatSettings.matrixModalTitle')}
             </DialogTitle>
             <DialogDescription className="text-gray-600">
-              챗봇들 간의 관계 정보를 확인할 수 있습니다.
+              {t('chat:chatSettings.matrixModalDesc')}
             </DialogDescription>
           </DialogHeader>
           
@@ -3520,11 +3520,11 @@ export default function GroupChat() {
                     </div>
                     <div className="space-y-1">
                       <div className="text-sm">
-                        <span className="font-medium text-gray-700">관계:</span>
+                        <span className="font-medium text-gray-700">{t('chat:chatSettings.relationship')}:</span>
                         <span className="ml-2 text-gray-600">{relationship.relation}</span>
                       </div>
                       <div className="text-sm">
-                        <span className="font-medium text-gray-700">말투:</span>
+                        <span className="font-medium text-gray-700">{t('chat:chatSettings.tone')}:</span>
                         <span className="ml-2 text-gray-600">{relationship.tone}</span>
                       </div>
                     </div>
@@ -3534,7 +3534,7 @@ export default function GroupChat() {
             ) : (
               <div className="text-center py-8">
                 <Heart className="h-12 w-12 text-gray-400 mx-auto mb-3" />
-                <p className="text-gray-600">관계 매트릭스가 없습니다.</p>
+                <p className="text-gray-600">{t('chat:chatSettings.matrixNone')}</p>
                 <Button 
                   className="mt-3" 
                   onClick={() => {
@@ -3543,7 +3543,7 @@ export default function GroupChat() {
                   }}
                   data-testid="button-generate-from-modal"
                 >
-                  관계 매트릭스 생성
+                  {t('chat:chatSettings.matrixGenerate')}
                 </Button>
               </div>
             )}
@@ -3555,7 +3555,7 @@ export default function GroupChat() {
               onClick={() => setShowRelationshipMatrixModal(false)}
               data-testid="button-close-matrix-modal"
             >
-              닫기
+              {t('chat:chatSettings.close')}
             </Button>
             {relationshipMatrix && relationshipMatrix.length > 0 && (
               <Button 
@@ -3567,7 +3567,7 @@ export default function GroupChat() {
                 data-testid="button-regenerate-from-modal"
               >
                 <Heart className="mr-2 h-4 w-4" />
-                재생성
+                {t('chat:chatSettings.matrixRegenerate')}
               </Button>
             )}
           </div>
@@ -3580,7 +3580,7 @@ export default function GroupChat() {
           <DialogHeader>
             <DialogTitle className="text-xl font-semibold text-gray-900 flex items-center justify-center">
               <Heart className="mr-2 h-5 w-5 animate-pulse" />
-              관계 매트릭스 생성 중
+              {t('chat:chatSettings.matrixGenerating')}
             </DialogTitle>
           </DialogHeader>
           
