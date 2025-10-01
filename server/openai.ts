@@ -1777,6 +1777,14 @@ export async function generateChatResponse(
     
     console.log(`[🧠 지식 경계 결과] ${agentName}: mode=${boundaryCheck.mode}, certainty=${boundaryCheck.certainty}, world_guard=${boundaryCheck.world_guard}, reason="${boundaryCheck.reason}"`);
     
+    // 🔒 캐논락 모드 확인: 호기심 모드 우회
+    if (relationship === 'canon_lock') {
+      console.log(`[🔒 캐논락 모드] ${agentName}: 지식 경계 무시, 성경 기준 응답 생성 강제`);
+      // 캐논락 모드에서는 지식 경계를 무시하고 항상 정규 응답 생성
+      // boundaryCheck.mode를 'direct'로 강제 변경하여 아래 정상 답변 모드로 진행
+      boundaryCheck.mode = 'direct';
+    }
+    
     // 🤔 모름/호기심 모드인 경우 바로 호기심 응답 반환
     if (boundaryCheck.mode === "unknown") {
       console.log(`[🤔 호기심 모드] ${agentName}: 지식 경계 밖 질문으로 판단, 호기심 응답 생성`);

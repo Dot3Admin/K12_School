@@ -412,11 +412,20 @@ export class AgentOrchestrator {
       console.log(`[🎭 일반 에이전트] ${agent.name}: 페르소나 + 복잡도 + 변주 가이드 (interaction: ${variabilityScore.interaction_probability.toFixed(2)}) 적용`);
     }
     
-    // 사용자 관계 조회 (간소화)
+    // 사용자 관계 조회 (그룹 채팅 우선)
     let relationship = undefined;
     try {
-      const conversation = await storage.getOrCreateConversation(userId, agent.id);
-      relationship = conversation?.relationshipType;
+      // 🔒 그룹 채팅에서는 groupChatUserAgentSettings에서 relationshipType 조회
+      const settings = await storage.getUserAgentSetting(groupChatId, userId, agent.id);
+      if (settings && settings.relationshipType) {
+        relationship = settings.relationshipType;
+        console.log(`[🔒 관계 조회 성공] ${agent.name}: ${relationship} (그룹 채팅 설정)`);
+      } else {
+        // 설정이 없으면 1:1 대화 관계로 폴백
+        const conversation = await storage.getOrCreateConversation(userId, agent.id);
+        relationship = conversation?.relationshipType;
+        console.log(`[관계 조회] ${agent.name}: ${relationship || 'undefined'} (1:1 폴백)`);
+      }
     } catch (error) {
       console.log(`[관계 조회 실패] ${agent.name}:`, error);
     }
