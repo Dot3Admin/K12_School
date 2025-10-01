@@ -26,7 +26,13 @@ interface LanguageProviderProps {
 
 export const LanguageProvider = ({ children }: LanguageProviderProps) => {
   const { i18n: i18nInstance } = useTranslation();
-  const [language, setLanguageState] = useState<Language>((i18nInstance.language || 'ko') as Language);
+  const [language, setLanguageState] = useState<Language>(() => {
+    const savedLang = localStorage.getItem('i18nextLng');
+    if (savedLang && ['ko', 'en', 'jp'].includes(savedLang)) {
+      return savedLang as Language;
+    }
+    return (i18nInstance.language || 'en') as Language;
+  });
 
   const setLanguage = (newLanguage: Language) => {
     i18nInstance.changeLanguage(newLanguage);
@@ -52,11 +58,16 @@ export const LanguageProvider = ({ children }: LanguageProviderProps) => {
     };
 
     i18nInstance.on('languageChanged', handleLanguageChange);
+    
+    const currentLang = i18nInstance.language;
+    if (currentLang && currentLang !== language) {
+      setLanguageState(currentLang as Language);
+    }
 
     return () => {
       i18nInstance.off('languageChanged', handleLanguageChange);
     };
-  }, [i18nInstance]);
+  }, [i18nInstance, language]);
 
   return (
     <LanguageContext.Provider value={{ language, setLanguage, t }}>
