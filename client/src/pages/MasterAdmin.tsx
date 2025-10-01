@@ -4730,7 +4730,7 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
             </TabsTrigger>
             <TabsTrigger value="conversations" className="admin-tab-trigger">
               <MessageSquare className="admin-tab-icon" />
-              <span className="hidden sm:inline">질문 응답 로그</span>
+              <span className="hidden sm:inline">{t('admin:qaLog.title')}</span>
               <span className="sm:hidden">{t('nav.qa')}</span>
             </TabsTrigger>
             <TabsTrigger value="tokens" className="admin-tab-trigger">
