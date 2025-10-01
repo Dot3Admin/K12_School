@@ -8,7 +8,7 @@ import { storage } from "./storage";
 import { cache } from "./cache";
 import { setupAuth, isAuthenticated } from "./auth";
 import { setupAdminRoutes } from "./admin";
-import { generateChatResponse, analyzeDocument, extractTextFromFile, suggestCharacters, suggestCharacterVariations } from "./openai";
+import { generateChatResponse, analyzeDocument, extractTextFromFile, suggestCharacters, suggestCharacterVariations, getRecommendationHistory, saveRecommendationHistory } from "./openai";
 import { 
   summarizeText, 
   analyzeSentiment, 
@@ -6033,8 +6033,12 @@ export async function setupDocumentFix(app: Express) {
       // 사용자 언어 감지 (기본값: 한국어)
       const userLanguage = req.query.lang || 'ko';
 
-      // OpenAI API를 통한 캐릭터 추천
-      const characters = await suggestCharacters(topic.trim(), userLanguage);
+      // 추천 이력 가져오기 (중복 방지용 - ID와 정규화된 이름)
+      const excludeHistory = getRecommendationHistory(userId);
+      console.log(`[Character Suggestion] 기존 추천 이력: ${excludeHistory.ids.length}개 ID, ${excludeHistory.normalizedNames.length}개 이름`);
+
+      // OpenAI API를 통한 캐릭터 추천 (이력 제외)
+      const characters = await suggestCharacters(topic.trim(), userLanguage, excludeHistory);
 
       console.log(`[Character Suggestion] 추천 완료: ${characters.length}개 캐릭터`);
       console.log(`[DEBUG] 반환되는 캐릭터들:`, JSON.stringify(characters, null, 2));
@@ -6046,6 +6050,15 @@ export async function setupDocumentFix(app: Express) {
       } catch (error) {
         console.error(`[Character Suggestion] 데이터베이스 저장 실패:`, error);
         // 저장 실패해도 추천 결과는 반환
+      }
+
+      // 추천 이력 저장 (메모리 기반 - ID와 이름 모두 저장)
+      const charactersWithIdAndName = characters.map(char => ({
+        id: char.id!,
+        name: char.name
+      }));
+      if (charactersWithIdAndName.length > 0) {
+        saveRecommendationHistory(userId, charactersWithIdAndName);
       }
 
       res.json({

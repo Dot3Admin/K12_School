@@ -2819,12 +2819,16 @@ export async function suggestCharacterVariations(baseCharacter: CharacterSuggest
   }
 }
 
-export async function suggestCharacters(topic: string, userLanguage: string): Promise<CharacterSuggestion[]> {
+export async function suggestCharacters(
+  topic: string, 
+  userLanguage: string, 
+  excludeHistory: { ids: string[], normalizedNames: string[] } = { ids: [], normalizedNames: [] }
+): Promise<CharacterSuggestion[]> {
   try {
-    console.log('[Direct OpenAI Character Suggestion] 시작:', topic);
+    console.log('[Direct OpenAI Character Suggestion] 시작:', topic, excludeHistory.ids.length > 0 ? `(제외: ${excludeHistory.ids.length}개 ID, ${excludeHistory.normalizedNames.length}개 이름)` : '');
     
     // OpenAI API 직접 호출 - 캐시와 아키타입 없이 순수 AI 생성만
-    const aiCharacters = await generateAICharactersDirectly(topic, userLanguage);
+    const aiCharacters = await generateAICharactersDirectly(topic, userLanguage, excludeHistory);
     console.log('[Direct OpenAI Character Suggestion] AI 직접 생성:', aiCharacters.length, '개');
     
     if (aiCharacters.length === 0) {
@@ -2877,6 +2881,54 @@ const characterGenerationCache = new Map<string, {
   requestCount: number 
 }>();
 
+// 추천 이력 관리 (사용자별 추천된 캐릭터 ID 및 정규화된 이름 추적)
+interface RecommendationHistory {
+  characterIds: Set<string>; // 추천된 캐릭터 ID Set
+  normalizedNames: Set<string>; // 정규화된 이름 Set (다국어 중복 방지)
+  timestamp: number; // 마지막 업데이트 시간
+}
+
+const recommendationHistory = new Map<number, RecommendationHistory>();
+
+// 추천 이력 저장 (ID와 정규화된 이름 모두 저장)
+export function saveRecommendationHistory(userId: number, characters: Array<{id: string, name: string}>): void {
+  const existing = recommendationHistory.get(userId);
+  
+  const newIds = characters.map(c => c.id);
+  const newNormalizedNames = characters.map(c => normalizeCharacterName(c.name));
+  
+  if (existing) {
+    // 기존 이력에 새로운 ID와 정규화된 이름 추가
+    newIds.forEach(id => existing.characterIds.add(id));
+    newNormalizedNames.forEach(name => existing.normalizedNames.add(name));
+    existing.timestamp = Date.now();
+  } else {
+    recommendationHistory.set(userId, {
+      characterIds: new Set(newIds),
+      normalizedNames: new Set(newNormalizedNames),
+      timestamp: Date.now()
+    });
+  }
+  console.log(`[Recommendation History] User ${userId}: ${characters.length}개 추천 저장 (총 ID: ${recommendationHistory.get(userId)?.characterIds.size}개, 이름: ${recommendationHistory.get(userId)?.normalizedNames.size}개)`);
+}
+
+// 추천 이력 가져오기 (ID 목록 반환)
+export function getRecommendationHistory(userId: number): { ids: string[], normalizedNames: string[] } {
+  const history = recommendationHistory.get(userId);
+  return history 
+    ? { 
+        ids: Array.from(history.characterIds), 
+        normalizedNames: Array.from(history.normalizedNames) 
+      }
+    : { ids: [], normalizedNames: [] };
+}
+
+// 추천 이력 초기화 (선택적)
+export function clearRecommendationHistory(userId: number): void {
+  recommendationHistory.delete(userId);
+  console.log(`[Recommendation History] User ${userId}: 이력 초기화`);
+}
+
 // 이름 정규화 함수 (중복 방지용 - 다국어 지원)
 function normalizeCharacterName(name: string): string {
   // NFKD 정규화로 다국어 문자 정규화
@@ -2913,9 +2965,13 @@ function ensureUniqueId(baseId: string, existingIds: Set<string>): string {
 }
 
 // 캐시 없는 직접 AI 캐릭터 생성 (실시간 다양성 보장)
-async function generateAICharactersDirectly(topic: string, userLanguage: string): Promise<CharacterSuggestion[]> {
+async function generateAICharactersDirectly(
+  topic: string, 
+  userLanguage: string, 
+  excludeHistory: { ids: string[], normalizedNames: string[] } = { ids: [], normalizedNames: [] }
+): Promise<CharacterSuggestion[]> {
   try {
-    console.log(`[Direct AI Character Generation] 시작: ${topic}`);
+    console.log(`[Direct AI Character Generation] 시작: ${topic}${excludeHistory.ids.length > 0 ? ` (제외: ${excludeHistory.ids.length}개 ID, ${excludeHistory.normalizedNames.length}개 이름)` : ''}`);
     const responseLanguage = getResponseLanguage(userLanguage);
     
     // 매번 새로운 랜덤 시드로 다양성 보장
@@ -2933,7 +2989,9 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
 - **절대로 같은 인물을 다른 언어로 중복 추천하지 마세요.** 예: "Warren Buffett"과 "워렌 버핏" 둘 다 추천하지 않기
 - **절대로 같은 캐릭터를 다른 이름으로 중복 추천하지 마세요.** 예: "Iron Man"과 "토니 스타크" 둘 다 추천하지 않기
 - 각 추천은 완전히 다른 인물/캐릭터여야 합니다.
-- Random seed ${randomSeed}, timestamp ${timeStamp}를 활용하여 매번 다른 추천을 생성하세요.
+- Random seed ${randomSeed}, timestamp ${timeStamp}를 활용하여 매번 다른 추천을 생성하세요.${excludeHistory.ids.length > 0 ? `
+- **이미 추천된 캐릭터 제외**: 다음은 이미 추천되었으므로 절대 추천하지 마세요 (다른 언어/이름 포함):
+  - ID: ${excludeHistory.ids.slice(0, 20).join(', ')}${excludeHistory.ids.length > 20 ? ` 외 ${excludeHistory.ids.length - 20}개` : ''}` : ''}
 
 ### 추천 규칙 및 제약
 - **항상 정확히 6명**을 추천해야 합니다.
@@ -3137,7 +3195,8 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
     const validatedCharacters = finalCharacters.slice(0, 6).map((char: any, index: number) => {
       const name = char.name || `캐릭터 ${index + 1}`;
       const category = validCategories.includes(char.category) ? char.category : "기타";
-      const baseId = char.id || generateCharacterId(name);
+      // 안정적인 ID 생성: 항상 이름 기반 해시 사용 (AI 제공 ID 무시)
+      const baseId = generateCharacterId(name);
       const uniqueId = ensureUniqueId(baseId, existingIds);
       
       // tags 정규화 및 검증
@@ -3165,11 +3224,41 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
     });
     
     console.log(`[Direct AI Character Generation] 완료: ${validatedCharacters.length}개 캐릭터 생성 (중복 제거 후)`);
-    validatedCharacters.forEach((char, idx) => {
+    
+    // excludeHistory 필터링 (서버 측에서 강제 - ID와 정규화된 이름 모두 체크)
+    let filteredCharacters = validatedCharacters;
+    if (excludeHistory.ids.length > 0 || excludeHistory.normalizedNames.length > 0) {
+      const excludeIdSet = new Set(excludeHistory.ids);
+      const excludeNameSet = new Set(excludeHistory.normalizedNames);
+      
+      filteredCharacters = validatedCharacters.filter(char => {
+        // ID로 체크
+        if (excludeIdSet.has(char.id)) {
+          return false;
+        }
+        // 정규화된 이름으로 체크 (다국어 중복 방지)
+        const normalizedName = normalizeCharacterName(char.name);
+        if (excludeNameSet.has(normalizedName)) {
+          return false;
+        }
+        return true;
+      });
+      
+      const removedCount = validatedCharacters.length - filteredCharacters.length;
+      if (removedCount > 0) {
+        console.log(`[Direct AI Character Generation] 이력 기반 제외: ${removedCount}개 캐릭터 필터링`);
+      }
+      
+      if (filteredCharacters.length < 6) {
+        console.warn(`[Direct AI Character Generation] 경고: 제외 후 ${filteredCharacters.length}개만 남음 (< 6)`);
+      }
+    }
+    
+    filteredCharacters.forEach((char, idx) => {
       console.log(`  ${idx + 1}. ${char.name} [${char.category}] (${char.personaType}) - ${char.description}`);
     });
     
-    return validatedCharacters;
+    return filteredCharacters;
 
   } catch (error) {
     console.error('[Direct AI Character Generation] 전체 오류:', error);
