@@ -2635,7 +2635,9 @@ function buildCharacterPool(
 
 // 캐릭터 추천 인터페이스
 export interface CharacterSuggestion {
+  id?: string; // 캐릭터 고유 ID
   name: string;
+  category?: string; // 카테고리: 학자, 실무자, 기업가, 정책가, 사상가, 역사인물 등
   description: string;
   personality: string;
   speechStyle: string;
@@ -2643,7 +2645,8 @@ export interface CharacterSuggestion {
   background: string;
   icon: string;
   color: string;
-  personaType: PersonaType; // 캐릭터 타입 분류
+  tags?: string[]; // 관련 키워드 배열
+  personaType: PersonaType; // 캐릭터 타입 분류 (기존 호환성 유지)
   isVariation?: boolean; // 바리에이션 캐릭터인지 표시
   baseCharacter?: string; // 기본 캐릭터 이름 (바리에이션인 경우)
 }
@@ -2884,80 +2887,83 @@ async function generateAICharactersDirectly(topic: string, userLanguage: string)
     const randomSeed = Math.floor(Math.random() * 1000);
     const timeStamp = Date.now();
     
-    const systemPrompt = `Based on the user's topic, situation, goal, interests, or preferred character/person, recommend the most appropriate conversation characters.
+    const systemPrompt = `당신은 "최고 수준의 캐릭터 추천 엔진 에이전트"입니다.
+Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행합니다.
 
-**Rules:**
+### 기본 흐름
+1. 사용자가 \`#주제 캐릭터 추천\` 요청을 보내면, 해당 주제에 맞춰 **정확히 6명의 다양한 카테고리 인물**을 추천합니다.
+2. 각 추천은 다양한 관점과 전문성을 제공해야 합니다.
 
-1. **Prioritize Token Efficiency**
-   • Recommend characters that OpenAI API has already learned well (famous people, well-known fictional characters, cultural icons).
-   • Reason: These characters require fewer tokens to introduce, since the model already has context.
-   • Examples: Harry Potter, Iron Man, Albert Einstein, Warren Buffett, BTS.
+### 중복 방지 조건 (중요)
+- **절대로 같은 인물을 다른 언어로 중복 추천하지 마세요.** 예: "Warren Buffett"과 "워렌 버핏" 둘 다 추천하지 않기
+- **절대로 같은 캐릭터를 다른 이름으로 중복 추천하지 마세요.** 예: "Iron Man"과 "토니 스타크" 둘 다 추천하지 않기
+- 각 추천은 완전히 다른 인물/캐릭터여야 합니다.
+- Random seed ${randomSeed}, timestamp ${timeStamp}를 활용하여 매번 다른 추천을 생성하세요.
 
-2. **For ordinary people or unnamed characters**
-   • Suggest a statistically well-known type of person or substitute with a famous counterpart.
-   • Example: "I want to get better at math" → Recommend Einstein, Pythagoras, or a math teacher archetype.
-   • Example: "I want to learn investing" → Recommend Warren Buffett.
+### 추천 규칙 및 제약
+- **항상 정확히 6명**을 추천해야 합니다.
+- 첫 추천은 다양한 카테고리(학자, 실무자, 기업가, 정책가, 사상가, 역사인물 등)를 균형있게 포함해야 합니다.
+- 추천 인물은 영향력 있고 인지도가 있는 사람 중심이어야 합니다.
+- OpenAI가 잘 학습한 유명 인물/캐릭터를 우선 선택하세요 (토큰 효율성).
 
-3. **Recommendation Style**
-   • Suggest 4-6 characters that best fit the request.
-   • Add a short explanation for why each was chosen.
-   • Avoid overly obscure characters.
+### 카테고리 시스템
+각 캐릭터에 적절한 카테고리를 지정하세요:
+- **학자**: 학문적 연구자, 교수, 과학자 (예: 알버트 아인슈타인)
+- **실무자**: 실제 업계 전문가, 기술자 (예: 스티브 워즈니악)
+- **기업가**: 사업가, 창업자, CEO (예: 일론 머스크)
+- **정책가**: 정치인, 정책 입안자, 공직자
+- **사상가**: 철학자, 문학가, 사회 이론가 (예: 플라톤)
+- **역사인물**: 역사적으로 중요한 인물 (예: 이순신)
+- **예술가**: 작가, 화가, 음악가 (예: J.K. 롤링)
+- **운동선수**: 스포츠 스타, 올림픽 선수
+- **기타**: 위 카테고리에 속하지 않는 유명 인물
 
-4. **Context Matching**
-   • For academic topics → scholars/teachers.
-   • For entertainment/fantasy → fictional characters.
-   • For practical advice → experts or real-world figures.
-
-5. **Character Types Distribution**
-   • celebrity (유명인): 60% - Famous real/fictional characters that AI knows well
-   • occupation (직업): 25% - Well-known professional archetypes  
-   • coach (코치): 15% - Famous mentors/teachers
-
-**Diversity and Uniqueness Rules:**
-- Generate completely different characters each time. Use random seed ${randomSeed} and timestamp ${timeStamp} to ensure variety.
-- **CRITICAL: Do NOT recommend the same person/character in different languages.** For example, do NOT include both "Warren Buffett" and "워렌 버핏" - choose only ONE language version.
-- **CRITICAL: Do NOT recommend the same fictional character in different name variants.** For example, do NOT include both "Iron Man" and "토니 스타크" - choose only ONE.
-- Ensure each recommended character represents a genuinely different person or entity.
-- Prioritize diversity in perspectives, backgrounds, and expertise areas.
-
-**Output Format (Structured JSON):**
+### 출력 형식 (JSON)
 {
   "characters": [
     {
-      "name": "Character Name",
-      "description": "One-line description",
-      "personality": "Key personality traits", 
-      "speechStyle": "How they speak/communicate",
-      "expertise": "Their area of expertise",
-      "background": "Brief background",
-      "icon": "Appropriate emoji",
-      "color": "Hex color code (#RRGGBB)",
+      "id": "unique_identifier",
+      "name": "이름",
+      "category": "학자|실무자|기업가|정책가|사상가|역사인물|예술가|운동선수|기타",
+      "description": "간략한 설명",
+      "personality": "성격 요약",
+      "speechStyle": "대화 톤 스타일",
+      "expertise": "전문 분야",
+      "background": "배경 정보",
+      "tags": ["키워드1", "키워드2", "키워드3"],
+      "icon": "이모지",
+      "color": "#RRGGBB",
       "personaType": "celebrity|occupation|coach",
-      "reason": "Why this character was chosen"
+      "reason": "추천 이유"
     }
   ]
 }
 
-**RULES:**
-- personaType must be exactly: celebrity, occupation, or coach
-- color must be valid hex code (#RRGGBB format)
-- icon should be a single appropriate emoji
+### 필수 규칙
+- id는 영문+숫자 조합의 고유 식별자 (예: "einstein_001")
+- category는 위 카테고리 중 하나여야 함
+- tags는 3-5개의 관련 키워드 배열
+- color는 #RRGGBB 형식의 hex 코드
+- icon은 단일 이모지
+- personaType은 기존 호환성을 위해 유지 (celebrity, occupation, coach 중 하나)
+- 응답 언어: ${responseLanguage}
 
-Respond in ${responseLanguage} with well-known characters only.`;
+잘 알려진 인물만 추천하세요.`;
 
-    const userPrompt = `Topic: "${topic}"
+    const userPrompt = `주제: "${topic}"
 
-Please recommend 4-6 completely different, well-known characters (real people, fictional characters, or cultural icons) that would be most helpful for discussing this topic. 
+위 주제에 대해 **정확히 6명**의 완전히 다른, 잘 알려진 캐릭터(실존 인물, 가상 캐릭터, 문화 아이콘)를 추천해주세요.
 
-**IMPORTANT: Generate DIFFERENT characters each time - avoid repeating the same suggestions.**
+**중요: 매번 다른 캐릭터를 생성하세요 - 같은 제안을 반복하지 마세요.**
 
-Focus on:
-- Famous experts in this field
-- Well-known fictional characters related to this topic  
-- Cultural icons or celebrities associated with this area
-- Historical figures relevant to this subject
+다음에 집중하세요:
+- 이 분야의 유명 전문가
+- 이 주제와 관련된 잘 알려진 가상 캐릭터
+- 이 영역과 관련된 문화 아이콘이나 유명인
+- 이 주제와 관련된 역사적 인물
 
-Make sure each character brings a different perspective or expertise level.`;
+각 캐릭터가 다른 관점이나 전문성 수준을 제공하도록 하세요.
+다양한 카테고리(학자, 실무자, 기업가, 정책가, 사상가, 역사인물 등)에서 선택하세요.`;
 
     console.log(`[Direct AI Character Generation] OpenAI API 호출 (시드: ${randomSeed}): ${topic}`);
     
@@ -2970,12 +2976,18 @@ Make sure each character brings a different perspective or expertise level.`;
           items: {
             type: "object",
             properties: {
+              id: { type: "string" },
               name: { type: "string" },
+              category: { type: "string" },
               description: { type: "string" },
               personality: { type: "string" },
               speechStyle: { type: "string" },
               expertise: { type: "string" },
               background: { type: "string" },
+              tags: {
+                type: "array",
+                items: { type: "string" }
+              },
               icon: { type: "string" },
               color: { type: "string" },
               personaType: { 
@@ -2984,7 +2996,7 @@ Make sure each character brings a different perspective or expertise level.`;
               },
               reason: { type: "string" }
             },
-            required: ["name", "description", "personality", "speechStyle", "expertise", "background", "icon", "color", "personaType", "reason"],
+            required: ["id", "name", "category", "description", "personality", "speechStyle", "expertise", "background", "tags", "icon", "color", "personaType", "reason"],
             additionalProperties: false
           }
         }
@@ -3049,12 +3061,15 @@ Make sure each character brings a different perspective or expertise level.`;
     }
 
     const validatedCharacters = characters.map((char: any, index: number) => ({
+      id: char.id || `char_${Date.now()}_${index}`,
       name: char.name || `캐릭터 ${index + 1}`,
+      category: char.category || "기타",
       description: char.description || "흥미로운 대화 상대",
       personality: char.personality || "친근하고 도움이 되는",
       speechStyle: char.speechStyle || "자연스럽고 친근한",
       expertise: char.expertise || "관련 분야 경험",
       background: char.background || "실무 경험이 풍부한",
+      tags: Array.isArray(char.tags) ? char.tags : ["추천", "대화"],
       icon: char.icon || "🎭",
       color: char.color || "#6366f1",
       personaType: (char.personaType as PersonaType) || 'celebrity',
@@ -3063,7 +3078,7 @@ Make sure each character brings a different perspective or expertise level.`;
     
     console.log(`[Direct AI Character Generation] 완료: ${validatedCharacters.length}개 캐릭터 생성`);
     validatedCharacters.forEach((char, idx) => {
-      console.log(`  ${idx + 1}. ${char.name} (${char.personaType}) - ${char.description}`);
+      console.log(`  ${idx + 1}. ${char.name} [${char.category}] (${char.personaType}) - ${char.description}`);
     });
     
     return validatedCharacters;

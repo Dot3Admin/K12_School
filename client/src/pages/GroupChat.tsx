@@ -239,7 +239,9 @@ interface MentionSuggestion {
 }
 
 interface CharacterSuggestion {
+  id?: string;
   name: string;
+  category?: string;
   description: string;
   personality: string;
   speechStyle: string;
@@ -247,6 +249,7 @@ interface CharacterSuggestion {
   background: string;
   icon: string;
   color: string;
+  tags?: string[];
   isVariation?: boolean; // 바리에이션 캐릭터인지 표시
   baseCharacter?: string; // 기본 캐릭터 이름 (바리에이션인 경우)
 }
