@@ -53,5 +53,14 @@
     "forward": "進む",
     "menu": "メニュー",
     "settings": "設定"
-  }
+  },
+  "optional": "オプション",
+  "count": "個",
+  "people": "名",
+  "checking": "確認中...",
+  "creating": "作成中...",
+  "invite": "招待",
+  "retry": "再入力",
+  "added": "さんを招待リストに追加しました。",
+  "all": "全て"
 }

@@ -31,5 +31,9 @@
     "accountDisabled": "アカウントが無効化されています。"
   },
   "updateFailed": "更新に失敗しました",
-  "languageUpdateFailed": "言語設定の更新に失敗しました。"
+  "languageUpdateFailed": "言語設定の更新に失敗しました。",
+  "general": {
+    "alreadyExists": "既に存在します",
+    "notFound": "見つかりません"
+  }
 }

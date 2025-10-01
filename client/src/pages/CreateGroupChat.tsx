@@ -47,19 +47,15 @@ export default function CreateGroupChat() {
   const [emailStatus, setEmailStatus] = useState<"idle" | "checking" | "valid" | "invalid">("idle");
   const [agentSearch, setAgentSearch] = useState("");
 
-  // 사용 가능한 에이전트 목록 조회 (공개/조직 에이전트)
   const { data: agents = [], isLoading: agentsLoading } = useQuery<Agent[]>({
     queryKey: ['/api/agents/public'],
   });
 
-  // 사용자가 볼 수 있는 모든 에이전트 필터링 (기존 agents API에서 이미 필터링됨)
   const availableAgents = agents.filter(agent => 
     !selectedAgents.some(selected => selected.id === agent.id) &&
     agent.name.toLowerCase().includes(agentSearch.toLowerCase())
   );
 
-
-  // 이메일 검증 뮤테이션
   const checkEmailMutation = useMutation({
     mutationFn: async (email: string) => {
       const response = await fetch(`/api/users/check-email`, {
@@ -75,35 +71,33 @@ export default function CreateGroupChat() {
     onSuccess: (data: any) => {
       if (data.exists && data.user) {
         setEmailStatus("valid");
-        // 사용자를 초대 목록에 추가
         const newUser: InviteUser = {
           id: data.user.id,
           username: data.user.username,
           name: data.user.name || data.user.username
         };
         
-        // 이미 초대된 사용자인지 확인
         const isAlreadyInvited = invitedUsers.some(u => u.id === newUser.id);
         if (!isAlreadyInvited) {
           setInvitedUsers(prev => [...prev, newUser]);
           setEmailInput("");
           setEmailStatus("idle");
           toast({
-            title: "사용자 초대 완료",
-            description: `${newUser.name}님을 초대 목록에 추가했습니다.`,
+            title: t('common.success'),
+            description: `${newUser.name}${t('common.added')}`,
           });
         } else {
           toast({
-            title: "이미 초대된 사용자",
-            description: "해당 사용자는 이미 초대 목록에 있습니다.",
+            title: t('error.general.alreadyExists'),
+            description: t('chat.groupChat.alreadyInvited'),
             variant: "destructive",
           });
         }
       } else {
         setEmailStatus("invalid");
         toast({
-          title: "사용자를 찾을 수 없습니다",
-          description: "입력한 이메일 주소로 등록된 사용자가 없습니다.",
+          title: t('error.general.notFound'),
+          description: t('chat.groupChat.userNotFound'),
           variant: "destructive",
         });
       }
@@ -111,14 +105,13 @@ export default function CreateGroupChat() {
     onError: () => {
       setEmailStatus("invalid");
       toast({
-        title: "오류 발생",
-        description: "이메일 확인 중 오류가 발생했습니다.",
+        title: t('error.general.unknown'),
+        description: t('chat.groupChat.emailCheckFailed'),
         variant: "destructive",
       });
     },
   });
 
-  // 그룹 채팅 생성 뮤테이션
   const createGroupChatMutation = useMutation({
     mutationFn: async (data: {
       title: string;
@@ -137,18 +130,16 @@ export default function CreateGroupChat() {
     },
     onSuccess: (data: any) => {
       toast({
-        title: "그룹 채팅방 생성 완료",
-        description: "새로운 그룹 채팅방이 성공적으로 생성되었습니다.",
+        title: t('common.success'),
+        description: t('chat.groupChat.createSuccess'),
       });
-      // 그룹 채팅 목록 캐시 무효화
       queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
-      // 새로 생성된 그룹 채팅방으로 바로 이동
       setLocation(`/group-chat/${data.id}`);
     },
     onError: () => {
       toast({
-        title: "생성 실패",
-        description: "그룹 채팅방 생성 중 오류가 발생했습니다.",
+        title: t('common.failed'),
+        description: t('chat.groupChat.createFailed'),
         variant: "destructive",
       });
     },
@@ -175,7 +166,6 @@ export default function CreateGroupChat() {
   };
 
   const handleInviteUser = () => {
-    // 이메일 검증 및 사용자 추가는 checkEmailMutation의 onSuccess에서 처리됨
     handleEmailCheck();
   };
 
@@ -184,21 +174,19 @@ export default function CreateGroupChat() {
   };
 
   const handleCreateGroupChat = () => {
-    // 제목은 선택사항이므로 빈 문자열도 허용
     const data = {
-      title: groupTitle.trim(), // 빈 문자열이어도 백엔드에서 자동 생성
-      agentIds: selectedAgents.map(agent => agent.id), // 빈 배열이어도 백엔드에서 기본 LLM 추가
+      title: groupTitle.trim(),
+      agentIds: selectedAgents.map(agent => agent.id),
       userIds: invitedUsers.map(user => user.id),
     };
 
     createGroupChatMutation.mutate(data);
   };
 
-  const canCreate = true; // 항상 생성 가능 (백엔드에서 처리)
+  const canCreate = true;
 
   return (
     <div className="h-full bg-gray-50 flex flex-col">
-      {/* 헤더 */}
       <div className="bg-white border-b border-gray-200 px-4 py-3 flex-shrink-0">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -211,45 +199,43 @@ export default function CreateGroupChat() {
             </Button>
             <div className="flex items-center gap-2">
               <MessageCircle className="w-5 h-5 text-primary" />
-              <h1 className="text-lg font-semibold">새 채팅방 만들기</h1>
+              <h1 className="text-lg font-semibold">{t('chat.groupChat.create')}</h1>
             </div>
           </div>
         </div>
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-6">
-        {/* 그룹 채팅방 제목 */}
         <Card>
           <CardContent className="p-4">
             <div className="space-y-2">
               <label className="text-sm font-medium text-gray-700">
-                그룹 채팅방 제목 <span className="text-gray-500 font-normal">(선택사항)</span>
+                {t('chat.groupChat.title')} <span className="text-gray-500 font-normal">({t('common.optional')})</span>
               </label>
               <Input
-                placeholder="채팅방 제목을 입력하세요 (비워두면 자동 생성됩니다)"
+                placeholder={t('chat.groupChat.titlePlaceholder')}
                 value={groupTitle}
                 onChange={(e) => setGroupTitle(e.target.value)}
                 className="w-full"
               />
               <p className="text-xs text-gray-500">
-                제목을 입력하지 않으면 선택한 챗봇 이름으로 자동 생성됩니다.
+                {t('chat.groupChat.titleAutoGenerate')}
               </p>
             </div>
           </CardContent>
         </Card>
 
-        {/* 에이전트 선택 */}
         <Card>
           <CardContent className="p-4">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <label className="text-sm font-medium text-gray-700">
-                  초대할 에이전트 선택 <span className="text-gray-500 font-normal">(선택사항)</span>
+                  {t('chat.groupChat.selectAgents')} <span className="text-gray-500 font-normal">({t('common.optional')})</span>
                 </label>
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
                   <Input
-                    placeholder="에이전트 검색..."
+                    placeholder={t('chat.groupChat.searchAgents')}
                     value={agentSearch}
                     onChange={(e) => setAgentSearch(e.target.value)}
                     className="pl-10 w-48"
@@ -257,7 +243,6 @@ export default function CreateGroupChat() {
                 </div>
               </div>
 
-              {/* 사용 가능한 에이전트 목록 */}
               <div className="space-y-2 max-h-80 overflow-y-auto">
                 {availableAgents.map((agent, index) => (
                   <div
@@ -286,11 +271,10 @@ export default function CreateGroupChat() {
                 ))}
               </div>
 
-              {/* 에이전트 선택이 없을 때 안내 메시지 */}
               {selectedAgents.length === 0 && (
                 <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
                   <p className="text-sm text-blue-700">
-                    💡 에이전트를 선택하지 않으면 <strong>범용 LLM</strong>이 자동으로 추가됩니다.
+                    💡 {t('chat.groupChat.defaultLLMInfo')}
                   </p>
                 </div>
               )}
@@ -298,13 +282,12 @@ export default function CreateGroupChat() {
           </CardContent>
         </Card>
 
-        {/* 선택된 에이전트 목록 */}
         {selectedAgents.length > 0 && (
           <Card>
             <CardContent className="p-4">
               <div className="space-y-3">
                 <label className="text-sm font-medium text-gray-700">
-                  선택된 에이전트 ({selectedAgents.length}개)
+                  {t('chat.groupChat.selectedAgents')} ({selectedAgents.length}{t('common.count')})
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {selectedAgents.map((agent) => (
@@ -332,17 +315,16 @@ export default function CreateGroupChat() {
           </Card>
         )}
 
-        {/* 참가자 초대 */}
         <Card>
           <CardContent className="p-4">
             <div className="space-y-4">
               <label className="text-sm font-medium text-gray-700">
-                참가자 초대
+                {t('chat.groupChat.inviteParticipants')}
               </label>
               
               <div className="flex gap-2">
                 <Input
-                  placeholder="학교 이메일을 입력하세요"
+                  placeholder={t('chat.groupChat.emailPlaceholder')}
                   value={emailInput}
                   onChange={(e) => {
                     setEmailInput(e.target.value);
@@ -355,13 +337,13 @@ export default function CreateGroupChat() {
                     onClick={handleEmailCheck}
                     disabled={!emailInput.trim() || checkEmailMutation.isPending}
                   >
-                    {checkEmailMutation.isPending ? "확인 중..." : "확인"}
+                    {checkEmailMutation.isPending ? t('common.checking') : t('chat.groupChat.confirm')}
                   </Button>
                 )}
                 {emailStatus === "valid" && (
                   <Button onClick={handleInviteUser} className="bg-green-600 hover:bg-green-700">
                     <Check className="w-4 h-4 mr-1" />
-                    초대
+                    {t('common.invite')}
                   </Button>
                 )}
                 {emailStatus === "invalid" && (
@@ -373,16 +355,15 @@ export default function CreateGroupChat() {
                     }}
                   >
                     <X className="w-4 h-4 mr-1" />
-                    다시 입력
+                    {t('common.retry')}
                   </Button>
                 )}
               </div>
 
-              {/* 초대된 사용자 목록 */}
               {invitedUsers.length > 0 && (
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-gray-700">
-                    초대된 사용자 ({invitedUsers.length}명)
+                    {t('chat.groupChat.invitedUsers')} ({invitedUsers.length}{t('common.people')})
                   </label>
                   <div className="space-y-2">
                     {invitedUsers.map((user) => (
@@ -412,7 +393,6 @@ export default function CreateGroupChat() {
 
       </div>
 
-      {/* 하단 고정 버튼 */}
       <div className="flex-shrink-0 bg-white border-t border-gray-200 p-4">
         <div className="flex gap-3">
           <Button
@@ -421,7 +401,7 @@ export default function CreateGroupChat() {
             onClick={() => setLocation("/")}
             data-testid="button-cancel-create-group-chat"
           >
-            취소
+            {t('chat.groupChat.cancel')}
           </Button>
           <Button
             className="flex-1"
@@ -429,7 +409,7 @@ export default function CreateGroupChat() {
             onClick={handleCreateGroupChat}
             data-testid="button-create-group-chat"
           >
-            {createGroupChatMutation.isPending ? "생성 중..." : "그룹채팅방 만들기"}
+            {createGroupChatMutation.isPending ? t('common.creating') : t('chat.groupChat.createButton')}
           </Button>
         </div>
       </div>

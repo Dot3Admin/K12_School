@@ -53,5 +53,14 @@
     "forward": "Forward",
     "menu": "Menu",
     "settings": "Settings"
-  }
+  },
+  "optional": "Optional",
+  "count": "",
+  "people": "",
+  "checking": "Checking...",
+  "creating": "Creating...",
+  "invite": "Invite",
+  "retry": "Retry",
+  "added": " has been added to the invitation list.",
+  "all": "All"
 }

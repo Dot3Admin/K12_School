@@ -31,5 +31,9 @@
     "accountDisabled": "계정이 비활성화되었습니다."
   },
   "updateFailed": "업데이트 실패",
-  "languageUpdateFailed": "언어 설정 업데이트에 실패했습니다."
+  "languageUpdateFailed": "언어 설정 업데이트에 실패했습니다.",
+  "general": {
+    "alreadyExists": "이미 존재합니다",
+    "notFound": "찾을 수 없습니다"
+  }
 }

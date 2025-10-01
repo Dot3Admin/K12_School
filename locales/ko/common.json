@@ -53,5 +53,14 @@
     "forward": "앞으로",
     "menu": "메뉴",
     "settings": "설정"
-  }
+  },
+  "optional": "선택사항",
+  "count": "개",
+  "people": "명",
+  "checking": "확인 중...",
+  "creating": "생성 중...",
+  "invite": "초대",
+  "retry": "다시 입력",
+  "added": "님을 초대 목록에 추가했습니다.",
+  "all": "전체"
 }
