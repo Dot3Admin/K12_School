@@ -6,7 +6,9 @@
     "unauthorized": "Unauthorized access.",
     "forbidden": "Access forbidden.",
     "notFound": "The requested resource was not found.",
-    "serverError": "A server error occurred."
+    "serverError": "A server error occurred.",
+    "alreadyExists": "Already exists",
+    "agentUnauthorized": "You do not have permission to manage this agent."
   },
   "validation": {
     "required": "This field is required.",
@@ -31,9 +33,5 @@
     "accountDisabled": "Account is disabled."
   },
   "updateFailed": "Update Failed",
-  "languageUpdateFailed": "Failed to update language settings.",
-  "general": {
-    "alreadyExists": "Already exists",
-    "notFound": "Not found"
-  }
+  "languageUpdateFailed": "Failed to update language settings."
 }

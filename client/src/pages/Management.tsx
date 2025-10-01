@@ -2,12 +2,14 @@ import { useRef } from "react";
 import { useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
+import { useLanguage } from "@/contexts/LanguageContext";
 import ChatInterface from "@/components/ChatInterface";
 import type { Agent } from "@/types/agent";
 
 export default function Management() {
   const { agentId } = useParams<{ agentId: string }>();
   const { user } = useAuth();
+  const { t } = useLanguage();
   const chatInterfaceRef = useRef<any>(null);
 
 
@@ -33,7 +35,7 @@ export default function Management() {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: 'var(--neu-bg)' }}>
         <div className="text-center korean-text">
-          <p className="text-muted-foreground">에이전트를 찾을 수 없습니다.</p>
+          <p className="text-muted-foreground">{t('admin:agent.notFound')}</p>
         </div>
       </div>
     );
@@ -43,7 +45,7 @@ export default function Management() {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: 'var(--neu-bg)' }}>
         <div className="text-center korean-text">
-          <p className="text-muted-foreground">이 에이전트를 관리할 권한이 없습니다.</p>
+          <p className="text-muted-foreground">{t('error:general.agentUnauthorized')}</p>
         </div>
       </div>
     );

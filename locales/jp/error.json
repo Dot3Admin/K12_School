@@ -6,7 +6,9 @@
     "unauthorized": "権限がありません。",
     "forbidden": "アクセスが禁止されています。",
     "notFound": "要求されたリソースが見つかりません。",
-    "serverError": "サーバーエラーが発生しました。"
+    "serverError": "サーバーエラーが発生しました。",
+    "alreadyExists": "既に存在します",
+    "agentUnauthorized": "このエージェントを管理する権限がありません。"
   },
   "validation": {
     "required": "必須項目です。",
@@ -31,9 +33,5 @@
     "accountDisabled": "アカウントが無効化されています。"
   },
   "updateFailed": "更新に失敗しました",
-  "languageUpdateFailed": "言語設定の更新に失敗しました。",
-  "general": {
-    "alreadyExists": "既に存在します",
-    "notFound": "見つかりません"
-  }
+  "languageUpdateFailed": "言語設定の更新に失敗しました."
 }
