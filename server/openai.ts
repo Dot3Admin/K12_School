@@ -2877,6 +2877,41 @@ const characterGenerationCache = new Map<string, {
   requestCount: number 
 }>();
 
+// 이름 정규화 함수 (중복 방지용 - 다국어 지원)
+function normalizeCharacterName(name: string): string {
+  // NFKD 정규화로 다국어 문자 정규화
+  const normalized = name
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '') // 결합 분음 부호 제거
+    .replace(/\s+/g, '')
+    .replace(/[^\p{L}\p{N}]/gu, ''); // 유니코드 문자와 숫자만 유지
+  
+  // 정규화 결과가 빈 문자열이면 원본 사용
+  return normalized || name.toLowerCase().replace(/\s+/g, '');
+}
+
+// ID 생성 함수 (고유 ID 보장 - index 제거로 안정성 향상)
+function generateCharacterId(name: string): string {
+  const normalized = normalizeCharacterName(name);
+  const hash = normalized.split('').reduce((acc, char) => {
+    return ((acc << 5) - acc) + char.charCodeAt(0);
+  }, 0);
+  return `char_${Math.abs(hash)}`;
+}
+
+// ID 고유성 보장 (충돌 시 suffix 추가)
+function ensureUniqueId(baseId: string, existingIds: Set<string>): string {
+  let uniqueId = baseId;
+  let counter = 1;
+  while (existingIds.has(uniqueId)) {
+    uniqueId = `${baseId}_${counter}`;
+    counter++;
+  }
+  existingIds.add(uniqueId);
+  return uniqueId;
+}
+
 // 캐시 없는 직접 AI 캐릭터 생성 (실시간 다양성 보장)
 async function generateAICharactersDirectly(topic: string, userLanguage: string): Promise<CharacterSuggestion[]> {
   try {
@@ -2973,12 +3008,17 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
       properties: {
         characters: {
           type: "array",
+          minItems: 6,
+          maxItems: 6,
           items: {
             type: "object",
             properties: {
               id: { type: "string" },
               name: { type: "string" },
-              category: { type: "string" },
+              category: { 
+                type: "string",
+                enum: ["학자", "실무자", "기업가", "정책가", "사상가", "역사인물", "예술가", "운동선수", "기타"]
+              },
               description: { type: "string" },
               personality: { type: "string" },
               speechStyle: { type: "string" },
@@ -2986,7 +3026,9 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
               background: { type: "string" },
               tags: {
                 type: "array",
-                items: { type: "string" }
+                items: { type: "string" },
+                minItems: 1,
+                maxItems: 5
               },
               icon: { type: "string" },
               color: { type: "string" },
@@ -3060,23 +3102,69 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
       return [];
     }
 
-    const validatedCharacters = characters.map((char: any, index: number) => ({
-      id: char.id || `char_${Date.now()}_${index}`,
-      name: char.name || `캐릭터 ${index + 1}`,
-      category: char.category || "기타",
-      description: char.description || "흥미로운 대화 상대",
-      personality: char.personality || "친근하고 도움이 되는",
-      speechStyle: char.speechStyle || "자연스럽고 친근한",
-      expertise: char.expertise || "관련 분야 경험",
-      background: char.background || "실무 경험이 풍부한",
-      tags: Array.isArray(char.tags) ? char.tags : ["추천", "대화"],
-      icon: char.icon || "🎭",
-      color: char.color || "#6366f1",
-      personaType: (char.personaType as PersonaType) || 'celebrity',
-      reason: char.reason || "해당 주제와 관련된 인물"
-    }));
+    // 중복 제거: 정규화된 이름으로 중복 체크
+    const seenNames = new Set<string>();
+    const uniqueCharacters: any[] = [];
+    const duplicates: any[] = [];
     
-    console.log(`[Direct AI Character Generation] 완료: ${validatedCharacters.length}개 캐릭터 생성`);
+    for (const char of characters) {
+      const normalizedName = normalizeCharacterName(char.name || '');
+      if (seenNames.has(normalizedName)) {
+        console.warn(`[Direct AI Character Generation] 중복 감지: ${char.name} (정규화: ${normalizedName})`);
+        duplicates.push(char);
+      } else {
+        seenNames.add(normalizedName);
+        uniqueCharacters.push(char);
+      }
+    }
+
+    // 정확히 6개 보장: 중복 제거 후 부족하면 중복 허용 (경고와 함께)
+    let finalCharacters = uniqueCharacters;
+    if (uniqueCharacters.length < 6) {
+      console.warn(`[Direct AI Character Generation] 고유 캐릭터 ${uniqueCharacters.length}개 (< 6), 중복 포함하여 6개 보장`);
+      const needed = 6 - uniqueCharacters.length;
+      finalCharacters = [...uniqueCharacters, ...duplicates.slice(0, needed)];
+      
+      if (finalCharacters.length < 6) {
+        console.error(`[Direct AI Character Generation] 심각: 중복 포함해도 ${finalCharacters.length}개 (< 6)`);
+      }
+    }
+
+    // 카테고리 enum 검증
+    const validCategories = ["학자", "실무자", "기업가", "정책가", "사상가", "역사인물", "예술가", "운동선수", "기타"];
+    const existingIds = new Set<string>();
+    
+    const validatedCharacters = finalCharacters.slice(0, 6).map((char: any, index: number) => {
+      const name = char.name || `캐릭터 ${index + 1}`;
+      const category = validCategories.includes(char.category) ? char.category : "기타";
+      const baseId = char.id || generateCharacterId(name);
+      const uniqueId = ensureUniqueId(baseId, existingIds);
+      
+      // tags 정규화 및 검증
+      let tags: string[] = ["추천", "대화"];
+      if (Array.isArray(char.tags)) {
+        tags = char.tags.filter((t: any) => typeof t === 'string').slice(0, 5);
+        if (tags.length === 0) tags = ["추천", "대화"];
+      }
+      
+      return {
+        id: uniqueId,
+        name,
+        category,
+        description: char.description || "흥미로운 대화 상대",
+        personality: char.personality || "친근하고 도움이 되는",
+        speechStyle: char.speechStyle || "자연스럽고 친근한",
+        expertise: char.expertise || "관련 분야 경험",
+        background: char.background || "실무 경험이 풍부한",
+        tags,
+        icon: char.icon || "🎭",
+        color: char.color || "#6366f1",
+        personaType: (char.personaType as PersonaType) || 'celebrity',
+        reason: char.reason || "해당 주제와 관련된 인물"
+      };
+    });
+    
+    console.log(`[Direct AI Character Generation] 완료: ${validatedCharacters.length}개 캐릭터 생성 (중복 제거 후)`);
     validatedCharacters.forEach((char, idx) => {
       console.log(`  ${idx + 1}. ${char.name} [${char.category}] (${char.personaType}) - ${char.description}`);
     });
