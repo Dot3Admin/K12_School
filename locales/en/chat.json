@@ -147,6 +147,37 @@
       "selectedCount": "Selected Agents ({{count}})",
       "addSelected": "Add Selected Agents ({{count}})",
       "addingSelected": "Adding..."
+    },
+    "relationshipTypes": {
+      "assistant": "Assistant",
+      "mentor": "Mentor",
+      "mentee": "Mentee",
+      "friend": "Friend",
+      "companion": "Companion",
+      "pm": "PM",
+      "interviewer": "Interviewer",
+      "inspirer": "Inspirer",
+      "tutor": "Tutor",
+      "expert": "Expert",
+      "debater": "Debater",
+      "roleplay": "Roleplay",
+      "native_speaker": "Native Speaker"
+    },
+    "languageOptions": {
+      "question_language": "Question Language",
+      "native_language": "Native Language",
+      "korean": "Korean",
+      "english": "English",
+      "chinese": "Chinese",
+      "spanish": "Spanish",
+      "hindi": "Hindi",
+      "arabic": "Arabic",
+      "portuguese": "Portuguese",
+      "bengali": "Bengali",
+      "russian": "Russian",
+      "japanese": "Japanese",
+      "french": "French",
+      "german": "German"
     }
   },
   "settings": {

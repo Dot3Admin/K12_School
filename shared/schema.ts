@@ -16,19 +16,19 @@ import { relations } from "drizzle-orm";
 
 // 관계 타입 상수 정의
 export const RELATIONSHIP_TYPES = [
-  "어시스턴트",
-  "멘토",
-  "멘티", 
-  "친구",
-  "동반자",
-  "PM",
-  "인터뷰어",
-  "영감 제공자",
-  "튜터",
-  "전문가",
-  "반대 토론자",
-  "역할극",
-  "모국어 사용"
+  "assistant",
+  "mentor",
+  "mentee", 
+  "friend",
+  "companion",
+  "pm",
+  "interviewer",
+  "inspirer",
+  "tutor",
+  "expert",
+  "debater",
+  "roleplay",
+  "native_speaker"
 ] as const;
 
 export type RelationshipType = typeof RELATIONSHIP_TYPES[number];
@@ -64,10 +64,10 @@ export const LANGUAGE_OPTIONS = [
 
 export type LanguageOption = typeof LANGUAGE_OPTIONS[number];
 
-// 언어 라벨 매핑
+// 언어 라벨 매핑 (legacy - use i18n instead)
 export const LANGUAGE_LABELS: Record<LanguageOption, string> = {
-  question_language: "질문 언어",
-  native_language: "모국어",
+  question_language: "Question language",
+  native_language: "Native language",
   korean: "한국어",
   english: "English",
   chinese: "中文",

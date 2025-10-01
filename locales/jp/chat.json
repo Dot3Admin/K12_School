@@ -147,6 +147,37 @@
       "selectedCount": "選択されたエージェント（{{count}}個）",
       "addSelected": "選択されたエージェントを追加（{{count}}個）",
       "addingSelected": "追加中..."
+    },
+    "relationshipTypes": {
+      "assistant": "アシスタント",
+      "mentor": "メンター",
+      "mentee": "メンティー",
+      "friend": "友達",
+      "companion": "パートナー",
+      "pm": "PM",
+      "interviewer": "インタビュアー",
+      "inspirer": "インスピレーション提供者",
+      "tutor": "チューター",
+      "expert": "専門家",
+      "debater": "対立討論者",
+      "roleplay": "ロールプレイ",
+      "native_speaker": "ネイティブスピーカー"
+    },
+    "languageOptions": {
+      "question_language": "質問言語",
+      "native_language": "母国語",
+      "korean": "韓国語",
+      "english": "英語",
+      "chinese": "中国語",
+      "spanish": "スペイン語",
+      "hindi": "ヒンディー語",
+      "arabic": "アラビア語",
+      "portuguese": "ポルトガル語",
+      "bengali": "ベンガル語",
+      "russian": "ロシア語",
+      "japanese": "日本語",
+      "french": "フランス語",
+      "german": "ドイツ語"
     }
   },
   "settings": {

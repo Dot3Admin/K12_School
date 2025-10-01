@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import * as React from "react";
 import { useParams, useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -15,7 +16,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { ArrowLeft, X, User, GraduationCap, Code, Bot, FlaskRound, Edit, Upload, Search, Plus, Sparkles } from "lucide-react";
 import type { GroupChatWithDetails, Agent } from "@/types/agent";
-import { RelationshipType, RELATIONSHIP_TYPES, LanguageOption, LANGUAGE_OPTIONS, LANGUAGE_LABELS } from "@shared/schema";
+import { RelationshipType, RELATIONSHIP_TYPES, LanguageOption, LANGUAGE_OPTIONS } from "@shared/schema";
 
 // Icon mapping for agent icons
 const iconMap: Record<string, any> = {
@@ -27,6 +28,7 @@ const iconMap: Record<string, any> = {
 };
 
 export default function AgentManagement() {
+  const { t } = useTranslation();
   const { groupChatId } = useParams();
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
@@ -106,16 +108,16 @@ export default function AgentManagement() {
           
           if (response.ok) {
             const settings = await response.json();
-            relationships[groupAgent.agentId] = (settings.relationshipType as RelationshipType) || "어시스턴트";
+            relationships[groupAgent.agentId] = (settings.relationshipType as RelationshipType) || RELATIONSHIP_TYPES[0];
             languages[groupAgent.agentId] = (settings.languagePreference as LanguageOption) || "question_language";
           } else {
             // 설정이 없으면 기본값 사용
-            relationships[groupAgent.agentId] = "어시스턴트";
+            relationships[groupAgent.agentId] = RELATIONSHIP_TYPES[0];
             languages[groupAgent.agentId] = "question_language";
           }
         } catch (error) {
           console.error(`Failed to load settings for agent ${groupAgent.agentId}:`, error);
-          relationships[groupAgent.agentId] = "어시스턴트"; // 기본값
+          relationships[groupAgent.agentId] = RELATIONSHIP_TYPES[0]; // 기본값
           languages[groupAgent.agentId] = "question_language"; // 기본값
         }
       }
@@ -138,15 +140,15 @@ export default function AgentManagement() {
     },
     onSuccess: () => {
       toast({
-        title: "에이전트 제거 완료",
-        description: "그룹 채팅에서 에이전트가 제거되었습니다.",
+        title: t('chat:agentManagement.removeSuccess'),
+        description: t('chat:agentManagement.removeSuccessDesc'),
       });
       queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
     },
     onError: () => {
       toast({
-        title: "에이전트 제거 실패",
-        description: "에이전트 제거 중 오류가 발생했습니다.",
+        title: t('chat:agentManagement.removeFailed'),
+        description: t('chat:agentManagement.removeFailedDesc'),
         variant: "destructive",
       });
     },
@@ -165,16 +167,16 @@ export default function AgentManagement() {
     },
     onSuccess: () => {
       toast({
-        title: "에이전트 추가 완료",
-        description: "그룹 채팅에 에이전트가 추가되었습니다.",
+        title: t('chat:agentManagement.addSuccess'),
+        description: t('chat:agentManagement.addSuccessDesc'),
       });
       setSelectedAgentToAdd("");
       queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
     },
     onError: () => {
       toast({
-        title: "에이전트 추가 실패",
-        description: "에이전트 추가 중 오류가 발생했습니다.",
+        title: t('chat:agentManagement.addFailed'),
+        description: t('chat:agentManagement.addFailedDesc'),
         variant: "destructive",
       });
     },
@@ -193,8 +195,8 @@ export default function AgentManagement() {
     },
     onSuccess: (_, variables) => {
       toast({
-        title: "관계 설정 완료",
-        description: "에이전트와의 관계가 업데이트되었습니다.",
+        title: t('chat:agentManagement.relationshipSaveSuccess'),
+        description: t('chat:agentManagement.relationshipSaveSuccessDesc'),
       });
       setPendingRelationshipUpdates(prev => ({
         ...prev,
@@ -209,8 +211,8 @@ export default function AgentManagement() {
     },
     onError: () => {
       toast({
-        title: "관계 설정 실패",
-        description: "관계 설정 중 오류가 발생했습니다.",
+        title: t('chat:agentManagement.relationshipSaveFailed'),
+        description: t('chat:agentManagement.relationshipSaveFailedDesc'),
         variant: "destructive",
       });
     },
@@ -229,8 +231,8 @@ export default function AgentManagement() {
     },
     onSuccess: (_, variables) => {
       toast({
-        title: "언어 설정 완료",
-        description: "에이전트 응답 언어가 업데이트되었습니다.",
+        title: t('chat:agentManagement.languageSaveSuccess'),
+        description: t('chat:agentManagement.languageSaveSuccessDesc'),
       });
       setPendingLanguageUpdates(prev => ({
         ...prev,
@@ -244,8 +246,8 @@ export default function AgentManagement() {
     },
     onError: () => {
       toast({
-        title: "언어 설정 실패",
-        description: "언어 설정 중 오류가 발생했습니다.",
+        title: t('chat:agentManagement.languageSaveFailed'),
+        description: t('chat:agentManagement.languageSaveFailedDesc'),
         variant: "destructive",
       });
     },
@@ -333,8 +335,8 @@ export default function AgentManagement() {
       if (!response.ok) throw new Error('Failed to update agent');
 
       toast({
-        title: "에이전트 수정 완료",
-        description: "에이전트 정보가 성공적으로 업데이트되었습니다.",
+        title: t('chat:agentManagement.editModal.updateSuccess'),
+        description: t('chat:agentManagement.editModal.updateSuccessDesc'),
       });
 
       setShowEditModal(false);
@@ -342,8 +344,8 @@ export default function AgentManagement() {
       queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
     } catch (error) {
       toast({
-        title: "에이전트 수정 실패",
-        description: "에이전트 수정 중 오류가 발생했습니다.",
+        title: t('chat:agentManagement.editModal.updateFailed'),
+        description: t('chat:agentManagement.editModal.updateFailedDesc'),
         variant: "destructive",
       });
     }
@@ -366,8 +368,8 @@ export default function AgentManagement() {
   const handleGetRecommendations = async () => {
     if (!recommendationTopic.trim()) {
       toast({
-        title: "주제를 입력해주세요",
-        description: "추천받고 싶은 주제나 키워드를 입력해주세요.",
+        title: t('chat:agentManagement.recommendedTab.enterTopic'),
+        description: t('chat:agentManagement.recommendedTab.enterTopicDesc'),
         variant: "destructive",
       });
       return;
@@ -389,16 +391,16 @@ export default function AgentManagement() {
         queryClient.invalidateQueries({ queryKey: ['/api/recommended-characters'] });
         
         toast({
-          title: "추천 완료",
-          description: `${data.characters?.length || 0}개의 캐릭터를 추천받았습니다.`,
+          title: t('chat:agentManagement.recommendedTab.recommendSuccess'),
+          description: t('chat:agentManagement.recommendedTab.recommendSuccessDesc', { count: data.characters?.length || 0 }),
         });
         
         console.log('[캐릭터 추천] 성공:', data.characters?.length, '개 캐릭터');
       }
     } catch (error) {
       toast({
-        title: "추천 실패",
-        description: "캐릭터 추천 중 오류가 발생했습니다.",
+        title: t('chat:agentManagement.recommendedTab.recommendFailed'),
+        description: t('chat:agentManagement.recommendedTab.recommendFailedDesc'),
         variant: "destructive",
       });
     } finally {
@@ -420,8 +422,8 @@ export default function AgentManagement() {
   const handleAddSelectedAgents = async () => {
     if (selectedAgentsForSearch.length === 0) {
       toast({
-        title: "에이전트를 선택해주세요",
-        description: "추가할 에이전트를 선택해주세요.",
+        title: t('chat:agentManagement.selectAgentPrompt'),
+        description: t('chat:agentManagement.selectAgentPromptDesc'),
         variant: "destructive",
       });
       return;
@@ -434,13 +436,13 @@ export default function AgentManagement() {
       setSelectedAgentsForSearch([]);
       setActiveTab("participating"); // 참여 중인 에이전트 탭으로 이동
       toast({
-        title: "에이전트 추가 완료",
-        description: `${selectedAgentsForSearch.length}개의 에이전트가 추가되었습니다.`,
+        title: t('chat:agentManagement.addSuccessMultiple'),
+        description: t('chat:agentManagement.addSuccessMultipleDesc', { count: selectedAgentsForSearch.length }),
       });
     } catch (error) {
       toast({
-        title: "에이전트 추가 실패",
-        description: "에이전트 추가 중 오류가 발생했습니다.",
+        title: t('chat:agentManagement.addFailed'),
+        description: t('chat:agentManagement.addFailedDesc'),
         variant: "destructive",
       });
     }
@@ -476,7 +478,7 @@ export default function AgentManagement() {
                 <ArrowLeft className="w-5 h-5" />
               </Button>
               <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
-                에이전트 관리
+                {t('chat:agentManagement.title')}
               </h1>
             </div>
           </div>
@@ -488,13 +490,13 @@ export default function AgentManagement() {
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="participating" data-testid="tab-participating-agents">
-              참여 중인 에이전트
+              {t('chat:agentManagement.participating')}
             </TabsTrigger>
             <TabsTrigger value="recommended" data-testid="tab-recommended-agents">
-              추천된 에이전트
+              {t('chat:agentManagement.recommended')}
             </TabsTrigger>
             <TabsTrigger value="search" data-testid="tab-search-agents">
-              에이전트 검색
+              {t('chat:agentManagement.search')}
             </TabsTrigger>
           </TabsList>
           
@@ -503,7 +505,7 @@ export default function AgentManagement() {
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-6">
               {/* 현재 참여 중인 에이전트들 */}
               <div>
-                <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-gray-100">참여 중인 에이전트</h3>
+                <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-gray-100">{t('chat:agentManagement.participating')}</h3>
                 <div className="space-y-4">
                   {groupChat?.agents?.map((groupAgent: any) => (
                     <div key={groupAgent.agentId} className="p-4 border border-gray-200 dark:border-gray-600 rounded-lg space-y-3">
@@ -569,9 +571,9 @@ export default function AgentManagement() {
                       
                       {/* 관계 설정 */}
                       <div className="flex items-center gap-3 mb-3">
-                        <span className="text-sm text-gray-600 dark:text-gray-400 min-w-fit">나와의 관계:</span>
+                        <span className="text-sm text-gray-600 dark:text-gray-400 min-w-fit">{t('chat:agentManagement.relationship')}</span>
                         <Select 
-                          value={agentRelationships[groupAgent.agentId] || "어시스턴트"}
+                          value={agentRelationships[groupAgent.agentId] || RELATIONSHIP_TYPES[0]}
                           onValueChange={(value) => handleRelationshipChange(groupAgent.agentId, value as RelationshipType)}
                         >
                           <SelectTrigger className="flex-1 max-w-xs">
@@ -580,7 +582,7 @@ export default function AgentManagement() {
                           <SelectContent>
                             {RELATIONSHIP_TYPES.map((type) => (
                               <SelectItem key={type} value={type}>
-                                {type}
+                                {t(`chat:agentManagement.relationshipTypes.${type}`)}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -592,14 +594,14 @@ export default function AgentManagement() {
                             disabled={updateRelationshipMutation.isPending}
                             data-testid={`button-save-relationship-${groupAgent.agentId}`}
                           >
-                            저장
+                            {t('common:button.save')}
                           </Button>
                         )}
                       </div>
 
                       {/* 언어 설정 */}
                       <div className="flex items-center gap-3">
-                        <span className="text-sm text-gray-600 dark:text-gray-400 min-w-fit">사용 언어:</span>
+                        <span className="text-sm text-gray-600 dark:text-gray-400 min-w-fit">{t('chat:agentManagement.language')}</span>
                         <Select 
                           value={agentLanguages[groupAgent.agentId] || "question_language"}
                           onValueChange={(value) => handleLanguageChange(groupAgent.agentId, value as LanguageOption)}
@@ -610,7 +612,7 @@ export default function AgentManagement() {
                           <SelectContent>
                             {LANGUAGE_OPTIONS.map((option) => (
                               <SelectItem key={option} value={option}>
-                                {LANGUAGE_LABELS[option]}
+                                {t(`chat:agentManagement.languageOptions.${option}`)}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -622,7 +624,7 @@ export default function AgentManagement() {
                             disabled={updateLanguageMutation.isPending}
                             data-testid={`button-save-language-${groupAgent.agentId}`}
                           >
-                            저장
+                            {t('common:button.save')}
                           </Button>
                         )}
                       </div>
@@ -631,7 +633,7 @@ export default function AgentManagement() {
                   
                   {!groupChat?.agents?.length && (
                     <div className="text-center py-8 text-gray-500 dark:text-gray-400">
-                      참여 중인 에이전트가 없습니다.
+                      {t('chat:agentManagement.noAgents')}
                     </div>
                   )}
                 </div>
@@ -639,11 +641,11 @@ export default function AgentManagement() {
 
               {/* 에이전트 추가 */}
               <div>
-                <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-gray-100">에이전트 추가</h3>
+                <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-gray-100">{t('chat:agentManagement.add')}</h3>
                 <div className="flex gap-3">
                   <Select value={selectedAgentToAdd} onValueChange={setSelectedAgentToAdd}>
                     <SelectTrigger className="flex-1 max-w-xs">
-                      <SelectValue placeholder="추가할 에이전트 선택" />
+                      <SelectValue placeholder={t('chat:agentManagement.addAgent')} />
                     </SelectTrigger>
                     <SelectContent>
                       {(Array.isArray(availableAgents) ? availableAgents : [])
@@ -660,7 +662,7 @@ export default function AgentManagement() {
                     disabled={!selectedAgentToAdd || addAgentMutation.isPending}
                     data-testid="button-add-agent"
                   >
-                    {addAgentMutation.isPending ? "추가 중..." : "추가"}
+                    {addAgentMutation.isPending ? t('chat:agentManagement.adding') : t('common:button.add')}
                   </Button>
                 </div>
               </div>
@@ -673,17 +675,17 @@ export default function AgentManagement() {
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
               <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-gray-100 flex items-center gap-2">
                 <User className="w-5 h-5 text-blue-500" />
-                저장된 추천 캐릭터
+                {t('chat:agentManagement.recommendedTab.savedCharacters')}
               </h3>
               
               {isLoadingSavedCharacters ? (
                 <div className="text-center py-8">
-                  <p className="text-gray-500 dark:text-gray-400">저장된 캐릭터를 불러오는 중...</p>
+                  <p className="text-gray-500 dark:text-gray-400">{t('chat:agentManagement.recommendedTab.loading')}</p>
                 </div>
               ) : savedCharactersData?.characters && savedCharactersData.characters.length > 0 ? (
                 <div>
                   <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                    총 {savedCharactersData.characters.length}개의 추천받은 캐릭터가 있습니다.
+                    {t('chat:agentManagement.recommendedTab.totalCount', { count: savedCharactersData.characters.length })}
                   </p>
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {savedCharactersData.characters.map((savedChar: any, index: number) => {
@@ -702,11 +704,11 @@ export default function AgentManagement() {
                                 {character.description}
                               </p>
                               <div className="text-xs text-gray-500 dark:text-gray-400 mb-2">
-                                주제: {savedChar.topic} • {new Date(savedChar.createdAt).toLocaleDateString()}
+                                {t('chat:agentManagement.recommendedTab.topic')} {savedChar.topic} • {new Date(savedChar.createdAt).toLocaleDateString()}
                               </div>
                               {character.expertise && (
                                 <div className="text-xs text-gray-600 dark:text-gray-400">
-                                  전문 분야: {character.expertise}
+                                  {t('chat:agentManagement.recommendedTab.expertise')} {character.expertise}
                                 </div>
                               )}
                             </div>
@@ -719,7 +721,7 @@ export default function AgentManagement() {
               ) : (
                 <div className="text-center py-8">
                   <p className="text-gray-500 dark:text-gray-400">
-                    아직 추천받은 캐릭터가 없습니다. 아래에서 새로운 캐릭터를 추천받아보세요.
+                    {t('chat:agentManagement.recommendedTab.noSaved')}
                   </p>
                 </div>
               )}
@@ -730,14 +732,14 @@ export default function AgentManagement() {
               <div>
                 <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-gray-100 flex items-center gap-2">
                   <Sparkles className="w-5 h-5 text-yellow-500" />
-                  캐릭터 추천 시스템
+                  {t('chat:agentManagement.recommendedTab.system')}
                 </h3>
                 <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                  위에서 주제를 입력하고 추천받으면 캐릭터들이 영구 저장되어 중복 추천을 방지합니다.
+                  {t('chat:agentManagement.recommendedTab.systemNote')}
                 </p>
                 <div className="flex gap-3">
                   <Input
-                    placeholder="추천받고 싶은 주제나 키워드를 입력하세요 (예: 프로그래밍, 역사, 과학)"
+                    placeholder={t('chat:agentManagement.recommendedTab.topicPlaceholder')}
                     value={recommendationTopic}
                     onChange={(e) => setRecommendationTopic(e.target.value)}
                     className="flex-1"
@@ -748,7 +750,7 @@ export default function AgentManagement() {
                     disabled={isLoadingRecommendations || !recommendationTopic.trim()}
                     data-testid="button-get-recommendations"
                   >
-                    {isLoadingRecommendations ? "추천 중..." : "추천받기"}
+                    {isLoadingRecommendations ? t('chat:agentManagement.recommendedTab.gettingRecommendations') : t('chat:agentManagement.recommendedTab.getRecommendations')}
                   </Button>
                 </div>
               </div>
@@ -757,7 +759,7 @@ export default function AgentManagement() {
               {recommendedCharacters.length > 0 && (
                 <div>
                   <h4 className="text-md font-medium mb-3 text-gray-900 dark:text-gray-100">
-                    추천된 캐릭터 ({recommendedCharacters.length}개)
+                    {t('chat:agentManagement.recommendedTab.recommendedCount', { count: recommendedCharacters.length })}
                   </h4>
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {recommendedCharacters.map((character, index) => (
@@ -765,10 +767,10 @@ export default function AgentManagement() {
                         <CardContent className="p-4">
                           <div className="space-y-2">
                             <h5 className="font-medium text-gray-900 dark:text-gray-100">
-                              {character.name || `캐릭터 ${index + 1}`}
+                              {character.name || `${t('chat:agentManagement.recommendedTab.character')} ${index + 1}`}
                             </h5>
                             <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-3">
-                              {character.description || character.persona || "설명이 없습니다."}
+                              {character.description || character.persona || t('chat:agentManagement.recommendedTab.noDescription')}
                             </p>
                             {character.expertise && (
                               <div className="flex flex-wrap gap-1">
@@ -789,7 +791,7 @@ export default function AgentManagement() {
               
               {recommendedCharacters.length === 0 && !isLoadingRecommendations && (
                 <div className="text-center py-8 text-gray-500 dark:text-gray-400">
-                  위에서 주제를 입력하고 추천받기 버튼을 클릭하여 캐릭터를 추천받으세요.
+                  {t('chat:agentManagement.recommendedTab.startPrompt')}
                 </div>
               )}
             </div>
@@ -801,12 +803,12 @@ export default function AgentManagement() {
               <div>
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100">
-                    에이전트 검색
+                    {t('chat:agentManagement.searchTab.title')}
                   </h3>
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
                     <Input
-                      placeholder="에이전트 검색..."
+                      placeholder={t('chat:agentManagement.searchTab.placeholder')}
                       value={agentSearch}
                       onChange={(e) => setAgentSearch(e.target.value)}
                       className="pl-10 w-64"
@@ -847,7 +849,7 @@ export default function AgentManagement() {
                 
                 {filteredAgents.length === 0 && (
                   <div className="text-center py-8 text-gray-500 dark:text-gray-400">
-                    {agentSearch ? "검색 결과가 없습니다." : "검색어를 입력하여 에이전트를 찾아보세요."}
+                    {agentSearch ? t('chat:agentManagement.searchTab.noResults') : t('chat:agentManagement.searchTab.searchPrompt')}
                   </div>
                 )}
               </div>
@@ -856,7 +858,7 @@ export default function AgentManagement() {
               {selectedAgentsForSearch.length > 0 && (
                 <div>
                   <h4 className="text-md font-medium mb-3 text-gray-900 dark:text-gray-100">
-                    선택된 에이전트 ({selectedAgentsForSearch.length}개)
+                    {t('chat:agentManagement.searchTab.selectedCount', { count: selectedAgentsForSearch.length })}
                   </h4>
                   <div className="flex flex-wrap gap-2 mb-4">
                     {selectedAgentsForSearch.map((agent) => (
@@ -884,7 +886,7 @@ export default function AgentManagement() {
                     disabled={addAgentMutation.isPending}
                     data-testid="button-add-selected-agents"
                   >
-                    {addAgentMutation.isPending ? "추가 중..." : `선택된 에이전트 추가 (${selectedAgentsForSearch.length}개)`}
+                    {addAgentMutation.isPending ? t('chat:agentManagement.searchTab.addingSelected') : t('chat:agentManagement.searchTab.addSelected', { count: selectedAgentsForSearch.length })}
                   </Button>
                 </div>
               )}
@@ -897,46 +899,46 @@ export default function AgentManagement() {
       <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>에이전트 편집</DialogTitle>
+            <DialogTitle>{t('chat:agentManagement.editModal.title')}</DialogTitle>
           </DialogHeader>
           <div className="space-y-6">
             {/* 이름 */}
             <div>
-              <Label htmlFor="agent-name">이름</Label>
+              <Label htmlFor="agent-name">{t('chat:agentManagement.editModal.name')}</Label>
               <Input
                 id="agent-name"
                 value={editForm.name}
                 onChange={(e) => setEditForm(prev => ({ ...prev, name: e.target.value }))}
-                placeholder="에이전트 이름을 입력하세요"
+                placeholder={t('chat:agentManagement.editModal.namePlaceholder')}
                 data-testid="input-agent-name"
               />
             </div>
 
             {/* 페르소나 */}
             <div>
-              <Label htmlFor="agent-persona">페르소나 (추가 설정)</Label>
+              <Label htmlFor="agent-persona">{t('chat:agentManagement.editModal.persona')}</Label>
               <Textarea
                 id="agent-persona"
                 value={editForm.persona}
                 onChange={(e) => setEditForm(prev => ({ ...prev, persona: e.target.value }))}
-                placeholder="기존 설정에 추가할 성격이나 역할을 입력하세요. 기존 설정은 유지되며 여기에 입력한 내용이 추가됩니다."
+                placeholder={t('chat:agentManagement.editModal.personaPlaceholder')}
                 rows={4}
                 data-testid="textarea-agent-persona"
               />
               <p className="text-sm text-gray-500 mt-1">
-                💡 기존 에이전트 설정은 유지되며, 여기에 입력한 내용이 추가로 적용됩니다.
+                {t('chat:agentManagement.editModal.personaNote')}
               </p>
             </div>
 
             {/* LLM 모델 */}
             <div>
-              <Label htmlFor="agent-model">LLM 모델</Label>
+              <Label htmlFor="agent-model">{t('chat:agentManagement.editModal.model')}</Label>
               <Select
                 value={editForm.model}
                 onValueChange={(value) => setEditForm(prev => ({ ...prev, model: value }))}
               >
                 <SelectTrigger data-testid="select-agent-model">
-                  <SelectValue placeholder="모델을 선택하세요" />
+                  <SelectValue placeholder={t('chat:agentManagement.editModal.modelPlaceholder')} />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="gpt-4">GPT-4</SelectItem>
@@ -950,7 +952,7 @@ export default function AgentManagement() {
 
             {/* 파일 업로드 */}
             <div>
-              <Label htmlFor="agent-files">파일 업로드</Label>
+              <Label htmlFor="agent-files">{t('chat:agentManagement.editModal.fileUpload')}</Label>
               <div className="flex items-center gap-3">
                 <input
                   id="agent-files"
@@ -967,11 +969,11 @@ export default function AgentManagement() {
                   data-testid="button-file-upload"
                 >
                   <Upload className="w-4 h-4 mr-2" />
-                  파일 선택
+                  {t('chat:agentManagement.editModal.selectFiles')}
                 </Button>
                 {editForm.files.length > 0 && (
                   <span className="text-sm text-gray-600">
-                    {editForm.files.length}개 파일 선택됨
+                    {t('chat:agentManagement.editModal.filesSelected', { count: editForm.files.length })}
                   </span>
                 )}
               </div>
@@ -993,14 +995,14 @@ export default function AgentManagement() {
                 onClick={() => setShowEditModal(false)}
                 data-testid="button-cancel-edit"
               >
-                취소
+                {t('common:button.cancel')}
               </Button>
               <Button
                 onClick={handleEditFormSubmit}
                 disabled={!editForm.name.trim()}
                 data-testid="button-save-edit"
               >
-                저장
+                {t('common:button.save')}
               </Button>
             </div>
           </div>

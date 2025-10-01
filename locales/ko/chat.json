@@ -147,6 +147,37 @@
       "selectedCount": "선택된 에이전트 ({{count}}개)",
       "addSelected": "선택된 에이전트 추가 ({{count}}개)",
       "addingSelected": "추가 중..."
+    },
+    "relationshipTypes": {
+      "assistant": "어시스턴트",
+      "mentor": "멘토",
+      "mentee": "멘티",
+      "friend": "친구",
+      "companion": "동반자",
+      "pm": "PM",
+      "interviewer": "인터뷰어",
+      "inspirer": "영감 제공자",
+      "tutor": "튜터",
+      "expert": "전문가",
+      "debater": "반대 토론자",
+      "roleplay": "역할극",
+      "native_speaker": "모국어 사용"
+    },
+    "languageOptions": {
+      "question_language": "질문 언어",
+      "native_language": "모국어",
+      "korean": "한국어",
+      "english": "영어",
+      "chinese": "중국어",
+      "spanish": "스페인어",
+      "hindi": "힌디어",
+      "arabic": "아랍어",
+      "portuguese": "포르투갈어",
+      "bengali": "벵골어",
+      "russian": "러시아어",
+      "japanese": "일본어",
+      "french": "프랑스어",
+      "german": "독일어"
     }
   },
   "settings": {
