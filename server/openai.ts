@@ -3014,26 +3014,28 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
 - **운동선수**: 스포츠 스타, 올림픽 선수
 - **기타**: 위 카테고리에 속하지 않는 유명 인물
 
-### 출력 형식 (JSON)
+### 출력 형식 (JSON) - 각 필드는 반드시 지정된 글자 수 이내로 작성
 {
   "characters": [
     {
       "id": "unique_identifier",
-      "name": "이름",
+      "name": "이름 (15자 이내)",
       "category": "학자|실무자|기업가|정책가|사상가|역사인물|예술가|운동선수|기타",
-      "description": "간략한 설명",
-      "personality": "성격 요약",
-      "speechStyle": "대화 톤 스타일",
-      "expertise": "전문 분야",
-      "background": "배경 정보",
+      "description": "핵심 설명 (25자 이내)",
+      "personality": "성격 핵심 (15자 이내)",
+      "speechStyle": "말투 특징 (12자 이내)",
+      "expertise": "전문성 (20자 이내)",
+      "background": "배경 (25자 이내)",
       "tags": ["키워드1", "키워드2", "키워드3"],
-      "icon": "이모지",
+      "icon": "단일 기본 이모지 (복합/국기 제외)",
       "color": "#RRGGBB",
       "personaType": "celebrity|occupation|coach",
-      "reason": "추천 이유"
+      "reason": "추천 이유 (15자 이내)"
     }
   ]
 }
+
+⚠️ 중요: 각 필드는 반드시 괄호 안의 글자 수 제한을 엄격히 준수하세요. 초과하면 안 됩니다.
 
 ### 필수 규칙
 - id는 영문+숫자 조합의 고유 식별자 (예: "einstein_001")
@@ -3063,7 +3065,7 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
 
     console.log(`[Direct AI Character Generation] OpenAI API 호출 (시드: ${randomSeed}): ${topic}`);
     
-    // Structured Output으로 올바른 JSON 보장
+    // Structured Output으로 올바른 JSON 보장 - maxLength로 필드 길이 강제
     const characterSchema = {
       type: "object",
       properties: {
@@ -3074,30 +3076,30 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
           items: {
             type: "object",
             properties: {
-              id: { type: "string" },
-              name: { type: "string" },
+              id: { type: "string", maxLength: 30 },
+              name: { type: "string", maxLength: 15 },
               category: { 
                 type: "string",
                 enum: ["학자", "실무자", "기업가", "정책가", "사상가", "역사인물", "예술가", "운동선수", "기타"]
               },
-              description: { type: "string" },
-              personality: { type: "string" },
-              speechStyle: { type: "string" },
-              expertise: { type: "string" },
-              background: { type: "string" },
+              description: { type: "string", maxLength: 25 },
+              personality: { type: "string", maxLength: 15 },
+              speechStyle: { type: "string", maxLength: 12 },
+              expertise: { type: "string", maxLength: 20 },
+              background: { type: "string", maxLength: 25 },
               tags: {
                 type: "array",
-                items: { type: "string" },
+                items: { type: "string", maxLength: 10 },
                 minItems: 1,
                 maxItems: 5
               },
-              icon: { type: "string" },
-              color: { type: "string" },
+              icon: { type: "string", maxLength: 4 },
+              color: { type: "string", maxLength: 7 },
               personaType: { 
                 type: "string",
                 enum: ["celebrity", "occupation", "coach"]
               },
-              reason: { type: "string" }
+              reason: { type: "string", maxLength: 15 }
             },
             required: ["id", "name", "category", "description", "personality", "speechStyle", "expertise", "background", "tags", "icon", "color", "personaType", "reason"],
             additionalProperties: false
@@ -3117,7 +3119,7 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt }
           ],
-          max_tokens: 6000, // 🎯 JSON 잘림 방지 - 6개 캐릭터 풀 디테일 보장
+          max_tokens: 1500, // 🎯 필드 길이 제한으로 충분한 토큰 확보
           temperature: 0.85, // 다양성과 일관성 균형
           top_p: 0.95, // 높은 top_p로 창의성 증가
           presence_penalty: 0.5, // 반복 방지
