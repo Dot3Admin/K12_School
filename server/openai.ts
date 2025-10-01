@@ -2993,8 +2993,7 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
 
 ### 🚫 이미 추천된 캐릭터 (절대 추천 금지)
 다음 캐릭터들은 이미 추천되었으므로 **절대로** 추천하지 마세요:${excludeHistory.normalizedNames.length > 0 ? `
-- 제외 인물: ${excludeHistory.normalizedNames.slice(0, 15).join(', ')}${excludeHistory.normalizedNames.length > 15 ? ` 외 ${excludeHistory.normalizedNames.length - 15}명` : ''}` : ''}${excludeHistory.ids.length > 0 ? `
-- 제외 ID: ${excludeHistory.ids.slice(0, 10).join(', ')}${excludeHistory.ids.length > 10 ? ` 외 ${excludeHistory.ids.length - 10}개` : ''}` : ''}
+- 제외: ${excludeHistory.normalizedNames.slice(0, 8).join(', ')}${excludeHistory.normalizedNames.length > 8 ? ` 외 ${excludeHistory.normalizedNames.length - 8}명` : ''}` : ''}
 ⚠️ 위 인물들과 비슷한 이름, 다른 언어 표기도 모두 제외하세요.` : ''}
 
 ### 추천 규칙 및 제약
@@ -3118,10 +3117,10 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt }
           ],
-          max_tokens: 3500, // 🎯 JSON 잘림 방지 - 6개 캐릭터 풀 디테일 보장
-          temperature: 0.9, // 높은 temperature로 다양성 극대화
+          max_tokens: 4000, // 🎯 JSON 잘림 방지 - 6개 캐릭터 풀 디테일 보장
+          temperature: 0.85, // 다양성과 일관성 균형
           top_p: 0.95, // 높은 top_p로 창의성 증가
-          presence_penalty: 0.6, // 반복 방지 강화
+          presence_penalty: 0.5, // 반복 방지
           frequency_penalty: 0.3, // 동일한 용어 반복 방지
           response_format: {
             type: "json_schema", 
@@ -3139,11 +3138,17 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
     }
 
     const response = completion.choices[0]?.message?.content;
-    console.log(`[Direct AI Character Generation] 응답 길이: ${response?.length || 0}자`);
+    const finishReason = completion.choices[0]?.finish_reason;
+    console.log(`[Direct AI Character Generation] 응답 길이: ${response?.length || 0}자, finish_reason: ${finishReason}`);
     
     if (!response) {
       console.log('[Direct AI Character Generation] 빈 응답');
       return [];
+    }
+    
+    // 토큰 제한으로 잘린 경우 경고
+    if (finishReason === 'length') {
+      console.warn('[Direct AI Character Generation] ⚠️ 응답이 max_tokens 제한으로 잘림 - JSON 파싱 실패 가능');
     }
 
     // Structured Output으로부터 올바른 JSON 파싱
