@@ -5305,11 +5305,11 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
-  // 사용자 프로필 업데이트 (이름, 이메일, 호칭, 연령, 국가, 종교, 직업)
+  // 사용자 프로필 업데이트 (이름, 이메일, 호칭, 연령, 국가, 종교, 직업, 언어 설정)
   app.patch('/api/user/profile', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.id;
-      const { name, email, nickname, age, country, religion, occupation } = req.body;
+      const { name, email, nickname, age, country, religion, occupation, preferredLanguage } = req.body;
       
       const updates: any = {};
       if (name !== undefined) updates.name = name;
@@ -5319,6 +5319,7 @@ export async function setupDocumentFix(app: Express) {
       if (country !== undefined) updates.country = country;
       if (religion !== undefined) updates.religion = religion;
       if (occupation !== undefined) updates.occupation = occupation;
+      if (preferredLanguage !== undefined) updates.preferredLanguage = preferredLanguage;
       
       const updatedUser = await storage.updateUser(userId, updates);
       

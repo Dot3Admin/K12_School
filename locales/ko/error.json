@@ -29,5 +29,7 @@
     "invalidCredentials": "로그인 정보가 올바르지 않습니다.",
     "accountLocked": "계정이 잠겼습니다.",
     "accountDisabled": "계정이 비활성화되었습니다."
-  }
+  },
+  "updateFailed": "업데이트 실패",
+  "languageUpdateFailed": "언어 설정 업데이트에 실패했습니다."
 }

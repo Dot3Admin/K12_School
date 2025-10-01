@@ -29,5 +29,7 @@
     "invalidCredentials": "ログイン情報が正しくありません。",
     "accountLocked": "アカウントがロックされています。",
     "accountDisabled": "アカウントが無効化されています。"
-  }
+  },
+  "updateFailed": "更新に失敗しました",
+  "languageUpdateFailed": "言語設定の更新に失敗しました。"
 }

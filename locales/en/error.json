@@ -29,5 +29,7 @@
     "invalidCredentials": "Invalid login credentials.",
     "accountLocked": "Account is locked.",
     "accountDisabled": "Account is disabled."
-  }
+  },
+  "updateFailed": "Update Failed",
+  "languageUpdateFailed": "Failed to update language settings."
 }
