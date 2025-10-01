@@ -1,6 +1,6 @@
 import { Link, useLocation } from "wouter";
 import { formatDistanceToNow } from "date-fns";
-import { ko, enUS } from "date-fns/locale";
+import { ko, enUS, ja } from "date-fns/locale";
 import { GraduationCap, Code, Bot, User, Users, FlaskRound, Map, Languages, Dumbbell, Database, Lightbulb, Heart, Calendar, Pen, FileText } from "lucide-react";
 import { useMemo } from "react";
 import { debounce } from "@/utils/performance";
@@ -74,33 +74,12 @@ export default function AgentList({ agents, conversations, groupChats = [], sear
     return (date: string) => {
       try {
         const messageDate = new Date(date);
-        const now = new Date();
-        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000);
-        const messageDay = new Date(messageDate.getFullYear(), messageDate.getMonth(), messageDate.getDate());
+        const dateFnsLocale = language === 'ko' ? ko : language === 'jp' ? ja : enUS;
         
-        const locale = language === 'ko' ? 'ko-KR' : language === 'jp' ? 'ja-JP' : 'en-US';
-        
-        if (messageDay.getTime() === today.getTime()) {
-          // 오늘 메시지: 시간만 표시 (오후 6:05)
-          return messageDate.toLocaleTimeString(locale, {
-            hour: 'numeric',
-            minute: '2-digit',
-            hour12: true
-          });
-        } else if (messageDay.getTime() === yesterday.getTime()) {
-          // 어제 메시지: "어제"로 표시
-          return t('chat:time.yesterday');
-        } else if (now.getTime() - messageDate.getTime() < 7 * 24 * 60 * 60 * 1000) {
-          // 일주일 이내: 요일로 표시
-          return messageDate.toLocaleDateString(locale, { weekday: 'short' });
-        } else {
-          // 그 이전: 날짜로 표시 (1/15)
-          return messageDate.toLocaleDateString(locale, {
-            month: 'numeric',
-            day: 'numeric'
-          });
-        }
+        return formatDistanceToNow(messageDate, {
+          addSuffix: true,
+          locale: dateFnsLocale
+        });
       } catch {
         return t('chat:time.recent');
       }
@@ -232,7 +211,7 @@ export default function AgentList({ agents, conversations, groupChats = [], sear
                       </div>
                       <div className="flex items-center justify-between">
                         <p className="text-sm truncate korean-text flex-1 text-gray-600 dark:text-gray-400">
-                          {chat.groupChat?.lastMessage?.content || "새로운 대화를 시작해보세요"}
+                          {chat.groupChat?.lastMessage?.content || t('chat:interface.startNewConversation')}
                         </p>
                         {chat.lastMessageAt && (
                           <span className="text-xs text-gray-500 dark:text-gray-400 ml-2">
@@ -293,7 +272,7 @@ export default function AgentList({ agents, conversations, groupChats = [], sear
                             {agent.name}
                           </h3>
                           <span className={`${getCategoryBadgeStyle(agent.category)} text-xs px-2 py-0.5 rounded-md`}>
-                            {t(`category.${agent.category === '학교' ? 'school' : agent.category === '교수' ? 'professor' : agent.category === '학생' ? 'student' : agent.category === '그룹' ? 'group' : 'function'}`)}
+                            {t(`agent:category.${agent.category === '학교' ? 'school' : agent.category === '교수' ? 'professor' : agent.category === '학생' ? 'student' : agent.category === '그룹' ? 'group' : 'function'}`)}
                           </span>
                         </div>
                         {conversation?.lastMessageAt && (

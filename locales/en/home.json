@@ -1,0 +1,21 @@
+{
+  "searchPlaceholder": "Search for chat rooms or agent names.",
+  "createGroupChatTooltip": "Create Group Chat",
+  "tabs": {
+    "chat": "Chat",
+    "management": "Agent Management"
+  },
+  "chatRooms": "Chat Rooms",
+  "createGroupChat": "+ Create Group",
+  "groupChatCount": "{{count}} Group Chats",
+  "agentCount": "{{count}} Agents",
+  "categories": {
+    "all": "All",
+    "school": "School",
+    "professor": "Professor",
+    "student": "Student",
+    "group": "Group",
+    "function": "Function"
+  },
+  "accountSettings": "Account Settings"
+}

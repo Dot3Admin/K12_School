@@ -108,12 +108,12 @@ function Home() {
   }, [queryClient]);
 
   const categories = [
-    { value: "전체", label: "전체" },
-    { value: "학교", label: "학교" },
-    { value: "교수", label: "교수" },
-    { value: "학생", label: "학생" },
-    { value: "그룹", label: "그룹" },
-    { value: "기능형", label: "기능형" }
+    { value: "전체", label: t('home:categories.all') },
+    { value: "학교", label: t('home:categories.school') },
+    { value: "교수", label: t('home:categories.professor') },
+    { value: "학생", label: t('home:categories.student') },
+    { value: "그룹", label: t('home:categories.group') },
+    { value: "기능형", label: t('home:categories.function') }
   ];
 
   const filteredAgents = useMemo(() => {
@@ -175,7 +175,7 @@ function Home() {
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
               <input
                 type="text"
-                placeholder="채팅방 키워드 또는 에이전트 이름을 검색하세요."
+                placeholder={t('home:searchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full h-10 pl-10 pr-3 text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent korean-text"
@@ -186,12 +186,12 @@ function Home() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button className="h-10 px-3 text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors flex items-center gap-1 korean-text flex-shrink-0">
-                  {selectedCategory === "전체" ? t('home.categories.all') :
-                   selectedCategory === "학교" ? t('home.categories.school') :
-                   selectedCategory === "교수" ? t('home.categories.professor') :
-                   selectedCategory === "학생" ? t('home.categories.student') :
-                   selectedCategory === "그룹" ? t('home.categories.group') :
-                   selectedCategory === "기능형" ? t('home.categories.function') :
+                  {selectedCategory === "전체" ? t('home:categories.all') :
+                   selectedCategory === "학교" ? t('home:categories.school') :
+                   selectedCategory === "교수" ? t('home:categories.professor') :
+                   selectedCategory === "학생" ? t('home:categories.student') :
+                   selectedCategory === "그룹" ? t('home:categories.group') :
+                   selectedCategory === "기능형" ? t('home:categories.function') :
                    selectedCategory} 
                   <ChevronDown className="w-3 h-3" />
                 </button>
@@ -229,7 +229,7 @@ function Home() {
               </Link>
               {/* PC에서 툴팁 */}
               <div className="hidden md:block absolute top-full mt-2 left-1/2 transform -translate-x-1/2 bg-gray-900 dark:bg-gray-700 text-white text-xs px-3 py-2 rounded-md opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-50 shadow-lg">
-                그룹 채팅방 만들기
+                {t('home:createGroupChatTooltip')}
                 <div className="absolute -top-1 left-1/2 transform -translate-x-1/2 w-2 h-2 bg-gray-900 dark:bg-gray-700 rotate-45"></div>
               </div>
             </div>
@@ -258,7 +258,7 @@ function Home() {
                   }}
                 >
                   <User className="w-4 h-4 mr-2" />
-                  {t('home.accountSettings')}
+                  {t('home:accountSettings')}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem 
@@ -283,7 +283,7 @@ function Home() {
                 }`}
                 onClick={() => setActiveTab("chat")}
               >
-                채팅
+                {t('home:tabs.chat')}
               </button>
               <button 
                 className={`flex-1 py-2.5 px-4 text-sm font-medium rounded-md transition-all duration-200 korean-text ${
@@ -293,7 +293,7 @@ function Home() {
                 }`}
                 onClick={() => setActiveTab("management")}
               >
-                에이전트 관리
+                {t('home:tabs.management')}
               </button>
             </div>
           )}
@@ -309,16 +309,16 @@ function Home() {
             {/* 통합 대화방 목록 제목 */}
             <div className="px-4 mb-1">
               <div className="flex items-center justify-between mb-2">
-                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 md:text-xl">대화방</h2>
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 md:text-xl">{t('home:chatRooms')}</h2>
                 <Link href="/create-group-chat" className="hidden md:inline-flex text-sm text-blue-500 hover:text-blue-600 font-medium bg-blue-50 dark:bg-blue-900/20 hover:bg-blue-100 dark:hover:bg-blue-900/30 px-3 py-1.5 rounded-lg transition-colors">
-                  + 그룹방 만들기
+                  {t('home:createGroupChat')}
                 </Link>
               </div>
               {((Array.isArray(groupChats) && groupChats.length > 0) || (Array.isArray(filteredAgents) && filteredAgents.length > 0)) && (
                 <p className="text-sm text-gray-500 dark:text-gray-400 mb-4 md:text-base">
-                  {Array.isArray(groupChats) && groupChats.length > 0 && `그룹 채팅방 ${groupChats.length}개`}
+                  {Array.isArray(groupChats) && groupChats.length > 0 && t('home:groupChatCount', { count: groupChats.length })}
                   {Array.isArray(groupChats) && groupChats.length > 0 && Array.isArray(filteredAgents) && filteredAgents.length > 0 && ' · '}
-                  {Array.isArray(filteredAgents) && filteredAgents.length > 0 && `에이전트 ${filteredAgents.length}개`}
+                  {Array.isArray(filteredAgents) && filteredAgents.length > 0 && t('home:agentCount', { count: filteredAgents.length })}
                 </p>
               )}
             </div>

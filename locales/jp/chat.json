@@ -4,7 +4,8 @@
     "send": "送信",
     "typing": "入力中...",
     "attachFile": "ファイルを添付",
-    "sendMessage": "メッセージを送信"
+    "sendMessage": "メッセージを送信",
+    "startNewConversation": "新しい会話を始めましょう"
   },
   "message": {
     "reaction": "リアクション",

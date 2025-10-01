@@ -4,7 +4,8 @@
     "send": "보내기",
     "typing": "입력 중...",
     "attachFile": "파일 첨부",
-    "sendMessage": "메시지 보내기"
+    "sendMessage": "메시지 보내기",
+    "startNewConversation": "새로운 대화를 시작해보세요"
   },
   "message": {
     "reaction": "반응",

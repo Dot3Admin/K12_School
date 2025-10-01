@@ -1,0 +1,21 @@
+{
+  "searchPlaceholder": "채팅방 키워드 또는 에이전트 이름을 검색하세요.",
+  "createGroupChatTooltip": "그룹 채팅방 만들기",
+  "tabs": {
+    "chat": "채팅",
+    "management": "에이전트 관리"
+  },
+  "chatRooms": "대화방",
+  "createGroupChat": "+ 그룹방 만들기",
+  "groupChatCount": "그룹 채팅방 {{count}}개",
+  "agentCount": "에이전트 {{count}}개",
+  "categories": {
+    "all": "전체",
+    "school": "학교",
+    "professor": "교수",
+    "student": "학생",
+    "group": "그룹",
+    "function": "기능형"
+  },
+  "accountSettings": "계정 설정"
+}

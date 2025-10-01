@@ -4,7 +4,8 @@
     "send": "Send",
     "typing": "Typing...",
     "attachFile": "Attach file",
-    "sendMessage": "Send message"
+    "sendMessage": "Send message",
+    "startNewConversation": "Start a new conversation"
   },
   "message": {
     "reaction": "Reaction",
