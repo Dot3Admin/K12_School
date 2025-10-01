@@ -63,7 +63,7 @@ i18n
     resources,
     defaultNS: 'common',
     ns: ['common', 'auth', 'chat', 'agent', 'admin', 'error', 'home'],
-    fallbackLng: 'ko',
+    fallbackLng: 'en',
     supportedLngs: ['ko', 'en', 'jp'],
     detection: {
       order: ['localStorage', 'navigator', 'htmlTag'],
