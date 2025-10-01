@@ -1268,13 +1268,13 @@ export default function GroupChat() {
     onSuccess: (data) => {
       if (data.deleted) {
         toast({
-          title: "대화방 삭제됨",
-          description: "마지막 사용자가 나가서 대화방이 삭제되었습니다.",
+          title: t('chat:settings.deleted'),
+          description: t('chat:settings.deletedDesc'),
         });
       } else {
         toast({
-          title: "대화방 나가기 완료",
-          description: "그룹 채팅을 나갔습니다.",
+          title: t('chat:settings.leaveSuccess'),
+          description: t('chat:settings.leaveSuccessDesc'),
         });
       }
       // 그룹 채팅 목록에서 해당 채팅 제거 (부드러운 UI 업데이트)
@@ -1287,8 +1287,8 @@ export default function GroupChat() {
     },
     onError: () => {
       toast({
-        title: "대화방 나가기 실패",
-        description: "대화방 나가기 중 오류가 발생했습니다.",
+        title: t('chat:settings.leaveFailed'),
+        description: t('chat:settings.leaveFailedDesc'),
         variant: "destructive",
       });
     },
@@ -2029,7 +2029,7 @@ export default function GroupChat() {
   };
 
   // 캐릭터 선택 핸들러 (기존 개별 추가용 - 호환성 유지)
-  const handleSelectCharacter = async (character: any, relationship: RelationshipType = "친구") => {
+  const handleSelectCharacter = async (character: any, relationship: RelationshipType = "friend") => {
     try {
       console.log('[캐릭터 선택] 선택된 캐릭터:', character, '관계:', relationship);
       
@@ -2402,11 +2402,11 @@ export default function GroupChat() {
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuItem onClick={() => setLocation(`/group-chat/${groupChatId}/agents`)}>
                 <Bot className="mr-2 h-4 w-4" />
-                에이전트 관리
+                {t('chat:settings.agentManage')}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setShowUserModal(true)}>
                 <UserPlus className="mr-2 h-4 w-4" />
-                사용자 관리
+                {t('chat:settings.userManage')}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => {
                 setNewChatTitle(groupChat?.title || "");
@@ -2414,7 +2414,7 @@ export default function GroupChat() {
                 setShowChatSettingsModal(true);
               }}>
                 <Settings className="mr-2 h-4 w-4" />
-                대화방 설정
+                {t('chat:settings.manage')}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               {/* 모든 사용자가 나가기 가능 */}
@@ -2422,22 +2422,22 @@ export default function GroupChat() {
                 <AlertDialogTrigger asChild>
                   <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
                     <LogOut className="mr-2 h-4 w-4" />
-                    <span>대화방 나가기</span>
+                    <span>{t('chat:settings.leave')}</span>
                   </DropdownMenuItem>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>대화방을 나가시겠습니까?</AlertDialogTitle>
+                    <AlertDialogTitle>{t('chat:settings.leaveConfirmTitle')}</AlertDialogTitle>
                     <AlertDialogDescription>
-                      대화방을 나가면 더 이상 이 대화방의 메시지를 받을 수 없습니다. 마지막 사용자가 나가면 대화방이 자동으로 삭제됩니다.
+                      {t('chat:settings.leaveConfirmDesc')}
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel className="focus:ring-0 focus:ring-offset-0">취소</AlertDialogCancel>
+                    <AlertDialogCancel className="focus:ring-0 focus:ring-offset-0">{t('chat:settings.cancel')}</AlertDialogCancel>
                     <AlertDialogAction 
                       onClick={() => leaveGroupChatMutation.mutate()}
                     >
-                      나가기
+                      {t('chat:settings.confirm')}
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>

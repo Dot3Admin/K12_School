@@ -181,9 +181,21 @@
     }
   },
   "settings": {
-    "manage": "チャットルーム設定",
+    "agentManage": "エージェント管理",
     "userManage": "ユーザー管理",
-    "leave": "チャットルームを退出"
+    "manage": "チャットルーム設定",
+    "leave": "チャットルームを退出",
+    "leaveSuccess": "退出完了",
+    "leaveSuccessDesc": "グループチャットを退出しました。",
+    "leaveFailed": "退出失敗",
+    "leaveFailedDesc": "チャットルーム退出中にエラーが発生しました。",
+    "settingsDesc": "チャットルームの設定を変更できます。",
+    "leaveConfirmTitle": "チャットルームを退出しますか？",
+    "leaveConfirmDesc": "チャットルームを退出すると、このチャットルームのメッセージを受信できなくなります。最後のユーザーが退出すると、チャットルームは自動的に削除されます。",
+    "cancel": "キャンセル",
+    "confirm": "退出",
+    "deleted": "チャットルーム削除",
+    "deletedDesc": "最後のユーザーが退出したため、チャットルームが削除されました。"
   },
   "persona": {
     "edit": "エージェントを編集",

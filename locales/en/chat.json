@@ -181,9 +181,21 @@
     }
   },
   "settings": {
-    "manage": "Chat Room Settings",
+    "agentManage": "Agent Management",
     "userManage": "User Management",
-    "leave": "Leave Chat Room"
+    "manage": "Chat Room Settings",
+    "leave": "Leave Chat Room",
+    "leaveSuccess": "Left Chat Room",
+    "leaveSuccessDesc": "You have left the group chat.",
+    "leaveFailed": "Failed to Leave",
+    "leaveFailedDesc": "An error occurred while leaving the chat room.",
+    "settingsDesc": "You can change the chat room settings.",
+    "leaveConfirmTitle": "Are you sure you want to leave?",
+    "leaveConfirmDesc": "If you leave the chat room, you will no longer receive messages from this room. If the last user leaves, the chat room will be automatically deleted.",
+    "cancel": "Cancel",
+    "confirm": "Leave",
+    "deleted": "Chat Room Deleted",
+    "deletedDesc": "The chat room has been deleted because the last user left."
   },
   "persona": {
     "edit": "Edit Agent",
