@@ -1142,7 +1142,7 @@ export default function GroupChat() {
   const suggestCharactersMutation = useMutation({
     mutationFn: async (topic: string) => {
       setIsLoadingCharacters(true);
-      const response = await fetch('/api/suggest-characters', {
+      const response = await fetch(`/api/suggest-characters?lang=${language}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ topic }),
