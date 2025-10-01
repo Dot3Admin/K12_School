@@ -3118,7 +3118,7 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt }
           ],
-          max_tokens: 2000, // 🎯 JSON 잘림 방지 - 대폭 확장
+          max_tokens: 3500, // 🎯 JSON 잘림 방지 - 6개 캐릭터 풀 디테일 보장
           temperature: 0.9, // 높은 temperature로 다양성 극대화
           top_p: 0.95, // 높은 top_p로 창의성 증가
           presence_penalty: 0.6, // 반복 방지 강화
