@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useEffect, ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import i18n from '../i18n';
 
@@ -26,11 +26,11 @@ interface LanguageProviderProps {
 
 export const LanguageProvider = ({ children }: LanguageProviderProps) => {
   const { i18n: i18nInstance } = useTranslation();
-
-  const language = (i18nInstance.language || 'ko') as Language;
+  const [language, setLanguageState] = useState<Language>((i18nInstance.language || 'ko') as Language);
 
   const setLanguage = (newLanguage: Language) => {
     i18nInstance.changeLanguage(newLanguage);
+    setLanguageState(newLanguage);
   };
 
   const t = (key: string, params?: Record<string, any>): string => {
@@ -48,6 +48,7 @@ export const LanguageProvider = ({ children }: LanguageProviderProps) => {
   useEffect(() => {
     const handleLanguageChange = (lng: string) => {
       document.documentElement.lang = lng;
+      setLanguageState(lng as Language);
     };
 
     i18nInstance.on('languageChanged', handleLanguageChange);
