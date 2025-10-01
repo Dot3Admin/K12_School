@@ -257,7 +257,7 @@ interface CharacterSuggestion {
 export default function GroupChat() {
   const { groupChatId } = useParams<{ groupChatId: string }>();
   const { user } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const isTablet = useIsTablet();
@@ -1170,14 +1170,12 @@ export default function GroupChat() {
     },
   });
 
-  // 추가 캐릭터 추천 뮤테이션
+  // 추가 캐릭터 추천 뮤테이션 (같은 주제로 6명 더 추천)
   const suggestMoreCharactersMutation = useMutation({
     mutationFn: async (topic: string) => {
       setIsLoadingMoreCharacters(true);
-      const response = await fetch('/api/suggest-characters', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ topic }),
+      const response = await fetch(`/api/suggest-characters/more?topic=${encodeURIComponent(topic)}&lang=${language}`, {
+        method: 'GET',
         credentials: 'include',
       });
       if (!response.ok) {
@@ -1197,6 +1195,39 @@ export default function GroupChat() {
       toast({
         title: "추가 캐릭터 추천 실패",
         description: "추가 캐릭터 추천 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // 같은 카테고리 캐릭터 추천 뮤테이션
+  const suggestSameCategoryMutation = useMutation({
+    mutationFn: async ({ characterId, topic }: { characterId: string, topic?: string }) => {
+      const response = await fetch('/api/suggest-characters/same-category', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ characterId, topic, lang: language }),
+        credentials: 'include',
+      });
+      if (!response.ok) {
+        throw new Error('Failed to suggest same category characters');
+      }
+      return response.json();
+    },
+    onSuccess: (data) => {
+      // 기존 캐릭터 목록에 새 캐릭터들을 추가
+      setSuggestedCharacters(prev => [...prev, ...data.characters]);
+      console.log('[같은 카테고리 추천] 성공:', data.characters.length, '개 캐릭터 추가 (카테고리:', data.baseCharacter.category, ')');
+      toast({
+        title: "같은 카테고리 추천 완료",
+        description: `${data.baseCharacter.category} 카테고리의 캐릭터 ${data.characters.length}명을 추천했습니다.`,
+      });
+    },
+    onError: (error) => {
+      console.error('[같은 카테고리 추천] 오류:', error);
+      toast({
+        title: "같은 카테고리 추천 실패",
+        description: "같은 카테고리 캐릭터 추천 중 오류가 발생했습니다.",
         variant: "destructive",
       });
     },

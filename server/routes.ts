@@ -160,7 +160,7 @@ function normalizeLanguageCode(languageCode: string): string {
     'german': 'de'
   };
   
-  return normalizedMap[languageCode.toLowerCase()] || 'ko';
+  return normalizedMap[languageCode.toLowerCase()] || 'en';
 }
 
 // 중앙화된 언어 해결 함수
@@ -171,13 +171,13 @@ export async function resolveUserLanguage(
   userMessage: string,
   storage: any
 ): Promise<string> {
-  let resolvedLanguage = 'ko'; // 최종 fallback
+  let resolvedLanguage = 'en'; // 최종 fallback
   let detectionMethod = 'default';
   
   // 빈 메시지 가드
   if (!userMessage || userMessage.trim().length === 0) {
-    console.log(`[언어 해결] 빈 메시지 - 기본값 'ko' 사용`);
-    return 'ko';
+    console.log(`[언어 해결] 빈 메시지 - 기본값 'en' 사용`);
+    return 'en';
   }
   
   try {
@@ -3242,7 +3242,7 @@ export async function setupDocumentFix(app: Express) {
       }
 
       // 🔑 언어 감지 (기존 방식 사용)
-      let detectedLanguage = 'ko'; // 기본값
+      let detectedLanguage = 'en'; // 기본값
       
       try {
         // 첫 번째 에이전트 기준으로 언어 감지
@@ -3250,7 +3250,7 @@ export async function setupDocumentFix(app: Express) {
         console.log(`[🔑 언어 감지 완료] userTurnId: ${userTurnId}, language: ${detectedLanguage}`);
       } catch (error) {
         console.error(`[🔑 언어 감지 오류] userTurnId: ${userTurnId}:`, error);
-        detectedLanguage = 'ko'; // fallback
+        detectedLanguage = 'en'; // fallback
       }
 
       // 🧹 기존 시스템 사용 - 별도 캐시 처리 불필요
@@ -6030,8 +6030,8 @@ export async function setupDocumentFix(app: Express) {
         });
       }
 
-      // 사용자 언어 감지 (기본값: 한국어)
-      const userLanguage = req.query.lang || 'ko';
+      // 사용자 언어 감지 (기본값: 영어)
+      const userLanguage = req.query.lang || 'en';
 
       // 추천 이력 가져오기 (중복 방지용 - ID와 정규화된 이름)
       const excludeHistory = getRecommendationHistory(userId);
@@ -6071,6 +6071,153 @@ export async function setupDocumentFix(app: Express) {
       console.error("[Character Suggestion] API 오류:", error);
       res.status(500).json({ 
         message: "캐릭터 추천 중 오류가 발생했습니다.",
+        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      });
+    }
+  });
+
+  // 추가 추천 API 엔드포인트 (같은 주제로 6명 더 추천)
+  app.get('/api/suggest-characters/more', isAuthenticated, async (req: any, res) => {
+    try {
+      const { topic } = req.query;
+      const userId = req.user.id;
+
+      console.log(`[Character Suggestion More] 사용자 ${userId}가 "${topic}" 주제로 추가 추천 요청`);
+
+      if (!topic || typeof topic !== 'string' || topic.trim().length === 0) {
+        return res.status(400).json({ 
+          message: "주제를 입력해주세요." 
+        });
+      }
+
+      if (topic.trim().length > 100) {
+        return res.status(400).json({ 
+          message: "주제는 100자 이하로 입력해주세요." 
+        });
+      }
+
+      // 사용자 언어 감지 (기본값: 영어)
+      const userLanguage = req.query.lang || 'en';
+
+      // 추천 이력 가져오기 (중복 방지용 - ID와 정규화된 이름)
+      const excludeHistory = getRecommendationHistory(userId);
+      console.log(`[Character Suggestion More] 기존 추천 이력: ${excludeHistory.ids.length}개 ID, ${excludeHistory.normalizedNames.length}개 이름`);
+
+      // OpenAI API를 통한 캐릭터 추천 (이력 제외)
+      const characters = await suggestCharacters(topic.trim(), userLanguage, excludeHistory);
+
+      console.log(`[Character Suggestion More] 추가 추천 완료: ${characters.length}개 캐릭터`);
+
+      // 추천된 캐릭터들을 데이터베이스에 저장 (100개 제한, FIFO)
+      try {
+        await storage.saveRecommendedCharacters(userId, topic.trim(), characters);
+        console.log(`[Character Suggestion More] 데이터베이스 저장 완료: ${characters.length}개 캐릭터`);
+      } catch (error) {
+        console.error(`[Character Suggestion More] 데이터베이스 저장 실패:`, error);
+        // 저장 실패해도 추천 결과는 반환
+      }
+
+      // 추천 이력 저장 (메모리 기반 - ID와 이름 모두 저장)
+      const charactersWithIdAndName = characters.map(char => ({
+        id: char.id!,
+        name: char.name
+      }));
+      if (charactersWithIdAndName.length > 0) {
+        saveRecommendationHistory(userId, charactersWithIdAndName);
+      }
+
+      res.json({
+        topic: topic.trim(),
+        characters: characters,
+        message: "추가 캐릭터 추천이 완료되었습니다."
+      });
+
+    } catch (error) {
+      console.error("[Character Suggestion More] API 오류:", error);
+      res.status(500).json({ 
+        message: "추가 캐릭터 추천 중 오류가 발생했습니다.",
+        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      });
+    }
+  });
+
+  // 같은 카테고리 추천 API 엔드포인트 (특정 캐릭터와 같은 카테고리의 다른 캐릭터 6명 추천)
+  app.post('/api/suggest-characters/same-category', isAuthenticated, async (req: any, res) => {
+    try {
+      const { characterId, topic } = req.body;
+      const userId = req.user.id;
+
+      console.log(`[Character Suggestion Same Category] 사용자 ${userId}가 캐릭터 "${characterId}" 기반 같은 카테고리 추천 요청`);
+
+      if (!characterId || typeof characterId !== 'string') {
+        return res.status(400).json({ 
+          message: "캐릭터 ID가 필요합니다." 
+        });
+      }
+
+      // 사용자 언어 감지 (기본값: 영어)
+      const userLanguage = req.query.lang || req.body.lang || 'en';
+
+      // 데이터베이스에서 캐릭터 찾기
+      const allRecommendedCharacters = await storage.getUserRecommendedCharacters(userId);
+      const baseCharacter = allRecommendedCharacters.find(char => char.id === characterId);
+
+      if (!baseCharacter) {
+        return res.status(404).json({ 
+          message: "해당 캐릭터를 찾을 수 없습니다." 
+        });
+      }
+
+      const category = baseCharacter.category || '기타';
+      console.log(`[Character Suggestion Same Category] 카테고리: ${category}, 기본 캐릭터: ${baseCharacter.name}`);
+
+      // 추천 이력 가져오기 (중복 방지용)
+      const excludeHistory = getRecommendationHistory(userId);
+      console.log(`[Character Suggestion Same Category] 기존 추천 이력: ${excludeHistory.ids.length}개 ID, ${excludeHistory.normalizedNames.length}개 이름`);
+
+      // 같은 카테고리 캐릭터 추천을 위한 프롬프트 생성
+      const categoryPrompt = topic 
+        ? `"${topic}" 주제와 관련된 ${category} 카테고리의 인물` 
+        : `${category} 카테고리의 인물`;
+
+      // OpenAI API를 통한 캐릭터 추천 (이력 제외)
+      const characters = await suggestCharacters(categoryPrompt, userLanguage, excludeHistory);
+
+      console.log(`[Character Suggestion Same Category] 같은 카테고리 추천 완료: ${characters.length}개 캐릭터`);
+
+      // 추천된 캐릭터들을 데이터베이스에 저장
+      try {
+        const topicForSave = topic || `${category} 카테고리`;
+        await storage.saveRecommendedCharacters(userId, topicForSave, characters);
+        console.log(`[Character Suggestion Same Category] 데이터베이스 저장 완료: ${characters.length}개 캐릭터`);
+      } catch (error) {
+        console.error(`[Character Suggestion Same Category] 데이터베이스 저장 실패:`, error);
+        // 저장 실패해도 추천 결과는 반환
+      }
+
+      // 추천 이력 저장 (메모리 기반)
+      const charactersWithIdAndName = characters.map(char => ({
+        id: char.id!,
+        name: char.name
+      }));
+      if (charactersWithIdAndName.length > 0) {
+        saveRecommendationHistory(userId, charactersWithIdAndName);
+      }
+
+      res.json({
+        baseCharacter: {
+          id: baseCharacter.id,
+          name: baseCharacter.name,
+          category: category
+        },
+        characters: characters,
+        message: `${category} 카테고리의 캐릭터 추천이 완료되었습니다.`
+      });
+
+    } catch (error) {
+      console.error("[Character Suggestion Same Category] API 오류:", error);
+      res.status(500).json({ 
+        message: "같은 카테고리 캐릭터 추천 중 오류가 발생했습니다.",
         error: process.env.NODE_ENV === 'development' ? String(error) : undefined
       });
     }
@@ -6127,8 +6274,8 @@ export async function setupDocumentFix(app: Express) {
         }
       }
 
-      // 사용자 언어 감지 (기본값: 한국어)
-      const userLanguage = req.query.lang || 'ko';
+      // 사용자 언어 감지 (기본값: 영어)
+      const userLanguage = req.query.lang || 'en';
 
       // OpenAI API를 통한 캐릭터 바리에이션 생성
       const variations = await suggestCharacterVariations(baseCharacter, userLanguage);
