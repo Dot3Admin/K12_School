@@ -40,6 +40,12 @@ export const LanguageProvider = ({ children }: LanguageProviderProps) => {
   };
 
   const t = (key: string, params?: Record<string, any>): string => {
+    if (key.includes(':')) {
+      const [namespace, ...restParts] = key.split(':');
+      const actualKey = restParts.join(':');
+      return i18nInstance.t(actualKey, { ...params, ns: namespace });
+    }
+    
     const parts = key.split('.');
     if (parts.length < 2) {
       return i18nInstance.t(key, { ...params, ns: 'common' });

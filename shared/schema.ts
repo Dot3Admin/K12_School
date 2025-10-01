@@ -5,6 +5,7 @@ import {
   timestamp,
   jsonb,
   index,
+  uniqueIndex,
   serial,
   integer,
   boolean,
@@ -202,7 +203,7 @@ export const recommendedCharacters = pgTable("recommended_characters", {
   createdAt: timestamp("created_at").defaultNow(),
 }, (table) => [
   index("idx_recommended_characters_user_created").on(table.userId, table.createdAt),
-  index("idx_recommended_characters_user_hash").on(table.userId, table.characterHash)
+  uniqueIndex("idx_recommended_characters_user_hash_unique").on(table.userId, table.characterHash)
 ]);
 
 // 추천된 캐릭터 관련 타입들

@@ -2985,13 +2985,17 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
 1. 사용자가 \`#주제 캐릭터 추천\` 요청을 보내면, 해당 주제에 맞춰 **정확히 6명의 다양한 카테고리 인물**을 추천합니다.
 2. 각 추천은 다양한 관점과 전문성을 제공해야 합니다.
 
-### 중복 방지 조건 (중요)
+### 🚨 중복 방지 조건 (절대 규칙)
 - **절대로 같은 인물을 다른 언어로 중복 추천하지 마세요.** 예: "Warren Buffett"과 "워렌 버핏" 둘 다 추천하지 않기
 - **절대로 같은 캐릭터를 다른 이름으로 중복 추천하지 마세요.** 예: "Iron Man"과 "토니 스타크" 둘 다 추천하지 않기
 - 각 추천은 완전히 다른 인물/캐릭터여야 합니다.
-- Random seed ${randomSeed}, timestamp ${timeStamp}를 활용하여 매번 다른 추천을 생성하세요.${excludeHistory.ids.length > 0 ? `
-- **이미 추천된 캐릭터 제외**: 다음은 이미 추천되었으므로 절대 추천하지 마세요 (다른 언어/이름 포함):
-  - ID: ${excludeHistory.ids.slice(0, 20).join(', ')}${excludeHistory.ids.length > 20 ? ` 외 ${excludeHistory.ids.length - 20}개` : ''}` : ''}
+- Random seed ${randomSeed}, timestamp ${timeStamp}를 활용하여 매번 다른 추천을 생성하세요.${excludeHistory.ids.length > 0 || excludeHistory.normalizedNames.length > 0 ? `
+
+### 🚫 이미 추천된 캐릭터 (절대 추천 금지)
+다음 캐릭터들은 이미 추천되었으므로 **절대로** 추천하지 마세요:${excludeHistory.normalizedNames.length > 0 ? `
+- 제외 인물: ${excludeHistory.normalizedNames.slice(0, 15).join(', ')}${excludeHistory.normalizedNames.length > 15 ? ` 외 ${excludeHistory.normalizedNames.length - 15}명` : ''}` : ''}${excludeHistory.ids.length > 0 ? `
+- 제외 ID: ${excludeHistory.ids.slice(0, 10).join(', ')}${excludeHistory.ids.length > 10 ? ` 외 ${excludeHistory.ids.length - 10}개` : ''}` : ''}
+⚠️ 위 인물들과 비슷한 이름, 다른 언어 표기도 모두 제외하세요.` : ''}
 
 ### 추천 규칙 및 제약
 - **항상 정확히 6명**을 추천해야 합니다.
