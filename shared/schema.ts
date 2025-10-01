@@ -133,6 +133,7 @@ export const users = pgTable("users", {
   name: varchar("name", { length: 50 }), // 사용자 이름
   passwordHash: text("password_hash"), // 암호화된 비밀번호 (별도 필드)
   lastLoginAt: timestamp("last_login_at"), // 마지막 로그인 시각
+  preferredLanguage: varchar("preferred_language", { length: 10 }).default("ko"), // 선호 언어 (ko, en, jp)
   
   // 2. 카테고리 및 소속 정보
   upperCategory: varchar("upper_category"), // 상위 카테고리 (예: 단과대학, 본부)
