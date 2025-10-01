@@ -1,0 +1,46 @@
+{
+  "interface": {
+    "inputPlaceholder": "Type a message...",
+    "send": "Send",
+    "typing": "Typing...",
+    "attachFile": "Attach file",
+    "sendMessage": "Send message"
+  },
+  "message": {
+    "reaction": "Reaction",
+    "delete": "Delete",
+    "copy": "Copy",
+    "edited": "Edited",
+    "sending": "Sending..."
+  },
+  "history": {
+    "delete": "Delete chat history",
+    "deleteConfirm": "Are you sure you want to delete the chat history?",
+    "deleteSuccess": "Chat history has been deleted.",
+    "deleteFailed": "Failed to delete chat history."
+  },
+  "notification": {
+    "waitingInput": "Waiting for input",
+    "waitingApproval": "Waiting for approval",
+    "approve": "Approve",
+    "reject": "Reject"
+  },
+  "menu": {
+    "persona": "Edit Persona",
+    "settings": "Settings",
+    "files": "Files",
+    "upload": "Upload Files",
+    "visibility": "Visibility",
+    "icon": "Change Icon",
+    "stats": "Statistics",
+    "basicInfo": "Basic Info",
+    "chatHistory": "Chat History"
+  },
+  "reaction": {
+    "like": "Like",
+    "love": "Love",
+    "laugh": "Laugh",
+    "sad": "Sad",
+    "angry": "Angry"
+  }
+}

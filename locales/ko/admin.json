@@ -1,0 +1,44 @@
+{
+  "title": "관리자 페이지",
+  "tabs": {
+    "agents": "에이전트 관리",
+    "users": "사용자 관리",
+    "organizations": "조직 관리",
+    "stats": "통계",
+    "settings": "설정"
+  },
+  "agent": {
+    "list": "에이전트 목록",
+    "create": "에이전트 생성",
+    "edit": "에이전트 편집",
+    "delete": "에이전트 삭제",
+    "manage": "에이전트 관리",
+    "notFound": "에이전트를 찾을 수 없습니다."
+  },
+  "user": {
+    "list": "사용자 목록",
+    "create": "사용자 생성",
+    "edit": "사용자 편집",
+    "delete": "사용자 삭제",
+    "manage": "사용자 관리",
+    "role": "역할",
+    "status": "상태",
+    "info": "사용자 정보"
+  },
+  "organization": {
+    "list": "조직 목록",
+    "create": "조직 생성",
+    "edit": "조직 편집",
+    "delete": "조직 삭제",
+    "category": "조직 카테고리",
+    "parent": "상위 조직",
+    "children": "하위 조직"
+  },
+  "stats": {
+    "title": "통계",
+    "totalAgents": "전체 에이전트",
+    "totalUsers": "전체 사용자",
+    "totalMessages": "전체 메시지",
+    "activeConversations": "활성 대화"
+  }
+}

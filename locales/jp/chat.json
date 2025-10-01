@@ -1,0 +1,46 @@
+{
+  "interface": {
+    "inputPlaceholder": "メッセージを入力...",
+    "send": "送信",
+    "typing": "入力中...",
+    "attachFile": "ファイルを添付",
+    "sendMessage": "メッセージを送信"
+  },
+  "message": {
+    "reaction": "リアクション",
+    "delete": "削除",
+    "copy": "コピー",
+    "edited": "編集済み",
+    "sending": "送信中..."
+  },
+  "history": {
+    "delete": "チャット履歴を削除",
+    "deleteConfirm": "チャット履歴を削除しますか？",
+    "deleteSuccess": "チャット履歴が削除されました。",
+    "deleteFailed": "チャット履歴の削除に失敗しました。"
+  },
+  "notification": {
+    "waitingInput": "入力待ち",
+    "waitingApproval": "承認待ち",
+    "approve": "承認",
+    "reject": "拒否"
+  },
+  "menu": {
+    "persona": "ペルソナ編集",
+    "settings": "設定",
+    "files": "ファイル一覧",
+    "upload": "ファイルアップロード",
+    "visibility": "公開範囲",
+    "icon": "アイコン変更",
+    "stats": "統計",
+    "basicInfo": "基本情報",
+    "chatHistory": "チャット履歴"
+  },
+  "reaction": {
+    "like": "いいね",
+    "love": "大好き",
+    "laugh": "笑",
+    "sad": "悲しい",
+    "angry": "怒り"
+  }
+}

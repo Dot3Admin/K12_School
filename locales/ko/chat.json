@@ -1,0 +1,46 @@
+{
+  "interface": {
+    "inputPlaceholder": "메시지를 입력하세요...",
+    "send": "보내기",
+    "typing": "입력 중...",
+    "attachFile": "파일 첨부",
+    "sendMessage": "메시지 보내기"
+  },
+  "message": {
+    "reaction": "반응",
+    "delete": "삭제",
+    "copy": "복사",
+    "edited": "수정됨",
+    "sending": "전송 중..."
+  },
+  "history": {
+    "delete": "대화 내역 삭제",
+    "deleteConfirm": "대화 내역을 삭제하시겠습니까?",
+    "deleteSuccess": "대화 내역이 삭제되었습니다.",
+    "deleteFailed": "대화 내역 삭제에 실패했습니다."
+  },
+  "notification": {
+    "waitingInput": "입력 대기 중",
+    "waitingApproval": "승인 대기 중",
+    "approve": "승인",
+    "reject": "거부"
+  },
+  "menu": {
+    "persona": "페르소나 편집",
+    "settings": "설정",
+    "files": "파일 목록",
+    "upload": "파일 업로드",
+    "visibility": "공개 범위",
+    "icon": "아이콘 변경",
+    "stats": "통계",
+    "basicInfo": "기본 정보",
+    "chatHistory": "대화 내역"
+  },
+  "reaction": {
+    "like": "좋아요",
+    "love": "사랑해요",
+    "laugh": "웃겨요",
+    "sad": "슬퍼요",
+    "angry": "화나요"
+  }
+}

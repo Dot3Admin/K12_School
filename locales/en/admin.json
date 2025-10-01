@@ -1,0 +1,44 @@
+{
+  "title": "Admin Dashboard",
+  "tabs": {
+    "agents": "Agent Management",
+    "users": "User Management",
+    "organizations": "Organization Management",
+    "stats": "Statistics",
+    "settings": "Settings"
+  },
+  "agent": {
+    "list": "Agent List",
+    "create": "Create Agent",
+    "edit": "Edit Agent",
+    "delete": "Delete Agent",
+    "manage": "Manage Agents",
+    "notFound": "Agent not found."
+  },
+  "user": {
+    "list": "User List",
+    "create": "Create User",
+    "edit": "Edit User",
+    "delete": "Delete User",
+    "manage": "Manage Users",
+    "role": "Role",
+    "status": "Status",
+    "info": "User Information"
+  },
+  "organization": {
+    "list": "Organization List",
+    "create": "Create Organization",
+    "edit": "Edit Organization",
+    "delete": "Delete Organization",
+    "category": "Organization Category",
+    "parent": "Parent Organization",
+    "children": "Sub Organizations"
+  },
+  "stats": {
+    "title": "Statistics",
+    "totalAgents": "Total Agents",
+    "totalUsers": "Total Users",
+    "totalMessages": "Total Messages",
+    "activeConversations": "Active Conversations"
+  }
+}

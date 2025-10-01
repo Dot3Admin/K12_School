@@ -1,0 +1,44 @@
+{
+  "title": "管理者ダッシュボード",
+  "tabs": {
+    "agents": "エージェント管理",
+    "users": "ユーザー管理",
+    "organizations": "組織管理",
+    "stats": "統計",
+    "settings": "設定"
+  },
+  "agent": {
+    "list": "エージェント一覧",
+    "create": "エージェント作成",
+    "edit": "エージェント編集",
+    "delete": "エージェント削除",
+    "manage": "エージェント管理",
+    "notFound": "エージェントが見つかりません。"
+  },
+  "user": {
+    "list": "ユーザー一覧",
+    "create": "ユーザー作成",
+    "edit": "ユーザー編集",
+    "delete": "ユーザー削除",
+    "manage": "ユーザー管理",
+    "role": "役割",
+    "status": "ステータス",
+    "info": "ユーザー情報"
+  },
+  "organization": {
+    "list": "組織一覧",
+    "create": "組織作成",
+    "edit": "組織編集",
+    "delete": "組織削除",
+    "category": "組織カテゴリー",
+    "parent": "親組織",
+    "children": "子組織"
+  },
+  "stats": {
+    "title": "統計",
+    "totalAgents": "総エージェント数",
+    "totalUsers": "総ユーザー数",
+    "totalMessages": "総メッセージ数",
+    "activeConversations": "アクティブな会話"
+  }
+}
