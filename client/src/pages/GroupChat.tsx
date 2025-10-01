@@ -2664,7 +2664,7 @@ export default function GroupChat() {
               size="sm"
               onClick={() => fileInputRef.current?.click()}
               className="flex-shrink-0 w-10 h-10 p-0"
-              title="문서 업로드"
+              title={t('chat:input.uploadDocument')}
             >
               <Plus className="w-4 h-4" />
             </Button>
@@ -2972,12 +2972,12 @@ export default function GroupChat() {
                       {isAddingMultipleCharacters ? (
                         <>
                           <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin mr-3" />
-                          <span className="text-base">선택한 캐릭터들 추가 중...</span>
+                          <span className="text-base">{t('chat:character.addingSelected')}</span>
                         </>
                       ) : (
                         <>
                           <Plus className="w-5 h-5 mr-3" />
-                          <span className="text-base font-bold">선택한 {selectedCharacters.length}명의 캐릭터 채팅방에 추가</span>
+                          <span className="text-base font-bold">{t('chat:character.addSelected', { count: selectedCharacters.length })}</span>
                         </>
                       )}
                     </Button>
@@ -3002,9 +3002,9 @@ export default function GroupChat() {
                   
                   {/* 동적 메시지 */}
                   <div className="space-y-2">
-                    <h3 className="text-lg font-semibold text-gray-800">캐릭터 생성 중...</h3>
+                    <h3 className="text-lg font-semibold text-gray-800">{t('chat:character.generating')}</h3>
                     <p className="text-sm text-gray-600 animate-pulse">
-                      AI가 "{characterTopic}" 주제에 맞는 다양한 캐릭터들을 생성하고 있습니다
+                      {t('chat:character.generatingDescription', { topic: characterTopic })}
                     </p>
                   </div>
                   
@@ -3015,7 +3015,7 @@ export default function GroupChat() {
                     <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
                   </div>
                   
-                  <p className="text-xs text-gray-500 mt-4">보통 10-15초 정도 소요됩니다</p>
+                  <p className="text-xs text-gray-500 mt-4">{t('chat:character.estimatedTime')}</p>
                 </div>
               </div>
             ) : (
@@ -3035,9 +3035,9 @@ export default function GroupChat() {
                       
                       {/* 동적 메시지 */}
                       <div className="space-y-2">
-                        <h3 className="text-lg font-semibold text-gray-800">바리에이션 생성 중...</h3>
+                        <h3 className="text-lg font-semibold text-gray-800">{t('chat:character.variationGenerating')}</h3>
                         <p className="text-sm text-gray-600 animate-pulse">
-                          선택한 캐릭터를 바탕으로 새로운 관점의 캐릭터들을 생성하고 있습니다
+                          {t('chat:character.variationDescription')}
                         </p>
                       </div>
                       
@@ -3048,7 +3048,7 @@ export default function GroupChat() {
                         <div className="w-2 h-2 bg-purple-500 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
                       </div>
                       
-                      <p className="text-xs text-gray-500 mt-4">보통 10-15초 정도 소요됩니다</p>
+                      <p className="text-xs text-gray-500 mt-4">{t('chat:character.estimatedTime')}</p>
                     </div>
                   </div>
                 )}
@@ -3119,8 +3119,8 @@ export default function GroupChat() {
                                 }}
                                 disabled={isLoadingVariations}
                                 className="w-6 h-6 bg-white hover:bg-purple-100 text-gray-600 hover:text-purple-700 rounded-full flex items-center justify-center transition-all shadow-sm border border-gray-200 hover:border-purple-300 flex-shrink-0 relative z-30"
-                                title="바리에이션 생성"
-                                aria-label={`${character.name} 캐릭터의 바리에이션 생성`}
+                                title={t('chat:character.createVariation')}
+                                aria-label={t('chat:character.createVariationAria', { name: character.name })}
                                 data-testid={`button-variation-${index}`}
                               >
                               {isLoadingVariations ? (
@@ -3139,11 +3139,11 @@ export default function GroupChat() {
                       
                       <div className="space-y-2 text-xs">
                         <div>
-                          <span className="font-medium text-gray-700">전문분야:</span>
+                          <span className="font-medium text-gray-700">{t('chat:character.expertise')}:</span>
                           <span className="text-gray-600 ml-1">{character.expertise}</span>
                         </div>
                         <div>
-                          <span className="font-medium text-gray-700">성격:</span>
+                          <span className="font-medium text-gray-700">{t('chat:character.personality')}:</span>
                           <span className="text-gray-600 ml-1">{character.personality}</span>
                         </div>
                         <div>
@@ -3161,7 +3161,7 @@ export default function GroupChat() {
                       {/* 관계 선택 드롭다운 */}
                       <div className="mt-4">
                         <label className="text-sm font-medium text-gray-700 mb-2 block">
-                          나와의 관계 설정
+                          {t('chat:character.relationshipLabel')}
                         </label>
                         <Select 
                           value={characterRelationships[index] || "친구"} 
@@ -3173,7 +3173,7 @@ export default function GroupChat() {
                           }}
                         >
                           <SelectTrigger className="w-full">
-                            <SelectValue placeholder="관계를 선택하세요" />
+                            <SelectValue placeholder={t('chat:character.relationshipPlaceholder')} />
                           </SelectTrigger>
                           <SelectContent>
                             {RELATIONSHIP_TYPES.map((relationship) => (
@@ -3188,7 +3188,7 @@ export default function GroupChat() {
                       {/* 사용 언어 선택 드롭다운 */}
                       <div className="mt-4">
                         <label className="text-sm font-medium text-gray-700 mb-2 block">
-                          사용 언어 설정
+                          {t('chat:character.languageLabel')}
                         </label>
                         <Select 
                           value={characterLanguages[index] || "question_language"} 
@@ -3200,7 +3200,7 @@ export default function GroupChat() {
                           }}
                         >
                           <SelectTrigger className="w-full">
-                            <SelectValue placeholder="언어를 선택하세요" />
+                            <SelectValue placeholder={t('chat:character.languagePlaceholder')} />
                           </SelectTrigger>
                           <SelectContent>
                             {LANGUAGE_OPTIONS.map((option) => (
@@ -3222,8 +3222,8 @@ export default function GroupChat() {
             {!isLoadingCharacters && suggestedCharacters.length === 0 && (
               <div className="text-center py-12">
                 <div className="text-6xl mb-4">🤔</div>
-                <p className="text-gray-600">추천할 캐릭터를 찾을 수 없습니다.</p>
-                <p className="text-sm text-gray-500 mt-2">다른 주제로 다시 시도해보세요.</p>
+                <p className="text-gray-600">{t('chat:character.noResults')}</p>
+                <p className="text-sm text-gray-500 mt-2">{t('chat:character.tryAnotherTopic')}</p>
               </div>
             )}
             
@@ -3231,14 +3231,14 @@ export default function GroupChat() {
             {isLoadingMoreCharacters && !isLoadingCharacters && (
               <div className="text-center mt-6">
                 <p className="text-sm text-gray-600 animate-pulse">
-                  "{characterTopic}" 주제의 새로운 관점을 찾고 있습니다...
+                  {t('chat:character.searchingForTopic', { topic: characterTopic })}
                 </p>
                 <div className="flex justify-center space-x-2 mt-3">
                   <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce"></div>
                   <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
                   <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
                 </div>
-                <p className="text-xs text-gray-500 mt-3">잠시만 기다려 주세요</p>
+                <p className="text-xs text-gray-500 mt-3">{t('chat:character.pleaseWait')}</p>
               </div>
             )}
           </div>
@@ -3295,7 +3295,7 @@ export default function GroupChat() {
               </label>
               <Select value={newLanguageLevel.toString()} onValueChange={(value) => setNewLanguageLevel(parseInt(value))}>
                 <SelectTrigger className="w-full" data-testid="select-language-level">
-                  <SelectValue placeholder="언어 레벨을 선택하세요" />
+                  <SelectValue placeholder={t('chat:input.languageLevelPlaceholder')} />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="1">

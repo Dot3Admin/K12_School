@@ -266,5 +266,30 @@
     "close": "Close",
     "relationship": "Relationship",
     "tone": "Tone"
+  },
+  "character": {
+    "noResults": "No recommended characters found.",
+    "tryAnotherTopic": "Please try again with a different topic.",
+    "searchingForTopic": "Finding new perspectives on \"{{topic}}\"...",
+    "pleaseWait": "Please wait a moment",
+    "variationGenerating": "Generating Variations...",
+    "variationDescription": "Creating new perspective characters based on your selection",
+    "estimatedTime": "Usually takes 10-15 seconds",
+    "generating": "Generating Characters...",
+    "generatingDescription": "AI is creating various characters for \"{{topic}}\" topic",
+    "addingSelected": "Adding selected characters...",
+    "addSelected": "Add {{count}} selected characters to chat",
+    "createVariation": "Create Variation",
+    "createVariationAria": "Create variation of {{name}} character",
+    "expertise": "Expertise",
+    "personality": "Personality",
+    "relationshipLabel": "Relationship Setting",
+    "relationshipPlaceholder": "Select relationship",
+    "languageLabel": "Language Setting",
+    "languagePlaceholder": "Select language"
+  },
+  "input": {
+    "uploadDocument": "Upload Document",
+    "languageLevelPlaceholder": "Select language level"
   }
 }

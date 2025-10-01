@@ -266,5 +266,30 @@
     "close": "閉じる",
     "relationship": "関係",
     "tone": "口調"
+  },
+  "character": {
+    "noResults": "おすすめのキャラクターが見つかりませんでした。",
+    "tryAnotherTopic": "別のトピックで再度お試しください。",
+    "searchingForTopic": "「{{topic}}」トピックの新しい視点を探しています...",
+    "pleaseWait": "少々お待ちください",
+    "variationGenerating": "バリエーション生成中...",
+    "variationDescription": "選択したキャラクターを基に新しい視点のキャラクターを生成しています",
+    "estimatedTime": "通常10-15秒程度かかります",
+    "generating": "キャラクター生成中...",
+    "generatingDescription": "AIが「{{topic}}」トピックに合った様々なキャラクターを生成しています",
+    "addingSelected": "選択したキャラクターを追加中...",
+    "addSelected": "選択した{{count}}人のキャラクターをチャットに追加",
+    "createVariation": "バリエーション生成",
+    "createVariationAria": "{{name}}キャラクターのバリエーション生成",
+    "expertise": "専門分野",
+    "personality": "性格",
+    "relationshipLabel": "関係設定",
+    "relationshipPlaceholder": "関係を選択してください",
+    "languageLabel": "使用言語設定",
+    "languagePlaceholder": "言語を選択してください"
+  },
+  "input": {
+    "uploadDocument": "ドキュメントアップロード",
+    "languageLevelPlaceholder": "言語レベルを選択してください"
   }
 }
