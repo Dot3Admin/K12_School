@@ -162,7 +162,8 @@
       "expert": "専門家",
       "debater": "対立討論者",
       "roleplay": "ロールプレイ",
-      "native_speaker": "ネイティブスピーカー"
+      "native_speaker": "ネイティブスピーカー",
+      "canon_lock": "カノンロック（聖書固定）"
     },
     "languageOptions": {
       "question_language": "質問言語",

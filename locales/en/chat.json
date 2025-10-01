@@ -162,7 +162,8 @@
       "expert": "Expert",
       "debater": "Debater",
       "roleplay": "Roleplay",
-      "native_speaker": "Native Speaker"
+      "native_speaker": "Native Speaker",
+      "canon_lock": "Canon Lock (Biblical)"
     },
     "languageOptions": {
       "question_language": "Question Language",

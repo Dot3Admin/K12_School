@@ -935,6 +935,33 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
         relationshipMatrix = []; // 오류 시 빈 배열로 초기화
       }
 
+      // 4-2. 🔒 관계 타입 맵 조회 (캐논락 모드 등)
+      const relationshipTypeMap = new Map<number, string>();
+      try {
+        const settings = await storage.getUserAgentSettings(groupChatId, userId);
+        if (settings && settings.length > 0) {
+          for (const setting of settings) {
+            if (setting.relationshipType) {
+              relationshipTypeMap.set(setting.agentId, setting.relationshipType);
+            }
+          }
+          console.log(`[🔒 관계 타입] ${relationshipTypeMap.size}개 에이전트 관계 타입 로드 완료`);
+          
+          // 캐논락 모드 디버깅
+          const canonLockAgents = Array.from(relationshipTypeMap.entries())
+            .filter(([_, type]) => type === 'canon_lock')
+            .map(([agentId, _]) => {
+              const agent = availableAgents.find(a => a.id === agentId);
+              return agent ? agent.name : `Agent#${agentId}`;
+            });
+          if (canonLockAgents.length > 0) {
+            console.log(`[🔒 캐논락 모드] 활성화된 에이전트: ${canonLockAgents.join(', ')}`);
+          }
+        }
+      } catch (error) {
+        console.warn(`[🔒 관계 타입] 조회 실패, 빈 맵으로 진행:`, error);
+      }
+
       // 5. 🚀⚡ STAGE 3: Hybrid 병렬 그룹 처리 또는 단일 통합 호출
       const HYBRID_THRESHOLD = 5; // 5명 이상일 때 Hybrid 모드 활성화
       const HYBRID_GROUP_SIZE = 3; // 그룹당 3명
@@ -988,7 +1015,8 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
               userTurnId,
               relationshipMatrix,
               languageLevel,
-              agentLanguageMap
+              agentLanguageMap,
+              relationshipTypeMap
             });
             
             const groupTime = Date.now() - groupStartTime;
@@ -1073,7 +1101,8 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
           userTurnId,
           relationshipMatrix,
           languageLevel,
-          agentLanguageMap
+          agentLanguageMap,
+          relationshipTypeMap
         });
 
         if (unifiedResult.success && unifiedResult.results) {
@@ -1123,7 +1152,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
         }
 
         // 기존 대화 생성
-        const systemPrompt = await this.createFullScenarioPrompt(orderedAgents, languageLevel, agentLanguageMap, relationshipMatrix);
+        const systemPrompt = await this.createFullScenarioPrompt(orderedAgents, languageLevel, agentLanguageMap, relationshipMatrix, relationshipTypeMap);
         console.log(`[🎭 대화 스트리밍] ${orderedAgents.length}명 전체 시나리오 생성 시작... (순서: ${orderedAgents.map(a => a.name).join(' → ')})`);
         allTurns = await this.streamFullScenario({
           systemPrompt,
@@ -1161,7 +1190,8 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
     availableAgents: Agent[], 
     languageLevel: number, 
     agentLanguageMap?: Map<number, string>,
-    relationshipMatrix?: any[]
+    relationshipMatrix?: any[],
+    relationshipTypeMap?: Map<number, string>
   ): Promise<string> {
     // 🌍 언어별 지시사항 미리 로드
     let SUPPORTED_LANGUAGES: any = {};
@@ -1176,7 +1206,25 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
     const exactAgentNames = availableAgents.map(agent => agent.name);
     const agentNameList = exactAgentNames.map((name, index) => `${index + 1}. "${name}"`).join('\n');
 
-    // 🎯 캐릭터 정보 생성 (성격, 시대, 전문성, 언어 설정 포함)
+    // 🔒 캐논락 모드 프롬프트 로드
+    let canonLockPrompts: Map<number, string> = new Map();
+    if (relationshipTypeMap) {
+      for (const [agentId, relationshipType] of Array.from(relationshipTypeMap.entries())) {
+        if (relationshipType === 'canon_lock') {
+          const agent = availableAgents.find(a => a.id === agentId);
+          if (agent) {
+            try {
+              const { generateCanonLockPrompt } = await import('./personaEnhancer');
+              canonLockPrompts.set(agentId, generateCanonLockPrompt(agent.name));
+            } catch (error) {
+              console.error(`[캐논락 모드] 로드 실패 (${agent.name}):`, error);
+            }
+          }
+        }
+      }
+    }
+
+    // 🎯 캐릭터 정보 생성 (성격, 시대, 전문성, 언어 설정, 캐논락 모드 포함)
     const characterBriefs = availableAgents.map(agent => {
       const era = this.extractAgentEra(agent.name, agent.description || '');
       const cutoffYear = this.getKnowledgeCutoff(agent.name, era);
@@ -1196,6 +1244,13 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
             languageInstruction = `\n- 🌍 언어 지시: ${SUPPORTED_LANGUAGES[languageKey].instruction}`;
           }
         }
+      }
+
+      // 🔒 캐논락 모드 프롬프트 추가
+      const canonLockPrompt = canonLockPrompts.get(agent.id);
+      if (canonLockPrompt) {
+        return `**${agent.name}** (${era}):
+${canonLockPrompt}`;
       }
       
       return `**${agent.name}** (${era}): 
@@ -1320,7 +1375,8 @@ ${characterBriefs}
     userTurnId,
     relationshipMatrix,
     languageLevel,
-    agentLanguageMap
+    agentLanguageMap,
+    relationshipTypeMap
   }: {
     question: string;
     availableAgents: Agent[];
@@ -1331,6 +1387,7 @@ ${characterBriefs}
     relationshipMatrix: any[];
     languageLevel: number;
     agentLanguageMap: Map<number, string>;
+    relationshipTypeMap?: Map<number, string>;
   }): Promise<{
     success: boolean;
     results?: Array<{
@@ -1385,10 +1442,17 @@ ${characterBriefs}
         console.log(`[🎲 세분화 확률] ${agent.name}: interaction=${variabilityScore.interaction_probability.toFixed(2)}, performance=${variabilityScore.performance_probability.toFixed(2)}, length=${variabilityScore.length_variance.toFixed(2)}, contradiction=${variabilityScore.contradiction_probability.toFixed(2)}`);
       }
 
-      // 2. 복잡도별 캐릭터 전문성 강화 정보 + 확률값 + 문체 스타일 포함
+      // 2. 복잡도별 캐릭터 전문성 강화 정보 + 확률값 + 문체 스타일 + 캐논락 모드 포함
       const characterList = availableAgents.map((agent, index) => {
         const description = agent.description || '일반적인 조력자';
         let expertiseNote = '';
+        
+        // 🔒 캐논락 모드 확인 및 적용 (최우선)
+        const relationshipType = relationshipTypeMap?.get(agent.id);
+        if (relationshipType === 'canon_lock') {
+          console.log(`[🔒 캐논락 활성화] ${agent.name} - generateUnifiedScenarioResponse에서 감지`);
+          return `${index + 1}. **${agent.name}** 🔒 CANON LOCK: 1인칭, 성경(개역개정) 권위만, 핵심교리 5항 대조, ≥3절 인용 필수, "모름" 금지, 질문 대신 성경 분별 기준 제시`;
+        }
         
         // 복잡도가 deep 또는 expert일 때 전문성 강화
         if (complexity.level === 'deep' || complexity.level === 'expert') {

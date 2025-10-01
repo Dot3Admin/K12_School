@@ -162,7 +162,8 @@
       "expert": "전문가",
       "debater": "반대 토론자",
       "roleplay": "역할극",
-      "native_speaker": "모국어 사용"
+      "native_speaker": "모국어 사용",
+      "canon_lock": "캐논락(성경 고정)"
     },
     "languageOptions": {
       "question_language": "질문 언어",
