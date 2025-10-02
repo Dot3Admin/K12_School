@@ -888,6 +888,8 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
       // 2. 🎯 기본 설정
       const groupChat = await storage.getGroupChatById(groupChatId);
       const languageLevel = groupChat?.languageLevel || 6;
+      const gptModel = groupChat?.model || 'gpt-4o-mini';
+      const gptTemperature = parseFloat(String(groupChat?.temperature || 1.0));
 
       // 3. 🔑 사용자별 에이전트 언어 설정 해결 (이미 감지된 언어 사용)
       const agentLanguageMap = new Map<number, string>();
@@ -1025,7 +1027,9 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
               relationshipMatrix,
               languageLevel,
               agentLanguageMap,
-              relationshipTypeMap
+              relationshipTypeMap,
+              gptModel,
+              gptTemperature
             });
             
             const groupTime = Date.now() - groupStartTime;
@@ -1111,7 +1115,9 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
           relationshipMatrix,
           languageLevel,
           agentLanguageMap,
-          relationshipTypeMap
+          relationshipTypeMap,
+          gptModel,
+          gptTemperature
         });
 
         if (unifiedResult.success && unifiedResult.results) {
@@ -1170,7 +1176,9 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
           groupChatId,
           userId,
           scenarioId,
-          userTurnId
+          userTurnId,
+          gptModel,
+          gptTemperature
         });
       }
 
@@ -1480,7 +1488,9 @@ ${characterBriefs}
     relationshipMatrix,
     languageLevel,
     agentLanguageMap,
-    relationshipTypeMap
+    relationshipTypeMap,
+    gptModel,
+    gptTemperature
   }: {
     question: string;
     availableAgents: Agent[];
@@ -1492,6 +1502,8 @@ ${characterBriefs}
     languageLevel: number;
     agentLanguageMap: Map<number, string>;
     relationshipTypeMap?: Map<number, string>;
+    gptModel?: string;
+    gptTemperature?: number;
   }): Promise<{
     success: boolean;
     results?: Array<{
@@ -1505,6 +1517,10 @@ ${characterBriefs}
   }> {
     console.log(`[🚀⚡ 통합 호출] 순서 결정 + 대화 생성 동시 실행 시작`);
     const startTime = Date.now();
+    
+    // AI 설정 기본값 적용
+    const finalGptModel = gptModel || 'gpt-4o-mini';
+    const finalGptTemperature = gptTemperature !== undefined ? gptTemperature : 1.0;
 
     try {
       // 0. 🎯 질문 복잡도 분석 (새로 추가)
@@ -1786,13 +1802,13 @@ CRITICAL: One strong disagreement, diverse logic, role differentiation.`;
       
       const stream = await this.callWithRetry(
         () => this.openai.chat.completions.create({
-          model: "gpt-4o",
+          model: finalGptModel,
           messages: [
             { role: 'system', content: unifiedSystemPrompt },
             { role: 'user', content: unifiedUserPrompt }
           ],
           max_tokens: maxTokens, // 복잡도별 차별화된 응답 길이
-          temperature: 0.3, // 일관성과 창의성의 균형
+          temperature: finalGptTemperature,
           stream: true
         }),
         `통합 시나리오 응답 생성 (${availableAgents.length}명)`,
@@ -2374,7 +2390,9 @@ JSON 형태로 응답해주세요:
     groupChatId,
     userId,
     scenarioId,
-    userTurnId
+    userTurnId,
+    gptModel,
+    gptTemperature
   }: {
     systemPrompt: string;
     userPrompt: string;
@@ -2383,6 +2401,8 @@ JSON 형태로 응답해주세요:
     userId: string;
     scenarioId: string;
     userTurnId?: string;
+    gptModel?: string;
+    gptTemperature?: number;
   }): Promise<Array<{
     agentId: number;
     agentName: string;
@@ -2393,7 +2413,7 @@ JSON 형태로 응답해주세요:
     // 🔥 한번의 스트리밍 API 호출로 전체 대화 생성
     const stream = await this.callWithRetry(
       () => this.openai.chat.completions.create({
-        model: "gpt-4o",
+        model: gptModel || "gpt-4o-mini",
         messages: [
           { role: 'system', content: systemPrompt },
           { 
@@ -2414,7 +2434,7 @@ JSON 배열 형식으로 대화 생성:
           }
         ],
         max_tokens: 800, // 전체 시나리오 길이
-        temperature: 0.5,
+        temperature: gptTemperature !== undefined ? gptTemperature : 1.0,
         stream: true // 🔥 실제 스트리밍 활성화!
       }),
       "풀 시나리오 스트리밍",
