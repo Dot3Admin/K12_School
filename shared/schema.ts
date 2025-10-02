@@ -326,6 +326,7 @@ export const groupChats = pgTable("group_chats", {
   customMatrixPrompt: text("custom_matrix_prompt"), // 커스텀 관계 매트릭스 프롬프트
   relationshipMatrix: jsonb("relationship_matrix"), // 챗봇 간 관계 매트릭스 (OpenAI 생성)
   matrixGeneratedAt: timestamp("matrix_generated_at"), // 관계 매트릭스 생성 시간
+  assistantId: text("assistant_id"), // OpenAI Assistant ID (채팅방별 전용)
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
   lastMessageAt: timestamp("last_message_at").defaultNow(),
