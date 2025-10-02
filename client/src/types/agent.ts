@@ -115,6 +115,8 @@ export interface GroupChat {
   title: string;
   createdBy: string;
   languageLevel?: number; // 챗봇 언어 레벨 (1-5단계, 기본값: 3)
+  model?: string; // GPT 모델 (gpt-4o, gpt-4o-mini 등)
+  temperature?: number; // Temperature 설정 (0.0 ~ 2.0)
   createdAt: string;
   updatedAt: string;
   lastMessageAt: string;

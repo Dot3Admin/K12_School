@@ -63,6 +63,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Slider } from "@/components/ui/slider";
 import { RELATIONSHIP_TYPES, RelationshipType, LANGUAGE_OPTIONS, type LanguageOption, LANGUAGE_LABELS } from "@shared/schema";
 
 // ---- stable helpers (컴포넌트 밖) ----
@@ -720,6 +721,8 @@ export default function GroupChat() {
   
   const [newChatTitle, setNewChatTitle] = useState("");
   const [newLanguageLevel, setNewLanguageLevel] = useState<number>(3); // 언어 레벨 상태 추가
+  const [newGptModel, setNewGptModel] = useState<string>("gpt-4o-mini"); // GPT 모델 상태 추가
+  const [newGptTemperature, setNewGptTemperature] = useState<number>(1.0); // Temperature 상태 추가
 
   // 🔥 Task 4: Advanced Conversation Flow States
   const [turnCount, setTurnCount] = useState(0);
@@ -1560,6 +1563,41 @@ export default function GroupChat() {
       toast({
         title: t('chat:chatSettings.languageLevelChangeFailed'),
         description: error.message || t('chat:chatSettings.languageLevelChangeFailedDesc'),
+        variant: "destructive",
+      });
+    },
+  });
+
+  // AI 설정 변경 뮤테이션
+  const updateAISettingsMutation = useMutation({
+    mutationFn: async ({ model, temperature }: { model: string; temperature: number }) => {
+      const response = await fetch(`/api/group-chats/${groupChatId}/ai-settings`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model, temperature }),
+        credentials: 'include',
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to update AI settings');
+      }
+      return response.json();
+    },
+    onSuccess: (data) => {
+      // AI 설정 업데이트 성공
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
+      
+      toast({
+        title: "AI 설정 변경 완료",
+        description: `모델: ${data.model}, Temperature: ${data.temperature}`,
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "AI 설정 변경 실패",
+        description: error.message || "AI 설정 변경에 실패했습니다",
         variant: "destructive",
       });
     },
@@ -2450,6 +2488,8 @@ export default function GroupChat() {
               <DropdownMenuItem onClick={() => {
                 setNewChatTitle(groupChat?.title || "");
                 setNewLanguageLevel(groupChat?.languageLevel || 3);
+                setNewGptModel(groupChat?.model || "gpt-4o-mini");
+                setNewGptTemperature(groupChat?.temperature !== undefined ? groupChat.temperature : 1.0);
                 setShowChatSettingsModal(true);
               }}>
                 <Settings className="mr-2 h-4 w-4" />
@@ -3380,6 +3420,96 @@ export default function GroupChat() {
               </p>
             </div>
 
+            {/* 🤖 AI 설정 섹션 */}
+            <div className="border-t pt-6">
+              <label className="text-sm font-medium text-gray-700 block mb-3">
+                AI 설정
+              </label>
+              
+              {/* GPT 모델 선택 */}
+              <div className="mb-4">
+                <label className="text-sm font-medium text-gray-700 block mb-2">
+                  GPT 모델
+                </label>
+                <Select value={newGptModel} onValueChange={(value) => setNewGptModel(value)}>
+                  <SelectTrigger className="w-full" data-testid="select-gpt-model">
+                    <SelectValue placeholder="모델 선택" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="gpt-4o">
+                      <div className="flex flex-col items-start">
+                        <span className="font-medium">GPT-4o</span>
+                        <span className="text-xs text-gray-500">가장 정확한 응답 (느림, 비용 높음)</span>
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="gpt-4o-mini">
+                      <div className="flex flex-col items-start">
+                        <span className="font-medium">GPT-4o-mini</span>
+                        <span className="text-xs text-gray-500">빠른 응답 (기본값, 적당한 정확도)</span>
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="gpt-4-turbo">
+                      <div className="flex flex-col items-start">
+                        <span className="font-medium">GPT-4-turbo</span>
+                        <span className="text-xs text-gray-500">빠른 GPT-4</span>
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="gpt-4">
+                      <div className="flex flex-col items-start">
+                        <span className="font-medium">GPT-4</span>
+                        <span className="text-xs text-gray-500">고품질 응답</span>
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="gpt-3.5-turbo">
+                      <div className="flex flex-col items-start">
+                        <span className="font-medium">GPT-3.5-turbo</span>
+                        <span className="text-xs text-gray-500">가장 빠름 (낮은 정확도)</span>
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="o1-preview">
+                      <div className="flex flex-col items-start">
+                        <span className="font-medium">o1-preview</span>
+                        <span className="text-xs text-gray-500">최신 reasoning 모델 (매우 느림)</span>
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="o1-mini">
+                      <div className="flex flex-col items-start">
+                        <span className="font-medium">o1-mini</span>
+                        <span className="text-xs text-gray-500">빠른 reasoning 모델</span>
+                      </div>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-gray-500 mt-2">
+                  정확도가 중요하면 gpt-4o, 속도가 중요하면 gpt-4o-mini를 선택하세요
+                </p>
+              </div>
+
+              {/* Temperature 슬라이더 */}
+              <div>
+                <label className="text-sm font-medium text-gray-700 block mb-2">
+                  Temperature: {newGptTemperature.toFixed(2)}
+                </label>
+                <Slider
+                  value={[newGptTemperature]}
+                  onValueChange={(values) => setNewGptTemperature(values[0])}
+                  min={0}
+                  max={2}
+                  step={0.1}
+                  className="w-full"
+                  data-testid="slider-temperature"
+                />
+                <div className="flex justify-between text-xs text-gray-500 mt-1">
+                  <span>0.0 (정확)</span>
+                  <span>1.0 (균형)</span>
+                  <span>2.0 (창의적)</span>
+                </div>
+                <p className="text-xs text-gray-500 mt-2">
+                  0.0-0.3: 사실 기반 응답, 0.7-1.0: 균형잡힌 응답, 1.5-2.0: 창의적 응답
+                </p>
+              </div>
+            </div>
+
             {/* 🎭 관계 매트릭스 관리 섹션 */}
             {groupChat && groupChat.agents.length >= 2 && (
               <div className="border-t pt-6">
@@ -3475,6 +3605,8 @@ export default function GroupChat() {
                 setShowChatSettingsModal(false);
                 setNewChatTitle("");
                 setNewLanguageLevel(3);
+                setNewGptModel("gpt-4o-mini");
+                setNewGptTemperature(1.0);
               }}
               data-testid="button-cancel-settings"
             >
@@ -3484,8 +3616,11 @@ export default function GroupChat() {
               onClick={async () => {
                 const titleChanged = newChatTitle.trim() && newChatTitle.trim() !== (groupChat?.title || "");
                 const levelChanged = newLanguageLevel !== (groupChat?.languageLevel || 3);
+                const modelChanged = newGptModel !== (groupChat?.model || "gpt-4o-mini");
+                const temperatureChanged = newGptTemperature !== (groupChat?.temperature !== undefined ? groupChat.temperature : 1.0);
+                const aiSettingsChanged = modelChanged || temperatureChanged;
                 
-                if (!titleChanged && !levelChanged) return;
+                if (!titleChanged && !levelChanged && !aiSettingsChanged) return;
 
                 try {
                   const promises = [];
@@ -3500,6 +3635,14 @@ export default function GroupChat() {
                     promises.push(updateLanguageLevelMutation.mutateAsync(newLanguageLevel));
                   }
                   
+                  // AI 설정이 실제로 변경된 경우에만 AI 설정 업데이트
+                  if (aiSettingsChanged) {
+                    promises.push(updateAISettingsMutation.mutateAsync({ 
+                      model: newGptModel, 
+                      temperature: newGptTemperature 
+                    }));
+                  }
+                  
                   // 변경된 것들만 병렬 처리
                   await Promise.all(promises);
 
@@ -3507,19 +3650,24 @@ export default function GroupChat() {
                   setShowChatSettingsModal(false);
                   setNewChatTitle("");
                   setNewLanguageLevel(3);
+                  setNewGptModel("gpt-4o-mini");
+                  setNewGptTemperature(1.0);
                 } catch (error) {
                   // 에러는 각 mutation에서 처리됨
                 }
               }}
               disabled={
                 (!newChatTitle.trim() || newChatTitle.trim() === (groupChat?.title || "")) && 
-                newLanguageLevel === (groupChat?.languageLevel || 3) ||
+                newLanguageLevel === (groupChat?.languageLevel || 3) &&
+                newGptModel === (groupChat?.model || "gpt-4o-mini") &&
+                newGptTemperature === (groupChat?.temperature !== undefined ? groupChat.temperature : 1.0) ||
                 updateTitleMutation.isPending || 
-                updateLanguageLevelMutation.isPending
+                updateLanguageLevelMutation.isPending ||
+                updateAISettingsMutation.isPending
               }
               data-testid="button-save-settings"
             >
-              {(updateTitleMutation.isPending || updateLanguageLevelMutation.isPending) ? (
+              {(updateTitleMutation.isPending || updateLanguageLevelMutation.isPending || updateAISettingsMutation.isPending) ? (
                 <>
                   <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
                   {t('chat:chatSettings.saving')}
