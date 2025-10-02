@@ -3219,6 +3219,14 @@ export async function setupDocumentFix(app: Express) {
         console.error('[ThreadManager] Failed to append user message to thread:', threadError);
       }
       
+      // 🔄 Thread context trimming: Check and trim if token limit exceeded
+      try {
+        const { checkAndTrimThread } = await import('./threadManager');
+        await checkAndTrimThread(groupChatId);
+      } catch (trimError) {
+        console.error('[ThreadManager] Failed to check/trim thread:', trimError);
+      }
+      
       // 📡 채팅 목록 업데이트 SSE 이벤트 발송
       const { broadcastWithEventId } = await import('./index');
       broadcastWithEventId('chat_list_update', { 

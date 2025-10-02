@@ -171,6 +171,7 @@ export interface IStorage {
   
   createGroupChatMessage(messageData: any): Promise<any>;
   getGroupChatMessages(groupChatId: number): Promise<any[]>;
+  deleteGroupChatMessages(messageIds: number[]): Promise<void>;
   markGroupChatAsRead(groupChatId: number, userId: string): Promise<void>;
   
   // Group Chat management operations
@@ -955,6 +956,20 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error('Error getting group chat messages:', error);
       return [];
+    }
+  }
+
+  async deleteGroupChatMessages(messageIds: number[]): Promise<void> {
+    try {
+      if (messageIds.length === 0) return;
+      
+      await db.delete(groupChatMessages)
+        .where(inArray(groupChatMessages.id, messageIds));
+      
+      console.log(`🗑️ [DB] Deleted ${messageIds.length} messages`);
+    } catch (error) {
+      console.error('Error deleting group chat messages:', error);
+      throw error;
     }
   }
 
