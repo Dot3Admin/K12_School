@@ -2050,7 +2050,7 @@ export default function GroupChat() {
       // 각 선택된 캐릭터를 순차적으로 추가
       for (const { character, index } of selectedCharacters) {
         try {
-          const relationship = characterRelationships[index] || "친구";
+          const relationship = characterRelationships[index] || "friend";
           const languagePreference = characterLanguages[index] || "question_language";
           const response = await fetch(`/api/group-chats/${groupChatId}/character-agent`, {
             method: 'POST',
@@ -3249,7 +3249,7 @@ export default function GroupChat() {
                           {t('chat:character.relationshipLabel')}
                         </label>
                         <Select 
-                          value={characterRelationships[index] || "친구"} 
+                          value={characterRelationships[index] || "friend"} 
                           onValueChange={(value: RelationshipType) => {
                             setCharacterRelationships(prev => ({
                               ...prev,
