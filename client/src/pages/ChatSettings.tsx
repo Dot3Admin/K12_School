@@ -1,0 +1,474 @@
+import { useState, useEffect } from "react";
+import { useParams, useLocation } from "wouter";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Slider } from "@/components/ui/slider";
+import { useToast } from "@/hooks/use-toast";
+import { ArrowLeft, Heart, Trash2 } from "lucide-react";
+import type { GroupChatWithDetails } from "@/types/agent";
+import { apiRequest } from "@/lib/queryClient";
+
+export default function ChatSettings() {
+  const { t } = useTranslation();
+  const { groupChatId } = useParams();
+  const [, setLocation] = useLocation();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  // 설정 상태
+  const [newChatTitle, setNewChatTitle] = useState("");
+  const [newLanguageLevel, setNewLanguageLevel] = useState(3);
+  const [newGptModel, setNewGptModel] = useState("gpt-4o-mini");
+  const [newGptTemperature, setNewGptTemperature] = useState(1.0);
+  const [isGeneratingMatrix, setIsGeneratingMatrix] = useState(false);
+
+  // 그룹 채팅 정보 조회
+  const { data: groupChat } = useQuery<GroupChatWithDetails>({
+    queryKey: [`/api/group-chats/${groupChatId}`],
+  });
+
+  // 관계 매트릭스 정보 조회
+  const { data: relationshipMatrixData } = useQuery({
+    queryKey: [`/api/group-chats/${groupChatId}/relationship-matrix`],
+  });
+  const hasMatrix = !!relationshipMatrixData && relationshipMatrixData.hasOwnProperty('data');
+
+  // 현재 값으로 초기화
+  useEffect(() => {
+    if (groupChat) {
+      setNewChatTitle(groupChat.title || "");
+      setNewLanguageLevel(groupChat.languageLevel || 3);
+      setNewGptModel(groupChat.model || "gpt-4o-mini");
+      setNewGptTemperature(groupChat.temperature !== undefined ? groupChat.temperature : 1.0);
+    }
+  }, [groupChat]);
+
+  // 제목 업데이트 mutation
+  const updateTitleMutation = useMutation({
+    mutationFn: async (newTitle: string) => {
+      return await apiRequest("PATCH", `/api/group-chats/${groupChatId}/title`, { title: newTitle });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
+      toast({
+        description: t('chat:chatSettings.titleUpdated'),
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        variant: "destructive",
+        description: error.message || t('chat:chatSettings.titleUpdateFailed'),
+      });
+    },
+  });
+
+  // 언어 레벨 업데이트 mutation
+  const updateLanguageLevelMutation = useMutation({
+    mutationFn: async (newLevel: number) => {
+      return await apiRequest("PATCH", `/api/group-chats/${groupChatId}/language-level`, { languageLevel: newLevel });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
+      toast({
+        description: t('chat:chatSettings.languageLevelUpdated'),
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        variant: "destructive",
+        description: error.message || t('chat:chatSettings.languageLevelUpdateFailed'),
+      });
+    },
+  });
+
+  // AI 설정 업데이트 mutation
+  const updateAISettingsMutation = useMutation({
+    mutationFn: async (settings: { model: string; temperature: number }) => {
+      return await apiRequest("PATCH", `/api/group-chats/${groupChatId}/ai-settings`, settings);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
+      toast({
+        description: "AI 설정이 업데이트되었습니다.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        variant: "destructive",
+        description: error.message || "AI 설정 업데이트 실패",
+      });
+    },
+  });
+
+  // 관계 매트릭스 생성 mutation
+  const generateMatrixMutation = useMutation({
+    mutationFn: async () => {
+      setIsGeneratingMatrix(true);
+      return await apiRequest("POST", `/api/group-chats/${groupChatId}/relationship-matrix`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/relationship-matrix`] });
+      setIsGeneratingMatrix(false);
+      toast({
+        description: t('chat:chatSettings.matrixGenerated'),
+      });
+    },
+    onError: (error: any) => {
+      setIsGeneratingMatrix(false);
+      toast({
+        variant: "destructive",
+        description: error.message || t('chat:chatSettings.matrixGenerateFailed'),
+      });
+    },
+  });
+
+  // 관계 매트릭스 삭제 mutation
+  const deleteMatrixMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("DELETE", `/api/group-chats/${groupChatId}/relationship-matrix`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/relationship-matrix`] });
+      toast({
+        description: t('chat:chatSettings.matrixDeleted'),
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        variant: "destructive",
+        description: error.message || t('chat:chatSettings.matrixDeleteFailed'),
+      });
+    },
+  });
+
+  // 저장 핸들러
+  const handleSave = async () => {
+    const titleChanged = newChatTitle.trim() && newChatTitle.trim() !== (groupChat?.title || "");
+    const levelChanged = newLanguageLevel !== (groupChat?.languageLevel || 3);
+    const modelChanged = newGptModel !== (groupChat?.model || "gpt-4o-mini");
+    const temperatureChanged = newGptTemperature !== (groupChat?.temperature !== undefined ? groupChat.temperature : 1.0);
+    const aiSettingsChanged = modelChanged || temperatureChanged;
+    
+    if (!titleChanged && !levelChanged && !aiSettingsChanged) {
+      setLocation(`/group-chat/${groupChatId}`);
+      return;
+    }
+
+    try {
+      const promises = [];
+      
+      if (titleChanged) {
+        promises.push(updateTitleMutation.mutateAsync(newChatTitle.trim()));
+      }
+      
+      if (levelChanged) {
+        promises.push(updateLanguageLevelMutation.mutateAsync(newLanguageLevel));
+      }
+      
+      if (aiSettingsChanged) {
+        promises.push(updateAISettingsMutation.mutateAsync({ 
+          model: newGptModel, 
+          temperature: newGptTemperature 
+        }));
+      }
+      
+      await Promise.all(promises);
+      
+      setLocation(`/group-chat/${groupChatId}`);
+    } catch (error) {
+      console.error('Settings save error:', error);
+    }
+  };
+
+  return (
+    <div className="flex flex-col h-screen bg-white">
+      {/* Header */}
+      <div className="flex items-center px-4 py-3 border-b">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => setLocation(`/group-chat/${groupChatId}`)}
+          className="mr-2"
+          data-testid="button-back"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </Button>
+        <h1 className="text-xl font-semibold text-gray-900">
+          {t('chat:chatSettings.title')}
+        </h1>
+      </div>
+
+      {/* Content */}
+      <div className="flex-1 overflow-y-auto p-6">
+        <div className="max-w-2xl mx-auto space-y-6">
+          {/* 대화방 제목 */}
+          <div>
+            <label className="text-sm font-medium text-gray-700 block mb-2">
+              {t('chat:chatSettings.chatTitle')}
+            </label>
+            <input
+              type="text"
+              value={newChatTitle}
+              onChange={(e) => setNewChatTitle(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && newChatTitle.trim() && !updateTitleMutation.isPending) {
+                  e.preventDefault();
+                  updateTitleMutation.mutate(newChatTitle.trim());
+                }
+              }}
+              placeholder={groupChat?.title || t('chat:chatSettings.chatTitlePlaceholder')}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              maxLength={100}
+              data-testid="input-chat-title"
+            />
+            <p className="text-xs text-gray-500 mt-1">
+              {t('chat:chatSettings.characterCount', {count: newChatTitle.length})}
+            </p>
+          </div>
+
+          {/* 챗봇 언어 레벨 */}
+          <div>
+            <label className="text-sm font-medium text-gray-700 block mb-2">
+              {t('chat:chatSettings.languageLevel')}
+            </label>
+            <Select value={newLanguageLevel.toString()} onValueChange={(value) => setNewLanguageLevel(parseInt(value))}>
+              <SelectTrigger className="w-full" data-testid="select-language-level">
+                <SelectValue placeholder={t('chat:input.languageLevelPlaceholder')} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="1">
+                  <div className="flex flex-col items-start">
+                    <span className="font-medium">1단계 - 단어 하나</span>
+                    <span className="text-xs text-gray-500">예: "좋아", "네", "안녕"</span>
+                  </div>
+                </SelectItem>
+                <SelectItem value="2">
+                  <div className="flex flex-col items-start">
+                    <span className="font-medium">2단계 - 주어 + 동사</span>
+                    <span className="text-xs text-gray-500">예: "나 좋아", "날씨 좋아"</span>
+                  </div>
+                </SelectItem>
+                <SelectItem value="3">
+                  <div className="flex flex-col items-start">
+                    <span className="font-medium">3단계 - 간단한 두 문장</span>
+                    <span className="text-xs text-gray-500">예: "날씨 좋아. 나 기뻐." (기본값)</span>
+                  </div>
+                </SelectItem>
+                <SelectItem value="4">
+                  <div className="flex flex-col items-start">
+                    <span className="font-medium">4단계 - 기본 연결 표현</span>
+                    <span className="text-xs text-gray-500">예: "돈 벌고 투자해", "-고", "-아서/-어서" 사용</span>
+                  </div>
+                </SelectItem>
+                <SelectItem value="5">
+                  <div className="flex flex-col items-start">
+                    <span className="font-medium">5단계 - 이유 표현과 조건문</span>
+                    <span className="text-xs text-gray-500">예: "돈 벌어서 투자해", "만약 기회 있으면 해볼래"</span>
+                  </div>
+                </SelectItem>
+                <SelectItem value="6">
+                  <div className="flex flex-col items-start">
+                    <span className="font-medium">6단계 - 완전 자유 표현</span>
+                    <span className="text-xs text-gray-500">제한 없는 자연스러운 표현</span>
+                  </div>
+                </SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-gray-500 mt-2">
+              {t('chat:chatSettings.languageLevelDesc')}
+            </p>
+          </div>
+
+          {/* AI 설정 섹션 */}
+          <div className="border-t pt-6">
+            <label className="text-sm font-medium text-gray-700 block mb-3">
+              AI 설정
+            </label>
+            
+            {/* GPT 모델 선택 */}
+            <div className="mb-4">
+              <label className="text-sm font-medium text-gray-700 block mb-2">
+                GPT 모델
+              </label>
+              <Select value={newGptModel} onValueChange={(value) => setNewGptModel(value)}>
+                <SelectTrigger className="w-full" data-testid="select-gpt-model">
+                  <SelectValue placeholder="모델 선택" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="gpt-4o">
+                    <div className="flex flex-col items-start">
+                      <span className="font-medium">GPT-4o</span>
+                      <span className="text-xs text-gray-500">가장 정확한 응답 (느림, 비용 높음)</span>
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="gpt-4o-mini">
+                    <div className="flex flex-col items-start">
+                      <span className="font-medium">GPT-4o-mini</span>
+                      <span className="text-xs text-gray-500">빠른 응답 (기본값, 적당한 정확도)</span>
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="gpt-4-turbo">
+                    <div className="flex flex-col items-start">
+                      <span className="font-medium">GPT-4-turbo</span>
+                      <span className="text-xs text-gray-500">빠른 GPT-4</span>
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="gpt-4">
+                    <div className="flex flex-col items-start">
+                      <span className="font-medium">GPT-4</span>
+                      <span className="text-xs text-gray-500">고품질 응답</span>
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="gpt-3.5-turbo">
+                    <div className="flex flex-col items-start">
+                      <span className="font-medium">GPT-3.5-turbo</span>
+                      <span className="text-xs text-gray-500">가장 빠름 (낮은 정확도)</span>
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="o1-preview">
+                    <div className="flex flex-col items-start">
+                      <span className="font-medium">o1-preview</span>
+                      <span className="text-xs text-gray-500">최신 reasoning 모델 (매우 느림)</span>
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="o1-mini">
+                    <div className="flex flex-col items-start">
+                      <span className="font-medium">o1-mini</span>
+                      <span className="text-xs text-gray-500">빠른 reasoning 모델</span>
+                    </div>
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-gray-500 mt-2">
+                정확도가 중요하면 gpt-4o, 속도가 중요하면 gpt-4o-mini를 선택하세요
+              </p>
+            </div>
+
+            {/* Temperature 슬라이더 */}
+            <div>
+              <label className="text-sm font-medium text-gray-700 block mb-2">
+                Temperature: {newGptTemperature.toFixed(2)}
+              </label>
+              <Slider
+                value={[newGptTemperature]}
+                onValueChange={(values) => setNewGptTemperature(values[0])}
+                min={0}
+                max={2}
+                step={0.1}
+                className="w-full"
+                data-testid="slider-temperature"
+              />
+              <div className="flex justify-between text-xs text-gray-500 mt-1">
+                <span>0.0 (정확)</span>
+                <span>1.0 (균형)</span>
+                <span>2.0 (창의적)</span>
+              </div>
+              <p className="text-xs text-gray-500 mt-2">
+                0.0-0.3: 사실 기반 응답, 0.7-1.0: 균형잡힌 응답, 1.5-2.0: 창의적 응답
+              </p>
+            </div>
+          </div>
+
+          {/* 관계 매트릭스 관리 섹션 */}
+          {groupChat && groupChat.agents.length >= 2 && (
+            <div className="border-t pt-6">
+              <label className="text-sm font-medium text-gray-700 block mb-3">
+                {t('chat:chatSettings.relationshipMatrix')}
+              </label>
+              <div className="space-y-3">
+                <p className="text-sm text-gray-600">
+                  {t('chat:chatSettings.relationshipMatrixDesc')}
+                </p>
+                
+                {hasMatrix ? (
+                  <div className="space-y-3">
+                    <div className="flex items-center space-x-2">
+                      <div className="h-2 w-2 bg-green-500 rounded-full"></div>
+                      <span className="text-sm text-green-700">{t('chat:chatSettings.matrixExists')}</span>
+                    </div>
+                    <div className="flex space-x-2">
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        onClick={() => generateMatrixMutation.mutate()}
+                        disabled={generateMatrixMutation.isPending || isGeneratingMatrix}
+                        data-testid="button-regenerate-matrix"
+                      >
+                        {(generateMatrixMutation.isPending || isGeneratingMatrix) ? t('chat:chatSettings.matrixGenerating') : t('chat:chatSettings.matrixRegenerate')}
+                      </Button>
+                      <Button 
+                        size="sm" 
+                        variant="destructive"
+                        onClick={() => deleteMatrixMutation.mutate()}
+                        disabled={deleteMatrixMutation.isPending || isGeneratingMatrix}
+                        data-testid="button-delete-matrix"
+                      >
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        {t('chat:chatSettings.matrixDelete')}
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex items-center space-x-2">
+                      <div className="h-2 w-2 bg-gray-400 rounded-full"></div>
+                      <span className="text-sm text-gray-600">{t('chat:chatSettings.matrixNone')}</span>
+                    </div>
+                    <Button 
+                      size="sm" 
+                      onClick={() => generateMatrixMutation.mutate()}
+                      disabled={generateMatrixMutation.isPending || isGeneratingMatrix}
+                      data-testid="button-generate-matrix"
+                    >
+                      <Heart className="mr-2 h-4 w-4" />
+                      {(generateMatrixMutation.isPending || isGeneratingMatrix) ? t('chat:chatSettings.matrixGenerating') : t('chat:chatSettings.matrixGenerate')}
+                    </Button>
+                  </div>
+                )}
+                
+                <p className="text-xs text-gray-500">
+                  {t('chat:chatSettings.matrixAutoReset')}
+                </p>
+              </div>
+            </div>
+          )}
+          
+          {/* 관계 매트릭스가 2개 미만일 때 안내 */}
+          {groupChat && groupChat.agents.length < 2 && (
+            <div className="border-t pt-6">
+              <label className="text-sm font-medium text-gray-700 block mb-3">
+                {t('chat:chatSettings.relationshipMatrix')}
+              </label>
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+                <p className="text-sm text-amber-800">
+                  {t('chat:chatSettings.matrixMinRequired')}
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Footer Actions */}
+      <div className="flex justify-end space-x-3 px-6 py-4 border-t border-gray-100">
+        <Button 
+          variant="outline" 
+          onClick={() => setLocation(`/group-chat/${groupChatId}`)}
+          data-testid="button-cancel-settings"
+        >
+          {t('chat:chatSettings.cancel')}
+        </Button>
+        <Button 
+          onClick={handleSave}
+          disabled={updateTitleMutation.isPending || updateLanguageLevelMutation.isPending || updateAISettingsMutation.isPending}
+          data-testid="button-save-settings"
+        >
+          {t('chat:chatSettings.save')}
+        </Button>
+      </div>
+    </div>
+  );
+}

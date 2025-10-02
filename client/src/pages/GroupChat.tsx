@@ -2496,11 +2496,7 @@ export default function GroupChat() {
                 {t('chat:settings.personalization')}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => {
-                setNewChatTitle(groupChat?.title || "");
-                setNewLanguageLevel(groupChat?.languageLevel || 3);
-                setNewGptModel(groupChat?.model || "gpt-4o-mini");
-                setNewGptTemperature(groupChat?.temperature !== undefined ? groupChat.temperature : 1.0);
-                setShowChatSettingsModal(true);
+                setLocation(`/group-chat/${groupChatId}/settings`);
               }}>
                 <Settings className="mr-2 h-4 w-4" />
                 {t('chat:settings.manage')}
