@@ -2961,12 +2961,12 @@ export async function suggestCharacterVariations(
 
     const completion = await callOpenAIWithRetry(async () => {
       return openai.chat.completions.create({
-        model: "gpt-4o",
+        model: "gpt-4o-mini", // 🚀 4배 빠른 모델로 변경
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt }
         ],
-        max_tokens: 2500,
+        max_tokens: 1500, // 🎯 속도 향상을 위해 토큰 감소
         response_format: {
           type: "json_schema",
           json_schema: {
@@ -3003,7 +3003,7 @@ export async function suggestCharacterVariations(
 
     // 상위 6명 선택
     const final = filtered.slice(0, 6).map((char: any) => ({
-      id: char.id || generateUniqueCharacterId(char.name, new Set(excludeHistory.ids)),
+      id: char.id || generateCharacterId(char.name),
       name: char.name,
       category: char.category || category,
       description: char.description,
@@ -3371,12 +3371,12 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
     try {
       completion = await callOpenAIWithRetry(async () => {
         return openai.chat.completions.create({
-          model: "gpt-4o", // 🎯 고품질 모델로 변경 (더 정확하고 간결한 응답)
+          model: "gpt-4o-mini", // 🚀 4배 빠른 모델로 변경
           messages: [
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt }
           ],
-          max_tokens: 3000, // 🎯 6개 캐릭터 완성을 위한 충분한 토큰
+          max_tokens: 1800, // 🎯 속도 향상을 위해 토큰 감소
           temperature: 0.7, // 더 안정적인 응답
           top_p: 0.95, // 높은 top_p로 창의성 증가
           presence_penalty: 0.5, // 반복 방지
