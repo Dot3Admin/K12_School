@@ -3157,7 +3157,7 @@ export default function GroupChat() {
                   return (
                     <Card 
                       key={index} 
-                      className={`hover:shadow-md transition-all group relative cursor-pointer ${
+                      className={`hover:shadow-md hover:bg-gray-50 dark:hover:bg-gray-800 transition-all group relative cursor-pointer ${
                         isSelected ? 'ring-2 ring-blue-500 bg-blue-50 dark:bg-blue-900/20' : ''
                       }`}
                       onClick={() => handleToggleCharacterSelection(character, index)}
@@ -3189,7 +3189,7 @@ export default function GroupChat() {
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between mb-1">
-                            <h3 className="font-semibold text-gray-900 group-hover:text-primary transition-colors">
+                            <h3 className="font-semibold text-gray-900 dark:text-gray-100">
                               {character.name}
                             </h3>
                             {/* 바리에이션 버튼 - 모든 캐릭터에 표시, 이름 오른쪽에 위치 */}
