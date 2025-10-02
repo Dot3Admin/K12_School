@@ -3387,7 +3387,7 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt }
           ],
-          max_tokens: 1800,
+          max_tokens: 4000,
           temperature: 0.7,
           top_p: 0.95,
           presence_penalty: 0.5,
