@@ -3154,7 +3154,7 @@ function normalizeCharacterName(name: string): string {
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '') // 결합 분음 부호 제거
     .replace(/\s+/g, '')
-    .replace(/[^\p{L}\p{N}]/gu, ''); // 유니코드 문자와 숫자만 유지
+    .replace(/[^a-z0-9가-힣ぁ-んァ-ヶー一-龯]/g, ''); // 한중일 문자와 숫자만 유지
   
   // 정규화 결과가 빈 문자열이면 원본 사용
   return normalized || name.toLowerCase().replace(/\s+/g, '');
