@@ -24,6 +24,7 @@ import { messageQueue } from "./messageQueue";
 import { AgentOrchestrator } from "./agentOrchestrator";
 import { sseClients, getNextEventId, broadcastGroupChatMessage, type SSEClient } from "./index";
 import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix";
+import { createAssistantForRoom } from "./assistantManager";
 import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
 
@@ -2964,6 +2965,14 @@ export async function setupDocumentFix(app: Express) {
         title,
         createdBy: userId
       });
+
+      // OpenAI Assistant 생성
+      try {
+        const assistantId = await createAssistantForRoom(groupChat.id);
+        console.log(`[GroupChat] Created assistant ${assistantId} for room ${groupChat.id}`);
+      } catch (error) {
+        console.error(`[GroupChat] Failed to create assistant for room ${groupChat.id}:`, error);
+      }
 
       // 생성자를 멤버로 추가
       await storage.addGroupChatMember({
