@@ -755,7 +755,7 @@ export default function GroupChat() {
     order: number;
   }>>([]);
   
-  // ⏱️ 메시지 큐 시스템 (0.4초 지연) - ID만 관리
+  // ⏱️ 메시지 큐 시스템 (1초 지연) - ID만 관리
   const [displayedIds, setDisplayedIds] = useState<Set<number>>(new Set());
   const [messageQueue, setMessageQueue] = useState<number[]>([]); // ID만 큐에 저장
   const queueTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -801,7 +801,7 @@ export default function GroupChat() {
     setMessageQueue([]);
   }, [groupChatId]);
 
-  // 큐 처리: 0.4초마다 하나씩 표시 (타이머 안정화)
+  // 큐 처리: 1초마다 하나씩 표시 (타이머 안정화)
   useEffect(() => {
     // 큐가 비어있으면 타이머 정리
     if (messageQueue.length === 0) {
@@ -828,7 +828,7 @@ export default function GroupChat() {
       
       // 타이머 완료, ref 초기화
       queueTimerRef.current = null;
-    }, 400); // 0.4초 지연
+    }, 1000); // 1초 지연
   }, [messageQueue, messages]); // messageQueue와 messages 감시
 
   // 🔧 typing_end 처리: 메시지 큐가 비워지면 타이핑 인디케이터 제거
