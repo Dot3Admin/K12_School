@@ -22,6 +22,7 @@ export default function ChatSettings() {
   const [newLanguageLevel, setNewLanguageLevel] = useState(3);
   const [newGptModel, setNewGptModel] = useState("gpt-4o-mini");
   const [newGptTemperature, setNewGptTemperature] = useState(1.0);
+  const [newMetaPrompt, setNewMetaPrompt] = useState("");
   const [isGeneratingMatrix, setIsGeneratingMatrix] = useState(false);
 
   // 그룹 채팅 정보 조회
@@ -42,6 +43,7 @@ export default function ChatSettings() {
       setNewLanguageLevel(groupChat.languageLevel || 3);
       setNewGptModel(groupChat.model || "gpt-4o-mini");
       setNewGptTemperature(groupChat.temperature !== undefined ? groupChat.temperature : 1.0);
+      setNewMetaPrompt(groupChat.metaPrompt || "");
     }
   }, [groupChat]);
 
@@ -99,6 +101,25 @@ export default function ChatSettings() {
       toast({
         variant: "destructive",
         description: error.message || "AI 설정 업데이트 실패",
+      });
+    },
+  });
+
+  // 메타 프롬프트 업데이트 mutation
+  const updateMetaPromptMutation = useMutation({
+    mutationFn: async (metaPrompt: string) => {
+      return await apiRequest("PATCH", `/api/group-chats/${groupChatId}/meta-prompt`, { metaPrompt });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
+      toast({
+        description: "메타 프롬프트가 업데이트되었습니다.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        variant: "destructive",
+        description: error.message || "메타 프롬프트 업데이트 실패",
       });
     },
   });
@@ -369,6 +390,34 @@ export default function ChatSettings() {
               <p className="text-xs text-gray-500 mt-2">
                 0.0-0.3: 사실 기반 응답, 0.7-1.0: 균형잡힌 응답, 1.5-2.0: 창의적 응답
               </p>
+            </div>
+          </div>
+
+          {/* 메타 프롬프트 섹션 */}
+          <div className="border-t pt-6">
+            <label className="text-sm font-medium text-gray-700 block mb-2">
+              메타 프롬프트 (시스템 프롬프트)
+            </label>
+            <textarea
+              value={newMetaPrompt}
+              onChange={(e) => setNewMetaPrompt(e.target.value)}
+              placeholder="대화방의 AI 행동을 제어하는 시스템 프롬프트를 입력하세요..."
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none font-mono text-sm"
+              rows={8}
+              data-testid="textarea-meta-prompt"
+            />
+            <div className="flex items-center justify-between mt-2">
+              <p className="text-xs text-gray-500">
+                메타 프롬프트는 AI의 역할, 톤, 제약사항 등을 지정합니다
+              </p>
+              <Button
+                size="sm"
+                onClick={() => updateMetaPromptMutation.mutate(newMetaPrompt)}
+                disabled={updateMetaPromptMutation.isPending}
+                data-testid="button-save-meta-prompt"
+              >
+                {updateMetaPromptMutation.isPending ? "저장 중..." : "저장"}
+              </Button>
             </div>
           </div>
 

@@ -5173,6 +5173,41 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
+  // 대화방 메타 프롬프트 업데이트
+  app.patch('/api/group-chats/:groupChatId/meta-prompt', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.groupChatId);
+      const { metaPrompt } = req.body;
+      const userId = req.user.id;
+
+      // 그룹 채팅 조회 및 권한 확인
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      if (!groupChat) {
+        return res.status(404).json({ message: "대화방을 찾을 수 없습니다." });
+      }
+
+      // 채팅방 멤버인지 확인
+      const isMember = groupChat.members.some((member: any) => member.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "채팅방 멤버만 메타 프롬프트를 변경할 수 있습니다." });
+      }
+
+      // 메타 프롬프트 업데이트 (null 또는 빈 문자열 허용)
+      await storage.updateGroupChat(groupChatId, { 
+        metaPrompt: metaPrompt || null 
+      });
+
+      res.json({ 
+        success: true, 
+        metaPrompt: metaPrompt || null,
+        message: "메타 프롬프트가 업데이트되었습니다." 
+      });
+    } catch (error) {
+      console.error("Error updating group chat meta prompt:", error);
+      res.status(500).json({ message: "메타 프롬프트 변경에 실패했습니다." });
+    }
+  });
+
   // 1:1 채팅 문서 업로드
   app.post('/api/conversations/:conversationId/documents', isAuthenticated, upload.single('file'), async (req: any, res) => {
     try {
