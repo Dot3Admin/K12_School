@@ -327,6 +327,7 @@ export const groupChats = pgTable("group_chats", {
   relationshipMatrix: jsonb("relationship_matrix"), // 챗봇 간 관계 매트릭스 (OpenAI 생성)
   matrixGeneratedAt: timestamp("matrix_generated_at"), // 관계 매트릭스 생성 시간
   assistantId: text("assistant_id"), // OpenAI Assistant ID (채팅방별 전용)
+  threadId: text("thread_id"), // OpenAI Thread ID (채팅방별 대화 컨텍스트)
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
   lastMessageAt: timestamp("last_message_at").defaultNow(),
