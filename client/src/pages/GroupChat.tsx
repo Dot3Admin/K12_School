@@ -802,6 +802,16 @@ export default function GroupChat() {
     }
   }, [messages]);
 
+  // 채팅방 설정 모달이 열릴 때마다 현재 값으로 초기화
+  useEffect(() => {
+    if (showChatSettingsModal && groupChat) {
+      setNewChatTitle(groupChat.title || "");
+      setNewLanguageLevel(groupChat.languageLevel || 3);
+      setNewGptModel(groupChat.model || "gpt-4o-mini");
+      setNewGptTemperature(groupChat.temperature !== undefined ? groupChat.temperature : 1.0);
+    }
+  }, [showChatSettingsModal, groupChat]);
+
 
   // 사용 가능한 사용자 목록 조회
   const { data: availableUsers = [] } = useQuery({
@@ -3332,10 +3342,10 @@ export default function GroupChat() {
 
       {/* 채팅방 설정 모달 */}
       <Dialog open={showChatSettingsModal} onOpenChange={setShowChatSettingsModal}>
-        <DialogContent className="sm:max-w-[425px]">
+        <DialogContent className="sm:max-w-[425px] p-0">
           {/* 커스텀 헤더 */}
-          <div className="space-y-2">
-            <div className="flex items-center">
+          <div className="px-6 pt-6 pb-4 border-b">
+            <div className="flex items-center mb-2">
               <Button
                 variant="ghost"
                 size="icon"
@@ -3354,7 +3364,7 @@ export default function GroupChat() {
             </p>
           </div>
           
-          <div className="space-y-6 py-4">
+          <div className="space-y-6 px-6 py-4">
             <div>
               <label className="text-sm font-medium text-gray-700 block mb-2">
                 {t('chat:chatSettings.chatTitle')}
@@ -3610,15 +3620,11 @@ export default function GroupChat() {
             )}
           </div>
           
-          <div className="flex justify-end space-x-3 pt-4 border-t border-gray-100">
+          <div className="flex justify-end space-x-3 px-6 py-4 border-t border-gray-100">
             <Button 
               variant="outline" 
               onClick={() => {
                 setShowChatSettingsModal(false);
-                setNewChatTitle("");
-                setNewLanguageLevel(3);
-                setNewGptModel("gpt-4o-mini");
-                setNewGptTemperature(1.0);
               }}
               data-testid="button-cancel-settings"
             >
@@ -3658,12 +3664,8 @@ export default function GroupChat() {
                   // 변경된 것들만 병렬 처리
                   await Promise.all(promises);
 
-                  // 성공 시 모달 닫기 및 상태 초기화
+                  // 성공 시 모달 닫기 (useEffect가 상태를 초기화함)
                   setShowChatSettingsModal(false);
-                  setNewChatTitle("");
-                  setNewLanguageLevel(3);
-                  setNewGptModel("gpt-4o-mini");
-                  setNewGptTemperature(1.0);
                 } catch (error) {
                   // 에러는 각 mutation에서 처리됨
                 }
