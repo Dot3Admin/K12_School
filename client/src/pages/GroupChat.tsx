@@ -3334,10 +3334,21 @@ export default function GroupChat() {
       <Dialog open={showChatSettingsModal} onOpenChange={setShowChatSettingsModal}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
-            <DialogTitle className="text-xl font-semibold text-gray-900">
-              {t('chat:chatSettings.title')}
-            </DialogTitle>
-            <DialogDescription className="text-gray-600">
+            <div className="flex items-center mb-2">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setShowChatSettingsModal(false)}
+                className="mr-2"
+                data-testid="button-back-settings"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </Button>
+              <DialogTitle className="text-xl font-semibold text-gray-900 flex-1">
+                {t('chat:chatSettings.title')}
+              </DialogTitle>
+            </div>
+            <DialogDescription className="text-gray-600 ml-12">
               {t('chat:chatSettings.description')}
             </DialogDescription>
           </DialogHeader>
