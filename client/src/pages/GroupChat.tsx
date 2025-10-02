@@ -852,10 +852,23 @@ export default function GroupChat() {
     // 초기 로딩 시에는 모든 메시지 표시 (displayedIds 업데이트 전)
     if (isInitialLoadRef.current && messages.length > 0) {
       console.log(`[✅ Phase 2 초기] ${messages.length}개 메시지 즉시 표시`);
-      return messages;
+      // 이전 대화 요약 메시지 필터링 (시스템 메시지 중 요약만 제외)
+      return messages.filter(msg => {
+        const isSystemMessage = !msg.senderId && !msg.agentId;
+        const isSummaryMessage = isSystemMessage && msg.content && typeof msg.content === 'string' && msg.content.includes('이전 대화 요약');
+        return !isSummaryMessage;
+      });
     }
     
-    const filtered = messages.filter(msg => displayedIds.has(msg.id));
+    const filtered = messages.filter(msg => {
+      // displayedIds에 포함되지 않은 메시지 제외
+      if (!displayedIds.has(msg.id)) return false;
+      
+      // 이전 대화 요약 메시지 필터링 (시스템 메시지 중 요약만 제외)
+      const isSystemMessage = !msg.senderId && !msg.agentId;
+      const isSummaryMessage = isSystemMessage && msg.content && typeof msg.content === 'string' && msg.content.includes('이전 대화 요약');
+      return !isSummaryMessage;
+    });
     console.log(`[✅ Phase 2 완료] ${filtered.length}개 메시지 최종 처리 (총 ${messages.length}개 중)`);
     return filtered;
   }, [messages, displayedIds]);

@@ -1043,7 +1043,8 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
               const { broadcastGroupChatMessage } = await import('./index');
               
               let localOrder = startOrder;
-              for (const turn of result.results) {
+              for (let i = 0; i < result.results.length; i++) {
+                const turn = result.results[i];
                 const agent = group.find(a => a.id === turn.agentId);
                 if (agent && userTurnId) {
                   const canBroadcast = await this.broadcastTurn(groupChatId, scenarioRunId, agent.id, localOrder);
@@ -1066,6 +1067,12 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
                     
                     console.log(`[⚡ 즉시 저장 ${groupIndex + 1}-${localOrder}] ${agent.name}: ${turn.content.slice(0, 50)}...`);
                   }
+                }
+                
+                // ⏱️ 같은 그룹 내 메시지 간 1초 지연 (마지막 메시지는 제외)
+                if (i < result.results.length - 1) {
+                  await new Promise(resolve => setTimeout(resolve, 1000));
+                  console.log(`[⏱️ 그룹 내 지연] 다음 메시지까지 1초 대기 완료`);
                 }
               }
               
