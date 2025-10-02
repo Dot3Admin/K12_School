@@ -3333,25 +3333,26 @@ export default function GroupChat() {
       {/* 채팅방 설정 모달 */}
       <Dialog open={showChatSettingsModal} onOpenChange={setShowChatSettingsModal}>
         <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <div className="flex items-center mb-2">
+          {/* 커스텀 헤더 */}
+          <div className="space-y-2">
+            <div className="flex items-center">
               <Button
                 variant="ghost"
                 size="icon"
                 onClick={() => setShowChatSettingsModal(false)}
-                className="mr-2"
+                className="mr-2 -ml-2"
                 data-testid="button-back-settings"
               >
                 <ChevronLeft className="h-5 w-5" />
               </Button>
-              <DialogTitle className="text-xl font-semibold text-gray-900 flex-1">
+              <h2 className="text-xl font-semibold text-gray-900">
                 {t('chat:chatSettings.title')}
-              </DialogTitle>
+              </h2>
             </div>
-            <DialogDescription className="text-gray-600 ml-12">
+            <p className="text-sm text-gray-600 ml-10">
               {t('chat:chatSettings.description')}
-            </DialogDescription>
-          </DialogHeader>
+            </p>
+          </div>
           
           <div className="space-y-6 py-4">
             <div>
