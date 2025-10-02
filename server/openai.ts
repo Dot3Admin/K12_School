@@ -2959,14 +2959,18 @@ export async function suggestCharacterVariations(
       additionalProperties: false
     };
 
+    const modelName = "gpt-4o-mini";
+    const startTime = Date.now();
+    console.log(`[⚡ 속도 체크 V버튼] OpenAI API 호출 시작 - 모델: ${modelName}`);
+    
     const completion = await callOpenAIWithRetry(async () => {
       return openai.chat.completions.create({
-        model: "gpt-4o-mini", // 🚀 4배 빠른 모델로 변경
+        model: modelName,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt }
         ],
-        max_tokens: 1500, // 🎯 속도 향상을 위해 토큰 감소
+        max_tokens: 1500,
         response_format: {
           type: "json_schema",
           json_schema: {
@@ -2977,6 +2981,9 @@ export async function suggestCharacterVariations(
         }
       });
     });
+    
+    const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+    console.log(`[⚡ 속도 체크 V버튼] OpenAI API 완료 - 모델: ${modelName}, 소요시간: ${elapsed}초`);
 
     const response = completion.choices[0]?.message?.content?.trim();
     if (!response) {
@@ -3368,19 +3375,23 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
     };
 
     let completion;
+    const modelName = "gpt-4o-mini";
+    const startTime = Date.now();
+    console.log(`[⚡ 속도 체크] OpenAI API 호출 시작 - 모델: ${modelName}`);
+    
     try {
       completion = await callOpenAIWithRetry(async () => {
         return openai.chat.completions.create({
-          model: "gpt-4o-mini", // 🚀 4배 빠른 모델로 변경
+          model: modelName,
           messages: [
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt }
           ],
-          max_tokens: 1800, // 🎯 속도 향상을 위해 토큰 감소
-          temperature: 0.7, // 더 안정적인 응답
-          top_p: 0.95, // 높은 top_p로 창의성 증가
-          presence_penalty: 0.5, // 반복 방지
-          frequency_penalty: 0.3, // 동일한 용어 반복 방지
+          max_tokens: 1800,
+          temperature: 0.7,
+          top_p: 0.95,
+          presence_penalty: 0.5,
+          frequency_penalty: 0.3,
           response_format: {
             type: "json_schema", 
             json_schema: {
@@ -3390,7 +3401,8 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
           }
         });
       });
-      console.log(`[Direct AI Character Generation] OpenAI Structured Output 호출 성공`);
+      const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+      console.log(`[⚡ 속도 체크] OpenAI API 완료 - 모델: ${modelName}, 소요시간: ${elapsed}초`);
     } catch (error) {
       console.error(`[Direct AI Character Generation] OpenAI API 호출 실패:`, error);
       return [];
