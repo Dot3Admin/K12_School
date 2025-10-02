@@ -1907,23 +1907,41 @@ export async function generateChatResponse(
     }
     
     // 🧠 지식 경계 점검 시스템 - DECIDE 프롬프트 적용
-    console.log(`[🧠 지식 경계 점검] ${agentName}: "${userMessage.slice(0, 50)}..." 분석 시작`);
+    // ✅ 범용 LLM은 지식 경계 점검을 건너뛰고 OpenAI 기본 지식 사용
+    const isGeneralLLM = agentName.includes('범용 LLM') || agentName.toLowerCase().includes('general llm');
     
-    const boundaryCheck = await checkKnowledgeBoundary(
-      userMessage,
-      agentName,
-      agentDescription,
-      `대화 맥락: ${conversationHistory.slice(-3).map(h => h.content).join(' ')}`
-    );
+    let boundaryCheck: KnowledgeBoundaryCheck;
     
-    console.log(`[🧠 지식 경계 결과] ${agentName}: mode=${boundaryCheck.mode}, certainty=${boundaryCheck.certainty}, world_guard=${boundaryCheck.world_guard}, reason="${boundaryCheck.reason}"`);
+    if (isGeneralLLM) {
+      console.log(`[✅ 범용 LLM] ${agentName}: 지식 경계 점검 건너뛰기, OpenAI 기본 지식 사용`);
+      boundaryCheck = {
+        mode: 'answer',
+        coverage: 1.0,
+        consistency: 1.0,
+        certainty: 1.0,
+        world_guard: 'in',
+        needs_clarification: false,
+        reason: '범용 LLM - OpenAI 기본 지식 사용'
+      };
+    } else {
+      console.log(`[🧠 지식 경계 점검] ${agentName}: "${userMessage.slice(0, 50)}..." 분석 시작`);
+      
+      boundaryCheck = await checkKnowledgeBoundary(
+        userMessage,
+        agentName,
+        agentDescription,
+        `대화 맥락: ${conversationHistory.slice(-3).map(h => h.content).join(' ')}`
+      );
+      
+      console.log(`[🧠 지식 경계 결과] ${agentName}: mode=${boundaryCheck.mode}, certainty=${boundaryCheck.certainty}, world_guard=${boundaryCheck.world_guard}, reason="${boundaryCheck.reason}"`);
+    }
     
     // 🔒 캐논락 모드 확인: 호기심 모드 우회
     if (relationship === 'canon_lock') {
       console.log(`[🔒 캐논락 모드] ${agentName}: 지식 경계 무시, 성경 기준 응답 생성 강제`);
       // 캐논락 모드에서는 지식 경계를 무시하고 항상 정규 응답 생성
-      // boundaryCheck.mode를 'direct'로 강제 변경하여 아래 정상 답변 모드로 진행
-      boundaryCheck.mode = 'direct';
+      // boundaryCheck.mode를 'answer'로 강제 변경하여 아래 정상 답변 모드로 진행
+      boundaryCheck.mode = 'answer';
     }
     
     // 🤔 모름/호기심 모드인 경우 바로 호기심 응답 반환
