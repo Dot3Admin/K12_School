@@ -4685,12 +4685,19 @@ export async function setupDocumentFix(app: Express) {
       // 참여 알림 메시지 생성 (시스템 메시지)
       const joinMessage = `🎭 ${character.name}이 대화방에 참여했습니다! "${character.description}"`;
       
-      await storage.createGroupChatMessage({
+      const systemMessage = await storage.createGroupChatMessage({
         groupChatId,
         content: joinMessage,
         senderId: null, // 시스템 메시지
         agentId: null,
         replyOrder: undefined
+      });
+
+      // 시스템 메시지를 클라이언트에 실시간 전송
+      broadcastSSE({
+        type: 'group_chat_message',
+        groupChatId,
+        message: systemMessage
       });
 
       // 사용자 에이전트 설정 저장 (관계 + 언어)
