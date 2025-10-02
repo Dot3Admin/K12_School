@@ -5143,7 +5143,7 @@ export async function setupDocumentFix(app: Express) {
       // 업데이트할 값 준비
       const updateData: any = {};
       if (model) updateData.model = model;
-      if (temperature !== undefined) updateData.temperature = parseFloat(temperature).toFixed(2);
+      if (temperature !== undefined) updateData.temperature = parseFloat(temperature);
 
       // AI 설정 업데이트
       await storage.updateGroupChat(groupChatId, updateData);
@@ -5164,7 +5164,7 @@ export async function setupDocumentFix(app: Express) {
       res.json({ 
         success: true, 
         model: model || groupChat.model,
-        temperature: temperature !== undefined ? parseFloat(temperature).toFixed(2) : groupChat.temperature,
+        temperature: temperature !== undefined ? parseFloat(temperature) : groupChat.temperature,
         message: "AI 설정이 변경되었습니다." 
       });
     } catch (error) {
