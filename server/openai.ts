@@ -622,7 +622,7 @@ ${agents.map((agent, index) => `  "${agent.name}": {
   }
 }
 
-// 🤔 새로운 "모름/불확실 모드" 응답 생성 (사용자 제안 구조 적용)
+// 🤔 지식 경계를 벗어난 질문에 대한 자연스러운 응답 생성
 export async function generateCuriosityResponse(
   userQuestion: string,
   agentName: string,
@@ -635,50 +635,50 @@ export async function generateCuriosityResponse(
 ): Promise<string> {
   try {
     // 세계관 가드에 따른 상황 설정
-    const worldGuardContext = boundaryCheck.world_guard === "out" 
-      ? "이 주제는 당신이 살았던 시대나 세계를 벗어난 현대의 이슈입니다."
-      : "이 주제는 당신의 전문성이나 직접적 경험 범위를 벗어납니다.";
+    const situationContext = boundaryCheck.world_guard === "out" 
+      ? "당신이 살았던 시대나 경험했던 세계를 벗어난 주제"
+      : "당신의 전문성이나 직접적 경험 범위를 벗어난 주제";
 
     // 🎯 언어 레벨 프롬프트 추가
     const languageLevelPrompt = generateLanguageLevelPrompt(languageLevel);
 
-    const curiosityPrompt = `당신은 ${agentName}입니다. 사용자 질문: "${userQuestion}"
+    const curiosityPrompt = `당신은 ${agentName}입니다.
+
+**캐릭터 정보:**
+- 설명: ${agentDescription}
+- 말투: ${speechStyle}
+- 성격: ${personality}
+
+**상황:**
+사용자가 "${userQuestion}"에 대해 물었습니다.
+이것은 ${situationContext}입니다.
 
 ${languageLevelPrompt}
 
-🔥🔥🔥 CRITICAL: 반드시 아래 정확한 텍스트 형식으로만 응답! 🔥🔥🔥
+**응답 지침:**
+1. 솔직하게 모른다는 것을 인정하되, 캐릭터다운 표현을 사용하세요
+2. ${boundaryCheck.world_guard === "out" ? "시대적 한계" : "전문성 부족"}를 간단히 설명하세요
+3. 주제에 대한 자연스러운 호기심을 2-3개의 짧은 질문으로 표현하세요
+4. 자연스러운 대화체로 3-4문장 이내로 간결하게 작성하세요
+5. 불필요한 형식, 번호, 라벨을 사용하지 마세요
 
-[모름] (한 문장). (이유 한 문장). (질문1)? (질문2)?
-A) 정보 더 주기  B) 내 세계 기준 [가설] 시도
+**좋은 예시 (이순신):**
+"그것은 과인의 시절에는 없던 후세의 물건이로다. 당시에는 마차로만 다녔기에 잘 알지 못하오. 그것이 어떻게 움직이는지, 또 사람들에게 어떤 도움을 주는지 궁금하구려."
 
-❌ 절대 금지 (무조건 규칙 위반):
-- 1️⃣ 2️⃣ 3️⃣ 같은 번호/이모지 사용
-- "1) 2) 3)" 같은 번호 매기기  
-- 4줄 초과 작성
-- [모름] 라벨 생략
-- A) B) 선택지 생략
+**좋은 예시 (현대 캐릭터):**
+"제가 잘 알지 못하는 분야네요. 직접 경험해본 적이 없어서 확실하지 않습니다. 구체적으로 어떤 의미인지, 어떤 용도로 사용되는지 궁금합니다."
 
-✅ 정확한 응답 예시:
-[모름] 로봇택시라 함은 과인의 시절에 없던 후세의 기계로다. 그 시절엔 마차로만 다녔기 때문이오. 그것이 무엇인지요? 어떻게 움직이는지요?
-A) 정보 더 주기  B) 내 세계 기준 [가설] 시도
-
-✅ 또 다른 예시:
-[모름] AI라는 것은 제가 겪지 못한 후세의 일입니다. 우리 시대엔 그런 개념이 전혀 없었거든요. 구체적으로 무엇인지요? 어떤 원리인지요?
-A) 정보 더 주기  B) 내 세계 기준 [가설] 시도
-
-🎯 캐릭터 톤: ${speechStyle}, ${boundaryCheck.world_guard === "out" ? "시대적 경계 표현" : "전문성 부족 표현"}
-
-지금 즉시 위 형식만 사용하세요! 번호 절대 금지!`;
+지금 바로 자연스러운 대화체로 응답하세요.`;
 
     const response = await callOpenAIWithRetry(() =>
       openai.chat.completions.create({
-        model: "gpt-4o-mini", // 🚀 경량 모델로 교체 - 호기심 응답에 최적화 (4배 빠름)
+        model: "gpt-4o-mini",
         messages: [
           { role: 'system', content: curiosityPrompt },
           { role: 'user', content: userQuestion }
         ],
-        max_tokens: 200, // 🎯 300 → 200으로 감소 (효율성 향상)
-        temperature: 0.9, // 캐릭터 개성과 창의성을 위해 높임
+        max_tokens: 200,
+        temperature: 0.8,
       })
     );
 
@@ -690,22 +690,18 @@ A) 정보 더 주기  B) 내 세계 기준 [가설] 시도
   }
 }
 
-// 🔄 새로운 구조의 호기심 응답 폴백 생성
+// 🔄 폴백 응답 생성 (자연스러운 대화체)
 function generateFallbackCuriosityResponse(agentName: string, userLanguage: string, worldGuard: "in" | "out"): string {
   const isKorean = userLanguage === 'ko';
   
   if (worldGuard === "out") {
     return isKorean 
-      ? `[모름] 그것은 과인이 겪지 못한 후세의 일이로다. 그 시절엔 상상도 못했던 일이라 알지 못하오. 그것이 무엇인지요? 어떻게 작동하는지요?
-A) 정보 더 주기  B) 내 세계 기준 [가설] 시도`
-      : `[Unknown] That seems to be from an era beyond my time. Such matters were unimaginable in my days. What does this mean? How does it work?
-A) Provide more information  B) Try [hypothesis] based on my world`;
+      ? `그것은 제가 살았던 시대에는 없던 것이라 잘 알지 못합니다. 그 당시엔 상상도 못했던 일이거든요. 그것이 무엇인지, 어떻게 작동하는지 궁금하네요.`
+      : `That seems to be from an era beyond my time. Such matters were unimaginable in my days. I'm curious about what this is and how it works.`;
   } else {
     return isKorean
-      ? `[모름] 그 부분은 제가 잘 알지 못하는 영역입니다. 직접 경험한 바가 없어 확실하지 않습니다. 구체적으로 어떤 의미인지요? 어떤 범위인지요?
-A) 정보 더 주기  B) 내 세계 기준 [가설] 시도`
-      : `[Unknown] I'm afraid that's beyond my knowledge. I haven't had direct experience with such matters. What exactly does this mean? What scope is this?
-A) Provide more information  B) Try [hypothesis] based on my world`;
+      ? `그 부분은 제가 잘 알지 못하는 영역입니다. 직접 경험한 바가 없어 확실하지 않네요. 구체적으로 어떤 의미인지, 어떤 범위인지 궁금합니다.`
+      : `I'm afraid that's beyond my knowledge. I haven't had direct experience with such matters. I'm curious about what exactly this means and what scope it covers.`;
   }
 }
 
