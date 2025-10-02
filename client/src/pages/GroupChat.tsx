@@ -832,6 +832,12 @@ export default function GroupChat() {
 
   // ✅ Phase 2 단일 처리: uniqueMessages는 displayedIds에 포함된 messages만 표시
   const uniqueMessages = useMemo(() => {
+    // 초기 로딩 시에는 모든 메시지 표시 (displayedIds 업데이트 전)
+    if (isInitialLoadRef.current && messages.length > 0) {
+      console.log(`[✅ Phase 2 초기] ${messages.length}개 메시지 즉시 표시`);
+      return messages;
+    }
+    
     const filtered = messages.filter(msg => displayedIds.has(msg.id));
     console.log(`[✅ Phase 2 완료] ${filtered.length}개 메시지 최종 처리 (총 ${messages.length}개 중)`);
     return filtered;
