@@ -24,7 +24,7 @@ import { messageQueue } from "./messageQueue";
 import { AgentOrchestrator } from "./agentOrchestrator";
 import { sseClients, getNextEventId, broadcastGroupChatMessage, type SSEClient } from "./index";
 import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix";
-import { createAssistantForRoom } from "./assistantManager";
+import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
 
@@ -3210,6 +3210,15 @@ export async function setupDocumentFix(app: Express) {
         userTurnId // 🎯 userTurnId 추가
       });
       
+      // 📝 Thread에 사용자 메시지 추가
+      try {
+        const user = await storage.getUser(userId);
+        const userName = user?.firstName || user?.username || userId;
+        await appendMessageToThread(groupChatId, `User: ${userName}`, content);
+      } catch (threadError) {
+        console.error('[ThreadManager] Failed to append user message to thread:', threadError);
+      }
+      
       // 📡 채팅 목록 업데이트 SSE 이벤트 발송
       const { broadcastWithEventId } = await import('./index');
       broadcastWithEventId('chat_list_update', { 
@@ -3322,6 +3331,13 @@ export async function setupDocumentFix(app: Express) {
                   agentId: firstResponse.agentId
                 });
                 
+                // 📝 Thread에 봇 메시지 추가
+                try {
+                  await appendMessageToThread(groupChatId, `Bot: ${firstResponse.agentName}`, firstResponse.content);
+                } catch (threadError) {
+                  console.error('[ThreadManager] Failed to append bot message to thread:', threadError);
+                }
+                
                 // 📡 채팅 목록 업데이트 SSE 이벤트 발송
                 const { broadcastWithEventId } = await import('./index');
                 broadcastWithEventId('chat_list_update', { 
@@ -3358,6 +3374,13 @@ export async function setupDocumentFix(app: Express) {
                         agentId: response.agentId,
                         userTurnId: userTurnId
                       });
+                      
+                      // 📝 Thread에 봇 메시지 추가
+                      try {
+                        await appendMessageToThread(groupChatId, `Bot: ${response.agentName}`, response.content);
+                      } catch (threadError) {
+                        console.error('[ThreadManager] Failed to append bot message to thread:', threadError);
+                      }
                       
                       // 📡 채팅 목록 업데이트 SSE 이벤트 발송
                       const { broadcastWithEventId } = await import('./index');
@@ -3627,6 +3650,13 @@ export async function setupDocumentFix(app: Express) {
                 replyOrder: replyOrder ? replyOrder + 1 + i : undefined
               });
               
+              // 📝 Thread에 봇 메시지 추가
+              try {
+                await appendMessageToThread(groupChatId, `Bot: ${agent.name}`, response.message);
+              } catch (threadError) {
+                console.error('[ThreadManager] Failed to append bot message to thread:', threadError);
+              }
+              
               console.log(`[단일 에이전트 응답 ${i+1}/${selectedAgents.length}] ${agent.name}: ${response.message.slice(0, 100)}...`);
               
             } catch (error) {
@@ -3835,6 +3865,13 @@ export async function setupDocumentFix(app: Express) {
             agentId: targetAgent.id,
             replyOrder: replyOrder ? replyOrder + 1 : undefined
           });
+          
+          // 📝 Thread에 봇 메시지 추가
+          try {
+            await appendMessageToThread(groupChatId, `Bot: ${targetAgent.name}`, response.message);
+          } catch (threadError) {
+            console.error('[ThreadManager] Failed to append bot message to thread:', threadError);
+          }
           
           console.log(`[특정 챗봇 응답] ${targetAgent.name}: ${response.message.slice(0, 100)}...`);
           
