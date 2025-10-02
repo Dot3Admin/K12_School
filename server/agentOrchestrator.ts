@@ -1549,6 +1549,9 @@ ${characterBriefs}
       const threadContext = await fetchContext(groupChatId);
       console.log(`[🧵 Thread Context] Retrieved ${threadContext.length} characters from conversation history`);
       
+      // 📊 그룹 채팅 정보 가져오기
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      
       // 0. 🎯 질문 복잡도 분석 (새로 추가)
       const complexity = await this.analyzeQuestionComplexity(question);
       console.log(`[🎯 복잡도 적용] ${complexity.level} 레벨 (${complexity.category}) - ${complexity.reasoning}`);
