@@ -296,6 +296,19 @@ export const conversations = pgTable("conversations", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// GPT 모델 옵션 상수 정의
+export const GPT_MODEL_OPTIONS = [
+  "gpt-4o",           // 최신, 가장 강력, 정확성 최고
+  "gpt-4o-mini",      // 빠르고 저렴, 균형잡힌 성능
+  "gpt-4-turbo",      // 이전 세대 터보
+  "gpt-4",            // 이전 세대 표준
+  "gpt-3.5-turbo",    // 레거시, 가장 저렴
+  "o1-preview",       // 추론 특화 (느림, 강력)
+  "o1-mini"           // 추론 특화 경량
+] as const;
+
+export type GptModelOption = typeof GPT_MODEL_OPTIONS[number];
+
 // 그룹 채팅방 테이블
 export const groupChats = pgTable("group_chats", {
   id: serial("id").primaryKey(),
@@ -305,6 +318,8 @@ export const groupChats = pgTable("group_chats", {
   currentRespondingAgent: integer("current_responding_agent"), // 현재 응답 중인 에이전트 ID
   responseStartedAt: timestamp("response_started_at"), // 응답 시간
   languageLevel: integer("language_level").default(3), // 챗봇 언어 레벨 (1-5단계, 기본값: 3)
+  model: varchar("model", { length: 50 }).default("gpt-4o-mini"), // GPT 모델 선택
+  temperature: numeric("temperature", { precision: 3, scale: 2 }).default("1.00"), // Temperature 설정 (0.00 ~ 2.00)
   relationshipMatrix: jsonb("relationship_matrix"), // 챗봇 간 관계 매트릭스 (OpenAI 생성)
   matrixGeneratedAt: timestamp("matrix_generated_at"), // 관계 매트릭스 생성 시간
   createdAt: timestamp("created_at").defaultNow(),
