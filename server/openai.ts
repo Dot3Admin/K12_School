@@ -3212,13 +3212,13 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
     try {
       completion = await callOpenAIWithRetry(async () => {
         return openai.chat.completions.create({
-          model: "gpt-4o-mini", // 🚀 경량 모델로 교체 (4배 빠름)
+          model: "gpt-4o", // 🎯 고품질 모델로 변경 (더 정확하고 간결한 응답)
           messages: [
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt }
           ],
-          max_tokens: 2000, // 🎯 6개 캐릭터 완성을 위한 충분한 토큰 (각 캐릭터 ~300자)
-          temperature: 0.85, // 다양성과 일관성 균형
+          max_tokens: 3000, // 🎯 6개 캐릭터 완성을 위한 충분한 토큰
+          temperature: 0.7, // 더 안정적인 응답
           top_p: 0.95, // 높은 top_p로 창의성 증가
           presence_penalty: 0.5, // 반복 방지
           frequency_penalty: 0.3, // 동일한 용어 반복 방지
