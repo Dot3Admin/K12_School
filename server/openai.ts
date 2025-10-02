@@ -3396,7 +3396,8 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
             type: "json_schema", 
             json_schema: {
               name: "character_suggestions",
-              schema: characterSchema
+              schema: characterSchema,
+              strict: true
             }
           }
         });
