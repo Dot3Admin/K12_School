@@ -761,6 +761,7 @@ export default function GroupChat() {
   const queueTimerRef = useRef<NodeJS.Timeout | null>(null);
   const isInitialLoadRef = useRef(true);
   const previousMessagesRef = useRef<GroupChatMessage[]>([]);
+  const isProcessingBatchRef = useRef(false); // 현재 배치 처리 중인지 추적
 
   // messages가 변경되면 새로운 메시지 ID를 큐에 추가
   useEffect(() => {
@@ -801,14 +802,15 @@ export default function GroupChat() {
     setMessageQueue([]);
   }, [groupChatId]);
 
-  // 큐 처리: 1초마다 하나씩 표시 (타이머 안정화)
+  // 큐 처리: 첫 메시지는 즉시, 나머지는 1초 간격으로 표시
   useEffect(() => {
-    // 큐가 비어있으면 타이머 정리
+    // 큐가 비어있으면 타이머 정리 및 배치 처리 플래그 리셋
     if (messageQueue.length === 0) {
       if (queueTimerRef.current) {
         clearTimeout(queueTimerRef.current);
         queueTimerRef.current = null;
       }
+      isProcessingBatchRef.current = false;
       return;
     }
 
@@ -817,18 +819,25 @@ export default function GroupChat() {
       return;
     }
 
+    // 첫 메시지 여부 판단: 배치 처리 중이 아니면 첫 메시지
+    const isFirstMessage = !isProcessingBatchRef.current;
+    const delay = isFirstMessage ? 0 : 1000;
+    
+    // 배치 처리 시작
+    isProcessingBatchRef.current = true;
+
     // 새 타이머 시작
     queueTimerRef.current = setTimeout(() => {
       const nextId = messageQueue[0];
       const msg = messages.find(m => m.id === nextId);
-      console.log(`[⏱️ 큐 처리] 메시지 ID ${nextId} 표시: ${msg?.content?.substring(0, 30)}...`);
+      console.log(`[⏱️ 큐 처리${isFirstMessage ? ' (첫 메시지)' : ''}] 메시지 ID ${nextId} 표시: ${msg?.content?.substring(0, 30)}...`);
       
       setDisplayedIds(prev => new Set(Array.from(prev).concat(nextId)));
       setMessageQueue(prev => prev.slice(1));
       
       // 타이머 완료, ref 초기화
       queueTimerRef.current = null;
-    }, 1000); // 1초 지연
+    }, delay);
   }, [messageQueue, messages]); // messageQueue와 messages 감시
 
   // 🔧 typing_end 처리: 메시지 큐가 비워지면 타이핑 인디케이터 제거
