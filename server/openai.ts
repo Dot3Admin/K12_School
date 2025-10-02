@@ -3298,36 +3298,46 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
     const validCategories = ["학자", "실무자", "기업가", "정책가", "사상가", "역사인물", "예술가", "운동선수", "기타"];
     const existingIds = new Set<string>();
     
-    const validatedCharacters = finalCharacters.slice(0, 6).map((char: any, index: number) => {
-      const name = char.name || `캐릭터 ${index + 1}`;
-      const category = validCategories.includes(char.category) ? char.category : "기타";
-      // 안정적인 ID 생성: 항상 이름 기반 해시 사용 (AI 제공 ID 무시)
-      const baseId = generateCharacterId(name);
-      const uniqueId = ensureUniqueId(baseId, existingIds);
-      
-      // tags 정규화 및 검증
-      let tags: string[] = ["추천", "대화"];
-      if (Array.isArray(char.tags)) {
-        tags = char.tags.filter((t: any) => typeof t === 'string').slice(0, 5);
-        if (tags.length === 0) tags = ["추천", "대화"];
-      }
-      
-      return {
-        id: uniqueId,
-        name,
-        category,
-        description: char.description || "흥미로운 대화 상대",
-        personality: char.personality || "친근하고 도움이 되는",
-        speechStyle: char.speechStyle || "자연스럽고 친근한",
-        expertise: char.expertise || "관련 분야 경험",
-        background: char.background || "실무 경험이 풍부한",
-        tags,
-        icon: char.icon || "🎭",
-        color: char.color || "#6366f1",
-        personaType: (char.personaType as PersonaType) || 'celebrity',
-        reason: char.reason || "해당 주제와 관련된 인물"
-      };
-    });
+    const validatedCharacters = finalCharacters
+      .filter((char: any, index: number) => {
+        // 🚨 이름이 없거나 유효하지 않은 캐릭터 제외
+        if (!char.name || char.name.trim() === '' || char.name === 'undefined') {
+          console.warn(`[Direct AI Character Generation] 유효하지 않은 캐릭터 제외 (index ${index}): name="${char.name}"`);
+          return false;
+        }
+        return true;
+      })
+      .slice(0, 6)
+      .map((char: any) => {
+        const name = char.name.trim();
+        const category = validCategories.includes(char.category) ? char.category : "기타";
+        // 안정적인 ID 생성: 항상 이름 기반 해시 사용 (AI 제공 ID 무시)
+        const baseId = generateCharacterId(name);
+        const uniqueId = ensureUniqueId(baseId, existingIds);
+        
+        // tags 정규화 및 검증
+        let tags: string[] = ["추천", "대화"];
+        if (Array.isArray(char.tags)) {
+          tags = char.tags.filter((t: any) => typeof t === 'string').slice(0, 5);
+          if (tags.length === 0) tags = ["추천", "대화"];
+        }
+        
+        return {
+          id: uniqueId,
+          name,
+          category,
+          description: char.description || "흥미로운 대화 상대",
+          personality: char.personality || "친근하고 도움이 되는",
+          speechStyle: char.speechStyle || "자연스럽고 친근한",
+          expertise: char.expertise || "관련 분야 경험",
+          background: char.background || "실무 경험이 풍부한",
+          tags,
+          icon: char.icon || "🎭",
+          color: char.color || "#6366f1",
+          personaType: (char.personaType as PersonaType) || 'celebrity',
+          reason: char.reason || "해당 주제와 관련된 인물"
+        };
+      });
     
     console.log(`[Direct AI Character Generation] 완료: ${validatedCharacters.length}개 캐릭터 생성 (중복 제거 후)`);
     
