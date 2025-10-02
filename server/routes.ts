@@ -4694,11 +4694,7 @@ export async function setupDocumentFix(app: Express) {
       });
 
       // 시스템 메시지를 클라이언트에 실시간 전송
-      broadcastSSE({
-        type: 'group_chat_message',
-        groupChatId,
-        message: systemMessage
-      });
+      broadcastGroupChatMessage(groupChatId, systemMessage);
 
       // 사용자 에이전트 설정 저장 (관계 + 언어)
       try {

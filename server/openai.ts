@@ -3195,7 +3195,7 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
 ⚠️ 위 인물들과 비슷한 이름, 다른 언어 표기도 모두 제외하세요.` : ''}
 
 ### 추천 규칙 및 제약
-- **4-6명을 추천**하되, 각 필드 길이 제한을 반드시 준수하세요.
+- **정확히 10명을 추천**하되, 각 필드 길이 제한을 반드시 준수하세요.
 - 다양한 카테고리(학자, 실무자, 기업가, 정책가, 사상가, 역사인물 등)를 균형있게 포함해야 합니다.
 - 추천 인물은 영향력 있고 인지도가 있는 사람 중심이어야 합니다.
 - OpenAI가 잘 학습한 유명 인물/캐릭터를 우선 선택하세요 (토큰 효율성).
@@ -3252,7 +3252,7 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
 
     const userPrompt = `주제: "${topic}"
 
-위 주제와 **직접 연관된** 4-6명의 인물을 추천하세요.
+위 주제와 **직접 연관된** 정확히 10명의 인물을 추천하세요 (중복 제외를 위한 여유분 포함).
 
 🚨 필수 제약:
 1. **실존 인물 OR 명확한 출처의 가상 캐릭터만** (예: 작품명 명시 가능)
@@ -3277,8 +3277,8 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
       properties: {
         characters: {
           type: "array",
-          minItems: 4,
-          maxItems: 6,
+          minItems: 10,
+          maxItems: 10,
           items: {
             type: "object",
             properties: {
@@ -3477,15 +3477,22 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
       }
       
       if (filteredCharacters.length < 6) {
-        console.warn(`[Direct AI Character Generation] 경고: 제외 후 ${filteredCharacters.length}개만 남음 (< 6)`);
+        console.error(`[Direct AI Character Generation] 최종 경고: 제외 후 ${filteredCharacters.length}개만 확보 (목표: 6개) - 10개 생성으로도 부족`);
       }
     }
     
-    filteredCharacters.forEach((char, idx) => {
+    // 정확히 6개만 반환 (상위 6개 선택)
+    const finalResults = filteredCharacters.slice(0, 6);
+    
+    finalResults.forEach((char, idx) => {
       console.log(`  ${idx + 1}. ${char.name} [${char.category}] (${char.personaType}) - ${char.description}`);
     });
     
-    return filteredCharacters;
+    if (finalResults.length < 6) {
+      console.error(`[Direct AI Character Generation] 심각: 최종 ${finalResults.length}개만 반환 (목표: 6개)`);
+    }
+    
+    return finalResults;
 
   } catch (error) {
     console.error('[Direct AI Character Generation] 전체 오류:', error);
