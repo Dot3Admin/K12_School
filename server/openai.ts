@@ -1035,6 +1035,16 @@ function normalizeLanguageCode(detectedLanguage: string): string {
   return normalized;
 }
 
+// 사용자 프로필 정보 타입 정의
+interface UserProfile {
+  nickname?: string;
+  age?: number;
+  gender?: string;
+  country?: string;
+  religion?: string;
+  occupation?: string;
+}
+
 // 🔄 페르소나 OS: 캐릭터별 고유성 강화 시스템 프롬프트
 function buildPersonaSystemPrompt(
   agentName: string,
@@ -1045,7 +1055,8 @@ function buildPersonaSystemPrompt(
   responseLanguage: string,
   relationship?: string,
   detectedAgentLanguage?: string,
-  languageLevel?: number
+  languageLevel?: number,
+  userProfile?: UserProfile
 ): string {
   
   // 🎭 캐릭터별 고유 보이스프린트 생성
@@ -1086,6 +1097,32 @@ ${coreBeliefs.mantras.map(m => `• ${m}`).join('\n')}
 ${relationshipOverlay.behaviorRules.map(rule => `• ${rule}`).join('\n')}
 - 톤 조정: ${relationshipOverlay.toneAdjustment}
 - 금지 행동: ${relationshipOverlay.forbiddenActions.join(', ')}`;
+  }
+
+  // 사용자 프로필 정보 추가 (개인화된 답변 제공)
+  if (userProfile && Object.keys(userProfile).some(key => userProfile[key as keyof UserProfile])) {
+    systemPrompt += `\n\n**👤 대화 상대방 정보 (답변 개인화용):**`;
+    
+    if (userProfile.nickname) {
+      systemPrompt += `\n- 호칭: ${userProfile.nickname} (이 호칭으로 상대방을 부르거나 존댓말/반말 수준을 조정하세요)`;
+    }
+    if (userProfile.age) {
+      systemPrompt += `\n- 연령: ${userProfile.age}세 (설명의 깊이와 용어 수준을 조정하세요)`;
+    }
+    if (userProfile.gender) {
+      systemPrompt += `\n- 성별: ${userProfile.gender}`;
+    }
+    if (userProfile.country) {
+      systemPrompt += `\n- 국가: ${userProfile.country} (역사적 인물이나 사건 평가 시 이 국가의 관점을 고려하세요. 예: 토요토미 히데요시는 한국에서는 침략자, 일본에서는 통일 영웅으로 평가됨)`;
+    }
+    if (userProfile.religion) {
+      systemPrompt += `\n- 종교: ${userProfile.religion} (세계관과 가치관을 고려하여 답변하세요)`;
+    }
+    if (userProfile.occupation) {
+      systemPrompt += `\n- 직업/역할: ${userProfile.occupation} (이 직업과 관련된 맥락과 사례를 활용하세요)`;
+    }
+    
+    systemPrompt += `\n\n⚠️ 이 정보를 바탕으로 상대방에게 가장 적합하고 공감할 수 있는 답변을 제공하세요. 단, 정보를 직접 언급하거나 "당신의 국가가" 같은 표현은 피하고 자연스럽게 반영하세요.`;
   }
 
   // 캐릭터 일관성 강화 지침
@@ -1818,7 +1855,8 @@ export async function generateChatResponse(
   conversationId?: number,
   relationship?: string,
   languageLevel?: number,
-  maxTokens?: number
+  maxTokens?: number,
+  userProfile?: UserProfile
 ): Promise<ChatResponse> {
   try {
     const responseLanguage = getResponseLanguage(userLanguage);
@@ -1888,7 +1926,8 @@ export async function generateChatResponse(
       responseLanguage,
       relationship,
       detectedAgentLanguage,
-      languageLevel
+      languageLevel,
+      userProfile
     );
     
     // 📊 문서 컨텍스트 처리
@@ -1989,7 +2028,8 @@ export async function generateStreamingChatResponse(
   userLanguage: string = "ko",
   onChunk: (chunk: string) => void,
   relationship?: string,
-  languageLevel?: number
+  languageLevel?: number,
+  userProfile?: UserProfile
 ): Promise<ChatResponse> {
   try {
     const responseLanguage = getResponseLanguage(userLanguage);
@@ -2013,7 +2053,8 @@ export async function generateStreamingChatResponse(
       responseLanguage,
       relationship,
       detectedAgentLanguage,
-      languageLevel
+      languageLevel,
+      userProfile
     );
     
     // 📊 문서 컨텍스트 처리
