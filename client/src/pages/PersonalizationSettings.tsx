@@ -116,12 +116,12 @@ export default function PersonalizationSettings() {
 
   const handleSaveProfile = async () => {
     const updatedProfile: Partial<UserData> = {
-      nickname: editNickname || undefined,
+      nickname: editNickname,
       age: editAge ? parseInt(editAge, 10) : undefined,
-      gender: editGender || undefined,
-      country: editCountry || undefined,
-      religion: editReligion || undefined,
-      occupation: editOccupation || undefined,
+      gender: editGender,
+      country: editCountry,
+      religion: editReligion,
+      occupation: editOccupation,
     };
     
     updateProfileMutation.mutate(updatedProfile);
