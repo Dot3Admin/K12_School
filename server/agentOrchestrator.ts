@@ -10,6 +10,7 @@ import { enhanceAgentPersona, generateProfessionalPrompt } from './personaEnhanc
 import { analyzeAgentLanguage, generateLanguageInstruction, isForeignLanguageRelationship, getLangCode, getLanguageName } from './languageDetector';
 import { broadcastGroupChatStatus } from './index';
 import { generateRelationshipMatrix, formatMatrixForPrompt, CharacterInfo, determineSpeakingOrder } from './relationshipMatrix';
+import { fetchContext } from './assistantManager';
 
 export interface OrchestrationRequest {
   question: string;
@@ -1544,6 +1545,10 @@ ${characterBriefs}
     const finalGptTemperature = gptTemperature !== undefined ? gptTemperature : 1.0;
 
     try {
+      // 🧵 Thread 컨텍스트 가져오기
+      const threadContext = await fetchContext(groupChatId);
+      console.log(`[🧵 Thread Context] Retrieved ${threadContext.length} characters from conversation history`);
+      
       // 0. 🎯 질문 복잡도 분석 (새로 추가)
       const complexity = await this.analyzeQuestionComplexity(question);
       console.log(`[🎯 복잡도 적용] ${complexity.level} 레벨 (${complexity.category}) - ${complexity.reasoning}`);
@@ -1764,9 +1769,19 @@ ${groupChat.metaPrompt}
 `;
         }
 
+        // 🧵 Thread 컨텍스트 섹션 (있는 경우에만 추가)
+        let threadContextSection = '';
+        if (threadContext && threadContext.length > 0) {
+          threadContextSection = `
+CONVERSATION CONTEXT (Previous Messages):
+${threadContext}
+
+`;
+        }
+
         unifiedSystemPrompt = `${metaPromptSection}Multi-character dialogue orchestrator. Generate ${availableAgents.length} responses.
 ${languageConstraints}
-COMPLEXITY: ${complexity.level} (${complexity.category})
+${threadContextSection}COMPLEXITY: ${complexity.level} (${complexity.category})
 - Depth: ${responseGuidance.depth}
 - Length: ${responseGuidance.length}
 - Guidance: ${responseGuidance.guidance}
