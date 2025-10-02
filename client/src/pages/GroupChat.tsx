@@ -1803,13 +1803,7 @@ export default function GroupChat() {
     hasInitialScroll.current = false;
   }, [groupChatId]);
 
-  // 새 메시지 추가 시 스크롤 (초기 스크롤 완료 후에만)
-  useEffect(() => {
-    if (hasInitialScroll.current && messagesContainerRef.current && messages.length > 0) {
-      const container = messagesContainerRef.current;
-      container.scrollTop = container.scrollHeight;
-    }
-  }, [messages]);
+  // 새 메시지 추가 시 스크롤 제거 (사용자가 스크롤 위치 유지하도록)
 
   
 
@@ -1839,14 +1833,14 @@ export default function GroupChat() {
     setIsTyping(sendMessageMutation.isPending);
   }, [sendMessageMutation.isPending]);
 
-  // 🚫 Phase 4 UX: 타이핑 상태가 변경될 때 부드럽게 스크롤 (SSE 봇 타이핑도 포함)
+  // 🚫 Phase 4 UX: 타이핑 상태가 변경될 때 부드럽게 스크롤 (메시지가 입력창 위에 보이도록)
   useEffect(() => {
     if (isTyping || isAnyBotTyping) {
-      // 타이핑 인디케이터가 나타날 때 부드럽게 스크롤 (사용자 입력 + SSE 봇 타이핑)
+      // 타이핑 인디케이터가 나타날 때 부드럽게 스크롤 (메시지 하단이 입력창 위에 위치)
       setTimeout(() => {
         messagesEndRef.current?.scrollIntoView({ 
           behavior: "smooth",
-          block: "end",
+          block: "start",
           inline: "nearest"
         });
       }, 100);
