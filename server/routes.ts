@@ -5107,6 +5107,72 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
+  // 그룹 채팅 GPT 모델 및 Temperature 설정 변경
+  app.patch('/api/group-chats/:groupChatId/ai-settings', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.groupChatId);
+      const { model, temperature } = req.body;
+      const userId = req.user.id;
+
+      // 입력 검증
+      const validModels = ['gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'gpt-4', 'gpt-3.5-turbo', 'o1-preview', 'o1-mini'];
+      
+      if (model && !validModels.includes(model)) {
+        return res.status(400).json({ message: "유효하지 않은 GPT 모델입니다." });
+      }
+
+      if (temperature !== undefined) {
+        const tempNum = parseFloat(temperature);
+        if (isNaN(tempNum) || tempNum < 0 || tempNum > 2) {
+          return res.status(400).json({ message: "Temperature는 0.00 ~ 2.00 사이의 값이어야 합니다." });
+        }
+      }
+
+      // 그룹 채팅 조회 및 권한 확인
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      if (!groupChat) {
+        return res.status(404).json({ message: "대화방을 찾을 수 없습니다." });
+      }
+
+      // 채팅방 멤버인지 확인
+      const isMember = groupChat.members.some((member: any) => member.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "채팅방 멤버만 AI 설정을 변경할 수 있습니다." });
+      }
+
+      // 업데이트할 값 준비
+      const updateData: any = {};
+      if (model) updateData.model = model;
+      if (temperature !== undefined) updateData.temperature = parseFloat(temperature).toFixed(2);
+
+      // AI 설정 업데이트
+      await storage.updateGroupChat(groupChatId, updateData);
+
+      // 변경 알림 메시지 생성 (시스템 메시지)
+      let changeMessage = "AI 설정이 변경되었습니다:";
+      if (model) changeMessage += ` 모델=${model}`;
+      if (temperature !== undefined) changeMessage += ` Temperature=${parseFloat(temperature).toFixed(2)}`;
+      
+      await storage.createGroupChatMessage({
+        groupChatId,
+        content: changeMessage,
+        senderId: null, // 시스템 메시지
+        agentId: null,
+        replyOrder: undefined
+      });
+
+      res.json({ 
+        success: true, 
+        model: model || groupChat.model,
+        temperature: temperature !== undefined ? parseFloat(temperature).toFixed(2) : groupChat.temperature,
+        message: "AI 설정이 변경되었습니다." 
+      });
+    } catch (error) {
+      console.error("Error updating group chat AI settings:", error);
+      res.status(500).json({ message: "AI 설정 변경에 실패했습니다." });
+    }
+  });
+
   // 1:1 채팅 문서 업로드
   app.post('/api/conversations/:conversationId/documents', isAuthenticated, upload.single('file'), async (req: any, res) => {
     try {
