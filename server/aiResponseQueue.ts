@@ -166,6 +166,12 @@ class AIResponseQueue {
                   console.log(`[🎭 AI 큐 백그라운드 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
                 }
               }
+              
+              // ⏱️ 메시지 간 1초 지연 (마지막 메시지는 제외)
+              if (i < scenarioResponses.length - 1) {
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                console.log(`[⏱️ AI 큐 지연] 다음 메시지까지 1초 대기 완료`);
+              }
             }
             
             // 모든 응답 완료 후 typing_end 발송

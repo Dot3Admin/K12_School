@@ -6742,10 +6742,10 @@ STYLE:
         });
       }
 
-      // 필수 필드 검증
-      const requiredFields = ['name', 'description', 'personality', 'speechStyle', 'expertise', 'background', 'icon', 'color'];
+      // 필수 필드 검증 (최소 필수 필드만 체크, 빈 문자열 허용)
+      const requiredFields = ['name', 'category', 'icon', 'color'];
       for (const field of requiredFields) {
-        if (!baseCharacter[field]) {
+        if (baseCharacter[field] === undefined || baseCharacter[field] === null) {
           return res.status(400).json({ 
             message: `캐릭터의 ${field} 정보가 누락되었습니다.` 
           });
