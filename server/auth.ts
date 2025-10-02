@@ -218,7 +218,13 @@ export function setupAuth(app: Express) {
         userType: user.userType,
         role: user.role,
         status: user.status,
-        organizationAffiliations: user.organizationAffiliations
+        organizationAffiliations: user.organizationAffiliations,
+        nickname: user.nickname,
+        age: user.age,
+        gender: user.gender,
+        country: user.country,
+        religion: user.religion,
+        occupation: user.occupation
       });
     } catch (error) {
       console.error("Error fetching user:", error);
@@ -232,20 +238,29 @@ export function setupAuth(app: Express) {
     
     try {
       const userId = (req.user as SelectUser).id;
-      const { name, email, position, userMemo } = req.body;
+      const { name, email, position, userMemo, nickname, age, gender, country, religion, occupation, preferredLanguage } = req.body;
 
       const user = await storage.getUser(userId);
       if (!user) {
         return res.status(404).json({ message: "User not found" });
       }
 
+      // Build updates object with only defined fields
+      const updates: any = {};
+      if (name !== undefined) updates.name = name;
+      if (email !== undefined) updates.email = email;
+      if (position !== undefined) updates.position = position;
+      if (userMemo !== undefined) updates.userMemo = userMemo;
+      if (nickname !== undefined) updates.nickname = nickname;
+      if (age !== undefined) updates.age = age;
+      if (gender !== undefined) updates.gender = gender;
+      if (country !== undefined) updates.country = country;
+      if (religion !== undefined) updates.religion = religion;
+      if (occupation !== undefined) updates.occupation = occupation;
+      if (preferredLanguage !== undefined) updates.preferredLanguage = preferredLanguage;
+
       // Update user profile
-      const updatedUser = await storage.updateUser(userId, {
-        name,
-        email,
-        position,
-        userMemo,
-      });
+      const updatedUser = await storage.updateUser(userId, updates);
 
       if (!updatedUser) {
         return res.status(500).json({ message: "Failed to update user" });
@@ -263,7 +278,13 @@ export function setupAuth(app: Express) {
           userType: updatedUser.userType,
           role: updatedUser.role,
           status: updatedUser.status,
-          organizationAffiliations: updatedUser.organizationAffiliations
+          organizationAffiliations: updatedUser.organizationAffiliations,
+          nickname: updatedUser.nickname,
+          age: updatedUser.age,
+          gender: updatedUser.gender,
+          country: updatedUser.country,
+          religion: updatedUser.religion,
+          occupation: updatedUser.occupation
         }
       });
     } catch (error) {

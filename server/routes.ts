@@ -5385,12 +5385,11 @@ export async function setupDocumentFix(app: Express) {
   });
 
   // 사용자 프로필 업데이트 (이름, 이메일, 호칭, 연령, 성별, 국가, 종교, 직업, 언어 설정)
+  // Note: This endpoint is duplicated in server/auth.ts and should be consolidated
   app.patch('/api/user/profile', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.id;
       const { name, email, nickname, age, gender, country, religion, occupation, preferredLanguage } = req.body;
-      
-      console.log("[PROFILE UPDATE] 받은 데이터:", req.body);
       
       const updates: any = {};
       if (name !== undefined) updates.name = name;
@@ -5402,9 +5401,6 @@ export async function setupDocumentFix(app: Express) {
       if (religion !== undefined) updates.religion = religion;
       if (occupation !== undefined) updates.occupation = occupation;
       if (preferredLanguage !== undefined) updates.preferredLanguage = preferredLanguage;
-      
-      console.log("[PROFILE UPDATE] updates 객체:", updates);
-      console.log("[PROFILE UPDATE] updates 객체 키 개수:", Object.keys(updates).length);
       
       if (Object.keys(updates).length === 0) {
         return res.status(400).json({ message: "No fields to update" });

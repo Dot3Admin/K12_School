@@ -124,9 +124,6 @@ export default function PersonalizationSettings() {
       occupation: editOccupation,
     };
     
-    console.log("[PROFILE UPDATE] 전송 데이터:", updatedProfile);
-    console.log("[PROFILE UPDATE] 직렬화 후:", JSON.stringify(updatedProfile));
-    
     updateProfileMutation.mutate(updatedProfile);
   };
 
