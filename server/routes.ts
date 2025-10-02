@@ -22,7 +22,7 @@ import {
 } from "./ai-services";
 import { messageQueue } from "./messageQueue";
 import { AgentOrchestrator } from "./agentOrchestrator";
-import { sseClients, getNextEventId, type SSEClient } from "./index";
+import { sseClients, getNextEventId, broadcastGroupChatMessage, type SSEClient } from "./index";
 import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix";
 import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
@@ -6556,16 +6556,21 @@ STYLE:
 
       // 데이터베이스에서 캐릭터 찾기
       const allRecommendedCharacters = await storage.getUserRecommendedCharacters(userId);
-      const baseCharacter = allRecommendedCharacters.find(char => char.id === characterId);
+      const baseCharacterRow = allRecommendedCharacters.find(char => String(char.id) === String(characterId));
 
-      if (!baseCharacter) {
+      if (!baseCharacterRow) {
         return res.status(404).json({ 
           message: "해당 캐릭터를 찾을 수 없습니다." 
         });
       }
 
-      const category = baseCharacter.category || '기타';
-      console.log(`[Character Suggestion Same Category] 카테고리: ${category}, 기본 캐릭터: ${baseCharacter.name}`);
+      // characterData JSON 파싱
+      const baseCharacter = typeof baseCharacterRow.characterData === 'string' 
+        ? JSON.parse(baseCharacterRow.characterData) 
+        : baseCharacterRow.characterData;
+
+      const category = (baseCharacter as any).category || '기타';
+      console.log(`[Character Suggestion Same Category] 카테고리: ${category}, 기본 캐릭터: ${(baseCharacter as any).name}`);
 
       // 추천 이력 가져오기 (중복 방지용)
       const excludeHistory = getRecommendationHistory(userId);

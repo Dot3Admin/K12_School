@@ -1980,10 +1980,10 @@ export default function GroupChat() {
       const recommendedNames = suggestedCharacters.map(c => c.name);
       
       // 채팅방 참여자: 현재 대화에 참여 중인 에이전트 이름들 수집
-      const participantNames = groupChatAgents?.map(gca => gca.agent?.name || '').filter(n => n) || [];
+      const participantNames = groupChat?.agents?.map((gca: any) => gca.agent?.name || '').filter((n: string) => n) || [];
       
       // 모든 제외 대상 통합
-      const excludeNames = [...new Set([...recommendedNames, ...participantNames])];
+      const excludeNames = Array.from(new Set([...recommendedNames, ...participantNames]));
       
       console.log(`[V 버튼] 제외 대상: ${excludeNames.length}명 (추천: ${recommendedNames.length}, 참여자: ${participantNames.length})`);
       
