@@ -93,7 +93,7 @@ export default function PersonalizationSettings() {
 
   const updateProfileMutation = useMutation({
     mutationFn: async (data: Partial<UserData>) => {
-      return await apiRequest("/api/user/profile", "PATCH", data);
+      return await apiRequest("PATCH", "/api/user/profile", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/user'] });
