@@ -2970,7 +2970,7 @@ export async function suggestCharacterVariations(
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt }
         ],
-        max_tokens: 1500,
+        max_tokens: 16000,
         response_format: {
           type: "json_schema",
           json_schema: {
@@ -2986,6 +2986,12 @@ export async function suggestCharacterVariations(
     console.log(`[⚡ 속도 체크 V버튼] OpenAI API 완료 - 모델: ${modelName}, 소요시간: ${elapsed}초`);
 
     const response = completion.choices[0]?.message?.content?.trim();
+    const finishReason = completion.choices[0]?.finish_reason;
+    
+    if (finishReason === 'length') {
+      console.warn('[V Button] ⚠️ 응답이 max_tokens 제한으로 잘림 - JSON 파싱 실패 가능');
+    }
+    
     if (!response) {
       throw new Error("OpenAI API에서 응답을 받지 못했습니다.");
     }
@@ -3387,7 +3393,7 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt }
           ],
-          max_tokens: 4000,
+          max_tokens: 16000,
           temperature: 0.7,
           top_p: 0.95,
           presence_penalty: 0.5,
