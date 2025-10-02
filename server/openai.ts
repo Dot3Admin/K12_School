@@ -2835,170 +2835,197 @@ export interface CharacterSuggestion {
 }
 
 // OpenAI API를 사용한 캐릭터 추천 함수
-// 특정 캐릭터의 바리에이션 생성 함수
-export async function suggestCharacterVariations(baseCharacter: CharacterSuggestion, userLanguage: string): Promise<CharacterSuggestion[]> {
+// V 버튼: 같은 카테고리에서 6명 추천 (중복 제외)
+export async function suggestCharacterVariations(
+  baseCharacter: CharacterSuggestion, 
+  userLanguage: string,
+  excludeHistory: { ids: string[], normalizedNames: string[] } = { ids: [], normalizedNames: [] }
+): Promise<CharacterSuggestion[]> {
   try {
     const responseLanguage = getResponseLanguage(userLanguage);
+    const category = baseCharacter.category || '기타';
     
-    const systemPrompt = `당신은 캐릭터 바리에이션 생성 전문가입니다. 주어진 기본 캐릭터의 핵심 특성과 방향성을 바탕으로 유사하지만 구별되는 바리에이션 캐릭터들을 생성해주세요.
+    console.log(`[V Button - Same Category] "${baseCharacter.name}"의 카테고리 "${category}"에서 6명 추천 (제외: ${excludeHistory.normalizedNames.length}명)`);
+    
+    // 랜덤 시드로 다양성 보장
+    const randomSeed = Math.floor(Math.random() * 1000);
+    
+    const systemPrompt = `당신은 "최고 수준의 캐릭터 추천 엔진 에이전트"입니다.
 
-바리에이션 생성 원칙:
-1. 기본 캐릭터의 핵심 테마/분야는 유지하되, 다른 접근 방식이나 배경을 가진 캐릭터들 생성
-2. 성격이나 말투는 조금씩 다르게 하여 대화의 다양성 제공  
-3. 시대, 지역, 관점이 다른 유사 인물들 포함
-4. 실존 인물과 가상 인물을 적절히 혼합
+🚨 CRITICAL RULES - 절대 위반 금지 🚨
+1. name 필드는 반드시 **구체적인 인물 이름**이어야 함
+   ❌ 금지: "캐릭터 6", "캐릭터 N", "흥미로운 대화 상대"
+   ✅ 허용: "이순신", "알버트 아인슈타인", "해리 포터"
 
-반드시 다음 JSON 형태로 응답하세요:
+2. 추천 대상은 **실존 인물 또는 작품 출처가 명확한 가상 캐릭터만**
+   ❌ 금지: 지명, 장소, 조직, 단체, 추상 개념
+   ✅ 허용: "이순신 (역사 인물)", "해리 포터 (J.K. 롤링 작품)"
+
+### 🎯 V 버튼 특별 규칙
+사용자가 "${baseCharacter.name}" (카테고리: ${category})의 V 버튼을 클릭했습니다.
+**같은 카테고리 "${category}"에 속하는 다른 인물 10명을 추천하세요.**
+
+### 🚨 중복 방지 조건 (절대 규칙)
+- **절대로 같은 인물을 다른 언어로 중복 추천하지 마세요.** 예: "Warren Buffett"과 "워렌 버핏" 둘 다 추천하지 않기
+- **절대로 같은 캐릭터를 다른 이름으로 중복 추천하지 마세요.** 예: "Iron Man"과 "토니 스타크" 둘 다 추천하지 않기
+- Random seed ${randomSeed}를 활용하여 매번 다른 추천을 생성하세요.${excludeHistory.normalizedNames.length > 0 ? `
+
+### 🚫 이미 추천된 캐릭터 (절대 추천 금지)
+다음 캐릭터들은 이미 추천되었거나 채팅방에 참여 중이므로 **절대로** 추천하지 마세요:
+- 제외: ${excludeHistory.normalizedNames.slice(0, 8).join(', ')}${excludeHistory.normalizedNames.length > 8 ? ` 외 ${excludeHistory.normalizedNames.length - 8}명` : ''}
+⚠️ 위 인물들과 비슷한 이름, 다른 언어 표기도 모두 제외하세요.` : ''}
+
+### 🎯 3차원 매트릭스 기반 다양성 보장
+같은 카테고리 내에서도 다음 3가지 축에서 골고루 선택하세요:
+
+**1️⃣ 시대/현실 축**: 고대, 중세, 근현대, 현대, 동양, 서양, 글로벌, 지역
+**2️⃣ 관점/입장 축**: 찬성, 반대, 지지, 비판, 도전, 중립, 해석, 관찰, 개혁, 중재, 실용, 미래지향
+**3️⃣ 역할/포지션 축**: 창작자, 실행가, 파생 제작자, 출연자, 비평가, 산업/비즈니스, 상징/메타 캐릭터
+
+### 출력 형식 (JSON)
 {
   "characters": [
     {
-      "name": "캐릭터 이름",
-      "description": "한 줄 설명 (20자 이내)", 
-      "personality": "성격 특성",
-      "speechStyle": "말하는 방식",
-      "expertise": "전문 분야",
-      "background": "배경 설명",
-      "icon": "이모지 하나",
-      "color": "HEX 색상 코드 (#RRGGBB)",
-      "personaType": "celebrity|occupation|coach"
+      "id": "unique_identifier",
+      "name": "이름 (15자 이내)",
+      "category": "${category}",
+      "description": "핵심 설명 (25자 이내)",
+      "personality": "성격 핵심 (15자 이내)",
+      "speechStyle": "말투 특징 (12자 이내)",
+      "expertise": "전문성 (20자 이내)",
+      "background": "배경 (25자 이내)",
+      "tags": ["키워드1", "키워드2", "키워드3"],
+      "icon": "단일 기본 이모지",
+      "color": "#RRGGBB",
+      "personaType": "celebrity|occupation|coach",
+      "reason": "카테고리 연관성 (30자 이내)"
     }
   ]
-}`;
+}
 
-    const userPrompt = `기본 캐릭터:
-이름: ${baseCharacter.name}
-설명: ${baseCharacter.description}
-성격: ${baseCharacter.personality}
-말투: ${baseCharacter.speechStyle}
-전문분야: ${baseCharacter.expertise}
-배경: ${baseCharacter.background}
+응답 언어: ${responseLanguage}`;
 
-이 캐릭터의 방향성을 기반으로 6개의 바리에이션 캐릭터를 생성해주세요. 각 바리에이션은 기본 캐릭터와 관련성은 유지하되, 독특한 관점이나 접근법을 가져야 합니다.`;
+    const userPrompt = `카테고리: "${category}"
 
-    console.log('[Character Variation] API 호출 시작:', baseCharacter.name);
+위 카테고리에 속하는 정확히 10명의 인물을 추천하세요.
+- 같은 카테고리지만 **다양한 시대, 관점, 역할**을 가진 인물들을 골고루 선택
+- 각 필드는 지정된 글자 수를 반드시 준수
+- reason 필드에 카테고리와의 구체적 연관성 설명`;
+
+    console.log(`[V Button] OpenAI API 호출 (카테고리: ${category}, 시드: ${randomSeed})`);
+    
+    // Structured Output으로 올바른 JSON 보장
+    const characterSchema = {
+      type: "object",
+      properties: {
+        characters: {
+          type: "array",
+          minItems: 10,
+          maxItems: 10,
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string", minLength: 1, maxLength: 30 },
+              name: { type: "string", minLength: 1, maxLength: 15 },
+              category: { 
+                type: "string",
+                enum: ["학자", "실무자", "기업가", "정책가", "사상가", "역사인물", "예술가", "운동선수", "기타"]
+              },
+              description: { type: "string", minLength: 1, maxLength: 25 },
+              personality: { type: "string", minLength: 1, maxLength: 15 },
+              speechStyle: { type: "string", minLength: 1, maxLength: 12 },
+              expertise: { type: "string", minLength: 1, maxLength: 20 },
+              background: { type: "string", minLength: 1, maxLength: 25 },
+              tags: {
+                type: "array",
+                items: { type: "string", maxLength: 10 },
+                minItems: 3,
+                maxItems: 5
+              },
+              icon: { type: "string", maxLength: 4 },
+              color: { type: "string", pattern: "^#[0-9A-Fa-f]{6}$" },
+              personaType: {
+                type: "string",
+                enum: ["celebrity", "occupation", "coach"]
+              },
+              reason: { type: "string", minLength: 1, maxLength: 30 }
+            },
+            required: ["id", "name", "category", "description", "personality", "speechStyle", "expertise", "background", "tags", "icon", "color", "personaType", "reason"],
+            additionalProperties: false
+          }
+        }
+      },
+      required: ["characters"],
+      additionalProperties: false
+    };
 
     const completion = await callOpenAIWithRetry(async () => {
       return openai.chat.completions.create({
-        model: "gpt-4o-mini", // 🚀 경량 모델로 교체 (4배 빠름)
+        model: "gpt-4o",
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt }
         ],
-        max_tokens: 600, // 🎯 2000 → 600으로 대폭 감소 (빠른 응답)
+        max_tokens: 2500,
         response_format: {
           type: "json_schema",
           json_schema: {
-            name: "character_variations",
-            schema: {
-              type: "object",
-              properties: {
-                characters: {
-                  type: "array",
-                  items: {
-                    type: "object",
-                    properties: {
-                      name: { type: "string" },
-                      description: { type: "string" },
-                      personality: { type: "string" },
-                      speechStyle: { type: "string" },
-                      expertise: { type: "string" },
-                      background: { type: "string" },
-                      icon: { type: "string" },
-                      color: { type: "string" },
-                      personaType: {
-                        type: "string",
-                        enum: ["celebrity", "occupation", "coach"]
-                      }
-                    },
-                    required: ["name", "description", "personality", "speechStyle", "expertise", "background", "icon", "color", "personaType"],
-                    additionalProperties: false
-                  }
-                }
-              },
-              required: ["characters"],
-              additionalProperties: false
-            }
+            name: "same_category_characters",
+            schema: characterSchema,
+            strict: true
           }
         }
       });
     });
 
     const response = completion.choices[0]?.message?.content?.trim();
-    
     if (!response) {
       throw new Error("OpenAI API에서 응답을 받지 못했습니다.");
     }
 
-    console.log('[Character Variation] OpenAI 원본 응답:', response);
+    const data = JSON.parse(response);
+    const characters = data.characters || [];
+    
+    console.log(`[V Button] OpenAI 응답: ${characters.length}명 생성`);
 
-    // Structured Output JSON 파싱
-    try {
-      const data = JSON.parse(response);
-      const characters = data.characters;
-      
-      if (!Array.isArray(characters)) {
-        throw new Error("characters가 배열 형태가 아닙니다.");
-      }
+    // 중복 제거: 이력 + 기본 캐릭터 제외
+    const allExcluded = new Set([
+      ...excludeHistory.normalizedNames.map(n => normalizeCharacterName(n)),
+      normalizeCharacterName(baseCharacter.name)
+    ]);
+    
+    const filtered = characters.filter((char: any) => {
+      const normalized = normalizeCharacterName(char.name);
+      return !allExcluded.has(normalized);
+    });
 
-      // 데이터 검증 및 정리
-      const validatedCharacters = characters.map((char: any) => ({
-        name: char.name || "알 수 없는 캐릭터",
-        description: char.description || "다양한 관점을 가진 인물",
-        personality: char.personality || "지혜롭고 통찰력 있는",
-        speechStyle: char.speechStyle || "명료하고 사려 깊은",
-        expertise: char.expertise || "전문 지식과 경험",
-        background: char.background || "다양한 경험을 가진 인물",
-        icon: char.icon || "🎭",
-        color: char.color || "#6366f1",
-        personaType: (char.personaType as PersonaType) || baseCharacter.personaType || 'peer', // 기본 캐릭터와 동일한 타입
-        isVariation: true, // 바리에이션임을 표시
-        baseCharacter: baseCharacter.name // 기본 캐릭터 이름 저장
-      }));
+    console.log(`[V Button] 중복 제거 후: ${filtered.length}명 (${characters.length - filtered.length}명 제외됨)`);
 
-      console.log('[Character Variation] 바리에이션 생성 완료:', validatedCharacters.length, '개');
-      return validatedCharacters;
+    // 상위 6명 선택
+    const final = filtered.slice(0, 6).map((char: any) => ({
+      id: char.id || generateUniqueCharacterId(char.name, new Set(excludeHistory.ids)),
+      name: char.name,
+      category: char.category || category,
+      description: char.description,
+      personality: char.personality,
+      speechStyle: char.speechStyle,
+      expertise: char.expertise,
+      background: char.background,
+      tags: char.tags || [],
+      icon: char.icon,
+      color: char.color,
+      personaType: char.personaType as PersonaType,
+      reason: char.reason
+    }));
 
-    } catch (parseError) {
-      console.error('[Character Variation] JSON 파싱 오류:', parseError);
-      console.error('[Character Variation] 원본 응답:', response);
-      
-      // 파싱 실패 시 기본 바리에이션 반환
-      return [
-        {
-          name: `${baseCharacter.name} 스타일 사상가`,
-          description: `${baseCharacter.name}과 유사한 관점의 철학자`,
-          personality: "사색적이고 분석적인",
-          speechStyle: "논리적이고 체계적인",
-          expertise: baseCharacter.expertise,
-          background: `${baseCharacter.name}과 비슷한 배경을 가진 인물`,
-          icon: baseCharacter.icon,
-          color: baseCharacter.color,
-          personaType: baseCharacter.personaType,
-          isVariation: true,
-          baseCharacter: baseCharacter.name
-        }
-      ];
-    }
+    console.log(`[V Button] 최종 추천: ${final.length}명`);
+    return final;
 
   } catch (error) {
-    console.error('[Character Variation] API 오류:', error);
+    console.error('[V Button] 오류:', error);
     
-    // 에러 시 기본 바리에이션 반환
-    return [
-      {
-        name: `${baseCharacter.name} 계열`,
-        description: `${baseCharacter.name}과 유사한 인물`,
-        personality: baseCharacter.personality,
-        speechStyle: baseCharacter.speechStyle,
-        expertise: baseCharacter.expertise,
-        background: `${baseCharacter.name}과 관련된 배경`,
-        icon: baseCharacter.icon,
-        color: baseCharacter.color,
-        personaType: baseCharacter.personaType,
-        isVariation: true,
-        baseCharacter: baseCharacter.name
-      }
-    ];
+    // 에러 시 빈 배열 반환 (프론트엔드에서 처리)
+    return [];
   }
 }
 

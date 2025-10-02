@@ -1969,17 +1969,31 @@ export default function GroupChat() {
     setShowMentionList(false);
   };
 
-  // 캐릭터 바리에이션 생성 핸들러
+  // V 버튼: 같은 카테고리에서 6명 추천 (중복 제외)
   const handleCreateVariation = async (baseCharacter: CharacterSuggestion) => {
     try {
-      console.log('[바리에이션 생성] 기본 캐릭터:', baseCharacter);
+      console.log('[V 버튼 - 같은 카테고리] 기본 캐릭터:', baseCharacter);
       
       setIsLoadingVariations(true);
+      
+      // 추천 이력: 이미 추천된 캐릭터 이름들 수집
+      const recommendedNames = suggestedCharacters.map(c => c.name);
+      
+      // 채팅방 참여자: 현재 대화에 참여 중인 에이전트 이름들 수집
+      const participantNames = groupChatAgents?.map(gca => gca.agent?.name || '').filter(n => n) || [];
+      
+      // 모든 제외 대상 통합
+      const excludeNames = [...new Set([...recommendedNames, ...participantNames])];
+      
+      console.log(`[V 버튼] 제외 대상: ${excludeNames.length}명 (추천: ${recommendedNames.length}, 참여자: ${participantNames.length})`);
       
       const response = await fetch('/api/suggest-character-variations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ baseCharacter }),
+        body: JSON.stringify({ 
+          baseCharacter,
+          excludeNames // 제외할 캐릭터 이름 목록 추가
+        }),
         credentials: 'include',
       });
 
@@ -1988,24 +2002,24 @@ export default function GroupChat() {
       }
 
       const result = await response.json();
-      console.log('[바리에이션 생성] 성공:', result.variations.length, '개 바리에이션');
+      console.log('[V 버튼] 성공:', result.variations.length, '개 캐릭터');
 
-      // 새 바리에이션들을 기존 캐릭터 목록 위에 추가
+      // 새 캐릭터들을 기존 목록 위에 추가
       setSuggestedCharacters(prev => [...result.variations, ...prev]);
       
       setIsLoadingVariations(false);
       
       toast({
-        title: "바리에이션 생성 완료",
-        description: `${baseCharacter.name}의 바리에이션 ${result.variations.length}개가 생성되었습니다.`,
+        title: "같은 카테고리 추천 완료",
+        description: `${baseCharacter.name}와 같은 카테고리에서 ${result.variations.length}명을 추천했습니다.`,
       });
 
     } catch (error) {
       setIsLoadingVariations(false);
-      console.error('[바리에이션 생성] 오류:', error);
+      console.error('[V 버튼] 오류:', error);
       toast({
-        title: "바리에이션 생성 실패",
-        description: "바리에이션 생성 중 오류가 발생했습니다.",
+        title: "캐릭터 추천 실패",
+        description: "같은 카테고리 캐릭터 추천 중 오류가 발생했습니다.",
         variant: "destructive",
       });
     }
