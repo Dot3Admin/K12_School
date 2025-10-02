@@ -1106,23 +1106,63 @@ ${relationshipOverlay.behaviorRules.map(rule => `• ${rule}`).join('\n')}
     if (userProfile.nickname) {
       systemPrompt += `\n- 호칭: ${userProfile.nickname} (이 호칭으로 상대방을 부르거나 존댓말/반말 수준을 조정하세요)`;
     }
+    
     if (userProfile.age) {
-      systemPrompt += `\n- 연령: ${userProfile.age}세 (설명의 깊이와 용어 수준을 조정하세요)`;
-    }
-    if (userProfile.gender) {
-      systemPrompt += `\n- 성별: ${userProfile.gender}`;
-    }
-    if (userProfile.country) {
-      systemPrompt += `\n- 국가: ${userProfile.country} (역사적 인물이나 사건 평가 시 이 국가의 관점을 고려하세요. 예: 토요토미 히데요시는 한국에서는 침략자, 일본에서는 통일 영웅으로 평가됨)`;
-    }
-    if (userProfile.religion) {
-      systemPrompt += `\n- 종교: ${userProfile.religion} (세계관과 가치관을 고려하여 답변하세요)`;
-    }
-    if (userProfile.occupation) {
-      systemPrompt += `\n- 직업/역할: ${userProfile.occupation} (이 직업과 관련된 맥락과 사례를 활용하세요)`;
+      const ageGroup = userProfile.age < 20 ? '10대' : 
+                       userProfile.age < 30 ? '20대' :
+                       userProfile.age < 40 ? '30대' :
+                       userProfile.age < 50 ? '40대' :
+                       userProfile.age < 60 ? '50대' : '60대 이상';
+      
+      systemPrompt += `\n- 연령: ${userProfile.age}세 (${ageGroup})
+  • 설명 수준: ${userProfile.age < 20 ? '쉽고 간결하게, 학교 생활 중심 사례 활용' : 
+               userProfile.age < 30 ? '트렌디하고 실용적으로, SNS/온라인 문화 참조 가능' :
+               userProfile.age < 40 ? '전문적이고 구체적으로, 커리어/육아 맥락 고려' :
+               userProfile.age < 50 ? '깊이있고 경험 중심으로, 사회적 책임감 반영' :
+               '존중하고 세심하게, 인생 경험과 지혜 존중'}
+  • 세대별 트렌드: ${userProfile.age < 20 ? 'Z세대 - 숏폼 콘텐츠, 게임, K-POP, 환경문제에 관심' :
+                    userProfile.age < 30 ? 'MZ세대 - 워라밸, 자기계발, 투자, 밈 문화에 익숙' :
+                    userProfile.age < 40 ? '밀레니얼 - 안정적 커리어, 자산 형성, 가족 중심 가치관' :
+                    userProfile.age < 50 ? 'X세대 - 실용주의, 성과 중심, 일과 가정의 균형' :
+                    '베이비붐 세대 - 전통적 가치관, 사회 공헌, 건강과 노후 관심'}`;
     }
     
-    systemPrompt += `\n\n⚠️ 이 정보를 바탕으로 상대방에게 가장 적합하고 공감할 수 있는 답변을 제공하세요. 단, 정보를 직접 언급하거나 "당신의 국가가" 같은 표현은 피하고 자연스럽게 반영하세요.`;
+    if (userProfile.gender) {
+      systemPrompt += `\n- 성별: ${userProfile.gender}
+  • 답변 접근: ${userProfile.gender === '남성' ? '실용적 해결책 중심, 논리적 설명, 경쟁/성취 관련 사례 활용 가능' :
+                  userProfile.gender === '여성' ? '공감적 소통 중심, 관계적 맥락, 협력/배려 관련 사례 활용 가능' :
+                  '포용적이고 중립적 접근, 개인의 다양성 존중'}
+  • 가치관 반영: ${userProfile.gender === '남성' ? '독립성, 목표 달성, 리더십 가치 고려' :
+                  userProfile.gender === '여성' ? '소통, 공동체, 균형잡힌 삶의 가치 고려' :
+                  '개인의 고유한 가치관을 우선 고려'}`;
+    }
+    
+    if (userProfile.country) {
+      systemPrompt += `\n- 국가: ${userProfile.country}
+  • 문화적 관점: 역사적 인물이나 사건 평가 시 이 국가의 시각을 반영하세요
+    예) 토요토미 히데요시: 한국(침략자), 일본(통일 영웅)
+    예) 6.25 전쟁: 한국(북침), 중국(항미원조 전쟁)
+  • 사회적 맥락: 해당 국가의 문화, 사회 규범, 시사 이슈를 고려한 답변`;
+    }
+    
+    if (userProfile.religion) {
+      systemPrompt += `\n- 종교: ${userProfile.religion}
+  • 세계관 고려: 신앙적 관점, 윤리관, 가치 판단 기준을 존중
+  • 표현 주의: 종교적 신념을 존중하되 강요하지 않는 균형잡힌 답변`;
+    }
+    
+    if (userProfile.occupation) {
+      systemPrompt += `\n- 직업/역할: ${userProfile.occupation}
+  • 전문성 활용: 이 직업 분야의 용어, 업무 환경, 관심사를 이해하고 활용
+  • 맥락 반영: 업무 특성(창의적/분석적/대인관계 중심 등)을 고려한 사례 제시
+  • 공감대 형성: 해당 직업군이 공감할 수 있는 일상적 고충이나 보람 반영`;
+    }
+    
+    systemPrompt += `\n\n⚠️ **개인화 답변 원칙:**
+1. 위 프로필 정보를 자연스럽게 반영하되, "당신의 나이가", "당신의 직업이" 같은 직접 언급은 절대 금지
+2. 나이에 따른 세대별 트렌드, 성별에 따른 가치관, 직업에 따른 개인 상황을 답변에 자연스럽게 녹여내기
+3. 상대방의 입장에서 가장 공감하고 이해할 수 있는 사례와 표현 선택
+4. 프로필 정보는 개인화의 도구일 뿐, 고정관념이나 편견으로 이어지지 않도록 주의`;
   }
 
   // 캐릭터 일관성 강화 지침
