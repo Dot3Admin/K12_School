@@ -321,6 +321,9 @@ export const groupChats = pgTable("group_chats", {
   model: varchar("model", { length: 50 }).default("gpt-4o-mini"), // GPT 모델 선택
   temperature: numeric("temperature", { precision: 3, scale: 2 }).default("1.00"), // Temperature 설정 (0.00 ~ 2.00)
   metaPrompt: text("meta_prompt"), // 대화방별 메타 프롬프트 (시스템 프롬프트)
+  customUnifiedPrompt: text("custom_unified_prompt"), // 커스텀 통합 시스템 프롬프트
+  customScenarioPrompt: text("custom_scenario_prompt"), // 커스텀 전체 시나리오 프롬프트
+  customMatrixPrompt: text("custom_matrix_prompt"), // 커스텀 관계 매트릭스 프롬프트
   relationshipMatrix: jsonb("relationship_matrix"), // 챗봇 간 관계 매트릭스 (OpenAI 생성)
   matrixGeneratedAt: timestamp("matrix_generated_at"), // 관계 매트릭스 생성 시간
   createdAt: timestamp("created_at").defaultNow(),

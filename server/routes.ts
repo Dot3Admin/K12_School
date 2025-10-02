@@ -5208,6 +5208,84 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
+  // 대화방 커스텀 프롬프트 미리보기 (읽기 전용)
+  app.get('/api/group-chats/:groupChatId/prompts/preview', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.groupChatId);
+      const userId = req.user.id;
+
+      // 그룹 채팅 조회 및 권한 확인
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      if (!groupChat) {
+        return res.status(404).json({ message: "대화방을 찾을 수 없습니다." });
+      }
+
+      // 채팅방 멤버인지 확인
+      const isMember = groupChat.members.some((member: any) => member.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "채팅방 멤버만 프롬프트를 확인할 수 있습니다." });
+      }
+
+      // 현재 저장된 커스텀 프롬프트 반환
+      res.json({
+        success: true,
+        customUnifiedPrompt: groupChat.customUnifiedPrompt || null,
+        customScenarioPrompt: groupChat.customScenarioPrompt || null,
+        customMatrixPrompt: groupChat.customMatrixPrompt || null,
+      });
+    } catch (error) {
+      console.error("Error getting group chat prompts preview:", error);
+      res.status(500).json({ message: "프롬프트 조회에 실패했습니다." });
+    }
+  });
+
+  // 대화방 커스텀 프롬프트 업데이트
+  app.patch('/api/group-chats/:groupChatId/custom-prompts', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.groupChatId);
+      const { customUnifiedPrompt, customScenarioPrompt, customMatrixPrompt } = req.body;
+      const userId = req.user.id;
+
+      // 그룹 채팅 조회 및 권한 확인
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      if (!groupChat) {
+        return res.status(404).json({ message: "대화방을 찾을 수 없습니다." });
+      }
+
+      // 채팅방 멤버인지 확인
+      const isMember = groupChat.members.some((member: any) => member.userId === userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "채팅방 멤버만 커스텀 프롬프트를 변경할 수 있습니다." });
+      }
+
+      // 업데이트할 필드 준비 (null 허용)
+      const updates: any = {};
+      if (customUnifiedPrompt !== undefined) {
+        updates.customUnifiedPrompt = customUnifiedPrompt || null;
+      }
+      if (customScenarioPrompt !== undefined) {
+        updates.customScenarioPrompt = customScenarioPrompt || null;
+      }
+      if (customMatrixPrompt !== undefined) {
+        updates.customMatrixPrompt = customMatrixPrompt || null;
+      }
+
+      // 커스텀 프롬프트 업데이트
+      await storage.updateGroupChat(groupChatId, updates);
+
+      res.json({ 
+        success: true, 
+        customUnifiedPrompt: updates.customUnifiedPrompt,
+        customScenarioPrompt: updates.customScenarioPrompt,
+        customMatrixPrompt: updates.customMatrixPrompt,
+        message: "커스텀 프롬프트가 업데이트되었습니다." 
+      });
+    } catch (error) {
+      console.error("Error updating group chat custom prompts:", error);
+      res.status(500).json({ message: "커스텀 프롬프트 변경에 실패했습니다." });
+    }
+  });
+
   // 1:1 채팅 문서 업로드
   app.post('/api/conversations/:conversationId/documents', isAuthenticated, upload.single('file'), async (req: any, res) => {
     try {

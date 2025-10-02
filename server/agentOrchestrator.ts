@@ -1211,10 +1211,18 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
     relationshipTypeMap?: Map<number, string>,
     groupChatId?: number
   ): Promise<string> {
-    // 🔑 대화방 메타 프롬프트 가져오기
+    // 🔑 대화방 설정 및 커스텀 프롬프트 가져오기
     let metaPromptSection = '';
     if (groupChatId) {
       const groupChat = await storage.getGroupChatById(groupChatId);
+      
+      // 커스텀 시나리오 프롬프트가 있으면 우선 사용
+      if (groupChat?.customScenarioPrompt) {
+        console.log('[🎨 커스텀 프롬프트] 전체 시나리오 프롬프트 커스텀 버전 사용');
+        return groupChat.customScenarioPrompt;
+      }
+      
+      // 메타 프롬프트 처리 (커스텀 프롬프트가 없을 때)
       if (groupChat?.metaPrompt) {
         metaPromptSection = `[대화방 공통 규칙]
 ${groupChat.metaPrompt}
@@ -1739,16 +1747,24 @@ ${constrainedAgents.join('\n')}
       const responseGuidance = getResponseGuidance(complexity.level, complexity.category);
 
       // 4. ⚡ 최적화된 통합 프롬프트 (핵심 + 필수 스키마 유지)
-      // 대화방 메타 프롬프트 추가 (있는 경우)
-      let metaPromptSection = '';
-      if (groupChat?.metaPrompt) {
-        metaPromptSection = `[대화방 공통 규칙]
+      // 커스텀 프롬프트 확인 (있으면 기본 프롬프트 대신 사용)
+      let unifiedSystemPrompt: string;
+      
+      if (groupChat?.customUnifiedPrompt) {
+        console.log('[🎨 커스텀 프롬프트] 통합 시스템 프롬프트 커스텀 버전 사용');
+        unifiedSystemPrompt = groupChat.customUnifiedPrompt;
+      } else {
+        // 기본 프롬프트 사용
+        // 대화방 메타 프롬프트 추가 (있는 경우)
+        let metaPromptSection = '';
+        if (groupChat?.metaPrompt) {
+          metaPromptSection = `[대화방 공통 규칙]
 ${groupChat.metaPrompt}
 
 `;
-      }
+        }
 
-      const unifiedSystemPrompt = `${metaPromptSection}Multi-character dialogue orchestrator. Generate ${availableAgents.length} responses.
+        unifiedSystemPrompt = `${metaPromptSection}Multi-character dialogue orchestrator. Generate ${availableAgents.length} responses.
 ${languageConstraints}
 COMPLEXITY: ${complexity.level} (${complexity.category})
 - Depth: ${responseGuidance.depth}
@@ -1774,6 +1790,7 @@ Each entry MUST have: speaker (exact name), message, mentions (character referen
 
 FORBIDDEN: Text outside JSON, name changes, incomplete JSON, pattern repetition.
 LANGUAGE LEVEL: ${languageLevel}`;
+      }
 
       // ⚡ 경량화된 사용자 프롬프트  
       const unifiedUserPrompt = `QUESTION: "${question}"
