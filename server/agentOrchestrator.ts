@@ -1167,7 +1167,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
         }
 
         // 기존 대화 생성
-        const systemPrompt = await this.createFullScenarioPrompt(orderedAgents, languageLevel, agentLanguageMap, relationshipMatrix, relationshipTypeMap);
+        const systemPrompt = await this.createFullScenarioPrompt(orderedAgents, languageLevel, agentLanguageMap, relationshipMatrix, relationshipTypeMap, groupChatId);
         console.log(`[🎭 대화 스트리밍] ${orderedAgents.length}명 전체 시나리오 생성 시작... (순서: ${orderedAgents.map(a => a.name).join(' → ')})`);
         allTurns = await this.streamFullScenario({
           systemPrompt,
@@ -1208,8 +1208,21 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
     languageLevel: number, 
     agentLanguageMap?: Map<number, string>,
     relationshipMatrix?: any[],
-    relationshipTypeMap?: Map<number, string>
+    relationshipTypeMap?: Map<number, string>,
+    groupChatId?: number
   ): Promise<string> {
+    // 🔑 대화방 메타 프롬프트 가져오기
+    let metaPromptSection = '';
+    if (groupChatId) {
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      if (groupChat?.metaPrompt) {
+        metaPromptSection = `[대화방 공통 규칙]
+${groupChat.metaPrompt}
+
+`;
+      }
+    }
+
     // 🌍 언어별 지시사항 미리 로드
     let SUPPORTED_LANGUAGES: any = {};
     try {
@@ -1378,7 +1391,7 @@ ${relationships}
 👉 이렇게 하면 **역사→교리→영성→목회→권위 순으로 논리를 쌓아가며 "이단"이라는 명확성에 도달**합니다.`;
     }
 
-    return `🌟 자연스러운 멀티 캐릭터 대화 생성 엔진
+    return `${metaPromptSection}🌟 자연스러운 멀티 캐릭터 대화 생성 엔진
 
 ROLE:
 You are a natural multi-character conversation generator that creates realistic, interactive dialogue
@@ -1726,7 +1739,16 @@ ${constrainedAgents.join('\n')}
       const responseGuidance = getResponseGuidance(complexity.level, complexity.category);
 
       // 4. ⚡ 최적화된 통합 프롬프트 (핵심 + 필수 스키마 유지)
-      const unifiedSystemPrompt = `Multi-character dialogue orchestrator. Generate ${availableAgents.length} responses.
+      // 대화방 메타 프롬프트 추가 (있는 경우)
+      let metaPromptSection = '';
+      if (groupChat?.metaPrompt) {
+        metaPromptSection = `[대화방 공통 규칙]
+${groupChat.metaPrompt}
+
+`;
+      }
+
+      const unifiedSystemPrompt = `${metaPromptSection}Multi-character dialogue orchestrator. Generate ${availableAgents.length} responses.
 ${languageConstraints}
 COMPLEXITY: ${complexity.level} (${complexity.category})
 - Depth: ${responseGuidance.depth}
