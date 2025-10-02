@@ -1310,6 +1310,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // 개인 채팅에서는 기본 언어 레벨 사용 (중급: 3)
       const languageLevel = 3;
 
+      // 🎯 사용자 프로필 정보 가져오기 (AI 응답 개인화용)
+      const currentUser = await storage.getUser(userId);
+      const userProfile = currentUser ? {
+        nickname: currentUser.nickname || undefined,
+        age: currentUser.age || undefined,
+        gender: currentUser.gender || undefined,
+        country: currentUser.country || undefined,
+        religion: currentUser.religion || undefined,
+        occupation: currentUser.occupation || undefined
+      } : undefined;
+
       // Check if this is a management conversation and handle management commands
       let aiResponse;
       if (conversationResult.type === "management") {
@@ -1326,7 +1337,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           userLanguage,
           conversationId, // conversationId
           undefined, // relationship (1:1 채팅에서는 기본 관계)
-          languageLevel // 🎯 언어 레벨 적용 (개인 채팅 기본값: 3)
+          languageLevel, // 🎯 언어 레벨 적용 (개인 채팅 기본값: 3)
+          undefined, // maxTokens
+          userProfile // 🎯 사용자 프로필 정보 전달
         );
       } else {
         // Generate AI response with chatbot type and persona
@@ -1343,7 +1356,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           userLanguage,
           conversationId, // conversationId
           undefined, // relationship (1:1 채팅에서는 기본 관계)
-          languageLevel // 🎯 언어 레벨 적용 (개인 채팅 기본값: 3)
+          languageLevel, // 🎯 언어 레벨 적용 (개인 채팅 기본값: 3)
+          undefined, // maxTokens
+          userProfile // 🎯 사용자 프로필 정보 전달
         );
       }
 
