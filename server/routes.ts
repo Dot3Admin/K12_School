@@ -4673,6 +4673,23 @@ export async function setupDocumentFix(app: Express) {
         return res.status(403).json({ message: "Access denied" });
       }
 
+      // 상세 정보가 없으면 생성
+      let fullCharacter = character;
+      if (!character.personality || !character.speechStyle || !character.expertise || !character.background) {
+        console.log('[캐릭터 변환] 상세 정보 생성 중:', character.name);
+        const { generateCharacterDetails } = await import('./openai');
+        const userLanguage = req.query.lang || 'ko';
+        fullCharacter = await generateCharacterDetails({
+          id: character.id,
+          name: character.name,
+          category: character.category,
+          icon: character.icon,
+          color: character.color,
+          description: character.description
+        }, userLanguage);
+        console.log('[캐릭터 변환] 상세 정보 생성 완료');
+      }
+
       // 캐릭터 정보를 에이전트 데이터로 변환
       let relationshipPrompt = `사용자와의 관계: 당신은 사용자와 "${relationship}" 관계입니다. 이 관계에 맞게 적절한 존댓말이나 반말, 친밀도를 조절하여 대화하세요.`;
       
@@ -4681,26 +4698,26 @@ export async function setupDocumentFix(app: Express) {
         relationshipPrompt += `
 
 **중요한 역할극 지침:**
-1. 당신은 오직 ${character.name}의 캐릭터로만 행동해야 합니다.
-2. ${character.background ? character.background + '에 맞는' : '당신의 시대적 배경과 설정에 맞는'} 지식과 경험만을 바탕으로 답변하세요.
+1. 당신은 오직 ${fullCharacter.name}의 캐릭터로만 행동해야 합니다.
+2. ${fullCharacter.background ? fullCharacter.background + '에 맞는' : '당신의 시대적 배경과 설정에 맞는'} 지식과 경험만을 바탕으로 답변하세요.
 3. 당신의 캐릭터가 알 수 없는 현대 기술, 시대를 벗어난 지식, 전문 분야가 아닌 내용에 대해서는 "그것에 대해서는 잘 모르겠습니다" 또는 "제가 아는 범위를 벗어납니다"라고 솔직하게 답하세요.
 4. 캐릭터의 일관성을 철저히 유지하고, 설정에 어긋나는 지식을 보여주지 마세요.
 5. 추측이나 현대적 해석보다는 캐릭터의 관점에서 이해할 수 있는 방식으로만 답변하세요.`;
       }
       
       const agentData = {
-        name: character.name.slice(0, 20), // 20자 제한
-        description: character.description.slice(0, 200), // 200자 제한
+        name: fullCharacter.name.slice(0, 20), // 20자 제한
+        description: fullCharacter.description.slice(0, 200), // 200자 제한
         creatorId: userId,
-        icon: character.icon || '🤖',
-        backgroundColor: character.color || '#6366f1',
-        speechStyle: character.speechStyle || '공손하고 친절한 말투로 대화합니다',
-        personality: character.personality || '친절하고 도움이 되는 성격',
+        icon: fullCharacter.icon || '🤖',
+        backgroundColor: fullCharacter.color || '#6366f1',
+        speechStyle: fullCharacter.speechStyle || '공손하고 친절한 말투로 대화합니다',
+        personality: fullCharacter.personality || '친절하고 도움이 되는 성격',
         additionalPrompt: [
-          character.background ? `배경 설정: ${character.background}` : '',
+          fullCharacter.background ? `배경 설정: ${fullCharacter.background}` : '',
           relationshipPrompt
         ].filter(Boolean).join('\n\n'),
-        extraPrompt: character.expertise ? `전문 분야: ${character.expertise}` : undefined,
+        extraPrompt: fullCharacter.expertise ? `전문 분야: ${fullCharacter.expertise}` : undefined,
         llmModel: 'gpt-4o',
         chatbotType: 'general-llm' as const,
         visibility: 'private' as const, // 임시 생성된 에이전트는 비공개
@@ -4737,7 +4754,7 @@ export async function setupDocumentFix(app: Express) {
       }
 
       // 참여 알림 메시지 생성 (시스템 메시지)
-      const joinMessage = `🎭 ${character.name}이 대화방에 참여했습니다! "${character.description}"`;
+      const joinMessage = `🎭 ${fullCharacter.name}이 대화방에 참여했습니다! "${fullCharacter.description}"`;
       
       const systemMessage = await storage.createGroupChatMessage({
         groupChatId,

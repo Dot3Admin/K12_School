@@ -3236,26 +3236,36 @@ export default function GroupChat() {
                         </div>
                       </div>
                       
-                      <div className="space-y-2 text-xs">
-                        <div>
-                          <span className="font-medium text-gray-700">{t('chat:character.expertise')}:</span>
-                          <span className="text-gray-600 ml-1">{character.expertise}</span>
+                      {(character.expertise || character.personality || character.speechStyle) && (
+                        <div className="space-y-2 text-xs">
+                          {character.expertise && (
+                            <div>
+                              <span className="font-medium text-gray-700">{t('chat:character.expertise')}:</span>
+                              <span className="text-gray-600 ml-1">{character.expertise}</span>
+                            </div>
+                          )}
+                          {character.personality && (
+                            <div>
+                              <span className="font-medium text-gray-700">{t('chat:character.personality')}:</span>
+                              <span className="text-gray-600 ml-1">{character.personality}</span>
+                            </div>
+                          )}
+                          {character.speechStyle && (
+                            <div>
+                              <span className="font-medium text-gray-700">{t('chat:chatSettings.tone')}:</span>
+                              <span className="text-gray-600 ml-1">{character.speechStyle}</span>
+                            </div>
+                          )}
                         </div>
-                        <div>
-                          <span className="font-medium text-gray-700">{t('chat:character.personality')}:</span>
-                          <span className="text-gray-600 ml-1">{character.personality}</span>
-                        </div>
-                        <div>
-                          <span className="font-medium text-gray-700">{t('chat:chatSettings.tone')}:</span>
-                          <span className="text-gray-600 ml-1">{character.speechStyle}</span>
-                        </div>
-                      </div>
+                      )}
                       
-                      <div className="mt-4 pt-3 border-t border-gray-100">
-                        <p className="text-xs text-gray-500 line-clamp-2">
-                          {character.background}
-                        </p>
-                      </div>
+                      {character.background && (
+                        <div className="mt-4 pt-3 border-t border-gray-100">
+                          <p className="text-xs text-gray-500 line-clamp-2">
+                            {character.background}
+                          </p>
+                        </div>
+                      )}
                       
                       {/* 관계 선택 드롭다운 */}
                       <div className="mt-4">

@@ -3096,6 +3096,120 @@ export async function suggestCharacters(
   }
 }
 
+// 캐릭터 상세 정보 생성 함수
+export async function generateCharacterDetails(
+  baseCharacter: { id: string, name: string, category: string, icon: string, color: string, description?: string },
+  userLanguage: string
+): Promise<CharacterSuggestion> {
+  try {
+    const responseLanguage = getResponseLanguage(userLanguage);
+    
+    console.log(`[Character Details Generation] 시작: ${baseCharacter.name} (${baseCharacter.category})`);
+    
+    const systemPrompt = `당신은 캐릭터 상세 정보를 생성하는 전문가입니다.
+주어진 캐릭터의 기본 정보를 바탕으로 다음 정보를 생성하세요:
+- personality: 성격 핵심 (15자 이내)
+- speechStyle: 말투 특징 (12자 이내)
+- expertise: 전문성 (20자 이내)
+- background: 배경 (25자 이내)
+- tags: 3-5개의 관련 키워드
+- personaType: celebrity, occupation, coach 중 하나
+
+응답 언어: ${responseLanguage}`;
+
+    const userPrompt = `캐릭터 이름: ${baseCharacter.name}
+카테고리: ${baseCharacter.category}
+기본 설명: ${baseCharacter.description || ''}
+
+위 캐릭터의 상세 정보를 생성하세요.`;
+
+    const detailsSchema = {
+      type: "object",
+      properties: {
+        personality: { type: "string", minLength: 1, maxLength: 15 },
+        speechStyle: { type: "string", minLength: 1, maxLength: 12 },
+        expertise: { type: "string", minLength: 1, maxLength: 20 },
+        background: { type: "string", minLength: 1, maxLength: 25 },
+        tags: {
+          type: "array",
+          items: { type: "string", maxLength: 10 },
+          minItems: 3,
+          maxItems: 5
+        },
+        personaType: {
+          type: "string",
+          enum: ["celebrity", "occupation", "coach"]
+        }
+      },
+      required: ["personality", "speechStyle", "expertise", "background", "tags", "personaType"],
+      additionalProperties: false
+    };
+
+    const completion = await callOpenAIWithRetry(async () => {
+      return openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt }
+        ],
+        max_tokens: 500,
+        temperature: 0.7,
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: "character_details",
+            schema: detailsSchema,
+            strict: true
+          }
+        }
+      });
+    });
+
+    const response = completion.choices[0]?.message?.content;
+    if (!response) {
+      throw new Error("빈 응답");
+    }
+
+    const details = JSON.parse(response);
+    
+    console.log(`[Character Details Generation] 완료: ${baseCharacter.name}`);
+
+    return {
+      id: baseCharacter.id,
+      name: baseCharacter.name,
+      category: baseCharacter.category,
+      description: baseCharacter.description || "흥미로운 대화 상대",
+      personality: details.personality,
+      speechStyle: details.speechStyle,
+      expertise: details.expertise,
+      background: details.background,
+      tags: details.tags,
+      icon: baseCharacter.icon,
+      color: baseCharacter.color,
+      personaType: details.personaType as PersonaType
+    };
+
+  } catch (error) {
+    console.error(`[Character Details Generation] 오류:`, error);
+    
+    // 오류 시 기본값 반환
+    return {
+      id: baseCharacter.id,
+      name: baseCharacter.name,
+      category: baseCharacter.category,
+      description: baseCharacter.description || "흥미로운 대화 상대",
+      personality: "친근하고 도움이 되는",
+      speechStyle: "자연스럽고 친근한",
+      expertise: "관련 분야 경험",
+      background: "실무 경험이 풍부한",
+      tags: ["대화", "전문가"],
+      icon: baseCharacter.icon,
+      color: baseCharacter.color,
+      personaType: 'celebrity' as PersonaType
+    };
+  }
+}
+
 // AI 캐릭터 생성 (개선된 프롬프트)
 // 세션별 캐릭터 생성 관리를 위한 캐시 (기존 시스템용)
 const characterGenerationCache = new Map<string, { 
@@ -3235,7 +3349,7 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
 ⚠️ 위 인물들과 비슷한 이름, 다른 언어 표기도 모두 제외하세요.` : ''}
 
 ### 추천 규칙 및 제약
-- **정확히 10명을 추천**하되, 각 필드 길이 제한을 반드시 준수하세요.
+- **정확히 6명을 추천**하되, 각 필드 길이 제한을 반드시 준수하세요.
 - 추천 인물은 영향력 있고 인지도가 있는 사람 중심이어야 합니다.
 - OpenAI가 잘 학습한 유명 인물/캐릭터를 우선 선택하세요 (토큰 효율성).
 
@@ -3276,37 +3390,30 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
 - **운동선수**: 스포츠 스타, 올림픽 선수
 - **기타**: 위 카테고리에 속하지 않는 유명 인물
 
-### 출력 형식 (JSON) - 각 필드는 반드시 지정된 글자 수 이내로 작성
+### 출력 형식 (간소화된 JSON) - 기본 정보만 포함
 {
   "characters": [
     {
       "id": "unique_identifier",
       "name": "이름 (15자 이내)",
       "category": "학자|실무자|기업가|정책가|사상가|역사인물|예술가|운동선수|기타",
-      "description": "핵심 설명 (25자 이내)",
-      "personality": "성격 핵심 (15자 이내)",
-      "speechStyle": "말투 특징 (12자 이내)",
-      "expertise": "전문성 (20자 이내)",
-      "background": "배경 (25자 이내)",
-      "tags": ["키워드1", "키워드2", "키워드3"],
-      "icon": "단일 기본 이모지 (복합/국기 제외)",
-      "color": "#RRGGBB",
-      "personaType": "celebrity|occupation|coach",
-      "reason": "주제와의 구체적 연관성 (30자 이내)"
+      "shortDescription": "한 줄 설명 (30자 이내)",
+      "icon": "단일 기본 이모지",
+      "color": "#RRGGBB"
     }
   ]
 }
 
 ⚠️ 필드 검증 체크리스트:
 1. name: 구체적 인물명? (❌ "캐릭터 6", "한산도" / ✅ "이순신")
-2. reason: 구체적 연관성? (❌ "관련 인물" / ✅ "임진왜란 해전 승리")
+2. shortDescription: 핵심만 간결하게 (❌ "매우 뛰어난 사람입니다" / ✅ "조선 수군 대장, 임진왜란 영웅")
 3. 실존/가상 구분: 출처 명확? (❌ "양정현 (가상)" / ✅ "해리 포터 (J.K. 롤링)")
 4. 주제 연관성: 직접 관련? (❌ 김유신→임진왜란 / ✅ 이순신→임진왜란)
 
 ### 필수 규칙
 - id는 영문+숫자 조합의 고유 식별자 (예: "einstein_001")
 - category는 위 카테고리 중 하나여야 함
-- tags는 3-5개의 관련 키워드 배열
+- icon은 단일 기본 이모지만 허용 (복합 이모지, 국기 이모지 금지)
 - color는 #RRGGBB 형식의 hex 코드
 - icon은 단일 이모지
 - personaType은 기존 호환성을 위해 유지 (celebrity, occupation, coach 중 하나)
@@ -3316,14 +3423,14 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
 
     const userPrompt = `주제: "${topic}"
 
-위 주제와 **직접 연관된** 정확히 10명의 인물을 추천하세요 (중복 제외를 위한 여유분 포함).
+위 주제와 **직접 연관된** 정확히 6명의 인물을 추천하세요.
 
 🚨 필수 제약:
 1. **실존 인물 OR 명확한 출처의 가상 캐릭터만** (예: 작품명 명시 가능)
 2. **절대 금지**: 지명, 장소, 조직, 단체, "캐릭터 N" 같은 일반명
 3. **각 필드는 지정된 글자 수를 반드시 준수** - 간결하게 핵심만 작성
 4. **모든 name 필드가 채워져야 함** - 빈 값이나 undefined 절대 금지
-5. reason 필드에 주제와의 구체적 연관성 설명 (범용 표현 금지)
+5. shortDescription은 한 줄로 핵심만 (30자 이내)
 
 추천 우선순위:
 - 해당 분야 핵심 전문가
@@ -3331,18 +3438,18 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
 - 명확한 작품 출처의 관련 캐릭터
 - 주제 대표 문화 아이콘
 
-⚠️ 중요: 각 캐릭터를 완전히 작성하세요. 미완성 캐릭터는 허용되지 않습니다.`;
+⚠️ 중요: 각 캐릭터의 기본 정보만 간결하게 작성하세요.`;
 
     console.log(`[Direct AI Character Generation] OpenAI API 호출 (시드: ${randomSeed}): ${topic}`);
     
-    // Structured Output으로 올바른 JSON 보장 - maxLength로 필드 길이 강제
+    // 간소화된 스키마 - 기본 정보만
     const characterSchema = {
       type: "object",
       properties: {
         characters: {
           type: "array",
-          minItems: 10,
-          maxItems: 10,
+          minItems: 6,
+          maxItems: 6,
           items: {
             type: "object",
             properties: {
@@ -3352,26 +3459,11 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
                 type: "string",
                 enum: ["학자", "실무자", "기업가", "정책가", "사상가", "역사인물", "예술가", "운동선수", "기타"]
               },
-              description: { type: "string", minLength: 1, maxLength: 25 },
-              personality: { type: "string", minLength: 1, maxLength: 15 },
-              speechStyle: { type: "string", minLength: 1, maxLength: 12 },
-              expertise: { type: "string", minLength: 1, maxLength: 20 },
-              background: { type: "string", minLength: 1, maxLength: 25 },
-              tags: {
-                type: "array",
-                items: { type: "string", minLength: 1, maxLength: 10 },
-                minItems: 1,
-                maxItems: 5
-              },
+              shortDescription: { type: "string", minLength: 1, maxLength: 30 },
               icon: { type: "string", minLength: 1, maxLength: 4 },
-              color: { type: "string", minLength: 1, maxLength: 7 },
-              personaType: { 
-                type: "string",
-                enum: ["celebrity", "occupation", "coach"]
-              },
-              reason: { type: "string", minLength: 1, maxLength: 30 }
+              color: { type: "string", minLength: 7, maxLength: 7, pattern: "^#[0-9A-Fa-f]{6}$" }
             },
-            required: ["id", "name", "category", "description", "personality", "speechStyle", "expertise", "background", "tags", "icon", "color", "personaType", "reason"],
+            required: ["id", "name", "category", "shortDescription", "icon", "color"],
             additionalProperties: false
           }
         }
@@ -3383,7 +3475,7 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
     let completion;
     const modelName = "gpt-4o-mini";
     const startTime = Date.now();
-    console.log(`[⚡ 속도 체크] OpenAI API 호출 시작 - 모델: ${modelName}`);
+    console.log(`[⚡ 속도 체크] OpenAI API 호출 시작 - 모델: ${modelName} (간소화 모드)`);
     
     try {
       completion = await callOpenAIWithRetry(async () => {
@@ -3393,7 +3485,7 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt }
           ],
-          max_tokens: 16000,
+          max_tokens: 2000,
           temperature: 0.7,
           top_p: 0.95,
           presence_penalty: 0.5,
@@ -3492,31 +3584,25 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
       .map((char: any) => {
         const name = char.name.trim();
         const category = validCategories.includes(char.category) ? char.category : "기타";
-        // 안정적인 ID 생성: 항상 이름 기반 해시 사용 (AI 제공 ID 무시)
         const baseId = generateCharacterId(name);
         const uniqueId = ensureUniqueId(baseId, existingIds);
+        const shortDesc = char.shortDescription || "흥미로운 대화 상대";
         
-        // tags 정규화 및 검증
-        let tags: string[] = ["추천", "대화"];
-        if (Array.isArray(char.tags)) {
-          tags = char.tags.filter((t: any) => typeof t === 'string').slice(0, 5);
-          if (tags.length === 0) tags = ["추천", "대화"];
-        }
-        
+        // 간소화 모드: 기본 정보만 채움, 상세 정보는 나중에 생성
         return {
           id: uniqueId,
           name,
           category,
-          description: char.description || "흥미로운 대화 상대",
-          personality: char.personality || "친근하고 도움이 되는",
-          speechStyle: char.speechStyle || "자연스럽고 친근한",
-          expertise: char.expertise || "관련 분야 경험",
-          background: char.background || "실무 경험이 풍부한",
-          tags,
+          description: shortDesc,
+          personality: "",
+          speechStyle: "",
+          expertise: "",
+          background: "",
+          tags: [],
           icon: char.icon || "🎭",
           color: char.color || "#6366f1",
-          personaType: (char.personaType as PersonaType) || 'celebrity',
-          reason: char.reason || "해당 주제와 관련된 인물"
+          personaType: 'celebrity' as PersonaType,
+          reason: ""
         };
       });
     
