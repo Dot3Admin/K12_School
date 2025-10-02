@@ -1809,9 +1809,18 @@ export default function GroupChat() {
     hasInitialScroll.current = false;
   }, [groupChatId]);
 
-  // 새 메시지 추가 시 스크롤 제거 (사용자가 스크롤 위치 유지하도록)
-
-  
+  // 새 메시지 추가 시 스크롤 (메시지가 입력창 위에 보이도록)
+  useEffect(() => {
+    if (hasInitialScroll.current && messagesContainerRef.current && uniqueMessages.length > 0) {
+      setTimeout(() => {
+        messagesEndRef.current?.scrollIntoView({ 
+          behavior: "smooth",
+          block: "start",
+          inline: "nearest"
+        });
+      }, 100);
+    }
+  }, [uniqueMessages.length]);
 
   // @ 멘션 처리
   useEffect(() => {
