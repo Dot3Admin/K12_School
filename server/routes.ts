@@ -3578,6 +3578,17 @@ export async function setupDocumentFix(app: Express) {
                 content: msg.content
               }));
               
+              // 🎯 사용자 프로필 정보 가져오기 (AI 응답 개인화용)
+              const currentUser = await storage.getUser(userId);
+              const userProfile = currentUser ? {
+                nickname: currentUser.nickname || undefined,
+                age: currentUser.age || undefined,
+                gender: currentUser.gender || undefined,
+                country: currentUser.country || undefined,
+                religion: currentUser.religion || undefined,
+                occupation: currentUser.occupation || undefined
+              } : undefined;
+
               // 🔥 단일 에이전트는 OpenAI 직접 호출 (orchestrator 불필요)
               const response = await generateChatResponse(
                 content,                // userMessage
@@ -3593,7 +3604,8 @@ export async function setupDocumentFix(app: Express) {
                 undefined,              // conversationId
                 relationship,           // relationship
                 undefined,              // languageLevel
-                undefined               // maxTokens
+                undefined,              // maxTokens
+                userProfile             // 🎯 사용자 프로필 정보 전달
               );
 
               const agentMessage = await storage.createGroupChatMessage({
@@ -3779,6 +3791,17 @@ export async function setupDocumentFix(app: Express) {
           // 사용자별 언어 설정 해결
           const userLanguage = await resolveUserLanguage(groupChatId, userId, targetAgent.id, content, storage);
           
+          // 🎯 사용자 프로필 정보 가져오기 (AI 응답 개인화용)
+          const currentUser = await storage.getUser(userId);
+          const userProfile = currentUser ? {
+            nickname: currentUser.nickname || undefined,
+            age: currentUser.age || undefined,
+            gender: currentUser.gender || undefined,
+            country: currentUser.country || undefined,
+            religion: currentUser.religion || undefined,
+            occupation: currentUser.occupation || undefined
+          } : undefined;
+
           const response = await generateChatResponse(
             content,
             targetAgent.name,
@@ -3792,7 +3815,9 @@ export async function setupDocumentFix(app: Express) {
             userLanguage, // 🌍 사용자별 언어 설정 적용
             groupChatId,
             relationship, // 🎯 페르소나 OS: 관계별 맞춤 응답
-            languageLevel // 🎯 언어 레벨 적용
+            languageLevel, // 🎯 언어 레벨 적용
+            undefined, // maxTokens
+            userProfile // 🎯 사용자 프로필 정보 전달
           );
           
           const botMessage = await storage.createGroupChatMessage({
@@ -3958,6 +3983,17 @@ export async function setupDocumentFix(app: Express) {
           // 사용자별 언어 설정 해결
           const userLanguage = await resolveUserLanguage(groupChatId, userId, primaryAgent.id, content, storage);
           
+          // 🎯 사용자 프로필 정보 가져오기 (AI 응답 개인화용)
+          const currentUser = await storage.getUser(userId);
+          const userProfile = currentUser ? {
+            nickname: currentUser.nickname || undefined,
+            age: currentUser.age || undefined,
+            gender: currentUser.gender || undefined,
+            country: currentUser.country || undefined,
+            religion: currentUser.religion || undefined,
+            occupation: currentUser.occupation || undefined
+          } : undefined;
+
           const response = await generateChatResponse(
             content,
             primaryAgent.name,
@@ -3971,7 +4007,9 @@ export async function setupDocumentFix(app: Express) {
             userLanguage, // 🌍 사용자별 언어 설정 적용
             groupChatId,
             relationship, // 🎯 페르소나 OS: 관계별 맞춤 응답
-            languageLevel // 🎯 언어 레벨 적용
+            languageLevel, // 🎯 언어 레벨 적용
+            undefined, // maxTokens
+            userProfile // 🎯 사용자 프로필 정보 전달
           );
           
           const botMessage = await storage.createGroupChatMessage({
@@ -4091,6 +4129,17 @@ export async function setupDocumentFix(app: Express) {
               content: msg.content
             }));
             
+            // 🎯 사용자 프로필 정보 가져오기 (AI 응답 개인화용)
+            const currentUser = await storage.getUser(userId);
+            const userProfile = currentUser ? {
+              nickname: currentUser.nickname || undefined,
+              age: currentUser.age || undefined,
+              gender: currentUser.gender || undefined,
+              country: currentUser.country || undefined,
+              religion: currentUser.religion || undefined,
+              occupation: currentUser.occupation || undefined
+            } : undefined;
+
             const reactionResponse = await generateChatResponse(
               content,
               agent.name,
@@ -4104,7 +4153,9 @@ export async function setupDocumentFix(app: Express) {
               'ko',
               groupChatId,
               undefined, // 추임새는 기본 관계
-              languageLevel // 🎯 언어 레벨 적용
+              languageLevel, // 🎯 언어 레벨 적용
+              undefined, // maxTokens
+              userProfile // 🎯 사용자 프로필 정보 전달
             );
             
             const reactionMessage = await storage.createGroupChatMessage({
@@ -4176,6 +4227,17 @@ export async function setupDocumentFix(app: Express) {
           // 사용자별 언어 설정 해결
           const userLanguage = await resolveUserLanguage(groupChatId, userId, selectedAgent.id, content, storage);
           
+          // 🎯 사용자 프로필 정보 가져오기 (AI 응답 개인화용)
+          const currentUser = await storage.getUser(userId);
+          const userProfile = currentUser ? {
+            nickname: currentUser.nickname || undefined,
+            age: currentUser.age || undefined,
+            gender: currentUser.gender || undefined,
+            country: currentUser.country || undefined,
+            religion: currentUser.religion || undefined,
+            occupation: currentUser.occupation || undefined
+          } : undefined;
+
           const response = await generateChatResponse(
             content,
             selectedAgent.name,
@@ -4189,7 +4251,9 @@ export async function setupDocumentFix(app: Express) {
             userLanguage, // 🌍 사용자별 언어 설정 적용
             groupChatId,
             relationship, // 🎯 페르소나 OS: 관계별 맞춤 응답
-            languageLevel // 🎯 언어 레벨 적용
+            languageLevel, // 🎯 언어 레벨 적용
+            undefined, // maxTokens
+            userProfile // 🎯 사용자 프로필 정보 전달
           );
           
           const botMessage = await storage.createGroupChatMessage({
