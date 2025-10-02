@@ -754,12 +754,88 @@ export default function GroupChat() {
     order: number;
   }>>([]);
   
-  // ✅ Phase 2 단일 처리: uniqueMessages는 이제 pass-through (중복 제거는 messages에서 완료)
-  const uniqueMessages = useMemo(() => {
-    // Phase 2에서 이미 완료된 메시지를 그대로 사용
-    console.log(`[✅ Phase 2 완료] ${messages.length}개 메시지 최종 처리`);
-    return messages;
+  // ⏱️ 메시지 큐 시스템 (0.4초 지연) - ID만 관리
+  const [displayedIds, setDisplayedIds] = useState<Set<number>>(new Set());
+  const [messageQueue, setMessageQueue] = useState<number[]>([]); // ID만 큐에 저장
+  const queueTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const isInitialLoadRef = useRef(true);
+  const previousMessagesRef = useRef<GroupChatMessage[]>([]);
+
+  // messages가 변경되면 새로운 메시지 ID를 큐에 추가
+  useEffect(() => {
+    if (messages.length === 0) {
+      setDisplayedIds(new Set());
+      setMessageQueue([]);
+      isInitialLoadRef.current = true;
+      previousMessagesRef.current = [];
+      return;
+    }
+
+    // 🚀 초기 로딩: 모든 메시지 ID 즉시 표시
+    if (isInitialLoadRef.current) {
+      console.log(`[⏱️ 초기 로딩] ${messages.length}개 메시지 즉시 표시`);
+      setDisplayedIds(new Set(messages.map(m => m.id)));
+      previousMessagesRef.current = messages;
+      isInitialLoadRef.current = false;
+      return;
+    }
+
+    // 이전 메시지 ID 세트
+    const previousIds = new Set(previousMessagesRef.current.map(m => m.id));
+    
+    // 새로운 메시지 ID만 필터링
+    const newMessageIds = messages.filter(msg => !previousIds.has(msg.id)).map(m => m.id);
+    
+    if (newMessageIds.length > 0) {
+      console.log(`[⏱️ 큐 추가] ${newMessageIds.length}개 새 메시지 ID를 큐에 추가`);
+      setMessageQueue(prev => [...prev, ...newMessageIds]);
+      previousMessagesRef.current = messages;
+    }
   }, [messages]);
+
+  // 그룹 채팅방 변경 시 초기화
+  useEffect(() => {
+    isInitialLoadRef.current = true;
+    setDisplayedIds(new Set());
+    setMessageQueue([]);
+  }, [groupChatId]);
+
+  // 큐 처리: 0.4초마다 하나씩 표시 (타이머 안정화)
+  useEffect(() => {
+    // 큐가 비어있으면 타이머 정리
+    if (messageQueue.length === 0) {
+      if (queueTimerRef.current) {
+        clearTimeout(queueTimerRef.current);
+        queueTimerRef.current = null;
+      }
+      return;
+    }
+
+    // 이미 타이머가 실행 중이면 아무것도 하지 않음 (중복 방지)
+    if (queueTimerRef.current) {
+      return;
+    }
+
+    // 새 타이머 시작
+    queueTimerRef.current = setTimeout(() => {
+      const nextId = messageQueue[0];
+      const msg = messages.find(m => m.id === nextId);
+      console.log(`[⏱️ 큐 처리] 메시지 ID ${nextId} 표시: ${msg?.content?.substring(0, 30)}...`);
+      
+      setDisplayedIds(prev => new Set(Array.from(prev).concat(nextId)));
+      setMessageQueue(prev => prev.slice(1));
+      
+      // 타이머 완료, ref 초기화
+      queueTimerRef.current = null;
+    }, 400); // 0.4초 지연
+  }, [messageQueue, messages]); // messageQueue와 messages 감시
+
+  // ✅ Phase 2 단일 처리: uniqueMessages는 displayedIds에 포함된 messages만 표시
+  const uniqueMessages = useMemo(() => {
+    const filtered = messages.filter(msg => displayedIds.has(msg.id));
+    console.log(`[✅ Phase 2 완료] ${filtered.length}개 메시지 최종 처리 (총 ${messages.length}개 중)`);
+    return filtered;
+  }, [messages, displayedIds]);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
