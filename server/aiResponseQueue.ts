@@ -73,6 +73,7 @@ class AIResponseQueue {
       const { AgentOrchestrator } = await import('./agentOrchestrator');
       const storageModule = await import('./storage');
       const { broadcastGroupChatMessage, broadcastGroupChatStatus } = await import('./index');
+      const { appendMessageToThread } = await import('./assistantManager');
       
       const orchestrator = AgentOrchestrator.getInstance();
       const storage = storageModule.storage;
@@ -116,6 +117,13 @@ class AIResponseQueue {
             // 🚀 SSE 브로드캐스트 (중요!)
             broadcastGroupChatMessage(groupChatId, firstMessage);
             
+            // 📝 Thread에 봇 메시지 추가
+            try {
+              await appendMessageToThread(groupChatId, `Bot: ${firstAgent.name}`, firstResponse.content);
+            } catch (threadError) {
+              console.error('[ThreadManager] Failed to append first bot message to thread:', threadError);
+            }
+            
             console.log(`[⚡ AI 큐 즉시 저장] ${firstAgent.name}: ${firstResponse.content.slice(0, 60)}...`);
           }
         }
@@ -147,6 +155,13 @@ class AIResponseQueue {
                   
                   // 🚀 SSE 브로드캐스트 (중요!)
                   broadcastGroupChatMessage(groupChatId, agentMessage);
+                  
+                  // 📝 Thread에 봇 메시지 추가
+                  try {
+                    await appendMessageToThread(groupChatId, `Bot: ${agent.name}`, scenarioResponse.content);
+                  } catch (threadError) {
+                    console.error('[ThreadManager] Failed to append bot message to thread:', threadError);
+                  }
                   
                   console.log(`[🎭 AI 큐 백그라운드 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
                 }
