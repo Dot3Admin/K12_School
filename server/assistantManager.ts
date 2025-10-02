@@ -151,3 +151,38 @@ export async function appendMessageToThread(
     throw error;
   }
 }
+
+export async function fetchContext(roomId: number): Promise<string> {
+  try {
+    const groupChat = await storage.getGroupChat(roomId);
+    
+    if (!groupChat || !groupChat.threadId) {
+      console.log(`[ThreadManager] No thread context available for room ${roomId}`);
+      return "";
+    }
+
+    const client = getOpenAIClient();
+    
+    const messages = await client.beta.threads.messages.list(groupChat.threadId, {
+      limit: 50,
+      order: 'asc'
+    });
+
+    const contextMessages = messages.data.map(msg => {
+      const content = msg.content[0];
+      if (content.type === 'text') {
+        return content.text.value;
+      }
+      return '';
+    }).filter(text => text.length > 0);
+
+    const context = contextMessages.join('\n');
+    
+    console.log(`[ThreadManager] 📚 Fetched ${contextMessages.length} messages from thread ${groupChat.threadId} for room ${roomId}`);
+    
+    return context;
+  } catch (error) {
+    console.error(`[ThreadManager] Error fetching context for room ${roomId}:`, error);
+    return "";
+  }
+}
