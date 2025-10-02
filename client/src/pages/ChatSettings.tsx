@@ -24,6 +24,11 @@ export default function ChatSettings() {
   const [newGptTemperature, setNewGptTemperature] = useState(1.0);
   const [newMetaPrompt, setNewMetaPrompt] = useState("");
   const [isGeneratingMatrix, setIsGeneratingMatrix] = useState(false);
+  
+  // 커스텀 프롬프트 상태
+  const [customUnifiedPrompt, setCustomUnifiedPrompt] = useState("");
+  const [customScenarioPrompt, setCustomScenarioPrompt] = useState("");
+  const [customMatrixPrompt, setCustomMatrixPrompt] = useState("");
 
   // 그룹 채팅 정보 조회
   const { data: groupChat } = useQuery<GroupChatWithDetails>({
@@ -36,6 +41,15 @@ export default function ChatSettings() {
   });
   const hasMatrix = !!relationshipMatrixData && relationshipMatrixData.hasOwnProperty('data');
 
+  // 커스텀 프롬프트 정보 조회
+  const { data: promptsData } = useQuery<{
+    customUnifiedPrompt: string | null;
+    customScenarioPrompt: string | null;
+    customMatrixPrompt: string | null;
+  }>({
+    queryKey: [`/api/group-chats/${groupChatId}/prompts/preview`],
+  });
+
   // 현재 값으로 초기화
   useEffect(() => {
     if (groupChat) {
@@ -46,6 +60,15 @@ export default function ChatSettings() {
       setNewMetaPrompt(groupChat.metaPrompt || "");
     }
   }, [groupChat]);
+
+  // 커스텀 프롬프트 초기화
+  useEffect(() => {
+    if (promptsData) {
+      setCustomUnifiedPrompt(promptsData.customUnifiedPrompt || "");
+      setCustomScenarioPrompt(promptsData.customScenarioPrompt || "");
+      setCustomMatrixPrompt(promptsData.customMatrixPrompt || "");
+    }
+  }, [promptsData]);
 
   // 제목 업데이트 mutation
   const updateTitleMutation = useMutation({
@@ -120,6 +143,26 @@ export default function ChatSettings() {
       toast({
         variant: "destructive",
         description: error.message || "메타 프롬프트 업데이트 실패",
+      });
+    },
+  });
+
+  // 커스텀 프롬프트 업데이트 mutation
+  const updateCustomPromptsMutation = useMutation({
+    mutationFn: async (prompts: { customUnifiedPrompt?: string; customScenarioPrompt?: string; customMatrixPrompt?: string }) => {
+      return await apiRequest("PATCH", `/api/group-chats/${groupChatId}/custom-prompts`, prompts);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/prompts/preview`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
+      toast({
+        description: "커스텀 프롬프트가 업데이트되었습니다.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        variant: "destructive",
+        description: error.message || "커스텀 프롬프트 업데이트 실패",
       });
     },
   });
@@ -417,6 +460,84 @@ export default function ChatSettings() {
                 data-testid="button-save-meta-prompt"
               >
                 {updateMetaPromptMutation.isPending ? "저장 중..." : "저장"}
+              </Button>
+            </div>
+          </div>
+
+          {/* 커스텀 프롬프트 섹션 */}
+          <div className="border-t pt-6">
+            <div className="mb-4">
+              <h3 className="text-sm font-medium text-gray-700 mb-1">커스텀 시스템 프롬프트</h3>
+              <p className="text-xs text-gray-500">기본 프롬프트를 완전히 교체합니다. 비워두면 기본 프롬프트 사용</p>
+            </div>
+
+            {/* 통합 프롬프트 */}
+            <div className="mb-4">
+              <label className="text-sm font-medium text-gray-700 block mb-2">
+                통합 프롬프트 (Unified Prompt)
+              </label>
+              <textarea
+                value={customUnifiedPrompt}
+                onChange={(e) => setCustomUnifiedPrompt(e.target.value)}
+                placeholder="통합 프롬프트를 입력하세요. 비워두면 기본 프롬프트 사용..."
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none font-mono text-xs"
+                rows={10}
+                data-testid="textarea-custom-unified-prompt"
+              />
+              <p className="text-xs text-gray-500 mt-1">
+                일반 대화에서 사용되는 기본 프롬프트
+              </p>
+            </div>
+
+            {/* 시나리오 프롬프트 */}
+            <div className="mb-4">
+              <label className="text-sm font-medium text-gray-700 block mb-2">
+                시나리오 프롬프트 (Scenario Prompt)
+              </label>
+              <textarea
+                value={customScenarioPrompt}
+                onChange={(e) => setCustomScenarioPrompt(e.target.value)}
+                placeholder="시나리오 프롬프트를 입력하세요. 비워두면 기본 프롬프트 사용..."
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none font-mono text-xs"
+                rows={10}
+                data-testid="textarea-custom-scenario-prompt"
+              />
+              <p className="text-xs text-gray-500 mt-1">
+                전체 시나리오 생성에 사용되는 프롬프트
+              </p>
+            </div>
+
+            {/* 매트릭스 프롬프트 */}
+            <div className="mb-4">
+              <label className="text-sm font-medium text-gray-700 block mb-2">
+                매트릭스 프롬프트 (Matrix Prompt)
+              </label>
+              <textarea
+                value={customMatrixPrompt}
+                onChange={(e) => setCustomMatrixPrompt(e.target.value)}
+                placeholder="매트릭스 프롬프트를 입력하세요. 비워두면 기본 프롬프트 사용..."
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none font-mono text-xs"
+                rows={10}
+                data-testid="textarea-custom-matrix-prompt"
+              />
+              <p className="text-xs text-gray-500 mt-1">
+                스트리밍 응답 생성에 사용되는 프롬프트
+              </p>
+            </div>
+
+            {/* 저장 버튼 */}
+            <div className="flex justify-end mt-4">
+              <Button
+                size="sm"
+                onClick={() => updateCustomPromptsMutation.mutate({
+                  customUnifiedPrompt: customUnifiedPrompt.trim() || undefined,
+                  customScenarioPrompt: customScenarioPrompt.trim() || undefined,
+                  customMatrixPrompt: customMatrixPrompt.trim() || undefined,
+                })}
+                disabled={updateCustomPromptsMutation.isPending}
+                data-testid="button-save-custom-prompts"
+              >
+                {updateCustomPromptsMutation.isPending ? "저장 중..." : "커스텀 프롬프트 저장"}
               </Button>
             </div>
           </div>

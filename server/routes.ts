@@ -5258,16 +5258,22 @@ export async function setupDocumentFix(app: Express) {
         return res.status(403).json({ message: "채팅방 멤버만 커스텀 프롬프트를 변경할 수 있습니다." });
       }
 
-      // 업데이트할 필드 준비 (null 허용)
+      // 업데이트할 필드 준비 (빈 문자열을 null로 정규화)
+      const normalizePrompt = (value: any) => {
+        if (value === undefined) return undefined;
+        const trimmed = typeof value === 'string' ? value.trim() : value;
+        return trimmed || null;
+      };
+
       const updates: any = {};
       if (customUnifiedPrompt !== undefined) {
-        updates.customUnifiedPrompt = customUnifiedPrompt || null;
+        updates.customUnifiedPrompt = normalizePrompt(customUnifiedPrompt);
       }
       if (customScenarioPrompt !== undefined) {
-        updates.customScenarioPrompt = customScenarioPrompt || null;
+        updates.customScenarioPrompt = normalizePrompt(customScenarioPrompt);
       }
       if (customMatrixPrompt !== undefined) {
-        updates.customMatrixPrompt = customMatrixPrompt || null;
+        updates.customMatrixPrompt = normalizePrompt(customMatrixPrompt);
       }
 
       // 커스텀 프롬프트 업데이트
