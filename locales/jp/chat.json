@@ -185,6 +185,7 @@
   "settings": {
     "agentManage": "エージェント管理",
     "userManage": "ユーザー管理",
+    "personalization": "パーソナライゼーション",
     "manage": "チャットルーム設定",
     "leave": "チャットルームを退出",
     "leaveSuccess": "退出完了",

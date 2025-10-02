@@ -185,6 +185,7 @@
   "settings": {
     "agentManage": "Agent Management",
     "userManage": "User Management",
+    "personalization": "Personalization",
     "manage": "Chat Room Settings",
     "leave": "Leave Chat Room",
     "leaveSuccess": "Left Chat Room",

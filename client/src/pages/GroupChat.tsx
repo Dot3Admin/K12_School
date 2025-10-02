@@ -29,7 +29,8 @@ import {
   Calendar,
   Pen,
   FileText,
-  Plus
+  Plus,
+  Sparkles
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -2441,6 +2442,10 @@ export default function GroupChat() {
               <DropdownMenuItem onClick={() => setShowUserModal(true)}>
                 <UserPlus className="mr-2 h-4 w-4" />
                 {t('chat:settings.userManage')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setLocation('/personalization')}>
+                <Sparkles className="mr-2 h-4 w-4" />
+                {t('chat:settings.personalization')}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => {
                 setNewChatTitle(groupChat?.title || "");

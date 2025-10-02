@@ -185,6 +185,7 @@
   "settings": {
     "agentManage": "에이전트 관리",
     "userManage": "사용자 관리",
+    "personalization": "개인화 설정",
     "manage": "대화방 설정",
     "leave": "대화방 나가기",
     "leaveSuccess": "대화방 나가기 완료",

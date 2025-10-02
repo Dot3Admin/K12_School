@@ -17,6 +17,7 @@ import MasterAdmin from "@/pages/MasterAdmin";
 import CreateGroupChat from "@/pages/CreateGroupChat";
 import GroupChat from "@/pages/GroupChat";
 import AgentManagement from "@/pages/AgentManagement";
+import PersonalizationSettings from "@/pages/PersonalizationSettings";
 import TabletLayout from "@/components/TabletLayout";
 import NotFound from "@/pages/not-found";
 import StyleDemo from "@/components/StyleDemo";
@@ -99,6 +100,7 @@ function Router() {
         <>
           <Route path="/master-admin" component={MasterAdmin} />
           <Route path="/style-demo" component={StyleDemo} />
+          <Route path="/personalization" component={PersonalizationSettings} />
           
           {isTablet ? (
             <>

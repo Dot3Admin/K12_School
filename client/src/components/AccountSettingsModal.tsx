@@ -70,11 +70,6 @@ export function AccountSettingsModal({ isOpen, onClose }: AccountSettingsModalPr
   // Form states for inline editing
   const [editName, setEditName] = useState("");
   const [editEmail, setEditEmail] = useState("");
-  const [editNickname, setEditNickname] = useState("");
-  const [editAge, setEditAge] = useState<string>("");
-  const [editCountry, setEditCountry] = useState("");
-  const [editReligion, setEditReligion] = useState("");
-  const [editOccupation, setEditOccupation] = useState("");
   const [hasChanges, setHasChanges] = useState(false);
   
   // Password change states
@@ -94,11 +89,6 @@ export function AccountSettingsModal({ isOpen, onClose }: AccountSettingsModalPr
       const currentEmail = user.email || "";
       setEditName(currentName);
       setEditEmail(currentEmail);
-      setEditNickname(user.nickname || "");
-      setEditAge(user.age?.toString() || "");
-      setEditCountry(user.country || "");
-      setEditReligion(user.religion || "");
-      setEditOccupation(user.occupation || "");
       setHasChanges(false);
     }
   }, [user]);
@@ -202,72 +192,31 @@ export function AccountSettingsModal({ isOpen, onClose }: AccountSettingsModalPr
     }
   };
 
-  // Profile update mutation
   // Track changes for save button
   const checkForChanges = (updates: Partial<{
     name: string;
     email: string;
-    nickname: string;
-    age: string;
-    country: string;
-    religion: string;
-    occupation: string;
   }>) => {
     const hasChange = 
       updates.name !== (user?.name || `${user?.lastName || ""}${user?.firstName || ""}`) ||
-      updates.email !== (user?.email || "") ||
-      updates.nickname !== (user?.nickname || "") ||
-      updates.age !== (user?.age?.toString() || "") ||
-      updates.country !== (user?.country || "") ||
-      updates.religion !== (user?.religion || "") ||
-      updates.occupation !== (user?.occupation || "");
+      updates.email !== (user?.email || "");
     setHasChanges(hasChange);
   };
 
   const handleNameChange = (value: string) => {
     setEditName(value);
-    checkForChanges({ name: value, email: editEmail, nickname: editNickname, age: editAge, country: editCountry, religion: editReligion, occupation: editOccupation });
+    checkForChanges({ name: value, email: editEmail });
   };
 
   const handleEmailChange = (value: string) => {
     setEditEmail(value);
-    checkForChanges({ name: editName, email: value, nickname: editNickname, age: editAge, country: editCountry, religion: editReligion, occupation: editOccupation });
-  };
-
-  const handleNicknameChange = (value: string) => {
-    setEditNickname(value);
-    checkForChanges({ name: editName, email: editEmail, nickname: value, age: editAge, country: editCountry, religion: editReligion, occupation: editOccupation });
-  };
-
-  const handleAgeChange = (value: string) => {
-    setEditAge(value);
-    checkForChanges({ name: editName, email: editEmail, nickname: editNickname, age: value, country: editCountry, religion: editReligion, occupation: editOccupation });
-  };
-
-  const handleCountryChange = (value: string) => {
-    setEditCountry(value);
-    checkForChanges({ name: editName, email: editEmail, nickname: editNickname, age: editAge, country: value, religion: editReligion, occupation: editOccupation });
-  };
-
-  const handleReligionChange = (value: string) => {
-    setEditReligion(value);
-    checkForChanges({ name: editName, email: editEmail, nickname: editNickname, age: editAge, country: editCountry, religion: value, occupation: editOccupation });
-  };
-
-  const handleOccupationChange = (value: string) => {
-    setEditOccupation(value);
-    checkForChanges({ name: editName, email: editEmail, nickname: editNickname, age: editAge, country: editCountry, religion: editReligion, occupation: value });
+    checkForChanges({ name: editName, email: value });
   };
 
   const updateProfileMutation = useMutation({
     mutationFn: async (data: {
       name?: string;
       email?: string;
-      nickname?: string;
-      age?: number;
-      country?: string;
-      religion?: string;
-      occupation?: string;
     }) => {
       const response = await fetch('/api/user/profile', {
         method: 'PATCH',
@@ -338,15 +287,9 @@ export function AccountSettingsModal({ isOpen, onClose }: AccountSettingsModalPr
   });
 
   const handleSaveProfile = () => {
-    const ageValue = editAge.trim() ? parseInt(editAge) : undefined;
     updateProfileMutation.mutate({
       name: editName,
       email: editEmail,
-      nickname: editNickname || undefined,
-      age: ageValue,
-      country: editCountry || undefined,
-      religion: editReligion || undefined,
-      occupation: editOccupation || undefined,
     });
   };
 
@@ -381,11 +324,6 @@ export function AccountSettingsModal({ isOpen, onClose }: AccountSettingsModalPr
       const originalEmail = user.email || "";
       setEditName(originalName);
       setEditEmail(originalEmail);
-      setEditNickname(user.nickname || "");
-      setEditAge(user.age?.toString() || "");
-      setEditCountry(user.country || "");
-      setEditReligion(user.religion || "");
-      setEditOccupation(user.occupation || "");
       setHasChanges(false);
     }
   };
@@ -506,141 +444,6 @@ export function AccountSettingsModal({ isOpen, onClose }: AccountSettingsModalPr
             </div>
           </div>
 
-          <Separator />
-
-          {/* Personal Profile Information */}
-          <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              <User className="h-5 w-5 text-purple-500" />
-              <h3 className="text-lg font-semibold korean-text">
-                {language === 'ko' ? '개인 프로필 정보' : 'Personal Profile'}
-              </h3>
-            </div>
-            <p className="text-sm text-gray-600 dark:text-gray-400">
-              {language === 'ko' 
-                ? '챗봇이 더 좋은 답변을 제공하기 위한 정보입니다. 선택 사항이며, 정보를 넣은 만큼 답변의 퀄리티가 좋아집니다.' 
-                : 'This information helps chatbots provide better answers. All fields are optional, and the more information you provide, the better the response quality.'}
-            </p>
-            
-            <div className="space-y-4 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
-              <div className="space-y-2">
-                <Label htmlFor="editNickname" className="text-sm text-gray-600 dark:text-gray-400">
-                  {language === 'ko' ? '호칭' : 'Nickname'}
-                  <span className="text-xs text-gray-500 ml-2">
-                    {language === 'ko' ? '(챗봇이 부르는 이름, 예: 대표님, 홍교수)' : '(How chatbots address you, e.g., Professor, Director)'}
-                  </span>
-                </Label>
-                <Input
-                  id="editNickname"
-                  data-testid="input-nickname"
-                  value={editNickname}
-                  onChange={(e) => handleNicknameChange(e.target.value)}
-                  className="korean-text"
-                  placeholder={language === 'ko' ? '예: 대표님, 홍교수' : 'e.g., Professor, Director'}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="editAge" className="text-sm text-gray-600 dark:text-gray-400">
-                  {language === 'ko' ? '연령' : 'Age'}
-                  <span className="text-xs text-gray-500 ml-2">
-                    {language === 'ko' ? '(설명 수준 조정용)' : '(For explanation level adjustment)'}
-                  </span>
-                </Label>
-                <Input
-                  id="editAge"
-                  data-testid="input-age"
-                  type="number"
-                  value={editAge}
-                  onChange={(e) => handleAgeChange(e.target.value)}
-                  placeholder={language === 'ko' ? '예: 25' : 'e.g., 25'}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="editCountry" className="text-sm text-gray-600 dark:text-gray-400">
-                  {language === 'ko' ? '국가' : 'Country'}
-                  <span className="text-xs text-gray-500 ml-2">
-                    {language === 'ko' ? '(역사·인물 평가, 가치관 반영)' : '(Historical perspective, cultural context)'}
-                  </span>
-                </Label>
-                <Input
-                  id="editCountry"
-                  data-testid="input-country"
-                  value={editCountry}
-                  onChange={(e) => handleCountryChange(e.target.value)}
-                  className="korean-text"
-                  placeholder={language === 'ko' ? '예: 대한민국' : 'e.g., South Korea'}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="editReligion" className="text-sm text-gray-600 dark:text-gray-400">
-                  {language === 'ko' ? '종교' : 'Religion'}
-                  <span className="text-xs text-gray-500 ml-2">
-                    {language === 'ko' ? '(세계관 반영)' : '(Worldview consideration)'}
-                  </span>
-                </Label>
-                <Input
-                  id="editReligion"
-                  data-testid="input-religion"
-                  value={editReligion}
-                  onChange={(e) => handleReligionChange(e.target.value)}
-                  className="korean-text"
-                  placeholder={language === 'ko' ? '예: 기독교, 불교' : 'e.g., Christianity, Buddhism'}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="editOccupation" className="text-sm text-gray-600 dark:text-gray-400">
-                  {language === 'ko' ? '직업 / 하는 일 / 역할' : 'Occupation / Role'}
-                  <span className="text-xs text-gray-500 ml-2">
-                    {language === 'ko' ? '(맥락 적합성 향상)' : '(Context relevance improvement)'}
-                  </span>
-                </Label>
-                <Input
-                  id="editOccupation"
-                  data-testid="input-occupation"
-                  value={editOccupation}
-                  onChange={(e) => handleOccupationChange(e.target.value)}
-                  className="korean-text"
-                  placeholder={language === 'ko' ? '예: 교수, 학생, CEO' : 'e.g., Professor, Student, CEO'}
-                />
-              </div>
-
-              {/* Save/Reset buttons when changes detected */}
-              {hasChanges && (
-                <div className="flex gap-2 pt-2 border-t border-gray-200 dark:border-gray-700">
-                  <Button 
-                    onClick={handleSaveProfile}
-                    disabled={updateProfileMutation.isPending}
-                    size="sm"
-                    className="korean-text flex-1"
-                    data-testid="button-save-profile"
-                  >
-                    <Save className="w-4 h-4 mr-2" />
-                    {updateProfileMutation.isPending ? 
-                      (language === 'ko' ? '저장 중...' : 'Saving...') : 
-                      (language === 'ko' ? '저장' : 'Save')
-                    }
-                  </Button>
-                  
-                  <Button 
-                    onClick={handleResetChanges}
-                    variant="outline"
-                    size="sm"
-                    className="korean-text flex-1"
-                    data-testid="button-reset-profile"
-                  >
-                    <X className="w-4 h-4 mr-2" />
-                    {language === 'ko' ? '취소' : 'Reset'}
-                  </Button>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <Separator />
 
           {/* Organization Information */}
           <div className="space-y-4">
