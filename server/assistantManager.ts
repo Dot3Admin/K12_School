@@ -94,3 +94,60 @@ export async function updateAssistantSettings(roomId: number, updates: {
     throw error;
   }
 }
+
+export async function getOrCreateThread(roomId: number): Promise<string> {
+  try {
+    const groupChat = await storage.getGroupChat(roomId);
+    
+    if (!groupChat) {
+      throw new Error(`Group chat with ID ${roomId} not found`);
+    }
+
+    if (groupChat.threadId) {
+      console.log(`[ThreadManager] Group chat ${roomId} already has thread: ${groupChat.threadId}`);
+      return groupChat.threadId;
+    }
+
+    const client = getOpenAIClient();
+
+    const thread = await client.beta.threads.create();
+    
+    console.log(`[ThreadManager] Created new thread ${thread.id} for room ${roomId}`);
+
+    await storage.updateGroupChat(roomId, {
+      threadId: thread.id
+    });
+
+    return thread.id;
+  } catch (error) {
+    console.error(`[ThreadManager] Error creating thread for room ${roomId}:`, error);
+    throw error;
+  }
+}
+
+export async function appendMessageToThread(
+  roomId: number, 
+  role: string, 
+  message: string
+): Promise<void> {
+  try {
+    const threadId = await getOrCreateThread(roomId);
+    const client = getOpenAIClient();
+
+    const openaiRole = role.toLowerCase().includes('user') || role.toLowerCase().includes('사용자') 
+      ? 'user' 
+      : 'assistant';
+
+    const formattedContent = `[${role}]: "${message}"`;
+
+    await client.beta.threads.messages.create(threadId, {
+      role: openaiRole,
+      content: formattedContent
+    });
+
+    console.log(`[ThreadManager] ✅ Appended message to thread ${threadId} for room ${roomId}: ${role} - ${message.substring(0, 50)}...`);
+  } catch (error) {
+    console.error(`[ThreadManager] ❌ Error appending message to thread for room ${roomId}:`, error);
+    throw error;
+  }
+}
