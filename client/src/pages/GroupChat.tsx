@@ -290,6 +290,7 @@ export default function GroupChat() {
   const [isGroupChatBusy, setIsGroupChatBusy] = useState(false);
   const [typingBotInfo, setTypingBotInfo] = useState<{name: string, icon: string, backgroundColor: string} | null>(null);
   const [isAnyBotTyping, setIsAnyBotTyping] = useState(false);
+  const [shouldEndTyping, setShouldEndTyping] = useState(false); // typing_end 대기 플래그
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   
@@ -829,6 +830,22 @@ export default function GroupChat() {
       queueTimerRef.current = null;
     }, 400); // 0.4초 지연
   }, [messageQueue, messages]); // messageQueue와 messages 감시
+
+  // 🔧 typing_end 처리: 메시지 큐가 비워지면 타이핑 인디케이터 제거
+  useEffect(() => {
+    if (shouldEndTyping && messageQueue.length === 0) {
+      console.log('✅ [큐 완료] 메시지 큐가 비었음 - 타이핑 인디케이터 제거');
+      flushSync(() => {
+        setIsAnyBotTyping(false);
+        setIsGroupChatBusy(false);
+        setTypingBotInfo(null);
+        setIsSendingDisabled(false);
+        setShouldEndTyping(false);
+      });
+    } else if (shouldEndTyping && messageQueue.length > 0) {
+      console.log(`⏳ [큐 대기] 아직 ${messageQueue.length}개 메시지 큐에 대기 중 - 타이핑 인디케이터 유지`);
+    }
+  }, [shouldEndTyping, messageQueue.length]);
 
   // ✅ Phase 2 단일 처리: uniqueMessages는 displayedIds에 포함된 messages만 표시
   const uniqueMessages = useMemo(() => {
@@ -1732,12 +1749,9 @@ export default function GroupChat() {
         });
       } else if (data.status === 'typing_end') {
         console.log('🎯 [CUSTOM EVENT] typing_end 이벤트 수신');
-        flushSync(() => {
-          setIsAnyBotTyping(false);
-          setIsGroupChatBusy(false);
-          setTypingBotInfo(null);
-          setIsSendingDisabled(false);
-        });
+        
+        // 🔧 typing_end 플래그 설정 (큐가 비워지면 useEffect에서 처리)
+        setShouldEndTyping(true);
         
         // 🔒 시나리오 시스템 처리
         const savedScenario = localStorage.getItem(`scenario_${groupChatId}`);

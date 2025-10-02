@@ -3401,10 +3401,10 @@ export async function setupDocumentFix(app: Express) {
                       console.log(`[🎯 백그라운드 멘션 저장 ${i+1}/${directResponse.responses.length}] ${response.agentName}: ${response.content.slice(0, 60)}...`);
                       cleanupOldTurnIds(); // 메모리 정리
                       
-                      // ⏱️ 응답 간 0.3초 지연 (마지막 메시지는 제외)
+                      // ⏱️ 응답 간 0.7초 지연 (마지막 메시지는 제외)
                       if (i < directResponse.responses.length - 1) {
-                        await new Promise(resolve => setTimeout(resolve, 300));
-                        console.log(`[⏱️ 지연] 다음 응답까지 0.3초 대기 완료`);
+                        await new Promise(resolve => setTimeout(resolve, 700));
+                        console.log(`[⏱️ 지연] 다음 응답까지 0.7초 대기 완료`);
                       }
                     }
                     backgroundProcessingSuccess = true;
