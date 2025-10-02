@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { 
-  User, 
   Save,
   X,
   ArrowLeft,
@@ -24,6 +23,7 @@ interface UserData {
   email?: string;
   nickname?: string;
   age?: number;
+  gender?: string;
   country?: string;
   religion?: string;
   occupation?: string;
@@ -37,6 +37,7 @@ export default function PersonalizationSettings() {
   // Form states for inline editing
   const [editNickname, setEditNickname] = useState("");
   const [editAge, setEditAge] = useState<string>("");
+  const [editGender, setEditGender] = useState("");
   const [editCountry, setEditCountry] = useState("");
   const [editReligion, setEditReligion] = useState("");
   const [editOccupation, setEditOccupation] = useState("");
@@ -51,6 +52,7 @@ export default function PersonalizationSettings() {
     if (user) {
       setEditNickname(user.nickname || "");
       setEditAge(user.age?.toString() || "");
+      setEditGender(user.gender || "");
       setEditCountry(user.country || "");
       setEditReligion(user.religion || "");
       setEditOccupation(user.occupation || "");
@@ -66,6 +68,11 @@ export default function PersonalizationSettings() {
 
   const handleAgeChange = (value: string) => {
     setEditAge(value);
+    setHasChanges(true);
+  };
+
+  const handleGenderChange = (value: string) => {
+    setEditGender(value);
     setHasChanges(true);
   };
 
@@ -111,6 +118,7 @@ export default function PersonalizationSettings() {
     const updatedProfile: Partial<UserData> = {
       nickname: editNickname || undefined,
       age: editAge ? parseInt(editAge, 10) : undefined,
+      gender: editGender || undefined,
       country: editCountry || undefined,
       religion: editReligion || undefined,
       occupation: editOccupation || undefined,
@@ -123,6 +131,7 @@ export default function PersonalizationSettings() {
     if (user) {
       setEditNickname(user.nickname || "");
       setEditAge(user.age?.toString() || "");
+      setEditGender(user.gender || "");
       setEditCountry(user.country || "");
       setEditReligion(user.religion || "");
       setEditOccupation(user.occupation || "");
@@ -172,12 +181,6 @@ export default function PersonalizationSettings() {
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
           {/* Description */}
           <div className="mb-6">
-            <div className="flex items-center gap-2 mb-3">
-              <User className="h-5 w-5 text-purple-500" />
-              <h2 className="text-lg font-semibold korean-text">
-                {language === 'ko' ? '개인 프로필 정보' : 'Personal Profile'}
-              </h2>
-            </div>
             <p className="text-sm text-gray-600 dark:text-gray-400">
               {language === 'ko' 
                 ? '챗봇이 더 좋은 답변을 제공하기 위한 정보입니다. 선택 사항이며, 정보를 넣은 만큼 답변의 퀄리티가 좋아집니다.' 
@@ -218,6 +221,20 @@ export default function PersonalizationSettings() {
                 value={editAge}
                 onChange={(e) => handleAgeChange(e.target.value)}
                 placeholder={language === 'ko' ? '예: 25' : 'e.g., 25'}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="editGender" className="text-sm text-gray-600 dark:text-gray-400">
+                {language === 'ko' ? '성별' : 'Gender'}
+              </Label>
+              <Input
+                id="editGender"
+                data-testid="input-gender"
+                value={editGender}
+                onChange={(e) => handleGenderChange(e.target.value)}
+                className="korean-text"
+                placeholder={language === 'ko' ? '예: 남성, 여성' : 'e.g., Male, Female'}
               />
             </div>
 

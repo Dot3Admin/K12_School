@@ -164,6 +164,7 @@ export const users = pgTable("users", {
   // 개인 프로필 정보 (AI 응답 개인화용)
   nickname: varchar("nickname", { length: 50 }), // 호칭 (예: 대표님, 홍교수)
   age: integer("age"), // 연령 (설명 수준 조정용)
+  gender: varchar("gender", { length: 20 }), // 성별 (AI 응답 개인화용)
   country: varchar("country", { length: 100 }), // 국가 (역사·인물 평가, 가치관 반영)
   religion: varchar("religion", { length: 100 }), // 종교 (세계관 반영)
   occupation: varchar("occupation", { length: 200 }), // 직업/하는일/역할 (맥락 적합성)
