@@ -3282,30 +3282,30 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
           items: {
             type: "object",
             properties: {
-              id: { type: "string", maxLength: 30 },
-              name: { type: "string", maxLength: 15 },
+              id: { type: "string", minLength: 1, maxLength: 30 },
+              name: { type: "string", minLength: 1, maxLength: 15 },
               category: { 
                 type: "string",
                 enum: ["학자", "실무자", "기업가", "정책가", "사상가", "역사인물", "예술가", "운동선수", "기타"]
               },
-              description: { type: "string", maxLength: 25 },
-              personality: { type: "string", maxLength: 15 },
-              speechStyle: { type: "string", maxLength: 12 },
-              expertise: { type: "string", maxLength: 20 },
-              background: { type: "string", maxLength: 25 },
+              description: { type: "string", minLength: 1, maxLength: 25 },
+              personality: { type: "string", minLength: 1, maxLength: 15 },
+              speechStyle: { type: "string", minLength: 1, maxLength: 12 },
+              expertise: { type: "string", minLength: 1, maxLength: 20 },
+              background: { type: "string", minLength: 1, maxLength: 25 },
               tags: {
                 type: "array",
-                items: { type: "string", maxLength: 10 },
+                items: { type: "string", minLength: 1, maxLength: 10 },
                 minItems: 1,
                 maxItems: 5
               },
-              icon: { type: "string", maxLength: 4 },
-              color: { type: "string", maxLength: 7 },
+              icon: { type: "string", minLength: 1, maxLength: 4 },
+              color: { type: "string", minLength: 1, maxLength: 7 },
               personaType: { 
                 type: "string",
                 enum: ["celebrity", "occupation", "coach"]
               },
-              reason: { type: "string", maxLength: 30 }
+              reason: { type: "string", minLength: 1, maxLength: 30 }
             },
             required: ["id", "name", "category", "description", "personality", "speechStyle", "expertise", "background", "tags", "icon", "color", "personaType", "reason"],
             additionalProperties: false
