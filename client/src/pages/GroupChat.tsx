@@ -759,45 +759,56 @@ export default function GroupChat() {
   const [displayedIds, setDisplayedIds] = useState<Set<number>>(new Set());
   const [messageQueue, setMessageQueue] = useState<number[]>([]); // ID만 큐에 저장
   const queueTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const isInitialLoadRef = useRef(true);
+  const [isInitialLoad, setIsInitialLoad] = useState(true); // ref → state 변경
   const previousMessagesRef = useRef<GroupChatMessage[]>([]);
   const isProcessingBatchRef = useRef(false); // 현재 배치 처리 중인지 추적
 
   // messages가 변경되면 새로운 메시지 ID를 큐에 추가
   useEffect(() => {
     if (messages.length === 0) {
+      console.log('[⏱️ 메시지 초기화] messages가 비어있음');
       setDisplayedIds(new Set());
       setMessageQueue([]);
-      isInitialLoadRef.current = true;
+      setIsInitialLoad(true);
       previousMessagesRef.current = [];
       return;
     }
 
+    console.log(`[⏱️ 메시지 변경 감지] 총 ${messages.length}개 메시지, 초기로딩=${isInitialLoad}`);
+
     // 🚀 초기 로딩: 모든 메시지 ID 즉시 표시
-    if (isInitialLoadRef.current) {
+    if (isInitialLoad) {
       console.log(`[⏱️ 초기 로딩] ${messages.length}개 메시지 즉시 표시`);
       setDisplayedIds(new Set(messages.map(m => m.id)));
       previousMessagesRef.current = messages;
-      isInitialLoadRef.current = false;
+      setIsInitialLoad(false);
       return;
     }
 
     // 이전 메시지 ID 세트
     const previousIds = new Set(previousMessagesRef.current.map(m => m.id));
+    console.log(`[⏱️ 비교] 이전 메시지 ${previousIds.size}개, 현재 메시지 ${messages.length}개`);
     
     // 새로운 메시지 ID만 필터링
     const newMessageIds = messages.filter(msg => !previousIds.has(msg.id)).map(m => m.id);
+    console.log(`[⏱️ 필터링] 새 메시지 ${newMessageIds.length}개 발견: [${newMessageIds.join(', ')}]`);
     
     if (newMessageIds.length > 0) {
       console.log(`[⏱️ 큐 추가] ${newMessageIds.length}개 새 메시지 ID를 큐에 추가`);
-      setMessageQueue(prev => [...prev, ...newMessageIds]);
+      setMessageQueue(prev => {
+        const updated = [...prev, ...newMessageIds];
+        console.log(`[⏱️ 큐 상태] 큐에 ${updated.length}개 메시지 대기 중`);
+        return updated;
+      });
       previousMessagesRef.current = messages;
+    } else {
+      console.log('[⏱️ 스킵] 새 메시지 없음');
     }
-  }, [messages]);
+  }, [messages, isInitialLoad]);
 
   // 그룹 채팅방 변경 시 초기화
   useEffect(() => {
-    isInitialLoadRef.current = true;
+    setIsInitialLoad(true);
     setDisplayedIds(new Set());
     setMessageQueue([]);
   }, [groupChatId]);
@@ -859,7 +870,7 @@ export default function GroupChat() {
   // ✅ Phase 2 단일 처리: uniqueMessages는 displayedIds에 포함된 messages만 표시
   const uniqueMessages = useMemo(() => {
     // 초기 로딩 시에는 모든 메시지 표시 (displayedIds 업데이트 전)
-    if (isInitialLoadRef.current && messages.length > 0) {
+    if (isInitialLoad && messages.length > 0) {
       console.log(`[✅ Phase 2 초기] ${messages.length}개 메시지 즉시 표시`);
       // 이전 대화 요약 메시지 필터링 (시스템 메시지 중 요약만 제외)
       return messages.filter(msg => {
@@ -880,7 +891,7 @@ export default function GroupChat() {
     });
     console.log(`[✅ Phase 2 완료] ${filtered.length}개 메시지 최종 처리 (총 ${messages.length}개 중)`);
     return filtered;
-  }, [messages, displayedIds]);
+  }, [messages, displayedIds, isInitialLoad]);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
