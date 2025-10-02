@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { useToast } from "@/hooks/use-toast";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { ArrowLeft, Heart, Trash2, Eye, Copy } from "lucide-react";
 import type { GroupChatWithDetails } from "@/types/agent";
 import { apiRequest } from "@/lib/queryClient";
@@ -497,11 +497,11 @@ export default function ChatSettings() {
                   <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto" data-testid="dialog-default-unified-prompt">
                     <DialogHeader>
                       <DialogTitle>통합 프롬프트 - 기본 템플릿</DialogTitle>
+                      <DialogDescription>
+                        시스템이 기본으로 사용하는 통합 프롬프트입니다. 아래 내용을 복사하여 수정할 수 있습니다.
+                      </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-3">
-                      <p className="text-sm text-gray-600">
-                        시스템이 기본으로 사용하는 통합 프롬프트입니다. 아래 내용을 복사하여 수정할 수 있습니다.
-                      </p>
                       <div className="relative">
                         <pre className="bg-gray-50 p-4 rounded-md text-xs font-mono overflow-x-auto whitespace-pre-wrap" data-testid="pre-default-unified-prompt">
                           {defaultPrompts?.unifiedPrompt || "로딩 중..."}
@@ -560,11 +560,11 @@ export default function ChatSettings() {
                   <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto" data-testid="dialog-default-scenario-prompt">
                     <DialogHeader>
                       <DialogTitle>시나리오 프롬프트 - 기본 템플릿</DialogTitle>
+                      <DialogDescription>
+                        시스템이 기본으로 사용하는 시나리오 프롬프트입니다. 아래 내용을 복사하여 수정할 수 있습니다.
+                      </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-3">
-                      <p className="text-sm text-gray-600">
-                        시스템이 기본으로 사용하는 시나리오 프롬프트입니다. 아래 내용을 복사하여 수정할 수 있습니다.
-                      </p>
                       <div className="relative">
                         <pre className="bg-gray-50 p-4 rounded-md text-xs font-mono overflow-x-auto whitespace-pre-wrap" data-testid="pre-default-scenario-prompt">
                           {defaultPrompts?.scenarioPrompt || "로딩 중..."}
@@ -623,11 +623,11 @@ export default function ChatSettings() {
                   <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto" data-testid="dialog-default-matrix-prompt">
                     <DialogHeader>
                       <DialogTitle>매트릭스 프롬프트 - 기본 템플릿</DialogTitle>
+                      <DialogDescription>
+                        시스템이 기본으로 사용하는 매트릭스 프롬프트입니다. 아래 내용을 복사하여 수정할 수 있습니다.
+                      </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-3">
-                      <p className="text-sm text-gray-600">
-                        시스템이 기본으로 사용하는 매트릭스 프롬프트입니다. 아래 내용을 복사하여 수정할 수 있습니다.
-                      </p>
                       <div className="relative">
                         <pre className="bg-gray-50 p-4 rounded-md text-xs font-mono overflow-x-auto whitespace-pre-wrap" data-testid="pre-default-matrix-prompt">
                           {defaultPrompts?.matrixPrompt || "로딩 중..."}
