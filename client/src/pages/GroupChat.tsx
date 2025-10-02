@@ -2483,19 +2483,19 @@ export default function GroupChat() {
                 </Button>
               </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem onClick={() => setLocation(`/group-chat/${groupChatId}/agents`)}>
+              <DropdownMenuItem onSelect={() => setLocation(`/group-chat/${groupChatId}/agents`)}>
                 <Bot className="mr-2 h-4 w-4" />
                 {t('chat:settings.agentManage')}
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setShowUserModal(true)}>
+              <DropdownMenuItem onSelect={() => setShowUserModal(true)}>
                 <UserPlus className="mr-2 h-4 w-4" />
                 {t('chat:settings.userManage')}
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setLocation('/personalization')}>
+              <DropdownMenuItem onSelect={() => setLocation('/personalization')}>
                 <Sparkles className="mr-2 h-4 w-4" />
                 {t('chat:settings.personalization')}
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => {
+              <DropdownMenuItem onSelect={() => {
                 setLocation(`/group-chat/${groupChatId}/settings`);
               }}>
                 <Settings className="mr-2 h-4 w-4" />
