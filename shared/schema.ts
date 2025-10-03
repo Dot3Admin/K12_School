@@ -104,6 +104,47 @@ export const relationshipEdgeSchema = z.object({
 
 export const relationshipMatrixSchema = z.array(relationshipEdgeSchema);
 
+// 🎯 시나리오 요약 구조 - 턴 단위 대화 컨텍스트 관리
+export type CharacterState = {
+  name: string;                    // 캐릭터 이름
+  style: string;                   // 말투/스타일 (예: "차분하고 비유적인 어투")
+  currentRelations: Record<string, string>; // 다른 캐릭터들과의 관계 변화 (예: {"베드로": "신뢰+강화"})
+  emotionalState?: string;         // 현재 감정 상태 (예: "믿음 강조")
+};
+
+export type ScenarioSummary = {
+  storySummary: string;            // 스토리 요약 (사건 전개, 주요 결론)
+  characterStates: CharacterState[]; // 각 캐릭터 상태 및 관계 변화
+  turnCount: number;               // 현재 턴 수
+  lastUpdatedAt: Date;             // 마지막 업데이트 시간
+};
+
+// 시나리오 요약 Zod 스키마
+export const characterStateSchema = z.object({
+  name: z.string(),
+  style: z.string(),
+  currentRelations: z.record(z.string()),
+  emotionalState: z.string().optional(),
+});
+
+export const scenarioSummarySchema = z.object({
+  storySummary: z.string(),
+  characterStates: z.array(characterStateSchema),
+  turnCount: z.number(),
+  lastUpdatedAt: z.date(),
+});
+
+// 시나리오 요약 저장 테이블
+export const scenarioSummaries = pgTable("scenario_summaries", {
+  id: serial("id").primaryKey(),
+  groupChatId: integer("group_chat_id").references(() => groupChats.id).notNull(),
+  storySummary: text("story_summary").notNull(), // 스토리 요약
+  characterStates: jsonb("character_states").notNull(), // 캐릭터 상태들 (JSON)
+  turnCount: integer("turn_count").default(0), // 턴 수
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Session storage table.
 // (IMPORTANT) This table is mandatory for Replit Auth, don't drop it.
 export const sessions = pgTable(
@@ -912,6 +953,12 @@ export const insertGroupChatMessageSchema = createInsertSchema(groupChatMessages
   createdAt: true,
 });
 
+export const insertScenarioSummarySchema = createInsertSchema(scenarioSummaries).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 export const insertOrganizationCategorySchema = createInsertSchema(organizationCategories).omit({
   id: true,
   createdAt: true,
@@ -1014,6 +1061,10 @@ export type GroupChatUserAgentSettings = typeof groupChatUserAgentSettings.$infe
 export type InsertGroupChatUserAgentSettings = z.infer<typeof insertGroupChatUserAgentSettingsSchema>;
 export type GroupChatMessage = typeof groupChatMessages.$inferSelect;
 export type InsertGroupChatMessage = z.infer<typeof insertGroupChatMessageSchema>;
+
+// 시나리오 요약 타입들
+export type ScenarioSummaryRecord = typeof scenarioSummaries.$inferSelect;
+export type InsertScenarioSummary = z.infer<typeof insertScenarioSummarySchema>;
 
 // 새 템플릿 관련 타입들
 export type ResponseTemplate = typeof responseTemplates.$inferSelect;
