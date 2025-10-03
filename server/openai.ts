@@ -2835,7 +2835,35 @@ export interface CharacterSuggestion {
 }
 
 // OpenAI API를 사용한 캐릭터 추천 함수
-// V 버튼: 태그 기반 3단 레이어 추천 (동일 세계관 40% → 유사 장르 30% → 현실 세계 30%)
+// V 버튼: 적응형 3단 레이어 추천 (캐릭터 타입별 맞춤 전략 적용)
+// - 가상 캐릭터: 동일 세계관 → 유사 장르 → 현실 메타
+// - 역사/정치: 동시대 → 유사 역할 → 현대 해석자
+// - 학자/사상가: 같은 학파 → 유사 주제 → 대중화 인물
+// - 기업가/실무자: 같은 산업 → 유사 비전 → 영감 인물
+
+// 캐릭터 타입 감지 헬퍼 함수
+function detectCharacterType(character: CharacterSuggestion): 'fictional' | 'historical' | 'scholar' | 'business' | 'generic' {
+  const category = character.category || '';
+  const background = (character.background || '').toLowerCase();
+  const description = (character.description || '').toLowerCase();
+  const tags = character.tags || [];
+  
+  // 가상 캐릭터 판별 키워드
+  const fictionalKeywords = ['작품', '소설', '영화', '만화', '애니메이션', '드라마', '게임', 'novel', 'movie', 'series', 'anime', 'game', '시리즈', '판타지', '마법'];
+  const isFictional = fictionalKeywords.some(keyword => 
+    background.includes(keyword) || description.includes(keyword) || tags.some(tag => tag.includes(keyword))
+  );
+  
+  if (isFictional) return 'fictional';
+  
+  // 카테고리 기반 판별
+  if (category === '역사인물' || category === '정책가') return 'historical';
+  if (category === '학자' || category === '사상가') return 'scholar';
+  if (category === '기업가' || category === '실무자') return 'business';
+  
+  return 'generic';
+}
+
 export async function suggestCharacterVariations(
   baseCharacter: CharacterSuggestion, 
   userLanguage: string,
@@ -2848,12 +2876,100 @@ export async function suggestCharacterVariations(
     const baseDesc = baseCharacter.description || '';
     const baseBackground = baseCharacter.background || '';
     
-    console.log(`[V Button - 3-Layer Recommendation] "${baseCharacter.name}" 기반 태그 추천 (태그: ${baseTags.join(', ')})`);
+    // 캐릭터 타입 감지
+    const characterType = detectCharacterType(baseCharacter);
+    console.log(`[V Button - Adaptive 3-Layer] "${baseCharacter.name}" 타입: ${characterType}, 태그: ${baseTags.join(', ')}`);
     
     // 랜덤 시드로 다양성 보장
     const randomSeed = Math.floor(Math.random() * 1000);
     
-    const systemPrompt = `당신은 "태그 기반 3단 레이어 캐릭터 추천 엔진"입니다.
+    // 타입별 레이어 전략 정의
+    let layerStrategy = '';
+    
+    if (characterType === 'fictional') {
+      layerStrategy = `**📌 가상 캐릭터 추천 전략 (3단 레이어):**
+
+**1️⃣ 동일 세계관 레이어 (40% = 4명)**
+- 같은 작품/우주/세계관 내 캐릭터
+- 예: 헤르미온느 → 루나 러브굿, 진 위즐리, 맥고나걸 교수, 론 위즐리
+- 예: 토니 스타크 → 페퍼 포츠, 로디, 해피 호건, 자비스
+
+**2️⃣ 유사 장르/작품 레이어 (30% = 3명)**
+- 같은 장르·유사 주제의 다른 작품 캐릭터
+- 예: 헤르미온느 → 갈라드리엘 (반지의 제왕), 요다 (스타워즈), 모건 르 페이 (아서왕 전설)
+- 예: 토니 스타크 → 배트맨 (DC), 릭 샌체스 (릭앤모티)
+
+**3️⃣ 현실 세계 메타 레이어 (30% = 3명)**
+- 배우, 감독, 제작자, 팬덤 대표, 평론가
+- 예: 스파이더맨 → 톰 홀랜드 (배우), 스탠 리 (창작자), 샘 레이미 (감독)
+- 예: 헤르미온느 → 엠마 왓슨 (배우), J.K. 롤링 (작가), 알폰소 쿠아론 (감독)`;
+    } else if (characterType === 'historical') {
+      layerStrategy = `**📌 역사/정치 인물 추천 전략 (3단 레이어):**
+
+**1️⃣ 동시대 인물 레이어 (40% = 4명)**
+- 같은 시대·동일 조직·동료 관계 인물
+- 예: 링컨 → 울리시스 그랜트, 윌리엄 시워드, 프레더릭 더글러스, 앤드류 존슨
+- 예: 처칠 → 루스벨트, 드골, 아이젠하워
+
+**2️⃣ 유사 역할 인물 레이어 (30% = 3명)**
+- 다른 시대/지역의 비슷한 역할·사명 인물
+- 예: 링컨 → 넬슨 만델라 (평등 투쟁), 간디 (비폭력 저항), 마틴 루터 킹 (인권)
+- 예: 세종대왕 → 메이지 천황 (개혁), 무함마드 알리 (문화 융성)
+
+**3️⃣ 현대 해석자 레이어 (30% = 3명)**
+- 역사가, 전기 작가, 연구자, 교육자
+- 예: 링컨 → 도리스 컨스 굿윈 (전기 작가), 에릭 포너 (역사학자)`;
+    } else if (characterType === 'scholar') {
+      layerStrategy = `**📌 학자/사상가 추천 전략 (3단 레이어):**
+
+**1️⃣ 같은 학파/분야 레이어 (40% = 4명)**
+- 동료, 제자, 스승, 같은 연구 분야
+- 예: 아인슈타인 → 닐스 보어, 막스 플랑크, 하이젠베르크, 슈뢰딩거
+- 예: 플라톤 → 소크라테스, 아리스토텔레스, 피타고라스
+
+**2️⃣ 유사 주제 학자 레이어 (30% = 3명)**
+- 다른 분야의 관련 연구자·사상가
+- 예: 아인슈타인 → 스티븐 호킹 (우주론), 리처드 파인만 (양자역학), 칼 세이건 (과학 철학)
+- 예: 플라톤 → 공자 (동양 철학), 칸트 (근대 철학)
+
+**3️⃣ 대중화 인물 레이어 (30% = 3명)**
+- 과학 커뮤니케이터, 저술가, 교육자
+- 예: 아인슈타인 → 닐 디그래스 타이슨 (과학 소통가), 미치오 카쿠 (미래학자)`;
+    } else if (characterType === 'business') {
+      layerStrategy = `**📌 기업가/실무자 추천 전략 (3단 레이어):**
+
+**1️⃣ 같은 산업 인물 레이어 (40% = 4명)**
+- 경쟁자, 파트너, 동료, 같은 분야
+- 예: 일론 머스크 → 제프 베조스, 래리 페이지, 피터 틸, 샘 알트먼
+- 예: 스티브 잡스 → 빌 게이츠, 스티브 워즈니악, 팀 쿡
+
+**2️⃣ 유사 비전 인물 레이어 (30% = 3명)**
+- 다른 산업의 혁신가·비전가
+- 예: 일론 머스크 → 리처드 브랜슨 (우주), 토니 세 (전기차 경쟁사), 워렌 버핏 (투자 철학)
+- 예: 스티브 잡스 → 월트 디즈니 (창의성), 헨리 포드 (혁신)
+
+**3️⃣ 영감 인물 레이어 (30% = 3명)**
+- 멘토, 영향 받은 인물, 롤모델
+- 예: 일론 머스크 → 니콜라 테슬라 (발명가), 토마스 에디슨 (혁신가)
+- 예: 스티브 잡스 → 에드윈 랜드 (폴라로이드), 소니 모리타 (소니)`;
+    } else {
+      // generic - 기본 전략
+      layerStrategy = `**📌 일반 추천 전략 (3단 레이어):**
+
+**1️⃣ 관련 분야 인물 레이어 (40% = 4명)**
+- 같은 분야·주제의 인물
+- 태그 기반 유사성 우선
+
+**2️⃣ 확장 분야 인물 레이어 (30% = 3명)**
+- 연관 분야·주제의 인물
+- 교차 관점 제공
+
+**3️⃣ 대중·문화 레이어 (30% = 3명)**
+- 대중적 인지도 있는 관련 인물
+- 문화적 연결성`;
+    }
+    
+    const systemPrompt = `당신은 "적응형 3단 레이어 캐릭터 추천 엔진"입니다.
 
 🚨 CRITICAL RULES - 절대 위반 금지 🚨
 1. name 필드는 반드시 **구체적인 인물 이름**이어야 함
@@ -2864,35 +2980,15 @@ export async function suggestCharacterVariations(
    ❌ 금지: 지명, 장소, 조직, 단체, 추상 개념
    ✅ 허용: "이순신 (역사 인물)", "해리 포터 (J.K. 롤링 작품)"
 
-### 🎯 V 버튼 3단 레이어 추천 시스템
+### 🎯 V 버튼 적응형 3단 레이어 추천
 
 **기준 캐릭터**: "${baseCharacter.name}"
+- 타입: ${characterType === 'fictional' ? '가상 캐릭터' : characterType === 'historical' ? '역사/정치 인물' : characterType === 'scholar' ? '학자/사상가' : characterType === 'business' ? '기업가/실무자' : '일반'}
 - 설명: ${baseDesc}
 - 배경: ${baseBackground}
 - 핵심 태그: ${baseTags.length > 0 ? baseTags.join(', ') : '정보 없음'}
 
-**📌 추천 전략 (3단 레이어 구조):**
-
-**1️⃣ 동일 세계관 레이어 (40% = 4명)**
-- 같은 작품/우주/세계관 내 캐릭터
-- 예: 헤르미온느 → 루나 러브굿, 진 위즐리, 맥고나걸 교수, 론 위즐리
-- 예: 토니 스타크 → 페퍼 포츠, 로디, 해피 호건, 자비스
-- 실존 인물인 경우: 동시대·동일 조직·동료 관계 인물
-- 예: 링컨 → 울리시스 그랜트, 윌리엄 시워드, 프레더릭 더글러스, 앤드류 존슨
-
-**2️⃣ 유사 장르/작품 레이어 (30% = 3명)**
-- 같은 장르·유사 주제의 다른 작품 캐릭터
-- 예: 헤르미온느 (해리포터) → 갈라드리엘 (반지의 제왕), 요다 (스타워즈), 모건 르 페이 (아서왕 전설)
-- 예: 토니 스타크 (마블) → 배트맨 (DC), 릭 샌체스 (릭앤모티), 브루스 웨인 (DC)
-- 실존 인물인 경우: 유사 분야·역할의 다른 시대/지역 인물
-- 예: 링컨 → 넬슨 만델라, 처칠, 간디
-
-**3️⃣ 현실 세계 레이어 (30% = 3명)**
-- 태그 기반 실존 인물 (학자, 활동가, 롤모델 등)
-- 예: 헤르미온느 → 말랄라 유사프자이 (교육 운동가), 엠마 왓슨 (배우·인권 활동가), 마리 퀴리 (과학자)
-- 예: 토니 스타크 → 일론 머스크 (혁신가), 스티브 잡스 (기업가), 니콜라 테슬라 (발명가)
-- 가상 캐릭터인 경우: 배우, 감독, 제작자, 팬덤 대표, 평론가
-- 예: 스파이더맨 → 톰 홀랜드 (배우), 스탠 리 (창작자), 샘 레이미 (감독)
+${layerStrategy}
 
 ### 🚨 중복 방지 조건 (절대 규칙)
 - **절대로 같은 인물을 다른 언어로 중복 추천하지 마세요.** 예: "Warren Buffett"과 "워렌 버핏" 둘 다 추천하지 않기
@@ -2927,21 +3023,55 @@ export async function suggestCharacterVariations(
 
 응답 언어: ${responseLanguage}`;
 
+    // 타입별 유저 프롬프트 생성
+    let layerInstructions = '';
+    
+    if (characterType === 'fictional') {
+      layerInstructions = `1️⃣ **동일 세계관 레이어 (4명)**: 같은 작품 내 캐릭터
+2️⃣ **유사 장르/작품 레이어 (3명)**: 다른 작품의 비슷한 캐릭터
+3️⃣ **현실 세계 메타 레이어 (3명)**: 배우, 감독, 제작자, 평론가
+
+reason 예시: "동일 세계관: 같은 호그와트 학생", "유사 장르: 판타지 마법사", "현실 메타: 배우"`;
+    } else if (characterType === 'historical') {
+      layerInstructions = `1️⃣ **동시대 인물 레이어 (4명)**: 같은 시대·조직·동료
+2️⃣ **유사 역할 인물 레이어 (3명)**: 다른 시대/지역의 비슷한 역할
+3️⃣ **현대 해석자 레이어 (3명)**: 역사가, 전기 작가, 연구자
+
+reason 예시: "동시대: 링컨 정부 각료", "유사 역할: 평등 투쟁 지도자", "현대 해석자: 역사학자"`;
+    } else if (characterType === 'scholar') {
+      layerInstructions = `1️⃣ **같은 학파/분야 레이어 (4명)**: 동료, 제자, 스승
+2️⃣ **유사 주제 학자 레이어 (3명)**: 다른 분야 관련 연구자
+3️⃣ **대중화 인물 레이어 (3명)**: 과학 커뮤니케이터, 저술가
+
+reason 예시: "같은 학파: 양자역학 동료", "유사 주제: 우주론 학자", "대중화: 과학 소통가"`;
+    } else if (characterType === 'business') {
+      layerInstructions = `1️⃣ **같은 산업 인물 레이어 (4명)**: 경쟁자, 파트너, 동료
+2️⃣ **유사 비전 인물 레이어 (3명)**: 다른 산업 혁신가
+3️⃣ **영감 인물 레이어 (3명)**: 멘토, 영향 받은 인물, 롤모델
+
+reason 예시: "같은 산업: 테크 기업가", "유사 비전: 우주 산업 혁신가", "영감: 발명가 롤모델"`;
+    } else {
+      layerInstructions = `1️⃣ **관련 분야 인물 레이어 (4명)**: 같은 분야·주제
+2️⃣ **확장 분야 인물 레이어 (3명)**: 연관 분야·주제
+3️⃣ **대중·문화 레이어 (3명)**: 대중적 인지도 있는 관련 인물
+
+reason 예시: "관련 분야: 같은 주제", "확장 분야: 연관 주제", "대중 문화: 문화적 연결"`;
+    }
+    
     const userPrompt = `기준 캐릭터: "${baseCharacter.name}"
+- 타입: ${characterType}
 - 핵심 태그: ${baseTags.length > 0 ? baseTags.join(', ') : '(태그 없음 - 설명 기반 추론)'}
 - 설명: ${baseDesc}
 - 배경: ${baseBackground}
 
-**🔍 3단 레이어 추천 (정확히 10명):**
+**🔍 적응형 3단 레이어 추천 (정확히 10명):**
 
-1️⃣ **동일 세계관 레이어 (4명)**: 같은 작품/조직/시대 내 캐릭터
-2️⃣ **유사 장르/작품 레이어 (3명)**: 비슷한 주제의 다른 작품 캐릭터  
-3️⃣ **현실 세계 레이어 (3명)**: 태그 기반 실존 인물 또는 메타 인물(배우, 감독, 평론가)
+${layerInstructions}
 
 **✅ 필수 규칙:**
-- 각 레이어에서 균형있게 선택
+- 각 레이어에서 정확한 비율로 선택
 - 태그 기반 유사성 우선 (같은 태그 2개 이상 매칭)
-- reason 필드에 레이어 정보 포함 (예: "동일 세계관: 같은 호그와트 학생", "유사 장르: 판타지 마법사", "현실 세계: 교육 운동가")
+- reason 필드에 레이어 정보 명확히 포함
 - 각 필드는 지정된 글자 수를 반드시 준수`;
 
     console.log(`[V Button] OpenAI API 호출 (카테고리: ${category}, 시드: ${randomSeed})`);
