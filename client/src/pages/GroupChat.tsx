@@ -1325,11 +1325,25 @@ export default function GroupChat() {
       return response.json();
     },
     onSuccess: (data) => {
+      const newCharactersCount = data.characters.length;
+      
       // 기존 캐릭터 목록의 위에 새 캐릭터들을 추가
       setSuggestedCharacters(prev => [...data.characters, ...prev]);
-      // 확장 상태 및 선택 상태 초기화 (인덱스가 변경되었으므로)
-      setExpandedCharacterIndices(new Set());
-      setSelectedCharacters([]);
+      
+      // 기존 선택/확장 상태의 인덱스를 조정 (새 캐릭터 개수만큼 증가)
+      setExpandedCharacterIndices(prev => {
+        const newSet = new Set<number>();
+        prev.forEach(index => newSet.add(index + newCharactersCount));
+        return newSet;
+      });
+      
+      setSelectedCharacters(prev => 
+        prev.map(item => ({
+          ...item,
+          index: item.index + newCharactersCount
+        }))
+      );
+      
       setIsLoadingMoreCharacters(false);
       console.log('[추가 캐릭터 추천] 성공:', data.characters.length, '개 캐릭터 추가');
     },
@@ -2133,12 +2147,25 @@ export default function GroupChat() {
 
       const result = await response.json();
       console.log('[V 버튼] 성공:', result.variations.length, '개 캐릭터');
+      
+      const newCharactersCount = result.variations.length;
 
       // 새 캐릭터들을 기존 목록 위에 추가
       setSuggestedCharacters(prev => [...result.variations, ...prev]);
-      // 확장 상태 및 선택 상태 초기화 (인덱스가 변경되었으므로)
-      setExpandedCharacterIndices(new Set());
-      setSelectedCharacters([]);
+      
+      // 기존 선택/확장 상태의 인덱스를 조정 (새 캐릭터 개수만큼 증가)
+      setExpandedCharacterIndices(prev => {
+        const newSet = new Set<number>();
+        prev.forEach(index => newSet.add(index + newCharactersCount));
+        return newSet;
+      });
+      
+      setSelectedCharacters(prev => 
+        prev.map(item => ({
+          ...item,
+          index: item.index + newCharactersCount
+        }))
+      );
       
       setIsLoadingVariations(false);
       
