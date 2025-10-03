@@ -3280,6 +3280,37 @@ function normalizeCharacterName(name: string): string {
   return normalized || name.toLowerCase().replace(/\s+/g, '');
 }
 
+// 중복 캐릭터 검사 함수 (부분 매칭 포함)
+function isDuplicateCharacter(newName: string, existingNames: string[]): boolean {
+  const normalizedNew = normalizeCharacterName(newName);
+  
+  // 빈 문자열은 중복 아님
+  if (!normalizedNew) return false;
+  
+  for (const existingName of existingNames) {
+    const normalizedExisting = normalizeCharacterName(existingName);
+    
+    // 1. 완전 일치
+    if (normalizedNew === normalizedExisting) {
+      console.log(`[중복 감지] 완전 일치: "${newName}" = "${existingName}"`);
+      return true;
+    }
+    
+    // 2. 부분 매칭 (짧은 이름이 긴 이름에 포함되는 경우)
+    // 예: "링컨" in "아브라함링컨", "lincoln" in "abrahamlincoln"
+    const shorter = normalizedNew.length < normalizedExisting.length ? normalizedNew : normalizedExisting;
+    const longer = normalizedNew.length < normalizedExisting.length ? normalizedExisting : normalizedNew;
+    
+    // 짧은 이름이 3글자 이상이고, 긴 이름에 포함되면 중복으로 간주
+    if (shorter.length >= 3 && longer.includes(shorter)) {
+      console.log(`[중복 감지] 부분 매칭: "${newName}" ⊂ "${existingName}" (${shorter} in ${longer})`);
+      return true;
+    }
+  }
+  
+  return false;
+}
+
 // ID 생성 함수 (고유 ID 보장 - index 제거로 안정성 향상)
 function generateCharacterId(name: string): string {
   const normalized = normalizeCharacterName(name);
@@ -3553,28 +3584,43 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
       return [];
     }
 
-    // 중복 제거: 정규화된 이름으로 중복 체크
-    const seenNames = new Set<string>();
+    // 중복 제거: 부분 매칭 포함 강력한 중복 체크
+    const seenNames: string[] = []; // 기존 이름 목록 (배열로 변경)
     const uniqueCharacters: any[] = [];
     const duplicates: any[] = [];
     
+    // 1. AI 응답 내부 중복 체크
     for (const char of characters) {
-      const normalizedName = normalizeCharacterName(char.name || '');
-      if (seenNames.has(normalizedName)) {
-        console.warn(`[Direct AI Character Generation] 중복 감지: ${char.name} (정규화: ${normalizedName})`);
+      const charName = char.name || '';
+      
+      if (isDuplicateCharacter(charName, seenNames)) {
+        console.warn(`[Direct AI Character Generation] 🚫 응답 내부 중복 감지: ${charName}`);
         duplicates.push(char);
       } else {
-        seenNames.add(normalizedName);
+        seenNames.push(charName);
         uniqueCharacters.push(char);
+      }
+    }
+    
+    // 2. 추천 이력과의 중복 체크
+    const historyFilteredCharacters: any[] = [];
+    for (const char of uniqueCharacters) {
+      const charName = char.name || '';
+      
+      if (isDuplicateCharacter(charName, excludeHistory.normalizedNames)) {
+        console.warn(`[Direct AI Character Generation] 🚫 추천 이력 중복 감지: ${charName}`);
+        duplicates.push(char);
+      } else {
+        historyFilteredCharacters.push(char);
       }
     }
 
     // 정확히 6개 보장: 중복 제거 후 부족하면 중복 허용 (경고와 함께)
-    let finalCharacters = uniqueCharacters;
-    if (uniqueCharacters.length < 6) {
-      console.warn(`[Direct AI Character Generation] 고유 캐릭터 ${uniqueCharacters.length}개 (< 6), 중복 포함하여 6개 보장`);
-      const needed = 6 - uniqueCharacters.length;
-      finalCharacters = [...uniqueCharacters, ...duplicates.slice(0, needed)];
+    let finalCharacters = historyFilteredCharacters;
+    if (historyFilteredCharacters.length < 6) {
+      console.warn(`[Direct AI Character Generation] 이력 필터 후 ${historyFilteredCharacters.length}개 (< 6), 중복 포함하여 6개 보장`);
+      const needed = 6 - historyFilteredCharacters.length;
+      finalCharacters = [...historyFilteredCharacters, ...duplicates.slice(0, needed)];
       
       if (finalCharacters.length < 6) {
         console.error(`[Direct AI Character Generation] 심각: 중복 포함해도 ${finalCharacters.length}개 (< 6)`);
@@ -3620,39 +3666,11 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
         };
       });
     
-    console.log(`[Direct AI Character Generation] 완료: ${validatedCharacters.length}개 캐릭터 생성 (중복 제거 후)`);
+    console.log(`[Direct AI Character Generation] 완료: ${validatedCharacters.length}개 캐릭터 생성 (강력한 중복 제거 완료)`);
     
-    // excludeHistory 필터링 (서버 측에서 강제 - ID와 정규화된 이름 모두 체크)
-    let filteredCharacters = validatedCharacters;
-    if (excludeHistory.ids.length > 0 || excludeHistory.normalizedNames.length > 0) {
-      const excludeIdSet = new Set(excludeHistory.ids);
-      const excludeNameSet = new Set(excludeHistory.normalizedNames);
-      
-      filteredCharacters = validatedCharacters.filter(char => {
-        // ID로 체크
-        if (excludeIdSet.has(char.id)) {
-          return false;
-        }
-        // 정규화된 이름으로 체크 (다국어 중복 방지)
-        const normalizedName = normalizeCharacterName(char.name);
-        if (excludeNameSet.has(normalizedName)) {
-          return false;
-        }
-        return true;
-      });
-      
-      const removedCount = validatedCharacters.length - filteredCharacters.length;
-      if (removedCount > 0) {
-        console.log(`[Direct AI Character Generation] 이력 기반 제외: ${removedCount}개 캐릭터 필터링`);
-      }
-      
-      if (filteredCharacters.length < 6) {
-        console.error(`[Direct AI Character Generation] 최종 경고: 제외 후 ${filteredCharacters.length}개만 확보 (목표: 6개) - 10개 생성으로도 부족`);
-      }
-    }
-    
+    // 이미 위에서 부분 매칭 포함한 강력한 중복 제거를 수행했으므로, 추가 필터링 불필요
     // 정확히 6개만 반환 (상위 6개 선택)
-    const finalResults = filteredCharacters.slice(0, 6);
+    const finalResults = validatedCharacters.slice(0, 6);
     
     finalResults.forEach((char, idx) => {
       console.log(`  ${idx + 1}. ${char.name} [${char.category}] (${char.personaType}) - ${char.description}`);
