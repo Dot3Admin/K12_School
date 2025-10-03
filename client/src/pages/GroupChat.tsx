@@ -747,7 +747,7 @@ export default function GroupChat() {
   // 복수 캐릭터 선택 관련 상태
   const [selectedCharacters, setSelectedCharacters] = useState<{character: any, index: number}[]>([]);
   const [isAddingMultipleCharacters, setIsAddingMultipleCharacters] = useState(false);
-  const [expandedCharacterIndex, setExpandedCharacterIndex] = useState<number | null>(null);
+  const [expandedCharacterIndices, setExpandedCharacterIndices] = useState<Set<number>>(new Set());
   
   // 🚀 "생각 중" 인디케이터 상태 (사용자 요청 기능)
   const [thinkingIndicators, setThinkingIndicators] = useState<Array<{
@@ -2704,7 +2704,7 @@ export default function GroupChat() {
               
               {suggestedCharacters.map((character, index) => {
                 const isSelected = selectedCharacters.some(item => item.index === index);
-                const isExpanded = expandedCharacterIndex === index;
+                const isExpanded = expandedCharacterIndices.has(index);
                 return (
                   <Card 
                     key={index} 
@@ -2715,13 +2715,18 @@ export default function GroupChat() {
                     }`}
                     onClick={() => {
                       if (isExpanded) {
+                        // 확장된 캐릭터 클릭 -> 축소 + 선택 해제
+                        setExpandedCharacterIndices(prev => {
+                          const newSet = new Set(prev);
+                          newSet.delete(index);
+                          return newSet;
+                        });
                         if (isSelected) {
                           handleToggleCharacterSelection(character, index);
-                        } else {
-                          setExpandedCharacterIndex(null);
                         }
                       } else {
-                        setExpandedCharacterIndex(index);
+                        // 확장되지 않은 캐릭터 클릭 -> 확장 + 선택
+                        setExpandedCharacterIndices(prev => new Set(prev).add(index));
                         if (!isSelected) {
                           handleToggleCharacterSelection(character, index);
                         }
