@@ -12,6 +12,7 @@ import {
   groupChatAgents,
   groupChatUserAgentSettings,
   groupChatMessages,
+  scenarioSummaries,
   unifiedChats,
   chatParticipants,
   chatMessages,
@@ -217,6 +218,11 @@ export interface IStorage {
   getRelationshipMatrix(groupChatId: number): Promise<any[] | null>;
   deleteRelationshipMatrix(groupChatId: number): Promise<void>;
   hasRelationshipMatrix(groupChatId: number): Promise<boolean>;
+  
+  // Scenario Summary operations
+  saveScenarioSummary(summaryData: { groupChatId: number; storySummary: string; characterStates: any; turnCount: number }): Promise<void>;
+  getLatestScenarioSummary(groupChatId: number): Promise<{ storySummary: string; characterStates: any; turnCount: number } | null>;
+  deleteOldScenarioSummaries(groupChatId: number, keepLatest?: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1925,6 +1931,80 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error(`[🎭 관계 매트릭스] 존재 여부 확인 오류 (그룹 채팅 ${groupChatId}):`, error);
       return false;
+    }
+  }
+  
+  // 🎯 시나리오 요약 저장
+  async saveScenarioSummary(summaryData: { groupChatId: number; storySummary: string; characterStates: any; turnCount: number }): Promise<void> {
+    try {
+      await db.insert(scenarioSummaries).values({
+        groupChatId: summaryData.groupChatId,
+        storySummary: summaryData.storySummary,
+        characterStates: summaryData.characterStates,
+        turnCount: summaryData.turnCount,
+      });
+      console.log(`[🎯 시나리오 요약] 그룹 채팅 ${summaryData.groupChatId}에 요약 저장 완료 (턴: ${summaryData.turnCount})`);
+    } catch (error) {
+      console.error(`[🎯 시나리오 요약] 저장 오류 (그룹 채팅 ${summaryData.groupChatId}):`, error);
+      throw error;
+    }
+  }
+  
+  // 🎯 최신 시나리오 요약 조회
+  async getLatestScenarioSummary(groupChatId: number): Promise<{ storySummary: string; characterStates: any; turnCount: number } | null> {
+    try {
+      const [summary] = await db
+        .select()
+        .from(scenarioSummaries)
+        .where(eq(scenarioSummaries.groupChatId, groupChatId))
+        .orderBy(desc(scenarioSummaries.createdAt))
+        .limit(1);
+      
+      if (!summary) {
+        console.log(`[🎯 시나리오 요약] 그룹 채팅 ${groupChatId}에 요약 없음`);
+        return null;
+      }
+      
+      console.log(`[🎯 시나리오 요약] 그룹 채팅 ${groupChatId}에서 요약 조회 완료 (턴: ${summary.turnCount})`);
+      return {
+        storySummary: summary.storySummary,
+        characterStates: summary.characterStates,
+        turnCount: summary.turnCount || 0
+      };
+    } catch (error) {
+      console.error(`[🎯 시나리오 요약] 조회 오류 (그룹 채팅 ${groupChatId}):`, error);
+      return null;
+    }
+  }
+  
+  // 🎯 오래된 시나리오 요약 삭제 (최신 N개만 유지)
+  async deleteOldScenarioSummaries(groupChatId: number, keepLatest: number = 3): Promise<void> {
+    try {
+      // 모든 요약 조회
+      const allSummaries = await db
+        .select({ id: scenarioSummaries.id })
+        .from(scenarioSummaries)
+        .where(eq(scenarioSummaries.groupChatId, groupChatId))
+        .orderBy(desc(scenarioSummaries.createdAt));
+      
+      // 삭제할 요약 ID 계산 (최신 N개를 건너뛴 나머지)
+      const summariesToDelete = allSummaries.slice(keepLatest);
+      
+      if (summariesToDelete.length === 0) {
+        return;
+      }
+      
+      const idsToDelete = summariesToDelete.map(s => s.id);
+      
+      // 삭제 실행
+      await db
+        .delete(scenarioSummaries)
+        .where(inArray(scenarioSummaries.id, idsToDelete));
+      
+      console.log(`[🎯 시나리오 요약] 그룹 채팅 ${groupChatId}의 오래된 요약 ${idsToDelete.length}개 삭제 완료 (최신 ${keepLatest}개 유지)`);
+    } catch (error) {
+      console.error(`[🎯 시나리오 요약] 오래된 요약 삭제 오류 (그룹 채팅 ${groupChatId}):`, error);
+      throw error;
     }
   }
 }

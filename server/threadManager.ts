@@ -1,5 +1,6 @@
 import OpenAI from 'openai';
 import { storage } from './storage';
+import { CharacterState, ScenarioSummary } from '@shared/schema';
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
@@ -24,6 +25,86 @@ export function countThreadTokens(messages: any[]): number {
   }
   
   return totalTokens;
+}
+
+// 🎯 구조화된 시나리오 요약 생성 (캐릭터 상태 + 스토리 요약)
+export async function generateStructuredSummary(
+  groupChatId: number,
+  messages: any[]
+): Promise<ScenarioSummary> {
+  try {
+    // 에이전트 정보 조회
+    const groupAgents = await storage.getGroupChatAgents(groupChatId);
+    const agentNames = groupAgents?.map(a => a.name) || [];
+    
+    // 대화 텍스트 생성
+    const conversationText = messages.map(msg => {
+      if (msg.senderId) {
+        return `User: ${msg.content}`;
+      } else if (msg.agentId) {
+        const agentName = msg.agent?.name || `Agent ${msg.agentId}`;
+        return `${agentName}: ${msg.content}`;
+      } else {
+        return `System: ${msg.content}`;
+      }
+    }).join('\n');
+
+    // 구조화된 요약 생성 프롬프트
+    const summaryPrompt = `다음 대화를 구조화된 형태로 요약해주세요. 반드시 JSON 형식으로 응답하세요.
+
+참여 캐릭터: ${agentNames.join(', ')}
+
+대화 내용:
+${conversationText}
+
+다음 JSON 형식으로 응답하세요:
+{
+  "storySummary": "전체 스토리 요약 (사건 전개, 주요 결론)",
+  "characterStates": [
+    {
+      "name": "캐릭터 이름",
+      "style": "말투/스타일 특징",
+      "currentRelations": {"다른캐릭터": "관계변화"},
+      "emotionalState": "현재 감정 상태"
+    }
+  ]
+}`;
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o-mini",
+      messages: [
+        {
+          role: "system",
+          content: "당신은 대화를 구조화된 형태로 요약하는 전문가입니다. 캐릭터별 상태, 관계 변화, 감정을 추적하며 JSON 형식으로 요약합니다."
+        },
+        {
+          role: "user",
+          content: summaryPrompt
+        }
+      ],
+      response_format: { type: "json_object" },
+      max_tokens: 800,
+      temperature: 0.3
+    });
+
+    const summaryData = JSON.parse(response.choices[0]?.message?.content || '{}');
+    
+    return {
+      storySummary: summaryData.storySummary || "요약 생성 실패",
+      characterStates: summaryData.characterStates || [],
+      turnCount: messages.length,
+      lastUpdatedAt: new Date()
+    };
+  } catch (error) {
+    console.error('[🎯 STRUCTURED SUMMARY ERROR]:', error);
+    // 폴백: 기본 구조 반환
+    return {
+      storySummary: "요약 생성 중 오류 발생",
+      characterStates: [],
+      turnCount: messages.length,
+      lastUpdatedAt: new Date()
+    };
+  }
 }
 
 export async function summarizeThread(groupChatId: number): Promise<void> {
@@ -72,38 +153,30 @@ export async function summarizeThread(groupChatId: number): Promise<void> {
         }
       }).join('\n');
       
-      const summaryPrompt = `다음 대화 내용을 간결하게 요약해주세요. 요약에는 반드시 다음 정보를 포함해야 합니다:
-
-1. 누가 무엇을 말했는지 (발화자별 주요 발언)
-2. 핵심 주제와 결정사항
-3. 감정적 톤이나 캐릭터의 특성 (관련 있는 경우)
-
-요약은 한 단락으로 작성하되, 대화의 맥락과 연속성이 유지되도록 해주세요.
-
-대화 내용:
-${conversationText}`;
-
-      const response = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
-        messages: [
-          {
-            role: "system",
-            content: "당신은 대화를 정확하고 간결하게 요약하는 전문가입니다. 발화자, 주요 내용, 감정적 톤을 보존하며 요약합니다."
-          },
-          {
-            role: "user",
-            content: summaryPrompt
-          }
-        ],
-        max_tokens: SUMMARY_TOKEN_TARGET,
-        temperature: 0.3
+      // 🎯 구조화된 요약 생성
+      const structuredSummary = await generateStructuredSummary(groupChatId, messagesToSummarize);
+      
+      console.log(`[🔄 THREAD SUMMARIZATION] Structured summary created: ${structuredSummary.storySummary.substring(0, 100)}...`);
+      
+      // DB에 시나리오 요약 저장
+      await storage.saveScenarioSummary({
+        groupChatId,
+        storySummary: structuredSummary.storySummary,
+        characterStates: structuredSummary.characterStates,
+        turnCount: structuredSummary.turnCount
       });
       
-      const summary = response.choices[0]?.message?.content || "이전 대화 요약을 생성할 수 없습니다.";
+      // 오래된 요약 정리 (최신 3개만 유지)
+      await storage.deleteOldScenarioSummaries(groupChatId, 3);
       
-      console.log(`[🔄 THREAD SUMMARIZATION] Summary created: ${summary.substring(0, 100)}...`);
+      // 사용자에게 보여줄 요약 메시지 생성
+      const characterSummaries = structuredSummary.characterStates.map(cs => 
+        `  • ${cs.name}: ${cs.emotionalState || cs.style}`
+      ).join('\n');
       
-      const summaryMessage = `📝 **이전 대화 요약** (${messagesToSummarize.length}개 메시지)\n\n${summary}`;
+      const summaryMessage = `📝 **시나리오 요약** (${messagesToSummarize.length}개 메시지, ${structuredSummary.turnCount}턴)\n\n` +
+        `**스토리:** ${structuredSummary.storySummary}\n\n` +
+        (characterSummaries ? `**캐릭터 상태:**\n${characterSummaries}` : '');
       
       const createdSummary = await storage.createGroupChatMessage({
         groupChatId,
