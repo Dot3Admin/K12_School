@@ -8,7 +8,7 @@ import { storage } from "./storage";
 import { cache } from "./cache";
 import { setupAuth, isAuthenticated } from "./auth";
 import { setupAdminRoutes } from "./admin";
-import { generateChatResponse, analyzeDocument, extractTextFromFile, suggestCharacters, suggestCharacterVariations, getRecommendationHistory, saveRecommendationHistory } from "./openai";
+import { generateChatResponse, analyzeDocument, extractTextFromFile, suggestCharacters, suggestCharacterVariations, getRecommendationHistory, saveRecommendationHistory, clearRecommendationHistory } from "./openai";
 import { 
   summarizeText, 
   analyzeSentiment, 
@@ -6505,6 +6505,10 @@ STYLE:
 
       // 사용자 언어 감지 (기본값: 영어)
       const userLanguage = req.query.lang || 'en';
+
+      // 새로운 검색이므로 추천 이력 초기화
+      clearRecommendationHistory(userId);
+      console.log(`[Character Suggestion] 새로운 검색 - 추천 이력 초기화`);
 
       // 추천 이력 가져오기 (중복 방지용 - ID와 정규화된 이름)
       const excludeHistory = getRecommendationHistory(userId);
