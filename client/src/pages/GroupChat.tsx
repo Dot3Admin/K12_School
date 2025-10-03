@@ -1325,8 +1325,8 @@ export default function GroupChat() {
       return response.json();
     },
     onSuccess: (data) => {
-      // 기존 캐릭터 목록에 새 캐릭터들을 추가
-      setSuggestedCharacters(prev => [...prev, ...data.characters]);
+      // 기존 캐릭터 목록의 위에 새 캐릭터들을 추가
+      setSuggestedCharacters(prev => [...data.characters, ...prev]);
       setIsLoadingMoreCharacters(false);
       console.log('[추가 캐릭터 추천] 성공:', data.characters.length, '개 캐릭터 추가');
     },
@@ -1356,8 +1356,8 @@ export default function GroupChat() {
       return response.json();
     },
     onSuccess: (data) => {
-      // 기존 캐릭터 목록에 새 캐릭터들을 추가
-      setSuggestedCharacters(prev => [...prev, ...data.characters]);
+      // 기존 캐릭터 목록의 위에 새 캐릭터들을 추가
+      setSuggestedCharacters(prev => [...data.characters, ...prev]);
       console.log('[같은 카테고리 추천] 성공:', data.characters.length, '개 캐릭터 추가 (카테고리:', data.baseCharacter.category, ')');
       toast({
         title: "같은 카테고리 추천 완료",
@@ -3261,9 +3261,10 @@ export default function GroupChat() {
                       }`}
                       onClick={() => {
                         if (isExpanded) {
-                          setExpandedCharacterIndex(null);
                           if (isSelected) {
                             handleToggleCharacterSelection(character, index);
+                          } else {
+                            setExpandedCharacterIndex(null);
                           }
                         } else {
                           setExpandedCharacterIndex(index);
