@@ -1296,6 +1296,9 @@ export default function GroupChat() {
     },
     onSuccess: (data) => {
       setSuggestedCharacters(data.characters);
+      // 새로운 검색이므로 선택/확장 상태 초기화
+      setSelectedCharacters([]);
+      setExpandedCharacterIndices(new Set());
       setIsLoadingCharacters(false);
       console.log('[캐릭터 추천] 성공:', data.characters.length, '개 캐릭터');
     },
