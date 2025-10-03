@@ -3259,7 +3259,19 @@ export default function GroupChat() {
                           ? 'bg-orange-50 dark:bg-orange-900/20' 
                           : 'bg-gray-50 dark:bg-gray-800'
                       }`}
-                      onClick={() => setExpandedCharacterIndex(isExpanded ? null : index)}
+                      onClick={() => {
+                        if (isExpanded) {
+                          setExpandedCharacterIndex(null);
+                          if (isSelected) {
+                            handleToggleCharacterSelection(character, index);
+                          }
+                        } else {
+                          setExpandedCharacterIndex(index);
+                          if (!isSelected) {
+                            handleToggleCharacterSelection(character, index);
+                          }
+                        }
+                      }}
                     >
                       <CardContent className="p-4">
                         <div className="flex items-start gap-3">
@@ -3401,20 +3413,6 @@ export default function GroupChat() {
                                   </SelectContent>
                                 </Select>
                               </div>
-                            </div>
-
-                            <div className="flex justify-end pt-2">
-                              <Button
-                                size="sm"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleToggleCharacterSelection(character, index);
-                                }}
-                                className={isSelected ? "bg-red-500 hover:bg-red-600" : ""}
-                                data-testid={`button-add-character-${index}`}
-                              >
-                                {isSelected ? "선택 취소" : "선택하기"}
-                              </Button>
                             </div>
                           </div>
                         )}
