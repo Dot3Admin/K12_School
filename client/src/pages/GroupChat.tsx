@@ -2675,7 +2675,7 @@ export default function GroupChat() {
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 relative">
+            <div className="grid grid-cols-1 gap-4 relative">
               {isLoadingVariations && (
                 <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-10 rounded-lg flex items-center justify-center">
                   <div className="text-center max-w-md">
