@@ -2550,6 +2550,361 @@ export default function GroupChat() {
     return agent?.agent?.name || `에이전트 ${agentId}`;
   };
 
+  // 캐릭터 추천 페이지 표시
+  if (showCharacterModal) {
+    return (
+      <div className="h-screen bg-white flex flex-col">
+        {/* 헤더 */}
+        <div className="bg-white border-b border-gray-200 px-4 py-3 flex-shrink-0">
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={() => setShowCharacterModal(false)}>
+              <ChevronLeft className="w-5 h-5" />
+            </Button>
+            <div className="flex flex-col">
+              <h1 className="text-lg font-semibold">캐릭터 추천 - "{characterTopic}"</h1>
+              <p className="text-sm text-gray-500">
+                주제와 관련된 다양한 캐릭터들과 대화해보세요
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* 콘텐츠 영역 */}
+        <div className="flex-1 overflow-y-auto p-6">
+          {/* More Characters 버튼 */}
+          {!isLoadingCharacters && suggestedCharacters.length > 0 && (
+            <div className="flex justify-center mb-6">
+              <Button 
+                variant="outline" 
+                size="sm"
+                onClick={() => suggestMoreCharactersMutation.mutate(characterTopic)}
+                disabled={isLoadingMoreCharacters || isLoadingVariations}
+                className="px-6 py-2 border-dashed border-gray-300 hover:border-primary hover:bg-primary/5 transition-all"
+              >
+                {isLoadingMoreCharacters ? (
+                  <>
+                    <div className="w-4 h-4 border border-primary border-t-transparent rounded-full animate-spin mr-2" />
+                    추가 캐릭터 생성 중...
+                  </>
+                ) : (
+                  <>
+                    <Plus className="w-4 h-4 mr-2" />
+                    <span className="font-medium">More Characters</span>
+                  </>
+                )}
+              </Button>
+            </div>
+          )}
+          
+          {/* 선택된 캐릭터들 표시 */}
+          {selectedCharacters.length > 0 && (
+            <div className="mb-6 space-y-3">
+              <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4">
+                <p className="text-sm font-medium text-blue-800 dark:text-blue-200 mb-3">
+                  선택된 캐릭터 ({selectedCharacters.length}명)
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {selectedCharacters.map(({ character, index }) => (
+                    <div 
+                      key={index}
+                      className="bg-white dark:bg-gray-800 px-3 py-1 rounded-full text-xs flex items-center gap-2 shadow-sm"
+                    >
+                      <div 
+                        className="w-3 h-3 rounded-full"
+                        style={{ backgroundColor: character.color }}
+                      />
+                      <span className="text-gray-700 dark:text-gray-300">{character.name}</span>
+                      <button
+                        onClick={() => handleToggleCharacterSelection(character, index)}
+                        className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 ml-1"
+                        data-testid={`button-remove-${index}`}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              
+              {/* 일괄 추가 버튼 */}
+              <Button
+                className="w-full bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white font-semibold shadow-lg hover:shadow-xl transform hover:scale-[1.02] transition-all duration-200 border-0"
+                size="lg"
+                onClick={handleBulkAddCharacters}
+                disabled={isAddingMultipleCharacters}
+                data-testid="button-add-selected-characters"
+              >
+                {isAddingMultipleCharacters ? (
+                  <>
+                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin mr-3" />
+                    <span className="text-base">{t('chat:character.addingSelected')}</span>
+                  </>
+                ) : (
+                  <>
+                    <Plus className="w-5 h-5 mr-3" />
+                    <span className="text-base font-bold">{t('chat:character.addSelected', { count: selectedCharacters.length })}</span>
+                  </>
+                )}
+              </Button>
+            </div>
+          )}
+
+          {/* 캐릭터 목록 */}
+          {isLoadingCharacters ? (
+            <div className="flex items-center justify-center py-16">
+              <div className="text-center max-w-md">
+                <div className="relative mb-8">
+                  <div className="w-16 h-16 border-4 border-blue-100 rounded-full mx-auto"></div>
+                  <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin absolute top-0 left-1/2 transform -translate-x-1/2"></div>
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <span className="text-2xl">🎭</span>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <h3 className="text-lg font-semibold text-gray-800">{t('chat:character.generating')}</h3>
+                  <p className="text-sm text-gray-600 animate-pulse">
+                    {t('chat:character.generatingMessage')}
+                  </p>
+                </div>
+                <div className="mt-6 flex justify-center space-x-2">
+                  <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce"></div>
+                  <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
+                  <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
+                </div>
+                <p className="text-xs text-gray-500 mt-4">{t('chat:character.estimatedTime')}</p>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 relative">
+              {isLoadingVariations && (
+                <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-10 rounded-lg flex items-center justify-center">
+                  <div className="text-center max-w-md">
+                    <div className="relative mb-8">
+                      <div className="w-16 h-16 border-4 border-purple-100 rounded-full mx-auto"></div>
+                      <div className="w-16 h-16 border-4 border-purple-500 border-t-transparent rounded-full animate-spin absolute top-0 left-1/2 transform -translate-x-1/2"></div>
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <span className="text-2xl">✨</span>
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <h3 className="text-lg font-semibold text-gray-800">{t('chat:character.variationGenerating')}</h3>
+                      <p className="text-sm text-gray-600 animate-pulse">
+                        {t('chat:character.variationDescription')}
+                      </p>
+                    </div>
+                    <div className="mt-6 flex justify-center space-x-2">
+                      <div className="w-2 h-2 bg-purple-500 rounded-full animate-bounce"></div>
+                      <div className="w-2 h-2 bg-purple-500 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
+                      <div className="w-2 h-2 bg-purple-500 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
+                    </div>
+                    <p className="text-xs text-gray-500 mt-4">{t('chat:character.estimatedTime')}</p>
+                  </div>
+                </div>
+              )}
+              
+              {suggestedCharacters.map((character, index) => {
+                const isSelected = selectedCharacters.some(item => item.index === index);
+                const isExpanded = expandedCharacterIndex === index;
+                return (
+                  <Card 
+                    key={index} 
+                    className={`hover:shadow-md transition-all group relative cursor-pointer ${
+                      isExpanded 
+                        ? 'bg-orange-50 dark:bg-orange-900/20' 
+                        : 'bg-gray-50 dark:bg-gray-800'
+                    }`}
+                    onClick={() => {
+                      if (isExpanded) {
+                        if (isSelected) {
+                          handleToggleCharacterSelection(character, index);
+                        } else {
+                          setExpandedCharacterIndex(null);
+                        }
+                      } else {
+                        setExpandedCharacterIndex(index);
+                        if (!isSelected) {
+                          handleToggleCharacterSelection(character, index);
+                        }
+                      }
+                    }}
+                  >
+                    <CardContent className="p-4">
+                      <div className="flex items-start gap-3">
+                        <div className="relative">
+                          <div 
+                            className="w-12 h-12 rounded-full flex items-center justify-center text-2xl flex-shrink-0"
+                            style={{ backgroundColor: character.color }}
+                          >
+                            {character.icon}
+                          </div>
+                          {character.isVariation && (
+                            <div className="absolute -bottom-1 -right-1 bg-purple-100 text-purple-700 text-xs px-1.5 py-0.5 rounded-full border border-purple-200 z-20 shadow-sm">
+                              <span className="text-xs font-semibold">V</span>
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between mb-1">
+                            <h3 className="font-semibold text-gray-900 dark:text-gray-100">
+                              {character.name}
+                            </h3>
+                            <div className="relative z-30">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  if (!isLoadingVariations) {
+                                    console.log('[V 버튼] 바리에이션 생성 시작:', character.name);
+                                    handleCreateVariation(character);
+                                  }
+                                }}
+                                onMouseDown={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                }}
+                                disabled={isLoadingVariations}
+                                className="w-8 h-8 bg-gray-400 hover:bg-gray-500 text-white rounded-md flex items-center justify-center transition-all shadow-sm flex-shrink-0 relative z-30"
+                                title={t('chat:character.createVariation')}
+                                aria-label={t('chat:character.createVariationAria', { name: character.name })}
+                                data-testid={`button-variation-${index}`}
+                              >
+                              {isLoadingVariations ? (
+                                <div className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin"></div>
+                              ) : (
+                                <span className="text-sm font-bold">V</span>
+                              )}
+                              </button>
+                            </div>
+                          </div>
+                          <p className="text-sm text-gray-600 dark:text-gray-400">
+                            {character.description}
+                          </p>
+                        </div>
+                      </div>
+                    
+                      {isExpanded && (
+                        <div className="mt-4 space-y-4" onClick={(e) => e.stopPropagation()}>
+                          {(character.expertise || character.personality || character.speechStyle) && (
+                            <div className="space-y-2 text-xs">
+                              {character.expertise && (
+                                <div>
+                                  <span className="font-medium text-gray-700 dark:text-gray-300">{t('chat:character.expertise')}:</span>
+                                  <span className="text-gray-600 dark:text-gray-400 ml-1">{character.expertise}</span>
+                                </div>
+                              )}
+                              {character.personality && (
+                                <div>
+                                  <span className="font-medium text-gray-700 dark:text-gray-300">{t('chat:character.personality')}:</span>
+                                  <span className="text-gray-600 dark:text-gray-400 ml-1">{character.personality}</span>
+                                </div>
+                              )}
+                              {character.speechStyle && (
+                                <div>
+                                  <span className="font-medium text-gray-700 dark:text-gray-300">{t('chat:chatSettings.tone')}:</span>
+                                  <span className="text-gray-600 dark:text-gray-400 ml-1">{character.speechStyle}</span>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                          
+                          {character.background && (
+                            <div className="pt-2 border-t border-gray-200 dark:border-gray-700">
+                              <p className="text-xs text-gray-500 dark:text-gray-400">
+                                {character.background}
+                              </p>
+                            </div>
+                          )}
+                          
+                          <div className="grid grid-cols-2 gap-3 pt-2">
+                            <div>
+                              <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
+                                나와의 관계 설정
+                              </label>
+                              <Select 
+                                value={characterRelationships[index] || "friend"} 
+                                onValueChange={(value: RelationshipType) => {
+                                  setCharacterRelationships(prev => ({
+                                    ...prev,
+                                    [index]: value
+                                  }));
+                                }}
+                              >
+                                <SelectTrigger className="w-full bg-white dark:bg-gray-800">
+                                  <SelectValue placeholder={t('chat:character.relationshipPlaceholder')} />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {RELATIONSHIP_TYPES.map((relationship) => (
+                                    <SelectItem key={relationship} value={relationship}>
+                                      {relationship}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+
+                            <div>
+                              <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
+                                사용 언어 설정
+                              </label>
+                              <Select 
+                                value={characterLanguages[index] || "question_language"} 
+                                onValueChange={(value: LanguageOption) => {
+                                  setCharacterLanguages(prev => ({
+                                    ...prev,
+                                    [index]: value
+                                  }));
+                                }}
+                              >
+                                <SelectTrigger className="w-full bg-white dark:bg-gray-800">
+                                  <SelectValue placeholder={t('chat:character.languagePlaceholder')} />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {LANGUAGE_OPTIONS.map((option) => (
+                                    <SelectItem key={option} value={option}>
+                                      {LANGUAGE_LABELS[option]}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    
+                  </CardContent>
+                </Card>
+                );
+              })}
+            </div>
+          )}
+          
+          {!isLoadingCharacters && suggestedCharacters.length === 0 && (
+            <div className="text-center py-12">
+              <div className="text-6xl mb-4">🤔</div>
+              <p className="text-gray-600">{t('chat:character.noResults')}</p>
+              <p className="text-sm text-gray-500 mt-2">{t('chat:character.tryAnotherTopic')}</p>
+            </div>
+          )}
+          
+          {isLoadingMoreCharacters && !isLoadingCharacters && (
+            <div className="text-center mt-6">
+              <p className="text-sm text-gray-600 animate-pulse">
+                {t('chat:character.searchingForTopic', { topic: characterTopic })}
+              </p>
+              <div className="flex justify-center space-x-2 mt-3">
+                <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce"></div>
+                <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
+                <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
+              </div>
+              <p className="text-xs text-gray-500 mt-3">{t('chat:character.pleaseWait')}</p>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="h-screen bg-white flex flex-col">
       {/* 헤더 */}
@@ -3082,377 +3437,6 @@ export default function GroupChat() {
                 </Button>
               </div>
             </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* 캐릭터 선택 모달 */}
-      <Dialog open={showCharacterModal} onOpenChange={setShowCharacterModal}>
-        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <span className="text-2xl">🎭</span>
-              캐릭터 추천 - "{characterTopic}"
-            </DialogTitle>
-            <p className="text-sm text-gray-600 mt-2">
-              주제와 관련된 다양한 캐릭터들과 대화해보세요. 원하는 캐릭터를 선택하면 채팅방에 추가됩니다.
-            </p>
-          </DialogHeader>
-          
-          {/* 상단 고정 프레임 - More Characters */}
-          <div className="sticky top-0 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 p-4 -mx-6 mx-6 z-30">
-            <div className="flex flex-col space-y-4">
-              {/* More Characters 버튼 */}
-              {!isLoadingCharacters && suggestedCharacters.length > 0 && (
-                <div className="flex justify-center">
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    onClick={() => suggestMoreCharactersMutation.mutate(characterTopic)}
-                    disabled={isLoadingMoreCharacters || isLoadingVariations}
-                    className="px-6 py-2 border-dashed border-gray-300 hover:border-primary hover:bg-primary/5 transition-all"
-                  >
-                    {isLoadingMoreCharacters ? (
-                      <>
-                        <div className="w-4 h-4 border border-primary border-t-transparent rounded-full animate-spin mr-2" />
-                        추가 캐릭터 생성 중...
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="w-4 h-4 mr-2" />
-                        <span className="font-medium">More Characters</span>
-                      </>
-                    )}
-                  </Button>
-                </div>
-              )}
-              
-              {/* 선택된 캐릭터들 표시 */}
-              {selectedCharacters.length > 0 && (
-                <div className="w-full space-y-3">
-                  <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-3">
-                    <p className="text-sm font-medium text-blue-800 dark:text-blue-200 mb-2">
-                      선택된 캐릭터 ({selectedCharacters.length}명)
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      {selectedCharacters.map(({ character, index }) => (
-                        <div 
-                          key={index}
-                          className="bg-white dark:bg-gray-800 px-3 py-1 rounded-full text-xs flex items-center gap-2 shadow-sm"
-                        >
-                          <div 
-                            className="w-3 h-3 rounded-full"
-                            style={{ backgroundColor: character.color }}
-                          />
-                          <span className="text-gray-700 dark:text-gray-300">{character.name}</span>
-                          <button
-                            onClick={() => handleToggleCharacterSelection(character, index)}
-                            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 ml-1"
-                            data-testid={`button-remove-${index}`}
-                          >
-                            ×
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                  
-                  {/* 일괄 추가 버튼 */}
-                  <Button
-                    className="w-full bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white font-semibold shadow-lg hover:shadow-xl transform hover:scale-[1.02] transition-all duration-200 border-0"
-                    size="lg"
-                    onClick={handleBulkAddCharacters}
-                    disabled={isAddingMultipleCharacters}
-                    data-testid="button-add-selected-characters"
-                  >
-                    {isAddingMultipleCharacters ? (
-                      <>
-                        <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin mr-3" />
-                        <span className="text-base">{t('chat:character.addingSelected')}</span>
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="w-5 h-5 mr-3" />
-                        <span className="text-base font-bold">{t('chat:character.addSelected', { count: selectedCharacters.length })}</span>
-                      </>
-                    )}
-                  </Button>
-                </div>
-              )}
-            </div>
-          </div>
-          
-          <div className="mt-6">
-            {isLoadingCharacters ? (
-              <div className="flex items-center justify-center py-16">
-                <div className="text-center max-w-md">
-                  {/* 메인 로딩 애니메이션 */}
-                  <div className="relative mb-8">
-                    <div className="w-16 h-16 border-4 border-blue-100 rounded-full mx-auto"></div>
-                    <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin absolute top-0 left-1/2 transform -translate-x-1/2"></div>
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="text-2xl">🎭</span>
-                    </div>
-                  </div>
-                  
-                  {/* 동적 메시지 */}
-                  <div className="space-y-2">
-                    <h3 className="text-lg font-semibold text-gray-800">{t('chat:character.generating')}</h3>
-                    <p className="text-sm text-gray-600 animate-pulse">
-                      {t('chat:character.generatingDescription', { topic: characterTopic })}
-                    </p>
-                  </div>
-                  
-                  {/* 진행 단계 표시 */}
-                  <div className="mt-6 flex justify-center space-x-2">
-                    <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce"></div>
-                    <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
-                    <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
-                  </div>
-                  
-                  <p className="text-xs text-gray-500 mt-4">{t('chat:character.estimatedTime')}</p>
-                </div>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 relative">
-                {/* 바리에이션 생성 중 오버레이 */}
-                {isLoadingVariations && (
-                  <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-10 rounded-lg flex items-center justify-center">
-                    <div className="text-center max-w-md">
-                      {/* 메인 로딩 애니메이션 */}
-                      <div className="relative mb-8">
-                        <div className="w-16 h-16 border-4 border-purple-100 rounded-full mx-auto"></div>
-                        <div className="w-16 h-16 border-4 border-purple-500 border-t-transparent rounded-full animate-spin absolute top-0 left-1/2 transform -translate-x-1/2"></div>
-                        <div className="absolute inset-0 flex items-center justify-center">
-                          <span className="text-2xl">✨</span>
-                        </div>
-                      </div>
-                      
-                      {/* 동적 메시지 */}
-                      <div className="space-y-2">
-                        <h3 className="text-lg font-semibold text-gray-800">{t('chat:character.variationGenerating')}</h3>
-                        <p className="text-sm text-gray-600 animate-pulse">
-                          {t('chat:character.variationDescription')}
-                        </p>
-                      </div>
-                      
-                      {/* 진행 단계 표시 */}
-                      <div className="mt-6 flex justify-center space-x-2">
-                        <div className="w-2 h-2 bg-purple-500 rounded-full animate-bounce"></div>
-                        <div className="w-2 h-2 bg-purple-500 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
-                        <div className="w-2 h-2 bg-purple-500 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
-                      </div>
-                      
-                      <p className="text-xs text-gray-500 mt-4">{t('chat:character.estimatedTime')}</p>
-                    </div>
-                  </div>
-                )}
-                
-                {suggestedCharacters.map((character, index) => {
-                  const isSelected = selectedCharacters.some(item => item.index === index);
-                  const isExpanded = expandedCharacterIndex === index;
-                  return (
-                    <Card 
-                      key={index} 
-                      className={`hover:shadow-md transition-all group relative cursor-pointer ${
-                        isExpanded 
-                          ? 'bg-orange-50 dark:bg-orange-900/20' 
-                          : 'bg-gray-50 dark:bg-gray-800'
-                      }`}
-                      onClick={() => {
-                        if (isExpanded) {
-                          if (isSelected) {
-                            handleToggleCharacterSelection(character, index);
-                          } else {
-                            setExpandedCharacterIndex(null);
-                          }
-                        } else {
-                          setExpandedCharacterIndex(index);
-                          if (!isSelected) {
-                            handleToggleCharacterSelection(character, index);
-                          }
-                        }
-                      }}
-                    >
-                      <CardContent className="p-4">
-                        <div className="flex items-start gap-3">
-                          <div className="relative">
-                            <div 
-                              className="w-12 h-12 rounded-full flex items-center justify-center text-2xl flex-shrink-0"
-                              style={{ backgroundColor: character.color }}
-                            >
-                              {character.icon}
-                            </div>
-                            {character.isVariation && (
-                              <div className="absolute -bottom-1 -right-1 bg-purple-100 text-purple-700 text-xs px-1.5 py-0.5 rounded-full border border-purple-200 z-20 shadow-sm">
-                                <span className="text-xs font-semibold">V</span>
-                              </div>
-                            )}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between mb-1">
-                              <h3 className="font-semibold text-gray-900 dark:text-gray-100">
-                                {character.name}
-                              </h3>
-                              <div className="relative z-30">
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    if (!isLoadingVariations) {
-                                      console.log('[V 버튼] 바리에이션 생성 시작:', character.name);
-                                      handleCreateVariation(character);
-                                    }
-                                  }}
-                                  onMouseDown={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                  }}
-                                  disabled={isLoadingVariations}
-                                  className="w-8 h-8 bg-gray-400 hover:bg-gray-500 text-white rounded-md flex items-center justify-center transition-all shadow-sm flex-shrink-0 relative z-30"
-                                  title={t('chat:character.createVariation')}
-                                  aria-label={t('chat:character.createVariationAria', { name: character.name })}
-                                  data-testid={`button-variation-${index}`}
-                                >
-                                {isLoadingVariations ? (
-                                  <div className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin"></div>
-                                ) : (
-                                  <span className="text-sm font-bold">V</span>
-                                )}
-                                </button>
-                              </div>
-                            </div>
-                            <p className="text-sm text-gray-600 dark:text-gray-400">
-                              {character.description}
-                            </p>
-                          </div>
-                        </div>
-                      
-                        {isExpanded && (
-                          <div className="mt-4 space-y-4" onClick={(e) => e.stopPropagation()}>
-                            {(character.expertise || character.personality || character.speechStyle) && (
-                              <div className="space-y-2 text-xs">
-                                {character.expertise && (
-                                  <div>
-                                    <span className="font-medium text-gray-700 dark:text-gray-300">{t('chat:character.expertise')}:</span>
-                                    <span className="text-gray-600 dark:text-gray-400 ml-1">{character.expertise}</span>
-                                  </div>
-                                )}
-                                {character.personality && (
-                                  <div>
-                                    <span className="font-medium text-gray-700 dark:text-gray-300">{t('chat:character.personality')}:</span>
-                                    <span className="text-gray-600 dark:text-gray-400 ml-1">{character.personality}</span>
-                                  </div>
-                                )}
-                                {character.speechStyle && (
-                                  <div>
-                                    <span className="font-medium text-gray-700 dark:text-gray-300">{t('chat:chatSettings.tone')}:</span>
-                                    <span className="text-gray-600 dark:text-gray-400 ml-1">{character.speechStyle}</span>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                            
-                            {character.background && (
-                              <div className="pt-2 border-t border-gray-200 dark:border-gray-700">
-                                <p className="text-xs text-gray-500 dark:text-gray-400">
-                                  {character.background}
-                                </p>
-                              </div>
-                            )}
-                            
-                            <div className="grid grid-cols-2 gap-3 pt-2">
-                              <div>
-                                <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
-                                  나와의 관계 설정
-                                </label>
-                                <Select 
-                                  value={characterRelationships[index] || "friend"} 
-                                  onValueChange={(value: RelationshipType) => {
-                                    setCharacterRelationships(prev => ({
-                                      ...prev,
-                                      [index]: value
-                                    }));
-                                  }}
-                                >
-                                  <SelectTrigger className="w-full bg-white dark:bg-gray-800">
-                                    <SelectValue placeholder={t('chat:character.relationshipPlaceholder')} />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {RELATIONSHIP_TYPES.map((relationship) => (
-                                      <SelectItem key={relationship} value={relationship}>
-                                        {relationship}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                              </div>
-
-                              <div>
-                                <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
-                                  사용 언어 설정
-                                </label>
-                                <Select 
-                                  value={characterLanguages[index] || "question_language"} 
-                                  onValueChange={(value: LanguageOption) => {
-                                    setCharacterLanguages(prev => ({
-                                      ...prev,
-                                      [index]: value
-                                    }));
-                                  }}
-                                >
-                                  <SelectTrigger className="w-full bg-white dark:bg-gray-800">
-                                    <SelectValue placeholder={t('chat:character.languagePlaceholder')} />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {LANGUAGE_OPTIONS.map((option) => (
-                                      <SelectItem key={option} value={option}>
-                                        {LANGUAGE_LABELS[option]}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      
-                    </CardContent>
-                  </Card>
-                  );
-                })}
-              </div>
-            )}
-            
-            {!isLoadingCharacters && suggestedCharacters.length === 0 && (
-              <div className="text-center py-12">
-                <div className="text-6xl mb-4">🤔</div>
-                <p className="text-gray-600">{t('chat:character.noResults')}</p>
-                <p className="text-sm text-gray-500 mt-2">{t('chat:character.tryAnotherTopic')}</p>
-              </div>
-            )}
-            
-            {/* 로딩 중일 때 하단 메시지 (상단에서 More Characters를 눌렀을 때만) */}
-            {isLoadingMoreCharacters && !isLoadingCharacters && (
-              <div className="text-center mt-6">
-                <p className="text-sm text-gray-600 animate-pulse">
-                  {t('chat:character.searchingForTopic', { topic: characterTopic })}
-                </p>
-                <div className="flex justify-center space-x-2 mt-3">
-                  <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce"></div>
-                  <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
-                  <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
-                </div>
-                <p className="text-xs text-gray-500 mt-3">{t('chat:character.pleaseWait')}</p>
-              </div>
-            )}
-          </div>
-          
-          <div className="flex justify-end mt-6 pt-4 border-t border-gray-100">
-            <Button variant="outline" onClick={() => setShowCharacterModal(false)}>
-              {t('chat:chatSettings.close')}
-            </Button>
           </div>
         </DialogContent>
       </Dialog>
