@@ -1317,6 +1317,41 @@ ${relationships}
 - 제자들끼리는 친근한 말투 허용
 - 각 관계의 tone 지침을 정확히 따를 것`;
     }
+    
+    // 🎯 시나리오 요약 (동적 캐릭터 상태) 정보 포함
+    let scenarioContext = '';
+    if (groupChatId) {
+      const latestSummary = await storage.getLatestScenarioSummary(groupChatId);
+      if (latestSummary && latestSummary.characterStates) {
+        console.log(`[🎯 시나리오 컨텍스트] 그룹 채팅 ${groupChatId}의 동적 캐릭터 상태 로드 (턴: ${latestSummary.turnCount})`);
+        
+        const characterStatesText = latestSummary.characterStates
+          .map((cs: any) => {
+            let stateInfo = `${cs.name}`;
+            if (cs.emotionalState) {
+              stateInfo += `: ${cs.emotionalState}`;
+            }
+            if (cs.relationshipChanges && cs.relationshipChanges.length > 0) {
+              stateInfo += ` (관계 변화: ${cs.relationshipChanges.join(', ')})`;
+            }
+            return `  • ${stateInfo}`;
+          })
+          .join('\n');
+        
+        scenarioContext = `
+
+**🎯 SCENARIO CONTEXT (대화 진행 상황):**
+📖 스토리 요약: ${latestSummary.storySummary}
+
+📊 현재 캐릭터 상태 (턴 ${latestSummary.turnCount}):
+${characterStatesText}
+
+⚠️ 위 정보를 바탕으로 캐릭터의 현재 감정 상태와 관계 변화를 반영하여 대화를 생성하세요.
+- 캐릭터의 감정 상태가 명시되어 있다면 그에 맞는 톤과 태도를 사용하세요
+- 관계 변화가 있다면 이전과 다른 방식으로 상호작용하세요
+- 스토리의 흐름을 유지하되, 자연스러운 발전을 만들어내세요`;
+      }
+    }
 
     // 🔒 캐논락 모드 역할 분화 지시사항
     let canonLockRoleInfo = '';
@@ -1497,7 +1532,7 @@ ${characterBriefs}
 **❌ 기계적 패턴 금지:**
 - A→B→C→D 순차적으로 이전 발언자만 언급 (너무 기계적!)
 - "저도 같은 생각입니다" (형식적 동의)
-- 관계나 내용 무시하고 단순 반복`;
+- 관계나 내용 무시하고 단순 반복${scenarioContext}`;
   }
 
   // 🚀⚡ STAGE 3: 단일 통합 호출 - 순서 결정 + 대화 생성 (3-4초 목표)
