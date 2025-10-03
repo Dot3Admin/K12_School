@@ -42,6 +42,45 @@ Performance optimization priority: Fast startup and responsive UI.
     - **Canon Lock Mode**: A strict biblical character adherence mode for theological discussions, ensuring agent responses are rooted in biblical canon (개역개정) with a structured output format including doctrine comparison, biblical citations, application, and limitations disclosure.
     - **AI Character Recommendation System**: Multi-language AI character recommendation (Korean, English, Japanese) with persistent preferences, localStorage storage, and 3D matrix-based diversity (Era/Reality × Perspective/Stance × Role/Position). Features guaranteed 6-character recommendations using gpt-4o-mini model with Structured Output for reliable JSON parsing. Includes exclusion logic for preventing duplicate recommendations across history and current chat participants, "More Characters" functionality, and V button for same-category character variations.
 
+### Scenario-Based Turn Management System
+Advanced dynamic character state tracking that enhances multi-agent conversations by combining static relationship data with evolving scenario context.
+
+**Core Architecture:**
+- **Static Layer**: Relationship matrices define initial character relationships (호칭, tone, dynamics)
+- **Dynamic Layer**: Scenario summaries capture ongoing emotional states and relationship changes
+- **Integration**: Both layers merge in AI prompts for character consistency with natural evolution
+
+**Automatic Summarization Pipeline:**
+1. **Trigger**: Activated when conversation exceeds 4000 tokens (via `checkAndTrimThread` in message processing)
+2. **Extraction**: Uses OpenAI JSON mode to generate structured summaries containing:
+   - Story progression summary
+   - Character emotional states (e.g., "분노", "슬픔", "기쁨")
+   - Relationship changes (e.g., "예수님과의 관계가 더 가까워짐")
+   - Turn count and timestamp
+3. **Storage**: Persists to `scenario_summaries` table with automatic retention (max 3 summaries per chat)
+4. **Cleanup**: Old summaries auto-deleted using `deleteOldScenarioSummaries`
+
+**Prompt Integration:**
+- `createFullScenarioPrompt` fetches latest summary via `getLatestScenarioSummary`
+- Appends scenario context section with:
+  - Story summary for continuity
+  - Character emotional states for tone matching
+  - Relationship changes for interaction dynamics
+- AI generates responses reflecting both static relationships and dynamic states
+
+**Implementation Files:**
+- `shared/schema.ts`: ScenarioSummary type and database schema
+- `server/threadManager.ts`: `generateStructuredSummary`, `summarizeThread` 
+- `server/storage.ts`: CRUD operations (`saveScenarioSummary`, `getLatestScenarioSummary`, `deleteOldScenarioSummaries`)
+- `server/agentOrchestrator.ts`: Prompt integration in `createFullScenarioPrompt`
+- `server/routes.ts`: Auto-trigger in message processing flow
+
+**Benefits:**
+- Maintains character consistency across long conversations
+- Enables natural character development and relationship evolution
+- Reduces token usage while preserving narrative context
+- Seamlessly integrates with existing turn-based orchestration
+
 ### Database Layer
 - **ORM**: Drizzle ORM.
 - **Database**: PostgreSQL (Neon serverless).
