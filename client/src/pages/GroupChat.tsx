@@ -2374,6 +2374,8 @@ export default function GroupChat() {
       setShowCharacterModal(true);
       setCharacterTopic(topic);
       setSuggestedCharacters([]);
+      setSelectedCharacters([]);
+      setExpandedCharacterIndices(new Set());
       setMessage("");  // 입력창 클리어
       
       // 캐릭터 추천 API 호출
