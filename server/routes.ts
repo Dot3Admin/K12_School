@@ -6732,13 +6732,13 @@ STYLE:
     }
   });
 
-  // V 버튼: 같은 카테고리에서 6명 추천 (중복 제외)
+  // V 버튼: 태그 기반 3단 레이어 추천 (동일 세계관 → 유사 장르 → 현실 세계)
   app.post('/api/suggest-character-variations', isAuthenticated, async (req: any, res) => {
     try {
       const { baseCharacter, excludeNames = [] } = req.body;
       const userId = req.user.id;
 
-      console.log(`[V Button] 사용자 ${userId}가 "${baseCharacter?.name}" (카테고리: ${baseCharacter?.category}) 기반 같은 카테고리 추천 요청`);
+      console.log(`[V Button] 사용자 ${userId}가 "${baseCharacter?.name}" 기반 3단 레이어 추천 요청 (태그: ${baseCharacter?.tags?.join(', ') || '없음'})`);
 
       if (!baseCharacter || typeof baseCharacter !== 'object') {
         return res.status(400).json({ 
@@ -6767,21 +6767,21 @@ STYLE:
 
       console.log(`[V Button] 제외 대상: ${excludeHistory.normalizedNames.length}명`);
 
-      // OpenAI API를 통한 같은 카테고리 캐릭터 추천 (중복 제외)
+      // OpenAI API를 통한 태그 기반 3단 레이어 추천 (중복 제외)
       const variations = await suggestCharacterVariations(baseCharacter, userLanguage, excludeHistory);
 
-      console.log(`[V Button] 같은 카테고리 추천 완료: ${variations.length}개 캐릭터`);
+      console.log(`[V Button] 3단 레이어 추천 완료: ${variations.length}개 캐릭터 (동일 세계관 → 유사 장르 → 현실 세계)`);
 
       res.json({
         baseCharacter: baseCharacter,
         variations: variations,
-        message: `${baseCharacter.name}와 같은 카테고리에서 ${variations.length}명을 추천했습니다.`
+        message: `${baseCharacter.name}와 관련된 ${variations.length}명을 추천했습니다.`
       });
 
     } catch (error) {
       console.error("[V Button] API 오류:", error);
       res.status(500).json({ 
-        message: "같은 카테고리 캐릭터 추천 중 오류가 발생했습니다.",
+        message: "태그 기반 캐릭터 추천 중 오류가 발생했습니다.",
         error: process.env.NODE_ENV === 'development' ? String(error) : undefined
       });
     }

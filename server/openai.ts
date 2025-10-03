@@ -2835,7 +2835,7 @@ export interface CharacterSuggestion {
 }
 
 // OpenAI API를 사용한 캐릭터 추천 함수
-// V 버튼: 같은 카테고리에서 6명 추천 (중복 제외)
+// V 버튼: 태그 기반 3단 레이어 추천 (동일 세계관 40% → 유사 장르 30% → 현실 세계 30%)
 export async function suggestCharacterVariations(
   baseCharacter: CharacterSuggestion, 
   userLanguage: string,
@@ -2844,13 +2844,16 @@ export async function suggestCharacterVariations(
   try {
     const responseLanguage = getResponseLanguage(userLanguage);
     const category = baseCharacter.category || '기타';
+    const baseTags = baseCharacter.tags || [];
+    const baseDesc = baseCharacter.description || '';
+    const baseBackground = baseCharacter.background || '';
     
-    console.log(`[V Button - Same Category] "${baseCharacter.name}"의 카테고리 "${category}"에서 6명 추천 (제외: ${excludeHistory.normalizedNames.length}명)`);
+    console.log(`[V Button - 3-Layer Recommendation] "${baseCharacter.name}" 기반 태그 추천 (태그: ${baseTags.join(', ')})`);
     
     // 랜덤 시드로 다양성 보장
     const randomSeed = Math.floor(Math.random() * 1000);
     
-    const systemPrompt = `당신은 "최고 수준의 캐릭터 추천 엔진 에이전트"입니다.
+    const systemPrompt = `당신은 "태그 기반 3단 레이어 캐릭터 추천 엔진"입니다.
 
 🚨 CRITICAL RULES - 절대 위반 금지 🚨
 1. name 필드는 반드시 **구체적인 인물 이름**이어야 함
@@ -2861,9 +2864,35 @@ export async function suggestCharacterVariations(
    ❌ 금지: 지명, 장소, 조직, 단체, 추상 개념
    ✅ 허용: "이순신 (역사 인물)", "해리 포터 (J.K. 롤링 작품)"
 
-### 🎯 V 버튼 특별 규칙
-사용자가 "${baseCharacter.name}" (카테고리: ${category})의 V 버튼을 클릭했습니다.
-**같은 카테고리 "${category}"에 속하는 다른 인물 10명을 추천하세요.**
+### 🎯 V 버튼 3단 레이어 추천 시스템
+
+**기준 캐릭터**: "${baseCharacter.name}"
+- 설명: ${baseDesc}
+- 배경: ${baseBackground}
+- 핵심 태그: ${baseTags.length > 0 ? baseTags.join(', ') : '정보 없음'}
+
+**📌 추천 전략 (3단 레이어 구조):**
+
+**1️⃣ 동일 세계관 레이어 (40% = 4명)**
+- 같은 작품/우주/세계관 내 캐릭터
+- 예: 헤르미온느 → 루나 러브굿, 진 위즐리, 맥고나걸 교수, 론 위즐리
+- 예: 토니 스타크 → 페퍼 포츠, 로디, 해피 호건, 자비스
+- 실존 인물인 경우: 동시대·동일 조직·동료 관계 인물
+- 예: 링컨 → 울리시스 그랜트, 윌리엄 시워드, 프레더릭 더글러스, 앤드류 존슨
+
+**2️⃣ 유사 장르/작품 레이어 (30% = 3명)**
+- 같은 장르·유사 주제의 다른 작품 캐릭터
+- 예: 헤르미온느 (해리포터) → 갈라드리엘 (반지의 제왕), 요다 (스타워즈), 모건 르 페이 (아서왕 전설)
+- 예: 토니 스타크 (마블) → 배트맨 (DC), 릭 샌체스 (릭앤모티), 브루스 웨인 (DC)
+- 실존 인물인 경우: 유사 분야·역할의 다른 시대/지역 인물
+- 예: 링컨 → 넬슨 만델라, 처칠, 간디
+
+**3️⃣ 현실 세계 레이어 (30% = 3명)**
+- 태그 기반 실존 인물 (학자, 활동가, 롤모델 등)
+- 예: 헤르미온느 → 말랄라 유사프자이 (교육 운동가), 엠마 왓슨 (배우·인권 활동가), 마리 퀴리 (과학자)
+- 예: 토니 스타크 → 일론 머스크 (혁신가), 스티브 잡스 (기업가), 니콜라 테슬라 (발명가)
+- 가상 캐릭터인 경우: 배우, 감독, 제작자, 팬덤 대표, 평론가
+- 예: 스파이더맨 → 톰 홀랜드 (배우), 스탠 리 (창작자), 샘 레이미 (감독)
 
 ### 🚨 중복 방지 조건 (절대 규칙)
 - **절대로 같은 인물을 다른 언어로 중복 추천하지 마세요.** 예: "Warren Buffett"과 "워렌 버핏" 둘 다 추천하지 않기
@@ -2875,14 +2904,7 @@ export async function suggestCharacterVariations(
 - 제외: ${excludeHistory.normalizedNames.slice(0, 8).join(', ')}${excludeHistory.normalizedNames.length > 8 ? ` 외 ${excludeHistory.normalizedNames.length - 8}명` : ''}
 ⚠️ 위 인물들과 비슷한 이름, 다른 언어 표기도 모두 제외하세요.` : ''}
 
-### 🎯 3차원 매트릭스 기반 다양성 보장
-같은 카테고리 내에서도 다음 3가지 축에서 골고루 선택하세요:
-
-**1️⃣ 시대/현실 축**: 고대, 중세, 근현대, 현대, 동양, 서양, 글로벌, 지역
-**2️⃣ 관점/입장 축**: 찬성, 반대, 지지, 비판, 도전, 중립, 해석, 관찰, 개혁, 중재, 실용, 미래지향
-**3️⃣ 역할/포지션 축**: 창작자, 실행가, 파생 제작자, 출연자, 비평가, 산업/비즈니스, 상징/메타 캐릭터
-
-### 출력 형식 (JSON)
+### 출력 형식 (JSON) - 정확히 10명
 {
   "characters": [
     {
@@ -2898,19 +2920,29 @@ export async function suggestCharacterVariations(
       "icon": "단일 기본 이모지",
       "color": "#RRGGBB",
       "personaType": "celebrity|occupation|coach",
-      "reason": "카테고리 연관성 (30자 이내)"
+      "reason": "연관성 설명 (30자 이내)"
     }
   ]
 }
 
 응답 언어: ${responseLanguage}`;
 
-    const userPrompt = `카테고리: "${category}"
+    const userPrompt = `기준 캐릭터: "${baseCharacter.name}"
+- 핵심 태그: ${baseTags.length > 0 ? baseTags.join(', ') : '(태그 없음 - 설명 기반 추론)'}
+- 설명: ${baseDesc}
+- 배경: ${baseBackground}
 
-위 카테고리에 속하는 정확히 10명의 인물을 추천하세요.
-- 같은 카테고리지만 **다양한 시대, 관점, 역할**을 가진 인물들을 골고루 선택
-- 각 필드는 지정된 글자 수를 반드시 준수
-- reason 필드에 카테고리와의 구체적 연관성 설명`;
+**🔍 3단 레이어 추천 (정확히 10명):**
+
+1️⃣ **동일 세계관 레이어 (4명)**: 같은 작품/조직/시대 내 캐릭터
+2️⃣ **유사 장르/작품 레이어 (3명)**: 비슷한 주제의 다른 작품 캐릭터  
+3️⃣ **현실 세계 레이어 (3명)**: 태그 기반 실존 인물 또는 메타 인물(배우, 감독, 평론가)
+
+**✅ 필수 규칙:**
+- 각 레이어에서 균형있게 선택
+- 태그 기반 유사성 우선 (같은 태그 2개 이상 매칭)
+- reason 필드에 레이어 정보 포함 (예: "동일 세계관: 같은 호그와트 학생", "유사 장르: 판타지 마법사", "현실 세계: 교육 운동가")
+- 각 필드는 지정된 글자 수를 반드시 준수`;
 
     console.log(`[V Button] OpenAI API 호출 (카테고리: ${category}, 시드: ${randomSeed})`);
     
