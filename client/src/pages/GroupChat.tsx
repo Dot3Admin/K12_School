@@ -1327,6 +1327,9 @@ export default function GroupChat() {
     onSuccess: (data) => {
       // 기존 캐릭터 목록의 위에 새 캐릭터들을 추가
       setSuggestedCharacters(prev => [...data.characters, ...prev]);
+      // 확장 상태 및 선택 상태 초기화 (인덱스가 변경되었으므로)
+      setExpandedCharacterIndices(new Set());
+      setSelectedCharacters([]);
       setIsLoadingMoreCharacters(false);
       console.log('[추가 캐릭터 추천] 성공:', data.characters.length, '개 캐릭터 추가');
     },
@@ -2133,6 +2136,9 @@ export default function GroupChat() {
 
       // 새 캐릭터들을 기존 목록 위에 추가
       setSuggestedCharacters(prev => [...result.variations, ...prev]);
+      // 확장 상태 및 선택 상태 초기화 (인덱스가 변경되었으므로)
+      setExpandedCharacterIndices(new Set());
+      setSelectedCharacters([]);
       
       setIsLoadingVariations(false);
       
