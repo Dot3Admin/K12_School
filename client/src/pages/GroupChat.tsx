@@ -291,9 +291,11 @@ export default function GroupChat() {
   const [typingBotInfo, setTypingBotInfo] = useState<{name: string, icon: string, backgroundColor: string} | null>(null);
   const [isAnyBotTyping, setIsAnyBotTyping] = useState(false);
   const [shouldEndTyping, setShouldEndTyping] = useState(false); // typing_end 대기 플래그
+  const [waitingForBotMessageId, setWaitingForBotMessageId] = useState<number | null>(null); // 대기 중인 봇 메시지 ID
+  const typingStartBotCountRef = useRef<number>(0); // typing_start 시점의 봇 메시지 개수
+  const messagesRef = useRef<GroupChatMessage[]>([]); // 최신 messages를 ref에 저장 (closure 방지)
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  
   // 모달 상태 관리
   const [showChatSettingsModal, setShowChatSettingsModal] = useState(false);
   
@@ -398,6 +400,11 @@ export default function GroupChat() {
     
     return list;
   }, [rawMessages, groupChatId]); // 함수 참조 제거!
+
+  // messages를 ref에 저장하여 최신 상태 유지 (closure 방지)
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   // ✅ normalizeMessages가 모든 중복 처리 및 임시↔서버 매핑을 순수 계산으로 처리
   
@@ -803,6 +810,7 @@ export default function GroupChat() {
     
     if (newMessageIds.length > 0) {
       console.log(`[⏱️ 큐 추가] ${newMessageIds.length}개 새 메시지 ID를 큐에 추가`);
+      
       setMessageQueue(prev => {
         const updated = [...prev, ...newMessageIds];
         console.log(`[⏱️ 큐 상태] 큐에 ${updated.length}개 메시지 대기 중`);
@@ -854,26 +862,53 @@ export default function GroupChat() {
     }, delay);
   }, [messageQueue, messages]); // messageQueue와 messages 감시
 
-  // 🔧 typing_end 처리: 메시지가 화면에 표시된 후 타이핑 인디케이터 제거
+  // 🔧 typing_end 처리: 최신 state로 새 봇 메시지 확인 및 인디케이터 제거
   useEffect(() => {
-    if (shouldEndTyping && messageQueue.length === 0 && displayedIds.size > 0) {
-      console.log('✅ [큐 완료] 메시지 큐가 비었고 메시지가 화면에 표시됨 - 타이핑 인디케이터 제거');
-      // 메시지가 화면에 렌더링된 후 인디케이터 제거 (약간의 딜레이 추가)
-      const timer = setTimeout(() => {
-        flushSync(() => {
+    if (!shouldEndTyping) return;
+    
+    // 현재 봇 메시지 개수
+    const currentBotCount = messages.filter(m => m.agentId).length;
+    const hasNewBotMessage = currentBotCount > typingStartBotCountRef.current;
+    
+    console.log(`[🔍 typing_end 확인] typing_start 시점: ${typingStartBotCountRef.current}개, 현재: ${currentBotCount}개, 새 메시지: ${hasNewBotMessage}`);
+    
+    if (waitingForBotMessageId) {
+      // ID가 이미 설정된 경우: displayedIds에 포함되었는지 확인
+      if (displayedIds.has(waitingForBotMessageId)) {
+        console.log(`✅ [봇 메시지 표시] ID ${waitingForBotMessageId} 화면에 표시됨 - 인디케이터 제거`);
+        requestAnimationFrame(() => {
+          setIsAnyBotTyping(false);
+          setIsGroupChatBusy(false);
+          setTypingBotInfo(null);
+          setIsSendingDisabled(false);
+          setShouldEndTyping(false);
+          setWaitingForBotMessageId(null);
+        });
+      }
+    } else if (hasNewBotMessage) {
+      // 새 봇 메시지가 도착함
+      const lastBotMessage = messages.filter(m => m.agentId).sort((a, b) => b.id - a.id)[0];
+      
+      if (displayedIds.has(lastBotMessage.id)) {
+        // 이미 화면에 표시됨 - 즉시 제거
+        console.log(`✅ [즉시 제거] 새 봇 메시지 ID ${lastBotMessage.id} 이미 화면에 표시됨 - 인디케이터 제거`);
+        requestAnimationFrame(() => {
           setIsAnyBotTyping(false);
           setIsGroupChatBusy(false);
           setTypingBotInfo(null);
           setIsSendingDisabled(false);
           setShouldEndTyping(false);
         });
-      }, 100); // 메시지 렌더링 후 100ms 대기
-      
-      return () => clearTimeout(timer);
-    } else if (shouldEndTyping && messageQueue.length > 0) {
-      console.log(`⏳ [큐 대기] 아직 ${messageQueue.length}개 메시지 큐에 대기 중 - 타이핑 인디케이터 유지`);
+      } else {
+        // 메시지는 있지만 아직 화면에 미표시 - ID 추적 시작
+        console.log(`⏳ [ID 추적 시작] 새 봇 메시지 ID ${lastBotMessage.id} 화면 표시 대기`);
+        setWaitingForBotMessageId(lastBotMessage.id);
+      }
+    } else {
+      // 새 메시지 없음 - 계속 대기
+      console.log(`⏳ [대기 중] 새 봇 메시지 도착 대기... (현재: ${currentBotCount}개, 시작: ${typingStartBotCountRef.current}개)`);
     }
-  }, [shouldEndTyping, messageQueue.length, displayedIds.size]);
+  }, [shouldEndTyping, waitingForBotMessageId, displayedIds, messages]);
 
   // ✅ Phase 2 단일 처리: uniqueMessages는 displayedIds에 포함된 messages만 표시
   const uniqueMessages = useMemo(() => {
@@ -1729,6 +1764,12 @@ export default function GroupChat() {
       
       if (data.status === 'typing_start') {
         console.log('🎯 [CUSTOM EVENT] typing_start 이벤트 수신');
+        
+        // messagesRef로 최신 봇 메시지 개수 저장 (closure 방지)
+        const currentBotCount = messagesRef.current.filter(m => m.agentId).length;
+        typingStartBotCountRef.current = currentBotCount;
+        console.log(`[📊 typing_start] 현재 봇 메시지 ${currentBotCount}개 (ref 사용)`);
+        
         flushSync(() => {
           if (data.botInfo) {
             setTypingBotInfo({
@@ -1741,9 +1782,9 @@ export default function GroupChat() {
           }
         });
       } else if (data.status === 'typing_end') {
-        console.log('🎯 [CUSTOM EVENT] typing_end 이벤트 수신');
+        console.log('🎯 [CUSTOM EVENT] typing_end 이벤트 수신 - 플래그 설정');
         
-        // 🔧 typing_end 플래그 설정 (큐가 비워지면 useEffect에서 처리)
+        // 플래그만 설정, useEffect에서 최신 state로 처리
         setShouldEndTyping(true);
         
         // 🔒 시나리오 시스템 처리
@@ -1837,30 +1878,31 @@ export default function GroupChat() {
     }
   }, [message]);
 
-  // 🎯 통합 스크롤 로직 - 새 메시지 추가 시 즉시 스크롤
-  const prevMessageCountRef = useRef(0);
-  const prevTypingStateRef = useRef(false); // 타이핑 상태 추적
+  // 🎯 통합 스크롤 로직 - displayedIds 변경 시에만 스크롤
+  const prevDisplayedSizeRef = useRef(0);
+  const prevTypingStateRef = useRef(false);
   
   const scrollToBottom = useCallback(() => {
-    // messagesEndRef를 사용하여 정확한 위치로 스크롤
-    if (messagesEndRef.current) {
-      messagesEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    if (messagesContainerRef.current) {
+      const container = messagesContainerRef.current;
+      // 부드럽지 않게 즉시 스크롤 (지터 방지)
+      container.scrollTop = container.scrollHeight;
     }
   }, []);
   
+  // displayedIds가 증가할 때만 스크롤 (실제로 메시지가 화면에 표시될 때)
   useEffect(() => {
     if (!hasInitialScroll.current) return;
     
-    // 메시지 개수가 증가했을 때 스크롤
-    if (messages.length > prevMessageCountRef.current) {
-      setTimeout(() => {
+    if (displayedIds.size > prevDisplayedSizeRef.current) {
+      // requestAnimationFrame으로 렌더링 후 스크롤
+      requestAnimationFrame(() => {
         scrollToBottom();
-      }, 50);
+      });
     }
     
-    // 현재 메시지 개수 저장
-    prevMessageCountRef.current = messages.length;
-  }, [messages.length, scrollToBottom]);
+    prevDisplayedSizeRef.current = displayedIds.size;
+  }, [displayedIds.size, scrollToBottom]);
   
   // 타이핑 인디케이터 표시 시에만 스크롤 (사라질 때는 스크롤 안함)
   useEffect(() => {
@@ -1868,9 +1910,9 @@ export default function GroupChat() {
     
     // 타이핑이 시작될 때만 스크롤 (false → true)
     if (isAnyBotTyping && !prevTypingStateRef.current) {
-      setTimeout(() => {
+      requestAnimationFrame(() => {
         scrollToBottom();
-      }, 50);
+      });
     }
     
     // 현재 타이핑 상태 저장
