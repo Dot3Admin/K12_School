@@ -1857,7 +1857,7 @@ export default function GroupChat() {
       setTimeout(() => {
         messagesEndRef.current?.scrollIntoView({ 
           behavior: "smooth",
-          block: "start",
+          block: "end",
           inline: "nearest"
         });
       }, 100);

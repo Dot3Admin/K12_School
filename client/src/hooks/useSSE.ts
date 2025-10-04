@@ -139,6 +139,12 @@ export function useSSE(isAuthenticated: boolean) {
           queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
           queryClient.invalidateQueries({ queryKey: ['/api/conversations'] });
           
+          // 🎯 해당 그룹 채팅의 메시지 목록도 즉시 갱신 (언어레벨 변경 알림 등)
+          if (data.groupChatId) {
+            queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${data.groupChatId}/messages`] });
+            console.log(`[🔄 MESSAGES REFRESH] 그룹채팅 ${data.groupChatId} 메시지 목록 갱신`);
+          }
+          
           console.log(`[🔄 CHAT LIST REFRESH] 채팅 목록 캐시 새로고침 완료`);
         } else if (data.type === 'group_chat_status') {
           // 🎯 타이핑 상태 이벤트를 커스텀 이벤트로 전달하여 GroupChat 컴포넌트에서 처리
