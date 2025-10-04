@@ -11,6 +11,7 @@ import GroupChat from "@/pages/GroupChat";
 import CreateGroupChat from "@/pages/CreateGroupChat";
 import ChatSettings from "@/pages/ChatSettings";
 import UserManagement from "@/pages/UserManagement";
+import PersonalizationSettings from "@/pages/PersonalizationSettings";
 import { useToast } from "@/hooks/use-toast";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -482,6 +483,9 @@ function TabletLayout() {
               }
               if (location.includes("/members")) {
                 return <UserManagement />;
+              }
+              if (location === "/personalization") {
+                return <PersonalizationSettings />;
               }
               if (location.startsWith("/group-chat/")) {
                 return <GroupChat />;

@@ -102,7 +102,6 @@ function Router() {
         <>
           <Route path="/master-admin" component={MasterAdmin} />
           <Route path="/style-demo" component={StyleDemo} />
-          <Route path="/personalization" component={PersonalizationSettings} />
           
           {isTablet ? (
             <>
@@ -115,6 +114,7 @@ function Router() {
               <Route path="/group-chat/:groupChatId/agents" component={TabletLayout} />
               <Route path="/group-chat/:groupChatId/settings" component={TabletLayout} />
               <Route path="/group-chat/:groupChatId/members" component={TabletLayout} />
+              <Route path="/personalization" component={TabletLayout} />
             </>
           ) : (
             <>
@@ -127,6 +127,7 @@ function Router() {
               <Route path="/group-chat/:groupChatId/agents" component={AgentManagement} />
               <Route path="/group-chat/:groupChatId/settings" component={ChatSettings} />
               <Route path="/group-chat/:groupChatId/members" component={UserManagement} />
+              <Route path="/personalization" component={PersonalizationSettings} />
             </>
           )}
         </>
