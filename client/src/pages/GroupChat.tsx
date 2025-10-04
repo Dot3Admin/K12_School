@@ -1856,10 +1856,15 @@ export default function GroupChat() {
     setIsTyping(sendMessageMutation.isPending);
   }, [sendMessageMutation.isPending]);
 
-  // 🚫 Phase 4 UX: 타이핑 상태가 변경될 때 부드럽게 스크롤 (메시지가 입력창 위에 보이도록)
+  // 🚫 Phase 4 UX: 타이핑 인디케이터가 나타날 때만 스크롤 (사라질 때는 스크롤 안 함)
+  const prevTypingRef = useRef({ isTyping: false, isAnyBotTyping: false });
+  
   useEffect(() => {
-    if (isTyping || isAnyBotTyping) {
-      // 타이핑 인디케이터가 나타날 때 부드럽게 스크롤 (메시지 하단이 입력창 위에 위치)
+    const wasTyping = prevTypingRef.current.isTyping || prevTypingRef.current.isAnyBotTyping;
+    const isNowTyping = isTyping || isAnyBotTyping;
+    
+    // 타이핑이 시작될 때만 스크롤 (false → true)
+    if (!wasTyping && isNowTyping) {
       setTimeout(() => {
         messagesEndRef.current?.scrollIntoView({ 
           behavior: "smooth",
@@ -1868,6 +1873,9 @@ export default function GroupChat() {
         });
       }, 100);
     }
+    
+    // 현재 상태 저장
+    prevTypingRef.current = { isTyping, isAnyBotTyping };
   }, [isTyping, isAnyBotTyping]);
 
   // 입력창에서 @멘션을 볼드체로 표시하는 함수

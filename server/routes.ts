@@ -3427,6 +3427,17 @@ export async function setupDocumentFix(app: Express) {
                     }
                   }
                 });
+              } else {
+                // 🔥 멘션이 1개만 있을 때 즉시 typing_end 발송
+                setImmediate(async () => {
+                  try {
+                    const { broadcastGroupChatStatus } = await import('./index');
+                    await broadcastGroupChatStatus(groupChatId, 'typing_end');
+                    console.log(`[✅ 단일 멘션 완료] typing_end 발송 성공`);
+                  } catch (endError) {
+                    console.error(`[❌ typing_end 발송 실패]:`, endError);
+                  }
+                });
               }
 
               console.log(`[🎯 멘션 완료] ${mentionedAgents.length}개 에이전트 직접 응답`);
