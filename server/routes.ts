@@ -5174,13 +5174,21 @@ export async function setupDocumentFix(app: Express) {
         changeMessage = `챗봇 언어 레벨이 "${languageLevel}단계(${levelNames[languageLevel]})"로 변경되었습니다.`;
       }
       
-      await storage.createGroupChatMessage({
+      const systemMessage = await storage.createGroupChatMessage({
         groupChatId,
         content: changeMessage,
         senderId: null, // 시스템 메시지
         agentId: null,
         replyOrder: undefined
       });
+
+      // 📡 채팅 목록 업데이트 SSE 이벤트 발송
+      const { broadcastWithEventId } = await import('./index');
+      broadcastWithEventId('chat_list_update', { 
+        groupChatId, 
+        timestamp: new Date().toISOString(),
+        lastMessage: { content: changeMessage, senderId: null }
+      }, `chat_list_${groupChatId}_${systemMessage.id}`);
 
       res.json({ 
         success: true, 

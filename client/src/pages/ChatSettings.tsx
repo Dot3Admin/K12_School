@@ -309,14 +309,14 @@ export default function ChatSettings() {
               {t('chat:chatSettings.languageLevel')}
             </label>
             <Select 
-              value={newLanguageLevel === null ? "null" : newLanguageLevel.toString()} 
-              onValueChange={(value) => setNewLanguageLevel(value === "null" ? null : parseInt(value))}
+              value={newLanguageLevel === null ? "none" : newLanguageLevel.toString()} 
+              onValueChange={(value) => setNewLanguageLevel(value === "none" ? null : parseInt(value))}
             >
               <SelectTrigger className="w-full" data-testid="select-language-level">
                 <SelectValue placeholder={t('chat:input.languageLevelPlaceholder')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="null">
+                <SelectItem value="none">
                   <div className="flex flex-col items-start">
                     <span className="font-medium">미적용</span>
                     <span className="text-xs text-gray-500">AI가 자유롭게 응답 (제약 없음)</span>
