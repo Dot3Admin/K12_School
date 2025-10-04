@@ -1834,6 +1834,7 @@ export default function GroupChat() {
 
   // 🎯 통합 스크롤 로직 - 새 메시지 추가 시 즉시 스크롤
   const prevMessageCountRef = useRef(0);
+  const prevTypingStateRef = useRef(false); // 타이핑 상태 추적
   
   const scrollToBottom = useCallback(() => {
     if (messagesContainerRef.current) {
@@ -1858,15 +1859,19 @@ export default function GroupChat() {
     prevMessageCountRef.current = messages.length;
   }, [messages.length, scrollToBottom]);
   
-  // 타이핑 인디케이터 표시 시에도 스크롤
+  // 타이핑 인디케이터 표시 시에만 스크롤 (사라질 때는 스크롤 안함)
   useEffect(() => {
     if (!hasInitialScroll.current) return;
     
-    if (isAnyBotTyping) {
+    // 타이핑이 시작될 때만 스크롤 (false → true)
+    if (isAnyBotTyping && !prevTypingStateRef.current) {
       setTimeout(() => {
         scrollToBottom();
       }, 50);
     }
+    
+    // 현재 타이핑 상태 저장
+    prevTypingStateRef.current = isAnyBotTyping;
   }, [isAnyBotTyping, scrollToBottom]);
 
   // 입력창에서 @멘션을 볼드체로 표시하는 함수
