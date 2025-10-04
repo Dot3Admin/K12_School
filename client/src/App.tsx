@@ -114,6 +114,7 @@ function Router() {
               <Route path="/group-chat/:groupChatId" component={TabletLayout} />
               <Route path="/group-chat/:groupChatId/agents" component={TabletLayout} />
               <Route path="/group-chat/:groupChatId/settings" component={TabletLayout} />
+              <Route path="/group-chat/:groupChatId/members" component={TabletLayout} />
             </>
           ) : (
             <>
