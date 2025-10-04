@@ -2183,10 +2183,17 @@ export default function GroupChat() {
       const result = await response.json();
       console.log('[V 버튼] 성공:', result.variations.length, '개 캐릭터');
       
-      const newCharactersCount = result.variations.length;
+      const currentTime = Date.now();
+      const variationsWithTimestamp = result.variations.map((char: CharacterSuggestion) => ({
+        ...char,
+        recommendedAt: currentTime
+      }));
+      
+      const newCharactersCount = variationsWithTimestamp.length;
 
       // 새 캐릭터들을 기존 목록 위에 추가
-      setSuggestedCharacters(prev => [...result.variations, ...prev]);
+      setSuggestedCharacters(prev => [...variationsWithTimestamp, ...prev]);
+      setLastRecommendationTime(currentTime);
       
       // 기존 선택/확장 상태의 인덱스를 조정 (새 캐릭터 개수만큼 증가)
       setExpandedCharacterIndices(prev => {
