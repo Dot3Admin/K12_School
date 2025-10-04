@@ -139,14 +139,12 @@ export function useSSE(isAuthenticated: boolean) {
           queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
           queryClient.invalidateQueries({ queryKey: ['/api/conversations'] });
           
-          // 🎯 메시지 목록 갱신은 시스템 메시지(senderId === null)일 때만 수행
-          // 일반 메시지는 이미 group_chat_message 이벤트로 실시간 업데이트되므로 중복 방지
-          if (data.groupChatId && data.lastMessage?.senderId === null) {
-            queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${data.groupChatId}/messages`] });
-            console.log(`[🔄 SYSTEM MESSAGE REFRESH] 시스템 메시지로 인한 목록 갱신`);
-          }
+          // ⚠️ 메시지 목록은 절대 invalidate하지 않음
+          // - 사용자/챗봇 메시지는 이미 group_chat_message SSE 이벤트로 실시간 추가됨
+          // - 시스템 메시지도 group_chat_message 이벤트로 전송됨
+          // - Invalidate하면 optimistic update가 깜빡이고 스크롤이 점프함
           
-          console.log(`[🔄 CHAT LIST REFRESH] 채팅 목록 캐시 새로고침 완료`);
+          console.log(`[✅ CHAT LIST ONLY] 메시지 목록은 SSE로만 업데이트 - 깜빡임 방지`);
         } else if (data.type === 'group_chat_status') {
           // 🎯 타이핑 상태 이벤트를 커스텀 이벤트로 전달하여 GroupChat 컴포넌트에서 처리
           console.log(`[🎯 SSE STATUS] 그룹채팅 ${data.groupChatId} 상태: ${data.status}`);

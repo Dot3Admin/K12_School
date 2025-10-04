@@ -5193,8 +5193,15 @@ export async function setupDocumentFix(app: Express) {
         replyOrder: undefined
       });
 
-      // 📡 채팅 목록 업데이트 SSE 이벤트 발송
+      // 📡 시스템 메시지 실시간 전송 (group_chat_message 이벤트)
       const { broadcastWithEventId } = await import('./index');
+      broadcastWithEventId('group_chat_message', {
+        groupChatId,
+        message: systemMessage,
+        timestamp: new Date().toISOString()
+      }, `group_chat_message_${groupChatId}_${systemMessage.id}`);
+
+      // 📡 채팅 목록 업데이트 SSE 이벤트 발송
       broadcastWithEventId('chat_list_update', { 
         groupChatId, 
         timestamp: new Date().toISOString(),
