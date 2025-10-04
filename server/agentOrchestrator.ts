@@ -883,17 +883,26 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
       const gptModel = groupChat?.model || 'gpt-4o-mini';
       const gptTemperature = parseFloat(String(groupChat?.temperature || 1.0));
 
-      // 3. 🔑 사용자별 에이전트 언어 설정 해결 (이미 감지된 언어 사용)
+      // 3. 🔑 사용자별 에이전트 언어 설정 해결
       const agentLanguageMap = new Map<number, string>();
-      const finalLanguage = detectedLanguage || 'ko'; // 전달받은 언어 또는 기본값
       
-      // 🔑 전달받은 언어를 모든 에이전트에 적용 (중복 감지 방지)
-      for (const agent of availableAgents) {
-        agentLanguageMap.set(agent.id, finalLanguage);
+      // 🎯 언어 레벨에 따른 언어 결정 전략
+      if (languageLevel !== null && languageLevel !== undefined && languageLevel >= 1 && languageLevel <= 3) {
+        // 레벨 1-3: 감지된 질문 언어를 모든 에이전트에 적용
+        const finalLanguage = detectedLanguage || 'ko';
+        for (const agent of availableAgents) {
+          agentLanguageMap.set(agent.id, finalLanguage);
+        }
+        console.log(`[🔑 언어 레벨 ${languageLevel}] 질문 언어 ${finalLanguage}를 모든 ${availableAgents.length}개 에이전트에 적용`);
+      } else {
+        // 레벨 4-6 및 null: 각 에이전트의 개별 언어 설정 사용
+        console.log(`[🔑 언어 레벨 ${languageLevel ?? 'null'}] 각 에이전트의 개별 언어 설정 적용`);
+        for (const agent of availableAgents) {
+          const agentLanguage = agent.responseLanguage || detectedLanguage || 'ko';
+          agentLanguageMap.set(agent.id, agentLanguage);
+          console.log(`[🔍 에이전트 언어] ${agent.name}: ${agentLanguage} (responseLanguage: ${agent.responseLanguage || '없음'})`);
+        }
       }
-      console.log(`[🔑 언어 재사용] 모든 ${availableAgents.length}개 에이전트에 ${finalLanguage} 적용`);
-      
-      // 🚨 중복 방지: 더 이상 언어 감지를 수행하지 않음
 
       // 4. 🎭 관계 매트릭스 조회 (캐시된 것)  
       relationshipMatrix = [];

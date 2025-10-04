@@ -292,6 +292,9 @@ export const agents = pgTable("agents", {
   rolePosition: varchar("role_position").default("분석형"), // 대화 역할: 종합자/동의형/논쟁형/감성형/분석형
   defaultUserRelationship: varchar("default_user_relationship").default("친구"), // 사용자와의 기본 관계
   
+  // 언어 설정
+  responseLanguage: varchar("response_language").default("ko"), // 에이전트 기본 응답 언어 (ko, en, ja, zh, vi 등)
+  
   // 파일 업로드 설정 추가
   documentType: varchar("document_type").default("manual"), // 문서 유형 (manual, faq, policy, etc.)
   maxFileSize: varchar("max_file_size").default("50mb"), // 최대 파일 크기
