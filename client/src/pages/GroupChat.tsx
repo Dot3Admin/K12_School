@@ -717,7 +717,7 @@ export default function GroupChat() {
   
   
   const [newChatTitle, setNewChatTitle] = useState("");
-  const [newLanguageLevel, setNewLanguageLevel] = useState<number>(3); // 언어 레벨 상태 추가
+  const [newLanguageLevel, setNewLanguageLevel] = useState<number | null>(null); // 언어 레벨 상태 추가 (null = 미적용)
   const [newGptModel, setNewGptModel] = useState<string>("gpt-4o-mini"); // GPT 모델 상태 추가
   const [newGptTemperature, setNewGptTemperature] = useState<number>(1.0); // Temperature 상태 추가
 
@@ -941,7 +941,7 @@ export default function GroupChat() {
   useEffect(() => {
     if (showChatSettingsModal && groupChat) {
       setNewChatTitle(groupChat.title || "");
-      setNewLanguageLevel(groupChat.languageLevel || 3);
+      setNewLanguageLevel(groupChat.languageLevel ?? null); // null 허용 (미적용 상태)
       setNewGptModel(groupChat.model || "gpt-4o-mini");
       setNewGptTemperature(groupChat.temperature !== undefined ? groupChat.temperature : 1.0);
     }
@@ -1624,7 +1624,7 @@ export default function GroupChat() {
 
   // 언어 레벨 변경 뮤테이션
   const updateLanguageLevelMutation = useMutation({
-    mutationFn: async (newLevel: number) => {
+    mutationFn: async (newLevel: number | null) => {
       const response = await fetch(`/api/group-chats/${groupChatId}/language-level`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -3376,11 +3376,20 @@ export default function GroupChat() {
               <label className="text-sm font-medium text-gray-700 block mb-2">
                 {t('chat:chatSettings.languageLevel')}
               </label>
-              <Select value={newLanguageLevel.toString()} onValueChange={(value) => setNewLanguageLevel(parseInt(value))}>
+              <Select 
+                value={newLanguageLevel === null ? "none" : newLanguageLevel.toString()} 
+                onValueChange={(value) => setNewLanguageLevel(value === "none" ? null : parseInt(value))}
+              >
                 <SelectTrigger className="w-full" data-testid="select-language-level">
                   <SelectValue placeholder={t('chat:input.languageLevelPlaceholder')} />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="none">
+                    <div className="flex flex-col items-start">
+                      <span className="font-medium">미적용</span>
+                      <span className="text-xs text-gray-500">AI가 자유롭게 응답 (제약 없음)</span>
+                    </div>
+                  </SelectItem>
                   <SelectItem value="1">
                     <div className="flex flex-col items-start">
                       <span className="font-medium">1단계 - 단어 하나</span>
@@ -3396,7 +3405,7 @@ export default function GroupChat() {
                   <SelectItem value="3">
                     <div className="flex flex-col items-start">
                       <span className="font-medium">3단계 - 간단한 두 문장</span>
-                      <span className="text-xs text-gray-500">예: "날씨 좋아. 나 기뻐." (기본값)</span>
+                      <span className="text-xs text-gray-500">예: "날씨 좋아. 나 기뻐."</span>
                     </div>
                   </SelectItem>
                   <SelectItem value="4">
