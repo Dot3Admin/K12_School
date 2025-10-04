@@ -579,9 +579,8 @@ export default function GroupChat() {
           }));
         }
         
-        // 캐시 무효화
-        queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
-        queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
+        // ✅ SSE가 모든 메시지를 추가하므로 invalidate 불필요
+        console.log(`[✅ 재시도 성공] SSE가 실시간 업데이트 처리 - invalidate 생략`);
         
       } catch (error) {
         console.error(`[❌ 재시도 실패] ${requestId} - ${retryRequest.retryCount}번째 시도:`, error);
@@ -1090,8 +1089,8 @@ export default function GroupChat() {
       // 🎬 Task 7: Call endScenario to properly clean up
       endScenario();
       
-      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
-      queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
+      // ✅ 모든 업데이트는 SSE로 처리됨 - invalidate 불필요
+      console.log(`[✅ 순차 연출 완료] SSE가 모든 메시지를 실시간 추가했으므로 invalidate 생략`);
     }, lastDelay + 1000); // 마지막 턴 후 1초 뒤
     
     // 최종 타이머도 관리 목록에 추가 (새로운 큐 매니저 사용)
@@ -1208,18 +1207,14 @@ export default function GroupChat() {
         
         // ⚠️ localStorage 정리는 순차 연출 완료 후에 실행됨 (displayTurnsSequentially 내부에서)
         
-        // ✅ SSE가 메시지를 추가하므로 메시지 재조회 불필요, 채팅 목록만 업데이트
-        console.log(`[✅ SSE 처리] 메시지 재조회 생략 - 채팅 목록만 업데이트`);
-        queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
+        // ✅ 모든 업데이트는 SSE로 처리 - invalidate 불필요
+        console.log(`[✅ SSE만 사용] 채팅 목록은 chat_list_update SSE 이벤트로 자동 갱신`);
       } else {
         // 기존 시스템: 개별 메시지들을 서버에서 받음
         console.log(`[🔄 기존 시스템] 서버에서 개별 메시지 처리`);
         
-        // ✅ SSE가 메시지를 추가하므로 메시지 재조회 생략
-        console.log(`[✅ SSE 처리] 메시지 재조회 생략 - SSE가 실시간 업데이트`);
-        
-        // 그룹 채팅 목록만 업데이트 (대화 목록 정렬을 위해)
-        queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
+        // ✅ 모든 업데이트는 SSE로 처리 - invalidate 불필요
+        console.log(`[✅ SSE만 사용] 채팅 목록은 chat_list_update SSE 이벤트로 자동 갱신`);
       }
       
       // 커서를 입력창으로 돌리기
