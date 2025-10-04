@@ -254,6 +254,7 @@ interface CharacterSuggestion {
   tags?: string[];
   isVariation?: boolean; // 바리에이션 캐릭터인지 표시
   baseCharacter?: string; // 기본 캐릭터 이름 (바리에이션인 경우)
+  recommendedAt?: number; // 추천된 시각 (타임스탬프)
 }
 
 export default function GroupChat() {
@@ -1307,7 +1308,13 @@ export default function GroupChat() {
       return response.json();
     },
     onSuccess: (data) => {
-      setSuggestedCharacters(data.characters);
+      const currentTime = Date.now();
+      const charactersWithTimestamp = data.characters.map((char: CharacterSuggestion) => ({
+        ...char,
+        recommendedAt: currentTime
+      }));
+      setSuggestedCharacters(charactersWithTimestamp);
+      setLastRecommendationTime(currentTime);
       // 새로운 검색이므로 선택/확장 상태 초기화
       setSelectedCharacters([]);
       setExpandedCharacterIndices(new Set());
@@ -1340,10 +1347,16 @@ export default function GroupChat() {
       return response.json();
     },
     onSuccess: (data) => {
+      const currentTime = Date.now();
       const newCharactersCount = data.characters.length;
+      const charactersWithTimestamp = data.characters.map((char: CharacterSuggestion) => ({
+        ...char,
+        recommendedAt: currentTime
+      }));
       
       // 기존 캐릭터 목록의 위에 새 캐릭터들을 추가
-      setSuggestedCharacters(prev => [...data.characters, ...prev]);
+      setSuggestedCharacters(prev => [...charactersWithTimestamp, ...prev]);
+      setLastRecommendationTime(currentTime);
       
       // 기존 선택/확장 상태의 인덱스를 조정 (새 캐릭터 개수만큼 증가)
       setExpandedCharacterIndices(prev => {
