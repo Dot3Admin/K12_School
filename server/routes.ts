@@ -170,7 +170,8 @@ export async function resolveUserLanguage(
   userId: string, 
   agentId: number, 
   userMessage: string,
-  storage: any
+  storage: any,
+  languageLevel?: number | null  // 언어 레벨 파라미터 추가
 ): Promise<string> {
   let resolvedLanguage = 'en'; // 최종 fallback
   let detectionMethod = 'default';
@@ -182,7 +183,45 @@ export async function resolveUserLanguage(
   }
   
   try {
-    // 1. 사용자별 에이전트 설정 조회
+    // 🎯 언어 레벨이 설정되어 있으면 질문 언어 우선 적용 (에이전트 개별 설정 무시)
+    if (languageLevel !== null && languageLevel !== undefined) {
+      console.log(`[언어 레벨 우선] 레벨 ${languageLevel} 설정으로 질문 언어 감지 강제 적용`);
+      
+      try {
+        // 시스템 태그 제거하여 순수한 사용자 메시지만 추출
+        let cleanMessage = userMessage.replace(/@(모두|모든|everyone|all)\s*/gi, '').trim();
+        cleanMessage = cleanMessage.replace(/@[가-힣\w\s]+\s*/g, '').trim(); // @에이전트명 제거
+        
+        // 빈 메시지가 되면 원본 메시지 사용
+        if (!cleanMessage) {
+          cleanMessage = userMessage;
+        }
+        
+        const { detectLanguage } = await import('./ai-services');
+        const detected = await detectLanguage(cleanMessage);
+        
+        // 짧은 메시지는 더 낮은 임계값 사용
+        const confidenceThreshold = cleanMessage.length <= 5 ? 0.6 : 0.7;
+        
+        if (detected.confidence > confidenceThreshold) {
+          resolvedLanguage = normalizeLanguageCode(detected.language);
+          detectionMethod = `language_level_${languageLevel}_detected_${detected.language}`;
+        } else {
+          resolvedLanguage = 'ko'; // 낮은 신뢰도는 한국어 기본값
+          detectionMethod = `language_level_${languageLevel}_fallback_ko`;
+        }
+        
+        console.log(`[언어 레벨 우선 적용] 레벨: ${languageLevel}, 질문: "${cleanMessage}" → 결과: ${resolvedLanguage}`);
+        return resolvedLanguage;
+      } catch (error) {
+        console.error('[언어 레벨 우선 감지 오류]:', error);
+        resolvedLanguage = 'ko';
+        detectionMethod = `language_level_${languageLevel}_error_fallback`;
+        return resolvedLanguage;
+      }
+    }
+    
+    // 1. 사용자별 에이전트 설정 조회 (언어 레벨이 없을 때만)
     const userSettings = await storage.getUserAgentSetting(groupChatId, userId, agentId);
     
     // 설정이 없으면 기본적으로 질문 언어 감지 동작
@@ -3288,7 +3327,7 @@ export async function setupDocumentFix(app: Express) {
       
       try {
         // 첫 번째 에이전트 기준으로 언어 감지
-        detectedLanguage = await resolveUserLanguage(groupChatId, userId, availableAgents[0].id, content, storage);
+        detectedLanguage = await resolveUserLanguage(groupChatId, userId, availableAgents[0].id, content, storage, languageLevel);
         console.log(`[🔑 언어 감지 완료] userTurnId: ${userTurnId}, language: ${detectedLanguage}`);
       } catch (error) {
         console.error(`[🔑 언어 감지 오류] userTurnId: ${userTurnId}:`, error);
@@ -3854,7 +3893,7 @@ export async function setupDocumentFix(app: Express) {
           }));
           
           // 사용자별 언어 설정 해결
-          const userLanguage = await resolveUserLanguage(groupChatId, userId, targetAgent.id, content, storage);
+          const userLanguage = await resolveUserLanguage(groupChatId, userId, targetAgent.id, content, storage, languageLevel);
           
           // 🎯 사용자 프로필 정보 가져오기 (AI 응답 개인화용)
           const currentUser = await storage.getUser(userId);
@@ -4053,7 +4092,7 @@ export async function setupDocumentFix(app: Express) {
           }));
           
           // 사용자별 언어 설정 해결
-          const userLanguage = await resolveUserLanguage(groupChatId, userId, primaryAgent.id, content, storage);
+          const userLanguage = await resolveUserLanguage(groupChatId, userId, primaryAgent.id, content, storage, languageLevel);
           
           // 🎯 사용자 프로필 정보 가져오기 (AI 응답 개인화용)
           const currentUser = await storage.getUser(userId);
@@ -4297,7 +4336,7 @@ export async function setupDocumentFix(app: Express) {
           }));
           
           // 사용자별 언어 설정 해결
-          const userLanguage = await resolveUserLanguage(groupChatId, userId, selectedAgent.id, content, storage);
+          const userLanguage = await resolveUserLanguage(groupChatId, userId, selectedAgent.id, content, storage, languageLevel);
           
           // 🎯 사용자 프로필 정보 가져오기 (AI 응답 개인화용)
           const currentUser = await storage.getUser(userId);
