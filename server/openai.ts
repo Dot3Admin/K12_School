@@ -2847,19 +2847,34 @@ function detectCharacterType(character: CharacterSuggestion): 'fictional' | 'his
   const background = (character.background || '').toLowerCase();
   const description = (character.description || '').toLowerCase();
   const tags = character.tags || [];
+  const allText = `${background} ${description} ${tags.join(' ')}`.toLowerCase();
   
-  // 가상 캐릭터 판별 키워드
-  const fictionalKeywords = ['작품', '소설', '영화', '만화', '애니메이션', '드라마', '게임', 'novel', 'movie', 'series', 'anime', 'game', '시리즈', '판타지', '마법'];
-  const isFictional = fictionalKeywords.some(keyword => 
-    background.includes(keyword) || description.includes(keyword) || tags.some(tag => tag.includes(keyword))
-  );
-  
-  if (isFictional) return 'fictional';
-  
-  // 카테고리 기반 판별
+  // 1단계: 카테고리 기반 판별 (우선순위 최상)
   if (category === '역사인물' || category === '정책가') return 'historical';
   if (category === '학자' || category === '사상가') return 'scholar';
   if (category === '기업가' || category === '실무자') return 'business';
+  if (category === '예술가') {
+    // 예술가 카테고리 내에서 세부 판별
+    const realPersonKeywords = ['배우', '감독', '작가', '제작자', '연출가', '프로듀서', '촬영감독', '각본가', 'actor', 'director', 'producer', 'writer', 'filmmaker'];
+    const isRealPerson = realPersonKeywords.some(keyword => allText.includes(keyword));
+    if (isRealPerson) return 'business'; // 예술가는 business 타입으로 분류 (같은 산업 전략)
+  }
+  
+  // 2단계: 실존 인물 제외 키워드 체크
+  const realPersonKeywords = ['배우', '감독', '작가', '제작자', '연출가', '프로듀서', '촬영감독', '각본가', 
+                               'actor', 'director', 'producer', 'writer', 'filmmaker', 
+                               '기업가', '창업자', 'ceo', 'founder', '과학자', 'scientist',
+                               '역사', 'historical', '정치인', 'politician'];
+  const isRealPerson = realPersonKeywords.some(keyword => allText.includes(keyword));
+  if (isRealPerson) return 'business'; // 실존 인물은 business 타입 전략 사용
+  
+  // 3단계: 가상 캐릭터 판별 키워드 (더 구체적으로)
+  const fictionalKeywords = ['작품 속', '소설 속', '캐릭터', '주인공', '등장인물', '만화', '애니메이션', '게임', 
+                             'novel character', 'fictional', 'character from', '판타지 세계', '마법 세계',
+                             '시리즈의', '작품의'];
+  const isFictional = fictionalKeywords.some(keyword => allText.includes(keyword));
+  
+  if (isFictional) return 'fictional';
   
   return 'generic';
 }
@@ -3610,11 +3625,21 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
       "name": "이름 (15자 이내)",
       "category": "학자|실무자|기업가|정책가|사상가|역사인물|예술가|운동선수|기타",
       "shortDescription": "한 줄 설명 (30자 이내)",
+      "tags": ["키워드1", "키워드2", "키워드3"],
       "icon": "단일 기본 이모지",
       "color": "#RRGGBB"
     }
   ]
 }
+
+**🏷️ tags 필드 작성 규칙 (필수):**
+- 각 캐릭터의 **핵심 속성 3~5개**를 배열로 제공
+- 타입 감지 및 추천에 필수적으로 사용됨
+- 예시:
+  * 알폰소 쿠아론 → ["영화감독", "멕시코", "아카데미상", "해리포터"]
+  * 해리 포터 → ["주인공", "마법사", "호그와트", "그리핀도르"]
+  * 일론 머스크 → ["기업가", "테슬라", "스페이스X", "혁신"]
+  * 아인슈타인 → ["물리학자", "상대성이론", "노벨상", "과학자"]
 
 ⚠️ 필드 검증 체크리스트:
 1. name: 구체적 인물명? (❌ "캐릭터 6", "한산도" / ✅ "이순신")
@@ -3665,7 +3690,7 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
 
     console.log(`[Direct AI Character Generation] OpenAI API 호출 (시드: ${randomSeed}): ${topic}`);
     
-    // 간소화된 스키마 - 기본 정보만
+    // 간소화된 스키마 - 기본 정보 + tags 포함
     const characterSchema = {
       type: "object",
       properties: {
@@ -3683,10 +3708,16 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
                 enum: ["학자", "실무자", "기업가", "정책가", "사상가", "역사인물", "예술가", "운동선수", "기타"]
               },
               shortDescription: { type: "string", minLength: 1, maxLength: 30 },
+              tags: {
+                type: "array",
+                items: { type: "string", maxLength: 15 },
+                minItems: 3,
+                maxItems: 5
+              },
               icon: { type: "string", minLength: 1, maxLength: 4 },
               color: { type: "string", minLength: 7, maxLength: 7, pattern: "^#[0-9A-Fa-f]{6}$" }
             },
-            required: ["id", "name", "category", "shortDescription", "icon", "color"],
+            required: ["id", "name", "category", "shortDescription", "tags", "icon", "color"],
             additionalProperties: false
           }
         }

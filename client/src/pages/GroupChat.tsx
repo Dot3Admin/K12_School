@@ -748,6 +748,17 @@ export default function GroupChat() {
   const [selectedCharacters, setSelectedCharacters] = useState<{character: any, index: number}[]>([]);
   const [isAddingMultipleCharacters, setIsAddingMultipleCharacters] = useState(false);
   const [expandedCharacterIndices, setExpandedCharacterIndices] = useState<Set<number>>(new Set());
+
+  // groupChatId가 변경될 때 캐릭터 추천 모달 닫기
+  useEffect(() => {
+    if (showCharacterModal) {
+      console.log('[캐릭터 추천 모달] 채팅방 변경 감지 - 모달 닫기');
+      setShowCharacterModal(false);
+      setSuggestedCharacters([]);
+      setSelectedCharacters([]);
+      setExpandedCharacterIndices(new Set());
+    }
+  }, [groupChatId]);
   
   // 🚀 "생각 중" 인디케이터 상태 (사용자 요청 기능)
   const [thinkingIndicators, setThinkingIndicators] = useState<Array<{
