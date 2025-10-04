@@ -7058,13 +7058,13 @@ STYLE:
         }
       });
 
-      // 최근 활동 순으로 정렬하고 상위 10개만 선택
+      // 최근 활동 순으로 정렬하고 상위 20개만 선택
       const recentChats = allChats
         .sort((a, b) => {
           if (!a.lastMessageAt || !b.lastMessageAt) return 0;
           return b.lastMessageAt.getTime() - a.lastMessageAt.getTime();
         })
-        .slice(0, 10);
+        .slice(0, 20);
 
       console.log(`[PRELOAD] 프리로딩 대상 채팅방 ${recentChats.length}개:`, 
         recentChats.map(chat => `${chat.type}:${chat.id}(${chat.title})`));
