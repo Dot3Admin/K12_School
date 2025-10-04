@@ -2951,9 +2951,9 @@ export default function GroupChat() {
           <div className="flex items-center gap-2">
             {/* 컴팩트 언어 레벨 드롭다운 (개발 테스트용) */}
             <Select 
-              value={(groupChat?.languageLevel || 3).toString()} 
+              value={groupChat?.languageLevel === null ? "none" : (groupChat?.languageLevel ?? 3).toString()} 
               onValueChange={(value) => {
-                const level = parseInt(value);
+                const level = value === "none" ? null : parseInt(value);
                 updateLanguageLevelMutation.mutate(level);
               }}
             >
@@ -2965,6 +2965,7 @@ export default function GroupChat() {
                   <SelectLabel className="px-3 py-2 text-sm font-medium text-muted-foreground border-b" data-testid="text-language-level-title">
                     언어 레벨
                   </SelectLabel>
+                  <SelectItem value="none">미적용</SelectItem>
                   <SelectItem value="1">1단계</SelectItem>
                   <SelectItem value="2">2단계</SelectItem>
                   <SelectItem value="3">3단계</SelectItem>
@@ -3624,7 +3625,7 @@ export default function GroupChat() {
             <Button 
               onClick={async () => {
                 const titleChanged = newChatTitle.trim() && newChatTitle.trim() !== (groupChat?.title || "");
-                const levelChanged = newLanguageLevel !== (groupChat?.languageLevel || 3);
+                const levelChanged = newLanguageLevel !== (groupChat?.languageLevel ?? null);
                 const modelChanged = newGptModel !== (groupChat?.model || "gpt-4o-mini");
                 const temperatureChanged = newGptTemperature !== (groupChat?.temperature !== undefined ? groupChat.temperature : 1.0);
                 const aiSettingsChanged = modelChanged || temperatureChanged;
@@ -3663,7 +3664,7 @@ export default function GroupChat() {
               }}
               disabled={
                 (!newChatTitle.trim() || newChatTitle.trim() === (groupChat?.title || "")) && 
-                newLanguageLevel === (groupChat?.languageLevel || 3) &&
+                newLanguageLevel === (groupChat?.languageLevel ?? null) &&
                 newGptModel === (groupChat?.model || "gpt-4o-mini") &&
                 newGptTemperature === (groupChat?.temperature !== undefined ? groupChat.temperature : 1.0) ||
                 updateTitleMutation.isPending || 

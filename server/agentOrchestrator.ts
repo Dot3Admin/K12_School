@@ -1439,7 +1439,12 @@ ${characterStatesText}
 👉 이렇게 하면 **역사→교리→영성→목회→권위 순으로 논리를 쌓아가며 "이단"이라는 명확성에 도달**합니다.`;
     }
 
-    return `${metaPromptSection}🌟 자연스러운 멀티 캐릭터 대화 생성 엔진
+    // 🎯 언어 레벨 제약 조건 생성 (프롬프트 맨 앞에 배치)
+    const languageLevelConstraint = this.getLanguageLevelConstraint(languageLevel);
+
+    return `${languageLevelConstraint}
+
+${metaPromptSection}🌟 자연스러운 멀티 캐릭터 대화 생성 엔진
 
 ROLE:
 You are a natural multi-character conversation generator that creates realistic, interactive dialogue
@@ -1511,8 +1516,6 @@ ${relationshipInfo}${canonLockRoleInfo}
 
 **CHARACTERS:**
 ${characterBriefs}
-
-**LANGUAGE LEVEL:** ${languageLevel === null ? '미적용 (제약 없음)' : `${languageLevel} ${languageLevel >= 6 ? '(완전 자유 표현)' : '(간단한 문장)'}`}
 
 **🚨 핵심 요구사항 - 자연스러운 상호작용:**
 - **관계 매트릭스 기반 반응**: 위 관계 정보를 바탕으로 캐릭터 간 자연스러운 상호작용 생성
