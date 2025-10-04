@@ -358,7 +358,7 @@ export const groupChats = pgTable("group_chats", {
   isResponseBlocked: boolean("is_response_blocked").default(false), // 챗봇 응답 중 다른 사용자 입력 차단
   currentRespondingAgent: integer("current_responding_agent"), // 현재 응답 중인 에이전트 ID
   responseStartedAt: timestamp("response_started_at"), // 응답 시간
-  languageLevel: integer("language_level").default(3), // 챗봇 언어 레벨 (1-5단계, 기본값: 3)
+  languageLevel: integer("language_level"), // 챗봇 언어 레벨 (null=미적용, 1-6단계)
   model: varchar("model", { length: 50 }).default("gpt-4o-mini"), // GPT 모델 선택
   temperature: numeric("temperature", { precision: 3, scale: 2 }).default("1.00"), // Temperature 설정 (0.00 ~ 2.00)
   metaPrompt: text("meta_prompt"), // 대화방별 메타 프롬프트 (시스템 프롬프트)
