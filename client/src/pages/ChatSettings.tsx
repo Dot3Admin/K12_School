@@ -308,7 +308,10 @@ export default function ChatSettings() {
             <label className="text-sm font-medium text-gray-700 block mb-2">
               {t('chat:chatSettings.languageLevel')}
             </label>
-            <Select value={newLanguageLevel === null ? "null" : newLanguageLevel.toString()} onValueChange={(value) => setNewLanguageLevel(value === "null" ? null : parseInt(value))}>
+            <Select 
+              value={newLanguageLevel === null ? "null" : newLanguageLevel.toString()} 
+              onValueChange={(value) => setNewLanguageLevel(value === "null" ? null : parseInt(value))}
+            >
               <SelectTrigger className="w-full" data-testid="select-language-level">
                 <SelectValue placeholder={t('chat:input.languageLevelPlaceholder')} />
               </SelectTrigger>
