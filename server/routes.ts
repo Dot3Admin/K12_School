@@ -2963,7 +2963,8 @@ export async function setupDocumentFix(app: Express) {
       // 그룹 채팅 생성
       const groupChat = await storage.createGroupChat({
         title,
-        createdBy: userId
+        createdBy: userId,
+        languageLevel: null // 기본값: 미적용 (AI 제약 없음)
       });
 
       // OpenAI Assistant 생성
