@@ -139,10 +139,11 @@ export function useSSE(isAuthenticated: boolean) {
           queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
           queryClient.invalidateQueries({ queryKey: ['/api/conversations'] });
           
-          // 🎯 해당 그룹 채팅의 메시지 목록도 즉시 갱신 (언어레벨 변경 알림 등)
-          if (data.groupChatId) {
+          // 🎯 메시지 목록 갱신은 시스템 메시지(senderId === null)일 때만 수행
+          // 일반 메시지는 이미 group_chat_message 이벤트로 실시간 업데이트되므로 중복 방지
+          if (data.groupChatId && data.lastMessage?.senderId === null) {
             queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${data.groupChatId}/messages`] });
-            console.log(`[🔄 MESSAGES REFRESH] 그룹채팅 ${data.groupChatId} 메시지 목록 갱신`);
+            console.log(`[🔄 SYSTEM MESSAGE REFRESH] 시스템 메시지로 인한 목록 갱신`);
           }
           
           console.log(`[🔄 CHAT LIST REFRESH] 채팅 목록 캐시 새로고침 완료`);
