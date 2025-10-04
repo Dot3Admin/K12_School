@@ -778,7 +778,10 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
   }
 
   // 📝 언어 레벨 제약 생성
-  private getLanguageLevelConstraint(languageLevel: number): string {
+  private getLanguageLevelConstraint(languageLevel: number | null): string {
+    if (languageLevel === null) {
+      return `⚡ **언어 레벨: 미적용**: 제약 없이 자유롭게 표현`;
+    }
     if (languageLevel <= 3) {
       return `⚡ **언어 레벨 ${languageLevel}**: 매우 간단한 문장만 사용 (10-15단어)`;
     } else if (languageLevel <= 5) {
@@ -888,7 +891,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
 
       // 2. 🎯 기본 설정
       const groupChat = await storage.getGroupChatById(groupChatId);
-      const languageLevel = groupChat?.languageLevel || 6;
+      const languageLevel = groupChat?.languageLevel ?? null; // null = 미적용 (제약 없음)
       const gptModel = groupChat?.model || 'gpt-4o-mini';
       const gptTemperature = parseFloat(String(groupChat?.temperature || 1.0));
 
@@ -1207,7 +1210,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
   // 🌟 세계 최고 수준 범용 시나리오 엔진 (관계 매트릭스 포함)
   private async createFullScenarioPrompt(
     availableAgents: Agent[], 
-    languageLevel: number, 
+    languageLevel: number | null, 
     agentLanguageMap?: Map<number, string>,
     relationshipMatrix?: any[],
     relationshipTypeMap?: Map<number, string>,
@@ -1509,7 +1512,7 @@ ${relationshipInfo}${canonLockRoleInfo}
 **CHARACTERS:**
 ${characterBriefs}
 
-**LANGUAGE LEVEL:** ${languageLevel} ${languageLevel >= 6 ? '(완전 자유 표현)' : '(간단한 문장)'}
+**LANGUAGE LEVEL:** ${languageLevel === null ? '미적용 (제약 없음)' : `${languageLevel} ${languageLevel >= 6 ? '(완전 자유 표현)' : '(간단한 문장)'}`}
 
 **🚨 핵심 요구사항 - 자연스러운 상호작용:**
 - **관계 매트릭스 기반 반응**: 위 관계 정보를 바탕으로 캐릭터 간 자연스러운 상호작용 생성
