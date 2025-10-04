@@ -1846,23 +1846,28 @@ export default function GroupChat() {
   // 🎯 통합 스크롤 로직 - 새 메시지 추가 시 즉시 스크롤
   const prevMessageCountRef = useRef(0);
   
+  const scrollToBottom = useCallback(() => {
+    if (messagesContainerRef.current) {
+      messagesContainerRef.current.scrollTo({
+        top: messagesContainerRef.current.scrollHeight,
+        behavior: 'smooth'
+      });
+    }
+  }, []);
+  
   useEffect(() => {
     if (!hasInitialScroll.current) return;
     
     // 메시지 개수가 증가했을 때 스크롤
     if (messages.length > prevMessageCountRef.current) {
       setTimeout(() => {
-        messagesEndRef.current?.scrollIntoView({ 
-          behavior: "smooth",
-          block: "end",
-          inline: "nearest"
-        });
+        scrollToBottom();
       }, 50);
     }
     
     // 현재 메시지 개수 저장
     prevMessageCountRef.current = messages.length;
-  }, [messages.length]);
+  }, [messages.length, scrollToBottom]);
   
   // 타이핑 인디케이터 표시 시에도 스크롤
   useEffect(() => {
@@ -1870,14 +1875,10 @@ export default function GroupChat() {
     
     if (isTyping || isAnyBotTyping) {
       setTimeout(() => {
-        messagesEndRef.current?.scrollIntoView({ 
-          behavior: "smooth",
-          block: "end",
-          inline: "nearest"
-        });
+        scrollToBottom();
       }, 50);
     }
-  }, [isTyping, isAnyBotTyping]);
+  }, [isTyping, isAnyBotTyping, scrollToBottom]);
 
   // 입력창에서 @멘션을 볼드체로 표시하는 함수
   const formatInputContent = (content: string) => {
