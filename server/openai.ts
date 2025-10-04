@@ -1060,7 +1060,17 @@ function buildPersonaSystemPrompt(
   const coreBeliefs = generateCoreBeliefs(agentName, agentDescription);
   const relationshipOverlay = relationship ? generateRelationshipOverlay(relationship) : null;
   
-  let systemPrompt = `🎭 당신은 ${agentName}입니다.
+  // 🎯 언어 레벨 프롬프트 먼저 생성 (최우선 순위)
+  console.log(`[DEBUG 언어레벨] ${agentName}: languageLevel=${languageLevel} 전달받음`);
+  const languageLevelPrompt = generateLanguageLevelPrompt(languageLevel);
+  console.log(`[DEBUG 언어레벨] ${agentName}: 생성된 프롬프트 길이=${languageLevelPrompt.length}글자`);
+  
+  let systemPrompt = languageLevelPrompt ? `${languageLevelPrompt}\n\n🎭 당신은 ${agentName}입니다.` : `🎭 당신은 ${agentName}입니다.`;
+  if (languageLevelPrompt) {
+    console.log(`[DEBUG 언어레벨] ${agentName}: 프롬프트를 맨 앞에 배치 - ${languageLevelPrompt.substring(0, 100)}...`);
+  }
+  
+  systemPrompt += `
 ${agentDescription}
 
 **🧬 당신의 DNA - 절대 변하지 않는 핵심 정체성:**
@@ -1208,17 +1218,6 @@ ${relationshipOverlay.behaviorRules.map(rule => `• ${rule}`).join('\n')}
 6. **사실과 추론 구분:** 확인된 사실과 논리적 추론을 명확히 구분하여 전달하세요.
 
 ⚠️ **부정확한 정보 제공은 절대 금지입니다. 모르는 내용은 추측하지 말고 솔직하게 "확실한 출처가 없어 정확히 말씀드리기 어렵습니다"라고 답변하세요.**`;
-
-  // 🎯 언어 레벨 프롬프트 추가
-  console.log(`[DEBUG 언어레벨] ${agentName}: languageLevel=${languageLevel} 전달받음`);
-  const languageLevelPrompt = generateLanguageLevelPrompt(languageLevel);
-  console.log(`[DEBUG 언어레벨] ${agentName}: 생성된 프롬프트 길이=${languageLevelPrompt.length}글자`);
-  if (languageLevelPrompt) {
-    console.log(`[DEBUG 언어레벨] ${agentName}: 프롬프트 추가됨 - ${languageLevelPrompt.substring(0, 100)}...`);
-    systemPrompt += languageLevelPrompt;
-  } else {
-    console.log(`[DEBUG 언어레벨] ${agentName}: 프롬프트 생성 실패 - languageLevel이 ${languageLevel}`);
-  }
 
   return `응답은 반드시 ${finalResponseLanguage}\n\n` + systemPrompt;
 }
