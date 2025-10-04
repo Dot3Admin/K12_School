@@ -184,7 +184,7 @@ export async function resolveUserLanguage(
   
   try {
     // 🎯 언어 레벨 1-3: 질문 언어 우선 (간단한 표현)
-    // 🎯 언어 레벨 4-6: 에이전트 개별 설정 우선 (복잡한 표현)
+    // 🎯 언어 레벨 4-6 및 null: 에이전트 개별 설정 우선 (복잡한 표현)
     if (languageLevel !== null && languageLevel !== undefined && languageLevel >= 1 && languageLevel <= 3) {
       console.log(`[언어 레벨 ${languageLevel}] 간단한 표현 레벨 - 질문 언어 감지 강제 적용`);
       
@@ -222,7 +222,64 @@ export async function resolveUserLanguage(
       }
     }
     
-    // 1. 사용자별 에이전트 설정 조회 (언어 레벨이 없을 때만)
+    // 🎯 언어 레벨 4-6 및 null: 에이전트 개별 언어 설정 사용
+    if (languageLevel === null || languageLevel === undefined || languageLevel >= 4) {
+      console.log(`[언어 레벨 ${languageLevel ?? 'null'}] 복잡한 표현 레벨 - 에이전트 개별 언어 설정 사용`);
+      
+      try {
+        const agent = await storage.getAgent(agentId);
+        if (agent?.responseLanguage) {
+          resolvedLanguage = normalizeLanguageCode(agent.responseLanguage);
+          detectionMethod = `language_level_${languageLevel ?? 'null'}_agent_setting_${agent.responseLanguage}`;
+          console.log(`[언어 레벨 ${languageLevel ?? 'null'} 적용] 에이전트: ${agent.name}, 언어: ${resolvedLanguage}`);
+          return resolvedLanguage;
+        } else {
+          // 에이전트 언어 설정이 없으면 질문 언어 감지로 fallback
+          console.log(`[언어 레벨 ${languageLevel ?? 'null'}] 에이전트 언어 설정 없음 - 질문 언어 감지로 fallback`);
+          try {
+            const { detectLanguage } = await import('./ai-services');
+            const detected = await detectLanguage(userMessage);
+            
+            if (detected.confidence > 0.7) {
+              resolvedLanguage = normalizeLanguageCode(detected.language);
+              detectionMethod = `language_level_${languageLevel ?? 'null'}_no_agent_lang_detected_${detected.language}`;
+            } else {
+              resolvedLanguage = 'ko';
+              detectionMethod = `language_level_${languageLevel ?? 'null'}_no_agent_lang_fallback_ko`;
+            }
+            return resolvedLanguage;
+          } catch (detectionError) {
+            console.error('[언어 레벨 4-6 질문 언어 감지 오류]:', detectionError);
+            resolvedLanguage = 'ko';
+            detectionMethod = `language_level_${languageLevel ?? 'null'}_detection_error_fallback`;
+            return resolvedLanguage;
+          }
+        }
+      } catch (error) {
+        console.error('[언어 레벨 4-6 에이전트 조회 오류]:', error);
+        // 에이전트 조회 실패 시 질문 언어 감지로 fallback
+        try {
+          const { detectLanguage } = await import('./ai-services');
+          const detected = await detectLanguage(userMessage);
+          
+          if (detected.confidence > 0.7) {
+            resolvedLanguage = normalizeLanguageCode(detected.language);
+            detectionMethod = `language_level_${languageLevel ?? 'null'}_agent_error_detected_${detected.language}`;
+          } else {
+            resolvedLanguage = 'ko';
+            detectionMethod = `language_level_${languageLevel ?? 'null'}_agent_error_fallback_ko`;
+          }
+          return resolvedLanguage;
+        } catch (detectionError) {
+          console.error('[언어 레벨 4-6 최종 fallback 오류]:', detectionError);
+          resolvedLanguage = 'ko';
+          detectionMethod = `language_level_${languageLevel ?? 'null'}_complete_error_fallback`;
+          return resolvedLanguage;
+        }
+      }
+    }
+    
+    // 1. 사용자별 에이전트 설정 조회 (언어 레벨이 없을 때만 - deprecated path)
     const userSettings = await storage.getUserAgentSetting(groupChatId, userId, agentId);
     
     // 설정이 없으면 기본적으로 질문 언어 감지 동작
