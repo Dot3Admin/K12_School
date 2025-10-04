@@ -452,7 +452,7 @@ export class AgentOrchestrator {
 
     // 그룹 채팅 언어 레벨
     const groupChat = await storage.getGroupChatById(groupChatId);
-    const languageLevel = groupChat?.languageLevel || 3;
+    const languageLevel = groupChat?.languageLevel ?? null;
 
     // 🤝 관계 매트릭스 생성 및 주입
     let relationshipMatrixPrompt = '';

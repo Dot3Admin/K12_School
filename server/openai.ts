@@ -150,11 +150,11 @@ function getAgentSeed(agentName: string): number {
 }
 
 // 🎯 언어 레벨에 따른 응답 가이드라인 생성
-function generateLanguageLevelPrompt(languageLevel?: number): string {
+function generateLanguageLevelPrompt(languageLevel?: number | null): string {
   console.log(`[LANGUAGE LEVEL DEBUG] 입력된 languageLevel: ${languageLevel}`);
   
-  if (!languageLevel || languageLevel < 1 || languageLevel > 6) {
-    console.log(`[LANGUAGE LEVEL DEBUG] 잘못된 언어 레벨로 빈 문자열 반환: ${languageLevel}`);
+  if (languageLevel === null || languageLevel === undefined || languageLevel < 1 || languageLevel > 6) {
+    console.log(`[LANGUAGE LEVEL DEBUG] 언어 레벨 미적용 또는 잘못된 값으로 빈 문자열 반환: ${languageLevel}`);
     return ""; // 언어 레벨이 설정되지 않았거나 잘못된 경우 빈 문자열 반환
   }
 
@@ -631,7 +631,7 @@ export async function generateCuriosityResponse(
   personality: string,
   boundaryCheck: KnowledgeBoundaryCheck,
   userLanguage: string = "ko",
-  languageLevel?: number
+  languageLevel?: number | null
 ): Promise<string> {
   try {
     // 세계관 가드에 따른 상황 설정
@@ -1051,7 +1051,7 @@ function buildPersonaSystemPrompt(
   responseLanguage: string,
   relationship?: string,
   detectedAgentLanguage?: string,
-  languageLevel?: number,
+  languageLevel?: number | null,
   userProfile?: UserProfile
 ): string {
   
@@ -1682,7 +1682,7 @@ export function generateSmartFallbackResponse(
   agentDescription: string,
   agentCategory: string,
   userLanguage: string = 'ko',
-  languageLevel?: number
+  languageLevel?: number | null
 ): string {
   // 🔍 디버그 로그 추가
   console.log(`[스마트 폴백 디버그] 에이전트: ${agentName}`);
@@ -1903,7 +1903,7 @@ export async function generateChatResponse(
   userLanguage: string = "ko",
   conversationId?: number,
   relationship?: string,
-  languageLevel?: number,
+  languageLevel?: number | null,
   maxTokens?: number,
   userProfile?: UserProfile
 ): Promise<ChatResponse> {
@@ -2095,7 +2095,7 @@ export async function generateStreamingChatResponse(
   userLanguage: string = "ko",
   onChunk: (chunk: string) => void,
   relationship?: string,
-  languageLevel?: number,
+  languageLevel?: number | null,
   userProfile?: UserProfile
 ): Promise<ChatResponse> {
   try {
