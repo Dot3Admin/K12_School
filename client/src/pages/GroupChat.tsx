@@ -1817,19 +1817,6 @@ export default function GroupChat() {
     hasInitialScroll.current = false;
   }, [groupChatId]);
 
-  // 새 메시지 추가 시 스크롤 (메시지가 입력창 위에 보이도록)
-  useEffect(() => {
-    if (hasInitialScroll.current && messagesContainerRef.current && uniqueMessages.length > 0) {
-      setTimeout(() => {
-        messagesEndRef.current?.scrollIntoView({ 
-          behavior: "smooth",
-          block: "start",
-          inline: "nearest"
-        });
-      }, 100);
-    }
-  }, [uniqueMessages.length]);
-
   // @ 멘션 처리
   useEffect(() => {
     const lastAtIndex = message.lastIndexOf('@');
@@ -1856,10 +1843,12 @@ export default function GroupChat() {
     setIsTyping(sendMessageMutation.isPending);
   }, [sendMessageMutation.isPending]);
 
-  // 🚫 Phase 4 UX: 타이핑 인디케이터가 나타날 때만 스크롤 (사라질 때는 스크롤 안 함)
+  // 🎯 통합 스크롤 로직 - 타이핑 시작 시에만 스크롤
   const prevTypingRef = useRef({ isTyping: false, isAnyBotTyping: false });
   
   useEffect(() => {
+    if (!hasInitialScroll.current) return;
+    
     const wasTyping = prevTypingRef.current.isTyping || prevTypingRef.current.isAnyBotTyping;
     const isNowTyping = isTyping || isAnyBotTyping;
     
