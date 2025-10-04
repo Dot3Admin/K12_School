@@ -1854,13 +1854,18 @@ ${characterStatesText}
           }
         }
 
+        // 언어 레벨 제약사항 추가 (null이 아닐 때만)
+        const languageLevelConstraint = languageLevel !== null && languageLevel !== undefined 
+          ? `\n${this.getLanguageLevelConstraint(languageLevel)}\n` 
+          : '';
+
         unifiedSystemPrompt = `${metaPromptSection}Multi-character dialogue orchestrator. Generate ${availableAgents.length} responses.
 ${languageConstraints}
 ${threadContextSection}COMPLEXITY: ${complexity.level} (${complexity.category})
 - Depth: ${responseGuidance.depth}
 - Length: ${responseGuidance.length}
 - Guidance: ${responseGuidance.guidance}
-
+${languageLevelConstraint}
 CHARACTERS:
 ${characterList}${relationshipInfo}${scenarioContext}
 
@@ -1878,8 +1883,7 @@ OUTPUT (strict JSON only, exact character names):
 ]
 Each entry MUST have: speaker (exact name), message, mentions (character reference or "none"), role (supportive/questioning/complementary).
 
-FORBIDDEN: Text outside JSON, name changes, incomplete JSON, pattern repetition.
-LANGUAGE LEVEL: ${languageLevel}`;
+FORBIDDEN: Text outside JSON, name changes, incomplete JSON, pattern repetition.`;
       }
 
       // ⚡ 경량화된 사용자 프롬프트  
