@@ -2813,9 +2813,16 @@ export default function GroupChat() {
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between mb-1">
-                            <h3 className="font-semibold text-gray-900 dark:text-gray-100">
-                              {character.name}
-                            </h3>
+                            <div className="flex items-center gap-2">
+                              <h3 className="font-semibold text-gray-900 dark:text-gray-100">
+                                {character.name}
+                              </h3>
+                              {character.recommendedAt === lastRecommendationTime && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200">
+                                  NEW
+                                </span>
+                              )}
+                            </div>
                             <div className="relative z-30">
                               <button
                                 type="button"
