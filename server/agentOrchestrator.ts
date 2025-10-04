@@ -1859,16 +1859,16 @@ ${characterStatesText}
 
         // 언어 레벨 제약사항 추가 (null이 아닐 때만)
         const languageLevelConstraint = languageLevel !== null && languageLevel !== undefined 
-          ? `\n${this.getLanguageLevelConstraint(languageLevel)}\n` 
+          ? `${this.getLanguageLevelConstraint(languageLevel)}\n\n` 
           : '';
 
-        unifiedSystemPrompt = `${metaPromptSection}Multi-character dialogue orchestrator. Generate ${availableAgents.length} responses.
+        unifiedSystemPrompt = `${languageLevelConstraint}${metaPromptSection}Multi-character dialogue orchestrator. Generate ${availableAgents.length} responses.
 ${languageConstraints}
 ${threadContextSection}COMPLEXITY: ${complexity.level} (${complexity.category})
 - Depth: ${responseGuidance.depth}
 - Length: ${responseGuidance.length}
 - Guidance: ${responseGuidance.guidance}
-${languageLevelConstraint}
+
 CHARACTERS:
 ${characterList}${relationshipInfo}${scenarioContext}
 

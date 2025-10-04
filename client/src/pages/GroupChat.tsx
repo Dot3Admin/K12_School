@@ -1843,28 +1843,40 @@ export default function GroupChat() {
     setIsTyping(sendMessageMutation.isPending);
   }, [sendMessageMutation.isPending]);
 
-  // 🎯 통합 스크롤 로직 - 타이핑 시작 시에만 스크롤
-  const prevTypingRef = useRef({ isTyping: false, isAnyBotTyping: false });
+  // 🎯 통합 스크롤 로직 - 새 메시지 추가 시 즉시 스크롤
+  const prevMessageCountRef = useRef(0);
   
   useEffect(() => {
     if (!hasInitialScroll.current) return;
     
-    const wasTyping = prevTypingRef.current.isTyping || prevTypingRef.current.isAnyBotTyping;
-    const isNowTyping = isTyping || isAnyBotTyping;
-    
-    // 타이핑이 시작될 때만 스크롤 (false → true)
-    if (!wasTyping && isNowTyping) {
+    // 메시지 개수가 증가했을 때 스크롤
+    if (messages.length > prevMessageCountRef.current) {
       setTimeout(() => {
         messagesEndRef.current?.scrollIntoView({ 
           behavior: "smooth",
           block: "end",
           inline: "nearest"
         });
-      }, 100);
+      }, 50);
     }
     
-    // 현재 상태 저장
-    prevTypingRef.current = { isTyping, isAnyBotTyping };
+    // 현재 메시지 개수 저장
+    prevMessageCountRef.current = messages.length;
+  }, [messages.length]);
+  
+  // 타이핑 인디케이터 표시 시에도 스크롤
+  useEffect(() => {
+    if (!hasInitialScroll.current) return;
+    
+    if (isTyping || isAnyBotTyping) {
+      setTimeout(() => {
+        messagesEndRef.current?.scrollIntoView({ 
+          behavior: "smooth",
+          block: "end",
+          inline: "nearest"
+        });
+      }, 50);
+    }
   }, [isTyping, isAnyBotTyping]);
 
   // 입력창에서 @멘션을 볼드체로 표시하는 함수
@@ -3032,7 +3044,7 @@ export default function GroupChat() {
       {/* 메시지 영역 - 입력 영역 위까지만 스크롤 */}
       <div 
         ref={setContainerRef} 
-        className={`flex-1 overflow-y-auto p-4 space-y-2 ${!isTablet ? 'pt-20 pb-32' : 'pb-8'} max-w-4xl mx-auto w-full`} 
+        className={`flex-1 overflow-y-auto p-4 space-y-2 ${!isTablet ? 'pt-20 pb-48' : 'pb-20'} max-w-4xl mx-auto w-full`} 
         style={{ minHeight: 0 }}
       >
         {/* 🚫 Phase 4 UX: 메시지와 thinking indicators 분리 렌더링 (복잡한 정렬 제거) */}
