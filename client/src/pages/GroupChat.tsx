@@ -1401,8 +1401,15 @@ export default function GroupChat() {
       return response.json();
     },
     onSuccess: (data) => {
+      const currentTime = Date.now();
+      const charactersWithTimestamp = data.characters.map((char: CharacterSuggestion) => ({
+        ...char,
+        recommendedAt: currentTime
+      }));
+      
       // 기존 캐릭터 목록의 위에 새 캐릭터들을 추가
-      setSuggestedCharacters(prev => [...data.characters, ...prev]);
+      setSuggestedCharacters(prev => [...charactersWithTimestamp, ...prev]);
+      setLastRecommendationTime(currentTime);
       console.log('[같은 카테고리 추천] 성공:', data.characters.length, '개 캐릭터 추가 (카테고리:', data.baseCharacter.category, ')');
       toast({
         title: "같은 카테고리 추천 완료",
