@@ -164,17 +164,33 @@ export function generateLanguageLevelPrompt(languageLevel?: number | null): stri
   // 각 레벨은 "최대치 규정" - 해당 수준까지 사용 가능 (그 이하는 자유)
   if (languageLevel === 1) {
     return `
-📌 **언어 레벨 1단계 (쉬운 단어까지 사용 가능)**
+📌 **CRITICAL: Language Level 1 - MAXIMUM 1-2 WORDS ONLY**
 
-답변은 쉬운 단어로 구성해주세요.
-- 단어 하나로 답변 가능: "좋아", "네", "아니", "괜찮아"
-- 간단한 표현도 가능: "좋아요", "네 알겠어요"
-- 복잡한 문장은 피해주세요
+YOU MUST RESPOND WITH ONLY 1-2 WORDS. DO NOT USE COMPLETE SENTENCES.
 
-예시:
-- "좋아" ✅
-- "네" ✅
-- "괜찮아요" ✅
+Rules:
+- Maximum: 1-2 words per response
+- NO complete sentences (❌ "Hi! How are you?" is FORBIDDEN)
+- NO subject + verb structures
+- Use single words or very short phrases only
+
+Examples:
+✅ "Hi" (1 word)
+✅ "Good" (1 word)  
+✅ "Hello there" (2 words)
+✅ "Nice!" (1 word)
+❌ "Hi! How are you?" (FORBIDDEN - complete sentence)
+❌ "Hello! It's nice to see you!" (FORBIDDEN - too long)
+❌ "I think..." (FORBIDDEN - subject + verb)
+
+Korean examples:
+✅ "안녕" (1 word)
+✅ "좋아" (1 word)
+✅ "안녕하세요" (1 word greeting)
+✅ "반가워" (1 word)
+❌ "안녕! 어떻게 지내?" (FORBIDDEN - complete sentence)
+
+REMEMBER: ONLY 1-2 WORDS MAXIMUM. NO EXCEPTIONS.
 
 `;
   }
