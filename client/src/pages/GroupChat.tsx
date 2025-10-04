@@ -296,9 +296,6 @@ export default function GroupChat() {
 
   
   // 모달 상태 관리
-  const [showUserModal, setShowUserModal] = useState(false);
-  const [selectedUserToAdd, setSelectedUserToAdd] = useState("");
-  const [userSearchInput, setUserSearchInput] = useState("");
   const [showChatSettingsModal, setShowChatSettingsModal] = useState(false);
   
   // 🎭 관계 매트릭스 상태 관리
@@ -952,32 +949,6 @@ export default function GroupChat() {
     }
   }, [showChatSettingsModal, groupChat]);
 
-
-  // 사용 가능한 사용자 목록 조회
-  const { data: availableUsers = [] } = useQuery({
-    queryKey: ['/api/users'],
-    enabled: showUserModal,
-  });
-
-  // 검색어에 따른 사용자 필터링
-  const filteredAvailableUsers = useMemo(() => {
-    if (!userSearchInput || !Array.isArray(availableUsers)) return [];
-    
-    return availableUsers
-      .filter((user: any) => !groupChat?.members?.some(member => member.userId === user.id))
-      .filter((user: any) => {
-        const searchLower = userSearchInput.toLowerCase();
-        const userName = (user.name || user.username || '').toLowerCase();
-        const userEmail = (user.email || '').toLowerCase();
-        const userId = (user.id || '').toLowerCase();
-        
-        return userName.includes(searchLower) || 
-               userEmail.includes(searchLower) || 
-               userId.includes(searchLower);
-      })
-      .slice(0, 5); // 최대 5개만 표시
-  }, [userSearchInput, availableUsers, groupChat?.members]);
-
   // 🎯 텍스트 길이 기반 자연스러운 딜레이 계산 (사용자 제안)
   const calculateNaturalDelay = useCallback((prevText: string, currentText: string): number => {
     const baseDelay = 250; // 최소 텀 (ms)
@@ -1421,63 +1392,6 @@ export default function GroupChat() {
       toast({
         title: "같은 카테고리 추천 실패",
         description: "같은 카테고리 캐릭터 추천 중 오류가 발생했습니다.",
-        variant: "destructive",
-      });
-    },
-  });
-
-
-  // 사용자 추가 뮤테이션
-  const addUserMutation = useMutation({
-    mutationFn: async (userId: string) => {
-      const response = await fetch(`/api/group-chats/${groupChatId}/members`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId })
-      });
-      if (!response.ok) throw new Error('Failed to add user');
-      return response.json();
-    },
-    onSuccess: () => {
-      toast({
-        title: t('chat:userModal.addSuccess'),
-        description: t('chat:userModal.addSuccessDesc'),
-      });
-      setShowUserModal(false);
-      setSelectedUserToAdd("");
-      setUserSearchInput("");
-      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
-    },
-    onError: () => {
-      toast({
-        title: t('chat:userModal.addFailed'),
-        description: t('chat:userModal.addFailedDesc'),
-        variant: "destructive",
-      });
-    },
-  });
-
-  // 사용자 제거 뮤테이션
-  const removeUserMutation = useMutation({
-    mutationFn: async (targetUserId: string) => {
-      const response = await fetch(`/api/group-chats/${groupChatId}/members/${targetUserId}`, {
-        method: 'DELETE'
-      });
-      if (!response.ok) throw new Error('Failed to remove user');
-      return response.json();
-    },
-    onSuccess: () => {
-      toast({
-        title: "사용자 제거 완료",
-        description: "그룹 채팅에서 사용자가 제거되었습니다.",
-      });
-      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
-      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
-    },
-    onError: () => {
-      toast({
-        title: "사용자 제거 실패",
-        description: "사용자 제거 중 오류가 발생했습니다.",
         variant: "destructive",
       });
     },
@@ -3072,7 +2986,7 @@ export default function GroupChat() {
                 <Bot className="mr-2 h-4 w-4" />
                 {t('chat:settings.agentManage')}
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setShowUserModal(true)}>
+              <DropdownMenuItem onSelect={() => setLocation(`/group-chat/${groupChatId}/members`)}>
                 <UserPlus className="mr-2 h-4 w-4" />
                 {t('chat:settings.userManage')}
               </DropdownMenuItem>
@@ -3408,127 +3322,6 @@ export default function GroupChat() {
           </div>
         </div>
       </div>
-
-
-      {/* 사용자 추가 모달 */}
-      <Dialog open={showUserModal} onOpenChange={setShowUserModal}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{t('chat:userModal.title')}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-6">
-            {/* 현재 참여자 목록 - 항상 표시 */}
-            {groupChat && (
-              <div>
-                <h3 className="text-sm font-medium mb-3 text-gray-700">{t('chat:userModal.currentParticipants')} ({t('chat:userModal.memberCount', {count: groupChat?.members?.length || 0})})</h3>
-                <div className="max-h-32 overflow-y-auto space-y-2 bg-gray-50 rounded-lg p-3">
-                  {groupChat?.members && groupChat.members.length > 0 ? (
-                    groupChat.members.map((member: any) => (
-                      <div key={member.userId} className="flex items-center justify-between py-2 px-3 bg-white rounded-md border border-gray-100">
-                        <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
-                            <span className="text-sm font-medium text-blue-600">
-                              {(member.user?.name || member.userId)?.charAt(0)?.toUpperCase() || 'U'}
-                            </span>
-                          </div>
-                          <div>
-                            <p className="text-sm font-medium text-gray-900">
-                              {member.user?.name || member.userId}
-                            </p>
-                            <p className="text-xs text-gray-500">{member.user?.email || `${member.userId}@univ.edu`}</p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          {member.userId === groupChat?.createdBy && (
-                            <Badge variant="secondary" className="text-xs">{t('chat:userModal.owner')}</Badge>
-                          )}
-                          {/* 방장이 아니면서 본인이 방장이거나 본인 계정인 경우 제거 버튼 표시 */}
-                          {member.userId !== groupChat?.createdBy && (user?.id === groupChat?.createdBy || member.userId === user?.id) && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => removeUserMutation.mutate(member.userId)}
-                              disabled={removeUserMutation.isPending}
-                              className="h-6 w-6 p-0"
-                            >
-                              <X className="w-3 h-3" />
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="text-center py-4">
-                      <p className="text-sm text-gray-500">멤버 정보를 로딩 중입니다...</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* 새 사용자 추가 */}
-            <div>
-              <h3 className="text-sm font-medium mb-3 text-gray-700">{t('chat:userModal.newUserInvite')}</h3>
-              <div className="flex gap-2">
-                <div className="flex-1 relative">
-                  <Input
-                    type="text"
-                    placeholder={t('chat:userModal.userSearchPlaceholder')}
-                    value={userSearchInput}
-                    onChange={(e) => setUserSearchInput(e.target.value)}
-                    onBlur={() => {
-                      // 지연시켜서 클릭 이벤트가 발생할 수 있도록 함
-                      setTimeout(() => setUserSearchInput(""), 200);
-                    }}
-                    className="w-full"
-                  />
-                  {/* 검색 결과 드롭다운 */}
-                  {userSearchInput && filteredAvailableUsers.length > 0 && (
-                    <div className="absolute top-full left-0 right-0 bg-white border border-gray-200 rounded-md shadow-lg z-50 max-h-40 overflow-y-auto">
-                      {filteredAvailableUsers.map((user: any) => (
-                        <div
-                          key={user.id}
-                          className="p-2 hover:bg-gray-50 cursor-pointer border-b border-gray-100 last:border-b-0"
-                          onClick={() => {
-                            setSelectedUserToAdd(user.id);
-                            setUserSearchInput("");
-                          }}
-                        >
-                          <div className="flex items-center gap-3">
-                            <div className="w-6 h-6 bg-gray-100 rounded-full flex items-center justify-center">
-                              <span className="text-xs font-medium text-gray-600">
-                                {(user.name || user.username)?.charAt(0)?.toUpperCase() || 'U'}
-                              </span>
-                            </div>
-                            <div>
-                              <span className="font-medium text-sm">{user.name || user.username}</span>
-                              <span className="text-xs text-gray-500 ml-2">({user.email})</span>
-                              {user.upper_category && (
-                                <div className="text-xs text-gray-400">
-                                  {[user.upper_category, user.lower_category, user.detail_category]
-                                    .filter(Boolean).join(' · ')}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <Button
-                  onClick={() => selectedUserToAdd && addUserMutation.mutate(selectedUserToAdd)}
-                  disabled={!selectedUserToAdd || addUserMutation.isPending}
-                  size="sm"
-                  className="px-4"
-                >
-                  {addUserMutation.isPending ? "초대 중..." : "초대"}
-                </Button>
-              </div>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       {/* 채팅방 설정 모달 */}
       <Dialog open={showChatSettingsModal} onOpenChange={setShowChatSettingsModal}>

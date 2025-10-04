@@ -18,6 +18,7 @@ import CreateGroupChat from "@/pages/CreateGroupChat";
 import GroupChat from "@/pages/GroupChat";
 import AgentManagement from "@/pages/AgentManagement";
 import ChatSettings from "@/pages/ChatSettings";
+import UserManagement from "@/pages/UserManagement";
 import PersonalizationSettings from "@/pages/PersonalizationSettings";
 import TabletLayout from "@/components/TabletLayout";
 import NotFound from "@/pages/not-found";
@@ -124,6 +125,7 @@ function Router() {
               <Route path="/group-chat/:groupChatId" component={GroupChat} />
               <Route path="/group-chat/:groupChatId/agents" component={AgentManagement} />
               <Route path="/group-chat/:groupChatId/settings" component={ChatSettings} />
+              <Route path="/group-chat/:groupChatId/members" component={UserManagement} />
             </>
           )}
         </>
