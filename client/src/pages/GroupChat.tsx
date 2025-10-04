@@ -286,7 +286,6 @@ export default function GroupChat() {
   const [mentionQuery, setMentionQuery] = useState("");
   const [selectedAgents, setSelectedAgents] = useState<MentionSuggestion[]>([]);
   const [mentionSelectedIndex, setMentionSelectedIndex] = useState(0); // 키보드 내비게이션용
-  const [isTyping, setIsTyping] = useState(false);
   const [isSendingDisabled, setIsSendingDisabled] = useState(false);
   const [isGroupChatBusy, setIsGroupChatBusy] = useState(false);
   const [typingBotInfo, setTypingBotInfo] = useState<{name: string, icon: string, backgroundColor: string} | null>(null);
@@ -1838,11 +1837,6 @@ export default function GroupChat() {
     }
   }, [message]);
 
-  // 챗봇이 응답 중인지 확인 (메시지 전송 중일 때만 표시)
-  useEffect(() => {
-    setIsTyping(sendMessageMutation.isPending);
-  }, [sendMessageMutation.isPending]);
-
   // 🎯 통합 스크롤 로직 - 새 메시지 추가 시 즉시 스크롤
   const prevMessageCountRef = useRef(0);
   
@@ -1873,12 +1867,12 @@ export default function GroupChat() {
   useEffect(() => {
     if (!hasInitialScroll.current) return;
     
-    if (isTyping || isAnyBotTyping) {
+    if (isAnyBotTyping) {
       setTimeout(() => {
         scrollToBottom();
       }, 50);
     }
-  }, [isTyping, isAnyBotTyping, scrollToBottom]);
+  }, [isAnyBotTyping, scrollToBottom]);
 
   // 입력창에서 @멘션을 볼드체로 표시하는 함수
   const formatInputContent = (content: string) => {
@@ -3146,12 +3140,12 @@ export default function GroupChat() {
           );
         })}
 
-        {/* 타이핑 인디케이터 - 메시지와 동일한 형식 */}
-        {(isTyping || isAnyBotTyping) && (
+        {/* 타이핑 인디케이터 - 챗봇 응답 중일 때만 표시 */}
+        {isAnyBotTyping && (
           <div className="flex justify-start">
             <div className="max-w-[95%] md:max-w-[60ch]">
               {/* 봇 이름 표시 (그룹 채팅 전용) */}
-              {isAnyBotTyping && typingBotInfo && (
+              {typingBotInfo && (
                 <div className="text-xs mb-1 px-2">
                   <span className="text-black">
                     {typingBotInfo.name}
