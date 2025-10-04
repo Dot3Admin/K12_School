@@ -5143,9 +5143,9 @@ export async function setupDocumentFix(app: Express) {
       const { languageLevel } = req.body;
       const userId = req.user.id;
 
-      // 입력 검증
-      if (!languageLevel || typeof languageLevel !== 'number' || languageLevel < 1 || languageLevel > 6) {
-        return res.status(400).json({ message: "언어 레벨은 1-6 사이의 숫자여야 합니다." });
+      // 입력 검증 (null 또는 1-6 사이의 숫자)
+      if (languageLevel !== null && (typeof languageLevel !== 'number' || languageLevel < 1 || languageLevel > 6)) {
+        return res.status(400).json({ message: "언어 레벨은 미적용(null) 또는 1-6 사이의 숫자여야 합니다." });
       }
 
       // 그룹 채팅 조회 및 권한 확인
@@ -5166,8 +5166,13 @@ export async function setupDocumentFix(app: Express) {
       });
 
       // 언어 레벨 변경 알림 메시지 생성 (시스템 메시지)
-      const levelNames = ['', '단어 하나', '주어+동사', '간단한 두 문장', '기본 연결 표현', '이유 표현과 조건문', '완전 자유 표현'];
-      const changeMessage = `챗봇 언어 레벨이 "${languageLevel}단계(${levelNames[languageLevel]})"로 변경되었습니다.`;
+      let changeMessage: string;
+      if (languageLevel === null) {
+        changeMessage = `챗봇 언어 레벨이 "미적용 (제약 없음)"으로 변경되었습니다.`;
+      } else {
+        const levelNames = ['', '단어 하나', '주어+동사', '간단한 두 문장', '기본 연결 표현', '이유 표현과 조건문', '완전 자유 표현'];
+        changeMessage = `챗봇 언어 레벨이 "${languageLevel}단계(${levelNames[languageLevel]})"로 변경되었습니다.`;
+      }
       
       await storage.createGroupChatMessage({
         groupChatId,
