@@ -183,9 +183,10 @@ export async function resolveUserLanguage(
   }
   
   try {
-    // 🎯 언어 레벨이 설정되어 있으면 질문 언어 우선 적용 (에이전트 개별 설정 무시)
-    if (languageLevel !== null && languageLevel !== undefined) {
-      console.log(`[언어 레벨 우선] 레벨 ${languageLevel} 설정으로 질문 언어 감지 강제 적용`);
+    // 🎯 언어 레벨 1-3: 질문 언어 우선 (간단한 표현)
+    // 🎯 언어 레벨 4-6: 에이전트 개별 설정 우선 (복잡한 표현)
+    if (languageLevel !== null && languageLevel !== undefined && languageLevel >= 1 && languageLevel <= 3) {
+      console.log(`[언어 레벨 ${languageLevel}] 간단한 표현 레벨 - 질문 언어 감지 강제 적용`);
       
       try {
         // 시스템 태그 제거하여 순수한 사용자 메시지만 추출
@@ -211,10 +212,10 @@ export async function resolveUserLanguage(
           detectionMethod = `language_level_${languageLevel}_fallback_ko`;
         }
         
-        console.log(`[언어 레벨 우선 적용] 레벨: ${languageLevel}, 질문: "${cleanMessage}" → 결과: ${resolvedLanguage}`);
+        console.log(`[언어 레벨 ${languageLevel} 적용] 질문: "${cleanMessage}" → 결과: ${resolvedLanguage}`);
         return resolvedLanguage;
       } catch (error) {
-        console.error('[언어 레벨 우선 감지 오류]:', error);
+        console.error('[언어 레벨 1-3 감지 오류]:', error);
         resolvedLanguage = 'ko';
         detectionMethod = `language_level_${languageLevel}_error_fallback`;
         return resolvedLanguage;

@@ -854,21 +854,26 @@ export default function GroupChat() {
     }, delay);
   }, [messageQueue, messages]); // messageQueue와 messages 감시
 
-  // 🔧 typing_end 처리: 메시지 큐가 비워지면 타이핑 인디케이터 제거
+  // 🔧 typing_end 처리: 메시지가 화면에 표시된 후 타이핑 인디케이터 제거
   useEffect(() => {
-    if (shouldEndTyping && messageQueue.length === 0) {
-      console.log('✅ [큐 완료] 메시지 큐가 비었음 - 타이핑 인디케이터 제거');
-      flushSync(() => {
-        setIsAnyBotTyping(false);
-        setIsGroupChatBusy(false);
-        setTypingBotInfo(null);
-        setIsSendingDisabled(false);
-        setShouldEndTyping(false);
-      });
+    if (shouldEndTyping && messageQueue.length === 0 && displayedIds.size > 0) {
+      console.log('✅ [큐 완료] 메시지 큐가 비었고 메시지가 화면에 표시됨 - 타이핑 인디케이터 제거');
+      // 메시지가 화면에 렌더링된 후 인디케이터 제거 (약간의 딜레이 추가)
+      const timer = setTimeout(() => {
+        flushSync(() => {
+          setIsAnyBotTyping(false);
+          setIsGroupChatBusy(false);
+          setTypingBotInfo(null);
+          setIsSendingDisabled(false);
+          setShouldEndTyping(false);
+        });
+      }, 100); // 메시지 렌더링 후 100ms 대기
+      
+      return () => clearTimeout(timer);
     } else if (shouldEndTyping && messageQueue.length > 0) {
       console.log(`⏳ [큐 대기] 아직 ${messageQueue.length}개 메시지 큐에 대기 중 - 타이핑 인디케이터 유지`);
     }
-  }, [shouldEndTyping, messageQueue.length]);
+  }, [shouldEndTyping, messageQueue.length, displayedIds.size]);
 
   // ✅ Phase 2 단일 처리: uniqueMessages는 displayedIds에 포함된 messages만 표시
   const uniqueMessages = useMemo(() => {
@@ -1837,11 +1842,9 @@ export default function GroupChat() {
   const prevTypingStateRef = useRef(false); // 타이핑 상태 추적
   
   const scrollToBottom = useCallback(() => {
-    if (messagesContainerRef.current) {
-      messagesContainerRef.current.scrollTo({
-        top: messagesContainerRef.current.scrollHeight,
-        behavior: 'smooth'
-      });
+    // messagesEndRef를 사용하여 정확한 위치로 스크롤
+    if (messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
     }
   }, []);
   
