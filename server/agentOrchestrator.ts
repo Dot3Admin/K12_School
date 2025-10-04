@@ -5,7 +5,7 @@ import OpenAI from 'openai';
 import { routeQuestion, type Agent, type RouteAnalysis } from './chatbotRouter';
 import { messageQueue } from './messageQueue';
 import { storage } from './storage';
-import { generateChatResponse, generateSmartFallbackResponse, checkKnowledgeBoundary, generateCuriosityResponse, checkKnowledgeBoundaryBatch, BatchKnowledgeBoundaryCheck } from './openai';
+import { generateChatResponse, generateSmartFallbackResponse, checkKnowledgeBoundary, generateCuriosityResponse, checkKnowledgeBoundaryBatch, BatchKnowledgeBoundaryCheck, generateLanguageLevelPrompt } from './openai';
 import { enhanceAgentPersona, generateProfessionalPrompt } from './personaEnhancer';
 import { analyzeAgentLanguage, generateLanguageInstruction, isForeignLanguageRelationship, getLangCode, getLanguageName } from './languageDetector';
 import { broadcastGroupChatStatus } from './index';
@@ -585,7 +585,7 @@ export class AgentOrchestrator {
     partNumber: number = 1
   ): string {
     // 언어 레벨 제약
-    const languageConstraint = this.getLanguageLevelConstraint(languageLevel);
+    const languageConstraint = generateLanguageLevelPrompt(languageLevel);
     
     // 🚀 시대 초월 허용 개념 확인
     const isUniversalConcept = this.isUniversalConcept(question);
@@ -777,18 +777,6 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
     };
   }
 
-  // 📝 언어 레벨 제약 생성
-  private getLanguageLevelConstraint(languageLevel: number | null): string {
-    if (languageLevel === null) {
-      return `⚡ **언어 레벨: 미적용**: 제약 없이 자유롭게 표현`;
-    }
-    if (languageLevel <= 3) {
-      return `⚡ **언어 레벨 ${languageLevel}**: 매우 간단한 문장만 사용 (10-15단어)`;
-    } else if (languageLevel <= 5) {
-      return `⚡ **언어 레벨 ${languageLevel}**: 자연스러운 문장 구조 허용 (15-25단어)`;
-    }
-    return `⚡ **언어 레벨 ${languageLevel}**: 완전 자유 표현 허용`;
-  }
 
   // 🎯 캐릭터 응답 스타일 분류 (2단계 앵커 시스템용)
   private classifyAgentResponseStyle(agent: Agent): 'concise' | 'main' | 'deep' {
@@ -1440,7 +1428,7 @@ ${characterStatesText}
     }
 
     // 🎯 언어 레벨 제약 조건 생성 (프롬프트 맨 앞에 배치)
-    const languageLevelConstraint = this.getLanguageLevelConstraint(languageLevel);
+    const languageLevelConstraint = generateLanguageLevelPrompt(languageLevel);
 
     return `${languageLevelConstraint}
 
@@ -1862,7 +1850,7 @@ ${characterStatesText}
 
         // 언어 레벨 제약사항 추가 (null이 아닐 때만)
         const languageLevelConstraint = languageLevel !== null && languageLevel !== undefined 
-          ? `${this.getLanguageLevelConstraint(languageLevel)}\n\n` 
+          ? `${generateLanguageLevelPrompt(languageLevel)}\n\n` 
           : '';
 
         unifiedSystemPrompt = `${languageLevelConstraint}${metaPromptSection}Multi-character dialogue orchestrator. Generate ${availableAgents.length} responses.

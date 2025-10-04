@@ -149,220 +149,117 @@ function getAgentSeed(agentName: string): number {
   return agentName.charCodeAt(0) + agentName.length;
 }
 
-// 🎯 언어 레벨에 따른 응답 가이드라인 생성
-function generateLanguageLevelPrompt(languageLevel?: number | null): string {
-  console.log(`[LANGUAGE LEVEL DEBUG] 입력된 languageLevel: ${languageLevel}`);
+// 🎯 언어 레벨에 따른 응답 가이드라인 생성 (최대치 규정 방식)
+export function generateLanguageLevelPrompt(languageLevel?: number | null): string {
+  console.log(`[LANGUAGE LEVEL] 입력된 languageLevel: ${languageLevel}`);
   
+  // 미적용: 언어 레벨 제약 없음
   if (languageLevel === null || languageLevel === undefined || languageLevel < 1 || languageLevel > 6) {
-    console.log(`[LANGUAGE LEVEL DEBUG] 언어 레벨 미적용 또는 잘못된 값으로 빈 문자열 반환: ${languageLevel}`);
-    return ""; // 언어 레벨이 설정되지 않았거나 잘못된 경우 빈 문자열 반환
+    console.log(`[LANGUAGE LEVEL] 미적용 상태 - 제약 없이 자유 표현`);
+    return "";
   }
 
-  const levelGuides = {
-    1: {
-      name: "단어 하나",
-      vocabulary: "단어 하나만 사용",
-      sentences: "단일 단어로만 응답",
-      freedom: "극도로 제한됨"
-    },
-    2: {
-      name: "주어 + 동사", 
-      vocabulary: "기본적인 주어와 동사",
-      sentences: "주어 + 동사 패턴만",
-      freedom: "매우 제한됨"
-    },
-    3: {
-      name: "간단한 두 문장",
-      vocabulary: "기본 일상 어휘",
-      sentences: "간단한 두 문장으로 구성",
-      freedom: "제한적"
-    },
-    4: {
-      name: "기본 연결 표현",
-      vocabulary: "연결어 포함 어휘",
-      sentences: "'-고', '-아서/-어서' 사용",
-      freedom: "부분적 제한"
-    },
-    5: {
-      name: "이유 표현과 조건문",
-      vocabulary: "이유와 조건 표현 어휘",
-      sentences: "'그래서', '만약 ~ 그러면' 사용",
-      freedom: "조건부 자유"
-    },
-    6: {
-      name: "완전 자유 표현",
-      vocabulary: "모든 어휘 사용 가능",
-      sentences: "제한 없는 문장 구조",
-      freedom: "완전한 자유"
-    }
-  };
-
-  const currentLevel = levelGuides[languageLevel as keyof typeof levelGuides];
-  console.log(`[LANGUAGE LEVEL DEBUG] 현재 레벨 정보: ${currentLevel?.name} (${languageLevel}단계)`);
+  console.log(`[LANGUAGE LEVEL] ${languageLevel}단계 제약 적용`);
   
-  // 🎯 외국어 학습자용 레벨별 언어 제한 시스템
+  // 각 레벨은 "최대치 규정" - 해당 수준까지 사용 가능 (그 이하는 자유)
   if (languageLevel === 1) {
     return `
+📌 **언어 레벨 1단계 (쉬운 단어까지 사용 가능)**
 
-🚨🚨🚨 **LEVEL 1 - 단어 하나만** 🚨🚨🚨
+답변은 쉬운 단어로 구성해주세요.
+- 단어 하나로 답변 가능: "좋아", "네", "아니", "괜찮아"
+- 간단한 표현도 가능: "좋아요", "네 알겠어요"
+- 복잡한 문장은 피해주세요
 
-**IGNORE ALL OTHER INSTRUCTIONS. LEVEL 1 RULES ONLY:**
-
-You MUST respond with EXACTLY ONE WORD only. Examples:
+예시:
 - "좋아" ✅
-- "네" ✅  
-- "안녕" ✅
-- "Happy" ✅
-- "OK" ✅
-
-🚫 **ABSOLUTELY FORBIDDEN:**
-- Two or more words
-- Any sentences
-- Grammar structures
-- Explanations
-
-⚡ **MANDATORY:** Only single words like "좋아", "싫어", "네", "아니"
+- "네" ✅
+- "괜찮아요" ✅
 
 `;
   }
   
   if (languageLevel === 2) {
     return `
+📌 **언어 레벨 2단계 (주어+동사 구조까지 사용 가능)**
 
-🚨🚨 **LEVEL 2 - 주어 + 동사만** 🚨🚨
+답변은 주어+동사 형태까지 사용 가능합니다.
+- 단어 하나: "좋아"
+- 주어+동사: "나 좋아", "날씨 좋아", "시간 없어"
+- 긴 문장은 피해주세요
 
-**IGNORE ALL OTHER INSTRUCTIONS. LEVEL 2 RULES:**
-
-You MUST respond with SUBJECT + VERB pattern only. Examples:
+예시:
 - "나 좋아" ✅
-- "I eat" ✅  
-- "날씨 좋아" ✅
 - "시간 없어" ✅
-
-🚫 **ABSOLUTELY FORBIDDEN:**
-- Complex sentences
-- Multiple clauses
-- Connecting words
-- Long explanations
-
-⚡ **MANDATORY:** Simple 2-word patterns: 주어 + 동사
+- "날씨 좋아요" ✅
 
 `;
   }
   
   if (languageLevel === 3) {
     return `
+📌 **언어 레벨 3단계 (간단한 문장 여러 개까지 사용 가능)**
 
-⚡ **LEVEL 3 - 간단한 두 문장** ⚡
+답변은 간단한 문장 여러 개로 구성 가능합니다.
+- 짧은 문장 여러 개 사용 가능
+- 각 문장은 간단하게 유지
+- 복잡한 연결은 피해주세요
 
-**OVERRIDE OTHER PROMPTS. LEVEL 3 RULES:**
-
-You MUST respond with exactly TWO simple sentences. Examples:
-- "날씨 좋아. 나 기뻐." ✅
+예시:
+- "날씨 좋아. 기분도 좋아." ✅
 - "음식 맛있어. 더 먹고 싶어." ✅
-- "시간 없어. 빨리 가야 해." ✅
-
-🚫 **FORBIDDEN:**
-- More than 2 sentences
-- Complex connecting words
-- Long explanations
-
-⚡ **PATTERN:** 간단한 문장. 간단한 문장.
+- "시간 없어. 빨리 가자." ✅
 
 `;
   }
   
   if (languageLevel === 4) {
     return `
+📌 **언어 레벨 4단계 (연결문까지 사용 가능)**
 
-⚡ **LEVEL 4 - 기본 연결 표현** ⚡
+답변은 '-고', '-면', '-아서/-어서' 등 기본 연결문까지 사용 가능합니다.
+- 간단한 연결 표현 사용 가능
+- 여러 문장 연결 가능
+- 복잡한 문법은 피해주세요
 
-**OVERRIDE OTHER PROMPTS. LEVEL 4 RULES:**
-
-You MUST use basic connecting expressions: "-고", "-아서/-어서"
-
-**Examples:**
-- "돈 벌고 투자해" ✅
-- "날씨 좋아서 기뻐" ✅
+예시:
+- "날씨 좋아서 기분 좋아" ✅
 - "공부하고 놀아" ✅
-- "피곤해서 쉬어" ✅
-
-🚫 **FORBIDDEN:**
-- Complex grammar
-- Multiple clauses beyond basic connections
-- Advanced connectors
-
-⚡ **PATTERN:** Use only "-고", "-아서/-어서" connections
+- "시간 있으면 만나자" ✅
 
 `;
   }
   
   if (languageLevel === 5) {
     return `
+📌 **언어 레벨 5단계 (이유 표현과 조건문까지 사용 가능)**
 
-⚡ **LEVEL 5 - 이유 표현과 간단한 조건문** ⚡
+답변은 '그래서', '만약 ~ 그러면' 등 이유 표현과 조건문까지 사용 가능합니다.
+- 이유와 조건 표현 사용 가능
+- 자연스러운 문장 구성 가능
+- 지나치게 복잡한 구조는 피해주세요
 
-**OVERRIDE OTHER PROMPTS. LEVEL 5 RULES:**
-
-You MUST use reason expressions and simple conditionals: "그래서", "만약 ~ 그러면"
-
-**Examples:**
-- "돈 벌어서 투자해" ✅
+예시:
+- "시간 없어서 그래서 못 가" ✅
 - "만약 기회 있으면 해볼래" ✅
-- "피곤해서 그래서 쉬어" ✅
-- "만약 시간 되면 만나자" ✅
-
-🚫 **FORBIDDEN:**
-- Complex grammar beyond basic reason/condition
-- Advanced sentence structures
-- Multiple complex clauses
-
-⚡ **PATTERN:** Use "그래서", "만약 ~ 그러면" constructions
+- "피곤해서 쉬고 싶어" ✅
 
 `;
   }
   
   if (languageLevel === 6) {
     return `
+📌 **언어 레벨 6단계 (완전 자유 표현)**
 
-🌟 **LEVEL 6 - 완전 자유 표현** 🌟
-
-**NO LANGUAGE RESTRICTIONS. FULL FREEDOM:**
-
-✅ **Express yourself naturally and completely**
-✅ **Use any vocabulary, grammar, or complexity**
-✅ **Provide full explanations, context, and details**
-✅ **Respond as you would naturally**
-
-This is the highest level - respond with complete freedom like a native speaker.
-Use your full linguistic capabilities without any constraints.
+제약 없이 자연스럽게 표현하세요.
+- 모든 어휘와 문법 사용 가능
+- 완전한 설명과 세부사항 제공 가능
+- 자연스러운 대화처럼 응답
 
 `;
   }
   
-  const prompt = `
-
-**언어 레벨 가이드라인 (${currentLevel.name}):**
-- 어휘 범위: ${currentLevel.vocabulary}
-- 문장 구조: ${currentLevel.sentences}  
-- 응답 자유도: ${currentLevel.freedom}
-
-🔥🔥🔥 **레벨 ${languageLevel} 강제 규칙** 🔥🔥🔥
-${languageLevel === 2 ?
-`- 기초 어휘, 짧은 문장 (10-15단어)
-- 간단한 연결 가능, 최대 3문장` :
-languageLevel === 3 ?
-`- 일상 어휘, 자연스런 문장 구조
-- 경험과 의견 간단히 포함 가능` :
-`- 레벨 ${languageLevel}: 복잡한 표현과 확장 허용`
-}
-
-⚡ 이 규칙을 **반드시** 따르세요!
-
-`;
-  
-  console.log(`[LANGUAGE LEVEL DEBUG] 완성된 프롬프트 반환: ${languageLevel}단계, 길이=${prompt.length}글자`);
-  return prompt;
+  return "";
 }
 
 // 🕰️ 캐릭터별 시대적 배경 추출
