@@ -3260,8 +3260,8 @@ export async function setupDocumentFix(app: Express) {
 
       // 그룹 채팅 정보 및 언어 레벨 조회
       const groupChat = await storage.getGroupChatById(groupChatId);
-      const languageLevel = groupChat?.languageLevel || 3; // 기본값: 3 (중급)
-      console.log(`[언어 레벨] 그룹 채팅 ${groupChatId}: 레벨 ${languageLevel}`);
+      const languageLevel = groupChat?.languageLevel ?? null; // null = 미적용 (제약 없음)
+      console.log(`[언어 레벨] 그룹 채팅 ${groupChatId}: 레벨 ${languageLevel === null ? '미적용' : languageLevel}`);
 
       // 그룹 채팅의 에이전트들 조회
       const groupAgents = await storage.getGroupChatAgents(groupChatId);
