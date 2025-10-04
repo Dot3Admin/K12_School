@@ -20,7 +20,7 @@ export default function ChatSettings() {
 
   // 설정 상태
   const [newChatTitle, setNewChatTitle] = useState("");
-  const [newLanguageLevel, setNewLanguageLevel] = useState(3);
+  const [newLanguageLevel, setNewLanguageLevel] = useState<number | null>(null);
   const [newGptModel, setNewGptModel] = useState("gpt-4o-mini");
   const [newGptTemperature, setNewGptTemperature] = useState(1.0);
   const [newMetaPrompt, setNewMetaPrompt] = useState("");
@@ -64,7 +64,7 @@ export default function ChatSettings() {
   useEffect(() => {
     if (groupChat) {
       setNewChatTitle(groupChat.title || "");
-      setNewLanguageLevel(groupChat.languageLevel || 3);
+      setNewLanguageLevel(groupChat.languageLevel ?? null);
       setNewGptModel(groupChat.model || "gpt-4o-mini");
       setNewGptTemperature(groupChat.temperature !== undefined ? groupChat.temperature : 1.0);
       setNewMetaPrompt(groupChat.metaPrompt || "");
@@ -102,7 +102,7 @@ export default function ChatSettings() {
 
   // 언어 레벨 업데이트 mutation
   const updateLanguageLevelMutation = useMutation({
-    mutationFn: async (newLevel: number) => {
+    mutationFn: async (newLevel: number | null) => {
       return await apiRequest("PATCH", `/api/group-chats/${groupChatId}/language-level`, { languageLevel: newLevel });
     },
     onSuccess: () => {
@@ -221,7 +221,7 @@ export default function ChatSettings() {
   // 저장 핸들러
   const handleSave = async () => {
     const titleChanged = newChatTitle.trim() && newChatTitle.trim() !== (groupChat?.title || "");
-    const levelChanged = newLanguageLevel !== (groupChat?.languageLevel || 3);
+    const levelChanged = newLanguageLevel !== (groupChat?.languageLevel ?? null);
     const modelChanged = newGptModel !== (groupChat?.model || "gpt-4o-mini");
     const temperatureChanged = newGptTemperature !== (groupChat?.temperature !== undefined ? groupChat.temperature : 1.0);
     const aiSettingsChanged = modelChanged || temperatureChanged;
@@ -308,11 +308,17 @@ export default function ChatSettings() {
             <label className="text-sm font-medium text-gray-700 block mb-2">
               {t('chat:chatSettings.languageLevel')}
             </label>
-            <Select value={newLanguageLevel.toString()} onValueChange={(value) => setNewLanguageLevel(parseInt(value))}>
+            <Select value={newLanguageLevel === null ? "null" : newLanguageLevel.toString()} onValueChange={(value) => setNewLanguageLevel(value === "null" ? null : parseInt(value))}>
               <SelectTrigger className="w-full" data-testid="select-language-level">
                 <SelectValue placeholder={t('chat:input.languageLevelPlaceholder')} />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="null">
+                  <div className="flex flex-col items-start">
+                    <span className="font-medium">미적용</span>
+                    <span className="text-xs text-gray-500">AI가 자유롭게 응답 (제약 없음)</span>
+                  </div>
+                </SelectItem>
                 <SelectItem value="1">
                   <div className="flex flex-col items-start">
                     <span className="font-medium">1단계 - 단어 하나</span>
