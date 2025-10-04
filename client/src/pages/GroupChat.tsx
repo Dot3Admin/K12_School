@@ -743,6 +743,7 @@ export default function GroupChat() {
   const [characterTopic, setCharacterTopic] = useState("");
   const [characterRelationships, setCharacterRelationships] = useState<Record<number, RelationshipType>>({});
   const [characterLanguages, setCharacterLanguages] = useState<Record<number, LanguageOption>>({});
+  const [lastRecommendationTime, setLastRecommendationTime] = useState<number | null>(null);
   
   // 복수 캐릭터 선택 관련 상태
   const [selectedCharacters, setSelectedCharacters] = useState<{character: any, index: number}[]>([]);
