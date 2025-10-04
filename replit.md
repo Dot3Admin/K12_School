@@ -13,7 +13,7 @@ Performance optimization priority: Fast startup and responsive UI.
 - **UI**: Radix UI components styled with Tailwind CSS for responsive, mobile-first design.
 - **State Management**: TanStack Query.
 - **Routing**: Wouter.
-- **UI/UX Decisions**: Apple Messages-inspired UI for chat, clean flat UI for login and admin interfaces, adaptive color scheme (light/dark/system). Standardized modal headers and consistent button styling. @mentions display as styled tags and bold text.
+- **UI/UX Decisions**: Apple Messages-inspired UI for chat, clean flat UI for login and admin interfaces, adaptive color scheme (light/dark/system). Standardized modal headers and consistent button styling. @mentions display as styled tags and bold text. Full-page layouts for settings and user management (accessed via /group-chat/:groupChatId/settings and /group-chat/:groupChatId/members) with consistent back navigation.
 
 ### Backend Architecture
 - **Runtime**: Node.js with Express.js (TypeScript, ES modules).
