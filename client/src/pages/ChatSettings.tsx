@@ -498,7 +498,7 @@ export default function ChatSettings() {
                 </label>
                 <Dialog>
                   <DialogTrigger asChild>
-                    <Button variant="outline" size="sm" className="text-xs" data-testid="button-view-default-unified-prompt">
+                    <Button variant="outline" size="sm" className="text-xs" data-testid="button-view-default-unified-prompt" disabled>
                       <Eye className="h-3 w-3 mr-1" />
                       기본 프롬프트 보기
                     </Button>
@@ -561,7 +561,7 @@ export default function ChatSettings() {
                 </label>
                 <Dialog>
                   <DialogTrigger asChild>
-                    <Button variant="outline" size="sm" className="text-xs" data-testid="button-view-default-scenario-prompt">
+                    <Button variant="outline" size="sm" className="text-xs" data-testid="button-view-default-scenario-prompt" disabled>
                       <Eye className="h-3 w-3 mr-1" />
                       기본 프롬프트 보기
                     </Button>
@@ -624,7 +624,7 @@ export default function ChatSettings() {
                 </label>
                 <Dialog>
                   <DialogTrigger asChild>
-                    <Button variant="outline" size="sm" className="text-xs" data-testid="button-view-default-matrix-prompt">
+                    <Button variant="outline" size="sm" className="text-xs" data-testid="button-view-default-matrix-prompt" disabled>
                       <Eye className="h-3 w-3 mr-1" />
                       기본 프롬프트 보기
                     </Button>
