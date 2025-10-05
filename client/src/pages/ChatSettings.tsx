@@ -7,7 +7,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Slider } from "@/components/ui/slider";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { ArrowLeft, Heart, Trash2, Eye, Copy } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { ArrowLeft, Heart, Trash2, Eye, Copy, ChevronDown } from "lucide-react";
 import type { GroupChatWithDetails } from "@/types/agent";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -455,328 +456,343 @@ export default function ChatSettings() {
             </div>
           </div>
 
-          {/* 메타 프롬프트 섹션 */}
-          <div className="border-t pt-6">
-            <label className="text-sm font-medium text-gray-700 block mb-2">
-              메타 프롬프트 (시스템 프롬프트)
-            </label>
-            <textarea
-              value={newMetaPrompt}
-              onChange={(e) => setNewMetaPrompt(e.target.value)}
-              placeholder="개발자 입력 필드"
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none font-mono text-sm"
-              rows={8}
-              data-testid="textarea-meta-prompt"
-              disabled
-            />
-            <div className="flex items-center justify-between mt-2">
-              <p className="text-xs text-gray-500">
-                메타 프롬프트는 AI의 역할, 톤, 제약사항 등을 지정합니다
-              </p>
-              <Button
-                size="sm"
-                onClick={() => updateMetaPromptMutation.mutate(newMetaPrompt)}
-                disabled={updateMetaPromptMutation.isPending}
-                data-testid="button-save-meta-prompt"
+          {/* 개발자 전용 영역 - 축소됨 */}
+          <Collapsible open={false} className="border-t pt-6">
+            <CollapsibleTrigger asChild>
+              <Button 
+                variant="ghost" 
+                className="w-full flex items-center justify-between p-4 hover:bg-gray-50"
+                disabled
               >
-                {updateMetaPromptMutation.isPending ? "저장 중..." : "저장"}
+                <span className="text-sm font-medium text-gray-700">개발자 전용 영역 (접근 제한)</span>
+                <ChevronDown className="h-4 w-4 text-gray-400" />
               </Button>
-            </div>
-          </div>
-
-          {/* 커스텀 프롬프트 섹션 */}
-          <div className="border-t pt-6">
-            <div className="mb-4">
-              <h3 className="text-sm font-medium text-gray-700 mb-1">커스텀 시스템 프롬프트</h3>
-              <p className="text-xs text-gray-500">기본 프롬프트를 완전히 교체합니다. 비워두면 기본 프롬프트 사용</p>
-            </div>
-
-            {/* 통합 프롬프트 */}
-            <div className="mb-4">
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-sm font-medium text-gray-700">
-                  통합 프롬프트 (Unified Prompt)
+            </CollapsibleTrigger>
+            <CollapsibleContent className="space-y-6 pt-4">
+              {/* 메타 프롬프트 섹션 */}
+              <div>
+                <label className="text-sm font-medium text-gray-700 block mb-2">
+                  메타 프롬프트 (시스템 프롬프트)
                 </label>
-                <Dialog>
-                  <DialogTrigger asChild>
-                    <Button variant="outline" size="sm" className="text-xs" data-testid="button-view-default-unified-prompt" disabled>
-                      <Eye className="h-3 w-3 mr-1" />
-                      기본 프롬프트 보기
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto" data-testid="dialog-default-unified-prompt">
-                    <DialogHeader>
-                      <DialogTitle>통합 프롬프트 - 기본 템플릿</DialogTitle>
-                      <DialogDescription>
-                        시스템이 기본으로 사용하는 통합 프롬프트입니다. 아래 내용을 복사하여 수정할 수 있습니다.
-                      </DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-3">
-                      <div className="relative">
-                        <pre className="bg-gray-50 p-4 rounded-md text-xs font-mono overflow-x-auto whitespace-pre-wrap" data-testid="pre-default-unified-prompt">
-                          {defaultPrompts?.unifiedPrompt || "로딩 중..."}
-                        </pre>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="absolute top-2 right-2"
-                          onClick={() => {
-                            navigator.clipboard.writeText(defaultPrompts?.unifiedPrompt || "")
-                              .then(() => {
-                                toast({ description: "클립보드에 복사되었습니다." });
-                              })
-                              .catch(() => {
-                                toast({ 
-                                  variant: "destructive",
-                                  description: "클립보드 복사에 실패했습니다." 
-                                });
-                              });
-                          }}
-                          data-testid="button-copy-unified-prompt"
-                        >
-                          <Copy className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  </DialogContent>
-                </Dialog>
+                <textarea
+                  value={newMetaPrompt}
+                  onChange={(e) => setNewMetaPrompt(e.target.value)}
+                  placeholder="개발자 입력 필드"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none font-mono text-sm"
+                  rows={8}
+                  data-testid="textarea-meta-prompt"
+                  disabled
+                />
+                <div className="flex items-center justify-between mt-2">
+                  <p className="text-xs text-gray-500">
+                    메타 프롬프트는 AI의 역할, 톤, 제약사항 등을 지정합니다
+                  </p>
+                  <Button
+                    size="sm"
+                    onClick={() => updateMetaPromptMutation.mutate(newMetaPrompt)}
+                    disabled={updateMetaPromptMutation.isPending}
+                    data-testid="button-save-meta-prompt"
+                  >
+                    {updateMetaPromptMutation.isPending ? "저장 중..." : "저장"}
+                  </Button>
+                </div>
               </div>
-              <textarea
-                value={customUnifiedPrompt}
-                onChange={(e) => setCustomUnifiedPrompt(e.target.value)}
-                placeholder="개발자 입력 필드"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none font-mono text-xs"
-                rows={10}
-                data-testid="textarea-custom-unified-prompt"
-                disabled
-              />
-              <p className="text-xs text-gray-500 mt-1">
-                일반 대화에서 사용되는 기본 프롬프트
-              </p>
-            </div>
 
-            {/* 시나리오 프롬프트 */}
-            <div className="mb-4">
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-sm font-medium text-gray-700">
-                  시나리오 프롬프트 (Scenario Prompt)
-                </label>
-                <Dialog>
-                  <DialogTrigger asChild>
-                    <Button variant="outline" size="sm" className="text-xs" data-testid="button-view-default-scenario-prompt" disabled>
-                      <Eye className="h-3 w-3 mr-1" />
-                      기본 프롬프트 보기
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto" data-testid="dialog-default-scenario-prompt">
-                    <DialogHeader>
-                      <DialogTitle>시나리오 프롬프트 - 기본 템플릿</DialogTitle>
-                      <DialogDescription>
-                        시스템이 기본으로 사용하는 시나리오 프롬프트입니다. 아래 내용을 복사하여 수정할 수 있습니다.
-                      </DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-3">
-                      <div className="relative">
-                        <pre className="bg-gray-50 p-4 rounded-md text-xs font-mono overflow-x-auto whitespace-pre-wrap" data-testid="pre-default-scenario-prompt">
-                          {defaultPrompts?.scenarioPrompt || "로딩 중..."}
-                        </pre>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="absolute top-2 right-2"
-                          onClick={() => {
-                            navigator.clipboard.writeText(defaultPrompts?.scenarioPrompt || "")
-                              .then(() => {
-                                toast({ description: "클립보드에 복사되었습니다." });
-                              })
-                              .catch(() => {
-                                toast({ 
-                                  variant: "destructive",
-                                  description: "클립보드 복사에 실패했습니다." 
-                                });
-                              });
-                          }}
-                          data-testid="button-copy-scenario-prompt"
-                        >
-                          <Copy className="h-4 w-4" />
+              {/* 커스텀 프롬프트 섹션 */}
+              <div className="pt-6">
+                <div className="mb-4">
+                  <h3 className="text-sm font-medium text-gray-700 mb-1">커스텀 시스템 프롬프트</h3>
+                  <p className="text-xs text-gray-500">기본 프롬프트를 완전히 교체합니다. 비워두면 기본 프롬프트 사용</p>
+                </div>
+
+                {/* 통합 프롬프트 */}
+                <div className="mb-4">
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="text-sm font-medium text-gray-700">
+                      통합 프롬프트 (Unified Prompt)
+                    </label>
+                    <Dialog>
+                      <DialogTrigger asChild>
+                        <Button variant="outline" size="sm" className="text-xs" data-testid="button-view-default-unified-prompt" disabled>
+                          <Eye className="h-3 w-3 mr-1" />
+                          기본 프롬프트 보기
                         </Button>
-                      </div>
-                    </div>
-                  </DialogContent>
-                </Dialog>
-              </div>
-              <textarea
-                value={customScenarioPrompt}
-                onChange={(e) => setCustomScenarioPrompt(e.target.value)}
-                placeholder="개발자 입력 필드"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none font-mono text-xs"
-                rows={10}
-                data-testid="textarea-custom-scenario-prompt"
-                disabled
-              />
-              <p className="text-xs text-gray-500 mt-1">
-                전체 시나리오 생성에 사용되는 프롬프트
-              </p>
-            </div>
-
-            {/* 매트릭스 프롬프트 */}
-            <div className="mb-4">
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-sm font-medium text-gray-700">
-                  매트릭스 프롬프트 (Matrix Prompt)
-                </label>
-                <Dialog>
-                  <DialogTrigger asChild>
-                    <Button variant="outline" size="sm" className="text-xs" data-testid="button-view-default-matrix-prompt" disabled>
-                      <Eye className="h-3 w-3 mr-1" />
-                      기본 프롬프트 보기
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto" data-testid="dialog-default-matrix-prompt">
-                    <DialogHeader>
-                      <DialogTitle>매트릭스 프롬프트 - 기본 템플릿</DialogTitle>
-                      <DialogDescription>
-                        시스템이 기본으로 사용하는 매트릭스 프롬프트입니다. 아래 내용을 복사하여 수정할 수 있습니다.
-                      </DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-3">
-                      <div className="relative">
-                        <pre className="bg-gray-50 p-4 rounded-md text-xs font-mono overflow-x-auto whitespace-pre-wrap" data-testid="pre-default-matrix-prompt">
-                          {defaultPrompts?.matrixPrompt || "로딩 중..."}
-                        </pre>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="absolute top-2 right-2"
-                          onClick={() => {
-                            navigator.clipboard.writeText(defaultPrompts?.matrixPrompt || "")
-                              .then(() => {
-                                toast({ description: "클립보드에 복사되었습니다." });
-                              })
-                              .catch(() => {
-                                toast({ 
-                                  variant: "destructive",
-                                  description: "클립보드 복사에 실패했습니다." 
-                                });
-                              });
-                          }}
-                          data-testid="button-copy-matrix-prompt"
-                        >
-                          <Copy className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  </DialogContent>
-                </Dialog>
-              </div>
-              <textarea
-                value={customMatrixPrompt}
-                onChange={(e) => setCustomMatrixPrompt(e.target.value)}
-                placeholder="개발자 입력 필드"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none font-mono text-xs"
-                rows={10}
-                data-testid="textarea-custom-matrix-prompt"
-                disabled
-              />
-              <p className="text-xs text-gray-500 mt-1">
-                스트리밍 응답 생성에 사용되는 프롬프트
-              </p>
-            </div>
-
-            {/* 저장 버튼 */}
-            <div className="flex justify-end mt-4">
-              <Button
-                size="sm"
-                onClick={() => updateCustomPromptsMutation.mutate({
-                  customUnifiedPrompt: customUnifiedPrompt.trim() || undefined,
-                  customScenarioPrompt: customScenarioPrompt.trim() || undefined,
-                  customMatrixPrompt: customMatrixPrompt.trim() || undefined,
-                })}
-                disabled={updateCustomPromptsMutation.isPending}
-                data-testid="button-save-custom-prompts"
-              >
-                {updateCustomPromptsMutation.isPending ? "저장 중..." : "커스텀 프롬프트 저장"}
-              </Button>
-            </div>
-          </div>
-
-          {/* 관계 매트릭스 관리 섹션 */}
-          {groupChat && groupChat.agents.length >= 2 && (
-            <div className="border-t pt-6">
-              <label className="text-sm font-medium text-gray-700 block mb-3">
-                {t('chat:chatSettings.relationshipMatrix')}
-              </label>
-              <div className="space-y-3">
-                <p className="text-sm text-gray-600">
-                  {t('chat:chatSettings.relationshipMatrixDesc')}
-                </p>
-                
-                {hasMatrix ? (
-                  <div className="space-y-3">
-                    <div className="flex items-center space-x-2">
-                      <div className="h-2 w-2 bg-green-500 rounded-full"></div>
-                      <span className="text-sm text-green-700">{t('chat:chatSettings.matrixExists')}</span>
-                    </div>
-                    <div className="flex space-x-2">
-                      <Button 
-                        size="sm" 
-                        variant="outline"
-                        onClick={() => generateMatrixMutation.mutate()}
-                        disabled={generateMatrixMutation.isPending || isGeneratingMatrix}
-                        data-testid="button-regenerate-matrix"
-                      >
-                        {(generateMatrixMutation.isPending || isGeneratingMatrix) ? t('chat:chatSettings.matrixGenerating') : t('chat:chatSettings.matrixRegenerate')}
-                      </Button>
-                      <Button 
-                        size="sm" 
-                        variant="destructive"
-                        onClick={() => deleteMatrixMutation.mutate()}
-                        disabled={deleteMatrixMutation.isPending || isGeneratingMatrix}
-                        data-testid="button-delete-matrix"
-                      >
-                        <Trash2 className="mr-2 h-4 w-4" />
-                        {t('chat:chatSettings.matrixDelete')}
-                      </Button>
-                    </div>
+                      </DialogTrigger>
+                      <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto" data-testid="dialog-default-unified-prompt">
+                        <DialogHeader>
+                          <DialogTitle>통합 프롬프트 - 기본 템플릿</DialogTitle>
+                          <DialogDescription>
+                            시스템이 기본으로 사용하는 통합 프롬프트입니다. 아래 내용을 복사하여 수정할 수 있습니다.
+                          </DialogDescription>
+                        </DialogHeader>
+                        <div className="space-y-3">
+                          <div className="relative">
+                            <pre className="bg-gray-50 p-4 rounded-md text-xs font-mono overflow-x-auto whitespace-pre-wrap" data-testid="pre-default-unified-prompt">
+                              {defaultPrompts?.unifiedPrompt || "로딩 중..."}
+                            </pre>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="absolute top-2 right-2"
+                              onClick={() => {
+                                navigator.clipboard.writeText(defaultPrompts?.unifiedPrompt || "")
+                                  .then(() => {
+                                    toast({ description: "클립보드에 복사되었습니다." });
+                                  })
+                                  .catch(() => {
+                                    toast({ 
+                                      variant: "destructive",
+                                      description: "클립보드 복사에 실패했습니다." 
+                                    });
+                                  });
+                              }}
+                              data-testid="button-copy-unified-prompt"
+                            >
+                              <Copy className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      </DialogContent>
+                    </Dialog>
                   </div>
-                ) : (
-                  <div className="space-y-3">
-                    <div className="flex items-center space-x-2">
-                      <div className="h-2 w-2 bg-gray-400 rounded-full"></div>
-                      <span className="text-sm text-gray-600">{t('chat:chatSettings.matrixNone')}</span>
-                    </div>
-                    <Button 
-                      size="sm" 
-                      onClick={() => generateMatrixMutation.mutate()}
-                      disabled={generateMatrixMutation.isPending || isGeneratingMatrix}
-                      data-testid="button-generate-matrix"
-                    >
-                      <Heart className="mr-2 h-4 w-4" />
-                      {(generateMatrixMutation.isPending || isGeneratingMatrix) ? t('chat:chatSettings.matrixGenerating') : t('chat:chatSettings.matrixGenerate')}
-                    </Button>
+                  <textarea
+                    value={customUnifiedPrompt}
+                    onChange={(e) => setCustomUnifiedPrompt(e.target.value)}
+                    placeholder="개발자 입력 필드"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none font-mono text-xs"
+                    rows={10}
+                    data-testid="textarea-custom-unified-prompt"
+                    disabled
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    일반 대화에서 사용되는 기본 프롬프트
+                  </p>
+                </div>
+
+                {/* 시나리오 프롬프트 */}
+                <div className="mb-4">
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="text-sm font-medium text-gray-700">
+                      시나리오 프롬프트 (Scenario Prompt)
+                    </label>
+                    <Dialog>
+                      <DialogTrigger asChild>
+                        <Button variant="outline" size="sm" className="text-xs" data-testid="button-view-default-scenario-prompt" disabled>
+                          <Eye className="h-3 w-3 mr-1" />
+                          기본 프롬프트 보기
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto" data-testid="dialog-default-scenario-prompt">
+                        <DialogHeader>
+                          <DialogTitle>시나리오 프롬프트 - 기본 템플릿</DialogTitle>
+                          <DialogDescription>
+                            시스템이 기본으로 사용하는 시나리오 프롬프트입니다. 아래 내용을 복사하여 수정할 수 있습니다.
+                          </DialogDescription>
+                        </DialogHeader>
+                        <div className="space-y-3">
+                          <div className="relative">
+                            <pre className="bg-gray-50 p-4 rounded-md text-xs font-mono overflow-x-auto whitespace-pre-wrap" data-testid="pre-default-scenario-prompt">
+                              {defaultPrompts?.scenarioPrompt || "로딩 중..."}
+                            </pre>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="absolute top-2 right-2"
+                              onClick={() => {
+                                navigator.clipboard.writeText(defaultPrompts?.scenarioPrompt || "")
+                                  .then(() => {
+                                    toast({ description: "클립보드에 복사되었습니다." });
+                                  })
+                                  .catch(() => {
+                                    toast({ 
+                                      variant: "destructive",
+                                      description: "클립보드 복사에 실패했습니다." 
+                                    });
+                                  });
+                              }}
+                              data-testid="button-copy-scenario-prompt"
+                            >
+                              <Copy className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      </DialogContent>
+                    </Dialog>
                   </div>
-                )}
-                
-                <p className="text-xs text-gray-500">
-                  {t('chat:chatSettings.matrixAutoReset')}
-                </p>
+                  <textarea
+                    value={customScenarioPrompt}
+                    onChange={(e) => setCustomScenarioPrompt(e.target.value)}
+                    placeholder="개발자 입력 필드"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none font-mono text-xs"
+                    rows={10}
+                    data-testid="textarea-custom-scenario-prompt"
+                    disabled
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    전체 시나리오 생성에 사용되는 프롬프트
+                  </p>
+                </div>
+
+                {/* 매트릭스 프롬프트 */}
+                <div className="mb-4">
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="text-sm font-medium text-gray-700">
+                      매트릭스 프롬프트 (Matrix Prompt)
+                    </label>
+                    <Dialog>
+                      <DialogTrigger asChild>
+                        <Button variant="outline" size="sm" className="text-xs" data-testid="button-view-default-matrix-prompt" disabled>
+                          <Eye className="h-3 w-3 mr-1" />
+                          기본 프롬프트 보기
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto" data-testid="dialog-default-matrix-prompt">
+                        <DialogHeader>
+                          <DialogTitle>매트릭스 프롬프트 - 기본 템플릿</DialogTitle>
+                          <DialogDescription>
+                            시스템이 기본으로 사용하는 매트릭스 프롬프트입니다. 아래 내용을 복사하여 수정할 수 있습니다.
+                          </DialogDescription>
+                        </DialogHeader>
+                        <div className="space-y-3">
+                          <div className="relative">
+                            <pre className="bg-gray-50 p-4 rounded-md text-xs font-mono overflow-x-auto whitespace-pre-wrap" data-testid="pre-default-matrix-prompt">
+                              {defaultPrompts?.matrixPrompt || "로딩 중..."}
+                            </pre>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="absolute top-2 right-2"
+                              onClick={() => {
+                                navigator.clipboard.writeText(defaultPrompts?.matrixPrompt || "")
+                                  .then(() => {
+                                    toast({ description: "클립보드에 복사되었습니다." });
+                                  })
+                                  .catch(() => {
+                                    toast({ 
+                                      variant: "destructive",
+                                      description: "클립보드 복사에 실패했습니다." 
+                                    });
+                                  });
+                              }}
+                              data-testid="button-copy-matrix-prompt"
+                            >
+                              <Copy className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      </DialogContent>
+                    </Dialog>
+                  </div>
+                  <textarea
+                    value={customMatrixPrompt}
+                    onChange={(e) => setCustomMatrixPrompt(e.target.value)}
+                    placeholder="개발자 입력 필드"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none font-mono text-xs"
+                    rows={10}
+                    data-testid="textarea-custom-matrix-prompt"
+                    disabled
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    스트리밍 응답 생성에 사용되는 프롬프트
+                  </p>
+                </div>
+
+                {/* 저장 버튼 */}
+                <div className="flex justify-end mt-4">
+                  <Button
+                    size="sm"
+                    onClick={() => updateCustomPromptsMutation.mutate({
+                      customUnifiedPrompt: customUnifiedPrompt.trim() || undefined,
+                      customScenarioPrompt: customScenarioPrompt.trim() || undefined,
+                      customMatrixPrompt: customMatrixPrompt.trim() || undefined,
+                    })}
+                    disabled={updateCustomPromptsMutation.isPending}
+                    data-testid="button-save-custom-prompts"
+                  >
+                    {updateCustomPromptsMutation.isPending ? "저장 중..." : "커스텀 프롬프트 저장"}
+                  </Button>
+                </div>
               </div>
-            </div>
-          )}
-          
-          {/* 관계 매트릭스가 2개 미만일 때 안내 */}
-          {groupChat && groupChat.agents.length < 2 && (
-            <div className="border-t pt-6">
-              <label className="text-sm font-medium text-gray-700 block mb-3">
-                {t('chat:chatSettings.relationshipMatrix')}
-              </label>
-              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                <p className="text-sm text-amber-800">
-                  {t('chat:chatSettings.matrixMinRequired')}
-                </p>
-              </div>
-            </div>
-          )}
+
+              {/* 관계 매트릭스 관리 섹션 */}
+              {groupChat && groupChat.agents.length >= 2 && (
+                <div className="border-t pt-6">
+                  <label className="text-sm font-medium text-gray-700 block mb-3">
+                    {t('chat:chatSettings.relationshipMatrix')}
+                  </label>
+                  <div className="space-y-3">
+                    <p className="text-sm text-gray-600">
+                      {t('chat:chatSettings.relationshipMatrixDesc')}
+                    </p>
+                    
+                    {hasMatrix ? (
+                      <div className="space-y-3">
+                        <div className="flex items-center space-x-2">
+                          <div className="h-2 w-2 bg-green-500 rounded-full"></div>
+                          <span className="text-sm text-green-700">{t('chat:chatSettings.matrixExists')}</span>
+                        </div>
+                        <div className="flex space-x-2">
+                          <Button 
+                            size="sm" 
+                            variant="outline"
+                            onClick={() => generateMatrixMutation.mutate()}
+                            disabled={generateMatrixMutation.isPending || isGeneratingMatrix}
+                            data-testid="button-regenerate-matrix"
+                          >
+                            {(generateMatrixMutation.isPending || isGeneratingMatrix) ? t('chat:chatSettings.matrixGenerating') : t('chat:chatSettings.matrixRegenerate')}
+                          </Button>
+                          <Button 
+                            size="sm" 
+                            variant="destructive"
+                            onClick={() => deleteMatrixMutation.mutate()}
+                            disabled={deleteMatrixMutation.isPending || isGeneratingMatrix}
+                            data-testid="button-delete-matrix"
+                          >
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            {t('chat:chatSettings.matrixDelete')}
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        <div className="flex items-center space-x-2">
+                          <div className="h-2 w-2 bg-gray-400 rounded-full"></div>
+                          <span className="text-sm text-gray-600">{t('chat:chatSettings.matrixNone')}</span>
+                        </div>
+                        <Button 
+                          size="sm" 
+                          onClick={() => generateMatrixMutation.mutate()}
+                          disabled={generateMatrixMutation.isPending || isGeneratingMatrix}
+                          data-testid="button-generate-matrix"
+                        >
+                          <Heart className="mr-2 h-4 w-4" />
+                          {(generateMatrixMutation.isPending || isGeneratingMatrix) ? t('chat:chatSettings.matrixGenerating') : t('chat:chatSettings.matrixGenerate')}
+                        </Button>
+                      </div>
+                    )}
+                    
+                    <p className="text-xs text-gray-500">
+                      {t('chat:chatSettings.matrixAutoReset')}
+                    </p>
+                  </div>
+                </div>
+              )}
+              
+              {/* 관계 매트릭스가 2개 미만일 때 안내 */}
+              {groupChat && groupChat.agents.length < 2 && (
+                <div className="border-t pt-6">
+                  <label className="text-sm font-medium text-gray-700 block mb-3">
+                    {t('chat:chatSettings.relationshipMatrix')}
+                  </label>
+                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+                    <p className="text-sm text-amber-800">
+                      {t('chat:chatSettings.matrixMinRequired')}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </CollapsibleContent>
+          </Collapsible>
         </div>
       </div>
 
