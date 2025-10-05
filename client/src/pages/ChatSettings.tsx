@@ -463,10 +463,11 @@ export default function ChatSettings() {
             <textarea
               value={newMetaPrompt}
               onChange={(e) => setNewMetaPrompt(e.target.value)}
-              placeholder="대화방의 AI 행동을 제어하는 시스템 프롬프트를 입력하세요..."
+              placeholder="개발자 입력 필드"
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none font-mono text-sm"
               rows={8}
               data-testid="textarea-meta-prompt"
+              disabled
             />
             <div className="flex items-center justify-between mt-2">
               <p className="text-xs text-gray-500">
