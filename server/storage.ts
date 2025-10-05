@@ -1123,7 +1123,10 @@ export class DatabaseStorage implements IStorage {
       // 3. Delete all group chat agents
       await db.delete(groupChatAgents).where(eq(groupChatAgents.groupChatId, id));
       
-      // 4. Finally delete the group chat itself
+      // 4. Delete all group chat user agent settings
+      await db.delete(groupChatUserAgentSettings).where(eq(groupChatUserAgentSettings.groupChatId, id));
+      
+      // 5. Finally delete the group chat itself
       await db.delete(groupChats).where(eq(groupChats.id, id));
     } catch (error) {
       console.error('Error deleting group chat:', error);
