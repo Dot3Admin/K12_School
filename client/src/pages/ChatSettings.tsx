@@ -543,10 +543,11 @@ export default function ChatSettings() {
               <textarea
                 value={customUnifiedPrompt}
                 onChange={(e) => setCustomUnifiedPrompt(e.target.value)}
-                placeholder="통합 프롬프트를 입력하세요. 비워두면 기본 프롬프트 사용..."
+                placeholder="개발자 입력 필드"
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none font-mono text-xs"
                 rows={10}
                 data-testid="textarea-custom-unified-prompt"
+                disabled
               />
               <p className="text-xs text-gray-500 mt-1">
                 일반 대화에서 사용되는 기본 프롬프트
@@ -606,10 +607,11 @@ export default function ChatSettings() {
               <textarea
                 value={customScenarioPrompt}
                 onChange={(e) => setCustomScenarioPrompt(e.target.value)}
-                placeholder="시나리오 프롬프트를 입력하세요. 비워두면 기본 프롬프트 사용..."
+                placeholder="개발자 입력 필드"
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none font-mono text-xs"
                 rows={10}
                 data-testid="textarea-custom-scenario-prompt"
+                disabled
               />
               <p className="text-xs text-gray-500 mt-1">
                 전체 시나리오 생성에 사용되는 프롬프트
@@ -669,10 +671,11 @@ export default function ChatSettings() {
               <textarea
                 value={customMatrixPrompt}
                 onChange={(e) => setCustomMatrixPrompt(e.target.value)}
-                placeholder="매트릭스 프롬프트를 입력하세요. 비워두면 기본 프롬프트 사용..."
+                placeholder="개발자 입력 필드"
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none font-mono text-xs"
                 rows={10}
                 data-testid="textarea-custom-matrix-prompt"
+                disabled
               />
               <p className="text-xs text-gray-500 mt-1">
                 스트리밍 응답 생성에 사용되는 프롬프트
