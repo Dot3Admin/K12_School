@@ -241,47 +241,46 @@ app.use((req, res, next) => {
   next();
 });
 
-(async () => {
-  await registerRoutes(app);
+// Use top-level await instead of async IIFE for better bundling compatibility
+await registerRoutes(app);
 
-  app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
-    const status = err.status || err.statusCode || 500;
-    const message = err.message || "Internal Server Error";
+app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+  const status = err.status || err.statusCode || 500;
+  const message = err.message || "Internal Server Error";
 
-    res.status(status).json({ message });
-    throw err;
-  });
+  res.status(status).json({ message });
+  throw err;
+});
 
-  // ALWAYS serve the app on port 5000
-  // this serves both the API and the client.
-  // It is the only port that is not firewalled.
-  const port = 5000;
-  const server = app.listen({
-    port,
-    host: "0.0.0.0",
-    reusePort: true,
-  }, async () => {
-    log(`serving on port ${port}`);
+// ALWAYS serve the app on port 5000
+// this serves both the API and the client.
+// It is the only port that is not firewalled.
+const port = 5000;
+const server = app.listen({
+  port,
+  host: "0.0.0.0",
+  reusePort: true,
+}, async () => {
+  log(`serving on port ${port}`);
 
-    // 🕐 멀티-에이전트 처리를 위한 HTTP 타임아웃 증가 (기본 2분 → 10분)
-    server.timeout = 600000; // 10분
-    server.keepAliveTimeout = 605000; // 10분 5초
-    server.headersTimeout = 610000; // 10분 10초
-    console.log('[⏱️ TIMEOUT] HTTP 타임아웃 10분으로 설정 (멀티-에이전트 처리용)');
+  // 🕐 멀티-에이전트 처리를 위한 HTTP 타임아웃 증가 (기본 2분 → 10분)
+  server.timeout = 600000; // 10분
+  server.keepAliveTimeout = 605000; // 10분 5초
+  server.headersTimeout = 610000; // 10분 10초
+  console.log('[⏱️ TIMEOUT] HTTP 타임아웃 10분으로 설정 (멀티-에이전트 처리용)');
 
-    // System now uses admin center managed database files only
-    console.log("LoBo AI messenger now using admin center managed database files");
-  });
+  // System now uses admin center managed database files only
+  console.log("LoBo AI messenger now using admin center managed database files");
+});
 
-  // importantly only setup vite in development and after
-  // setting up all the other routes so the catch-all route
-  // doesn't interfere with the other routes
-  if (app.get("env") === "development") {
-    await setupVite(app, server);
-  } else {
-    serveStatic(app);
-  }
+// importantly only setup vite in development and after
+// setting up all the other routes so the catch-all route
+// doesn't interfere with the other routes
+if (app.get("env") === "development") {
+  await setupVite(app, server);
+} else {
+  serveStatic(app);
+}
 
-  // Skip all sample data initialization - using admin center managed database files only
-  console.log("LoBo AI messenger integrated with admin center managed database files");
-})();
+// Skip all sample data initialization - using admin center managed database files only
+console.log("LoBo AI messenger integrated with admin center managed database files");

@@ -31,38 +31,19 @@ const tsconfigPathsPlugin = {
   },
 };
 
-// Build the server bundle
+// Build the server bundle with automatic externals  
 await esbuild.build({
   entryPoints: ['server/index.ts'],
   bundle: true,
   platform: 'node',
+  target: 'node20',
   format: 'esm',
   outfile: 'dist/index.js',
-  external: [
-    // External packages that should not be bundled
-    'express',
-    'compression',
-    '@neondatabase/serverless',
-    'drizzle-orm',
-    'bcrypt',
-    'express-session',
-    'connect-pg-simple',
-    'passport',
-    'passport-local',
-    'multer',
-    'ws',
-    'openai',
-    '@anthropic-ai/sdk',
-    'sharp',
-    'mammoth',
-    'xlsx',
-    'memoizee',
-    'memorystore',
-    'pg',
-    'openid-client',
-  ],
+  packages: 'external',
   plugins: [tsconfigPathsPlugin],
   logLevel: 'info',
+  keepNames: true,
+  sourcemap: false,
 });
 
 console.log('✅ Server build complete');
