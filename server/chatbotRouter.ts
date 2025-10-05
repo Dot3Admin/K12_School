@@ -12,6 +12,7 @@ export interface Agent {
   speechStyle?: string | null;
   personality?: string | null;
   type?: string | null;
+  responseLanguage?: string | null;
 }
 
 export interface RouteAnalysis {
