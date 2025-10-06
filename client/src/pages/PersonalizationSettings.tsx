@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,6 +32,7 @@ interface UserData {
 export default function PersonalizationSettings() {
   const { t, language } = useLanguage();
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
   
   // Form states for inline editing
   const [editNickname, setEditNickname] = useState("");
@@ -137,6 +139,17 @@ export default function PersonalizationSettings() {
     }
   };
 
+  const handleGoBack = () => {
+    if (document.referrer && document.referrer.includes(window.location.origin)) {
+      const referrerPath = new URL(document.referrer).pathname;
+      if (referrerPath !== '/personalization') {
+        setLocation(referrerPath);
+        return;
+      }
+    }
+    setLocation('/');
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-gray-50 dark:bg-gray-900">
@@ -159,7 +172,7 @@ export default function PersonalizationSettings() {
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => window.history.back()}
+              onClick={handleGoBack}
               data-testid="button-back"
             >
               <ArrowLeft className="h-5 w-5" />
