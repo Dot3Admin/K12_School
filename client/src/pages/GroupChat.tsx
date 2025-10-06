@@ -3432,7 +3432,15 @@ export default function GroupChat() {
                 onValueChange={(value) => setNewLanguageLevel(value === "none" ? null : parseInt(value))}
               >
                 <SelectTrigger className="w-full" data-testid="select-language-level">
-                  <SelectValue placeholder={t('chat:input.languageLevelPlaceholder')} />
+                  <SelectValue placeholder={t('chat:input.languageLevelPlaceholder')}>
+                    {newLanguageLevel === null ? "미적용" : 
+                     newLanguageLevel === 1 ? "1단계 - 단어 하나" :
+                     newLanguageLevel === 2 ? "2단계 - 주어 + 동사" :
+                     newLanguageLevel === 3 ? "3단계 - 간단한 두 문장" :
+                     newLanguageLevel === 4 ? "4단계 - 기본 연결 표현" :
+                     newLanguageLevel === 5 ? "5단계 - 이유 표현과 조건문" :
+                     newLanguageLevel === 6 ? "6단계 - 완전 자유 표현" : ""}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">
