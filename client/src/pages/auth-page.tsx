@@ -186,6 +186,7 @@ export default function AuthPage() {
                 WebkitBackgroundClip: 'text',
                 WebkitTextFillColor: 'transparent',
                 backgroundClip: 'text',
+                color: 'transparent',
                 paddingBottom: '0.1em',
                 display: 'inline-block'
               }}
