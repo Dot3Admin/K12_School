@@ -179,17 +179,7 @@ export default function AuthPage() {
         <div className="bg-white rounded-3xl shadow-2xl overflow-hidden">
           {/* Header Section */}
           <div className="px-8 pt-12 pb-8 text-center">
-            <h1 
-              className="text-3xl font-bold mb-2"
-              style={{
-                background: 'linear-gradient(to right, #A06BFF, #4EC3FF)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-                backgroundClip: 'text'
-              }}
-            >
-              LoBoAI Messenger
-            </h1>
+            <h1 className="text-3xl font-bold text-gray-800 mb-2">LoBoAI Messenger</h1>
             <p className="text-gray-500 text-sm">
               {t('auth.subtitle')}
             </p>
