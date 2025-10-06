@@ -577,9 +577,7 @@ export default function AgentManagement() {
                           onValueChange={(value) => handleRelationshipChange(groupAgent.agentId, value as RelationshipType)}
                         >
                           <SelectTrigger className="flex-1 max-w-xs">
-                            <SelectValue>
-                              {t(`chat:agentManagement.relationshipTypes.${agentRelationships[groupAgent.agentId] || RELATIONSHIP_TYPES[0]}`)}
-                            </SelectValue>
+                            <SelectValue placeholder={t('chat:agentManagement.relationship')} />
                           </SelectTrigger>
                           <SelectContent>
                             {RELATIONSHIP_TYPES.map((type) => (
@@ -609,9 +607,7 @@ export default function AgentManagement() {
                           onValueChange={(value) => handleLanguageChange(groupAgent.agentId, value as LanguageOption)}
                         >
                           <SelectTrigger className="flex-1 max-w-xs">
-                            <SelectValue>
-                              {t(`chat:agentManagement.languageOptions.${agentLanguages[groupAgent.agentId] || "question_language"}`)}
-                            </SelectValue>
+                            <SelectValue placeholder={t('chat:agentManagement.language')} />
                           </SelectTrigger>
                           <SelectContent>
                             {LANGUAGE_OPTIONS.map((option) => (
