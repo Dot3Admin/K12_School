@@ -18,8 +18,8 @@
     "function": "Function"
   },
   "accountSettings": "Account Settings",
-  "selectAgent": "Select an agent",
-  "selectAgentDesc": "Choose an agent from the left to start chatting.",
+  "selectAgent": "Select a chat room",
+  "selectAgentDesc": "Choose a chat room from the left to start chatting.",
   "manageAgent": "Select an agent to manage",
   "manageAgentDesc": "Select an agent from the left, then click the 'Functions' menu in the top right of the chat screen to access agent settings."
 }
