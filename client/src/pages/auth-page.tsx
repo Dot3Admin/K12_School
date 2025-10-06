@@ -182,7 +182,7 @@ export default function AuthPage() {
             <h1 
               className="text-3xl font-bold mb-2"
               style={{
-                background: 'linear-gradient(to right, #4EC3FF, #A06BFF)',
+                background: 'linear-gradient(to right, #BA85FF, #87E0FF)',
                 WebkitBackgroundClip: 'text',
                 WebkitTextFillColor: 'transparent',
                 backgroundClip: 'text',
