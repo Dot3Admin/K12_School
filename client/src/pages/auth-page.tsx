@@ -185,7 +185,9 @@ export default function AuthPage() {
                 background: 'linear-gradient(to right, #4EC3FF, #A06BFF)',
                 WebkitBackgroundClip: 'text',
                 WebkitTextFillColor: 'transparent',
-                backgroundClip: 'text'
+                backgroundClip: 'text',
+                paddingBottom: '0.1em',
+                display: 'inline-block'
               }}
             >
               LoBoAI Messenger
