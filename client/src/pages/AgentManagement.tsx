@@ -578,13 +578,13 @@ export default function AgentManagement() {
                         >
                           <SelectTrigger className="flex-1 max-w-xs">
                             <SelectValue>
-                              {t(`chat:relationshipTypes.${agentRelationships[groupAgent.agentId] || RELATIONSHIP_TYPES[0]}`)}
+                              {t(`chat:agentManagement.relationshipTypes.${agentRelationships[groupAgent.agentId] || RELATIONSHIP_TYPES[0]}`)}
                             </SelectValue>
                           </SelectTrigger>
                           <SelectContent>
                             {RELATIONSHIP_TYPES.map((type) => (
                               <SelectItem key={type} value={type}>
-                                {t(`chat:relationshipTypes.${type}`)}
+                                {t(`chat:agentManagement.relationshipTypes.${type}`)}
                               </SelectItem>
                             ))}
                           </SelectContent>

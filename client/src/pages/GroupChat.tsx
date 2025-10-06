@@ -2874,7 +2874,7 @@ export default function GroupChat() {
                                 나와의 관계 설정
                               </label>
                               <Select 
-                                value={characterRelationships[index] || "assistant"} 
+                                value={characterRelationships[index] || "friend"} 
                                 onValueChange={(value: RelationshipType) => {
                                   setCharacterRelationships(prev => ({
                                     ...prev,
@@ -2883,14 +2883,12 @@ export default function GroupChat() {
                                 }}
                               >
                                 <SelectTrigger className="w-full bg-white dark:bg-gray-800">
-                                  <SelectValue placeholder={t('chat:character.relationshipPlaceholder')}>
-                                    {t(`chat:relationshipTypes.${characterRelationships[index] || "assistant"}`)}
-                                  </SelectValue>
+                                  <SelectValue placeholder={t('chat:character.relationshipPlaceholder')} />
                                 </SelectTrigger>
                                 <SelectContent>
                                   {RELATIONSHIP_TYPES.map((relationship) => (
                                     <SelectItem key={relationship} value={relationship}>
-                                      {t(`chat:relationshipTypes.${relationship}`)}
+                                      {relationship}
                                     </SelectItem>
                                   ))}
                                 </SelectContent>
