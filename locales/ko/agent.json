@@ -68,5 +68,8 @@
     "noFiles": "파일이 없습니다."
   },
   "chat": "채팅",
-  "management": "관리"
+  "management": "관리",
+  "functionsSelect": "기능 선택",
+  "managementMode": "관리자 모드",
+  "generalChat": "일반 채팅"
 }

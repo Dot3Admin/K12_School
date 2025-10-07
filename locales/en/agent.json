@@ -68,5 +68,8 @@
     "noFiles": "No files available."
   },
   "chat": "chat",
-  "management": "management"
+  "management": "management",
+  "functionsSelect": "Function Selection",
+  "managementMode": "Management Mode",
+  "generalChat": "General Chat"
 }

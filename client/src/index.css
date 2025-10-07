@@ -524,6 +524,13 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
+/* 시스템 메시지 내부의 bullet point 영역을 중앙 배치하되 텍스트는 좌측 정렬 */
+.minimal-message.system-message .bullet-points {
+  display: inline-block;
+  text-align: left;
+  margin: 12px auto;
+}
+
 /* 입력 영역 - 미니멀 플랫 스타일 */
 .minimal-input-container {
   @apply flex items-end gap-2;

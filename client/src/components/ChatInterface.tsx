@@ -1525,9 +1525,38 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
                           onMouseUp={handleLongPressEnd}
                           onMouseLeave={handleLongPressCancel}
                         >
-                          <div className="whitespace-pre-wrap">
-                            {typeof msg.content === 'string' ? formatMessageContent(msg.content) : JSON.stringify(msg.content)}
-                          </div>
+                          {isSystem && typeof msg.content === 'string' && msg.content.includes('• "') ? (
+                            // 특별한 bullet point 포맷을 위한 시스템 메시지 처리
+                            (() => {
+                              const parts = msg.content.split('\n\n');
+                              return (
+                                <>
+                                  {parts.map((part, idx) => {
+                                    if (part.includes('• "')) {
+                                      // Bullet points 섹션
+                                      return (
+                                        <div key={idx} className="bullet-points whitespace-pre-wrap">
+                                          {part}
+                                        </div>
+                                      );
+                                    } else {
+                                      // 일반 텍스트 섹션
+                                      return (
+                                        <div key={idx} className="whitespace-pre-wrap">
+                                          {formatMessageContent(part)}
+                                          {idx < parts.length - 1 && '\n\n'}
+                                        </div>
+                                      );
+                                    }
+                                  })}
+                                </>
+                              );
+                            })()
+                          ) : (
+                            <div className="whitespace-pre-wrap">
+                              {typeof msg.content === 'string' ? formatMessageContent(msg.content) : JSON.stringify(msg.content)}
+                            </div>
+                          )}
                         </div>
 
                         {/* Time info and reactions below message bubble - only for user messages and system messages */}
