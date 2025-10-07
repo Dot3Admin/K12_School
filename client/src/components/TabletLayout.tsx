@@ -102,11 +102,18 @@ function TabletLayout() {
 
   const { data: user } = useQuery<any>({ queryKey: ["/api/user"] });
   const { data: agents = [], isLoading: agentsLoading } = useQuery<Agent[]>({ queryKey: ["/api/agents"] });
+  const { data: managedAgents = [], isLoading: managedAgentsLoading } = useQuery<Agent[]>({ 
+    queryKey: ["/api/agents/managed"],
+    enabled: activeTab === "management"
+  });
   const { data: conversations = [] } = useQuery<(Conversation & { agent: Agent; lastMessage?: any })[]>({ queryKey: ["/api/conversations"] });
   const { data: groupChats = [] } = useQuery<any[]>({ queryKey: ["/api/group-chats"] });
 
+  // Use different agent lists based on active tab
+  const activeAgents = activeTab === "management" ? managedAgents : agents;
+  
   // Filter agents based on search and category
-  const filteredAgents = agents.filter((agent: Agent) => {
+  const filteredAgents = activeAgents.filter((agent: Agent) => {
     const matchesSearch = searchQuery === "" || 
       agent.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       agent.description.toLowerCase().includes(searchQuery.toLowerCase());
@@ -213,7 +220,7 @@ function TabletLayout() {
     }
   }, [location]);
 
-  const selectedAgent = selectedAgentId ? agents.find(agent => agent.id === selectedAgentId) : null;
+  const selectedAgent = selectedAgentId ? activeAgents.find(agent => agent.id === selectedAgentId) : null;
 
   const handleAgentSelect = (agentId: number) => {
     setSelectedAgentId(agentId);
@@ -221,7 +228,7 @@ function TabletLayout() {
     navigate(path);
   };
 
-  if (agentsLoading) {
+  if (agentsLoading || (activeTab === "management" && managedAgentsLoading)) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center korean-text">
@@ -459,9 +466,6 @@ function TabletLayout() {
                     }
                   })}
                 </div>
-              )}
-              {activeTab === "management" && (
-                <AgentManagement />
               )}
             </div>
           </div>
