@@ -66,5 +66,7 @@
     "deleteSuccess": "File has been deleted.",
     "deleteFailed": "Failed to delete file.",
     "noFiles": "No files available."
-  }
+  },
+  "chat": "chat",
+  "management": "management"
 }

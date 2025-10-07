@@ -62,5 +62,7 @@
   "invite": "Invite",
   "retry": "Retry",
   "added": " has been added to the invitation list.",
-  "all": "All"
+  "all": "All",
+  "logout": "logout",
+  "loading": "Loading..."
 }

@@ -66,5 +66,7 @@
     "deleteSuccess": "파일이 삭제되었습니다.",
     "deleteFailed": "파일 삭제에 실패했습니다.",
     "noFiles": "파일이 없습니다."
-  }
+  },
+  "chat": "채팅",
+  "management": "관리"
 }
