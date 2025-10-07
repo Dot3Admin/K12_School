@@ -3042,7 +3042,10 @@ export default function GroupChat() {
                 <UserPlus className="mr-2 h-4 w-4" />
                 {t('chat:settings.userManage')}
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setLocation('/personalization')}>
+              <DropdownMenuItem onSelect={() => {
+                sessionStorage.setItem('previousPath', `/group-chat/${groupChatId}`);
+                setLocation('/personalization');
+              }}>
                 <Sparkles className="mr-2 h-4 w-4" />
                 {t('chat:settings.personalization')}
               </DropdownMenuItem>

@@ -140,14 +140,13 @@ export default function PersonalizationSettings() {
   };
 
   const handleGoBack = () => {
-    if (document.referrer && document.referrer.includes(window.location.origin)) {
-      const referrerPath = new URL(document.referrer).pathname;
-      if (referrerPath !== '/personalization') {
-        setLocation(referrerPath);
-        return;
-      }
+    const previousPath = sessionStorage.getItem('previousPath');
+    if (previousPath && previousPath !== '/personalization') {
+      sessionStorage.removeItem('previousPath');
+      setLocation(previousPath);
+    } else {
+      setLocation('/');
     }
-    setLocation('/');
   };
 
   if (isLoading) {
