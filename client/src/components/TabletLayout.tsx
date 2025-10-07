@@ -134,16 +134,18 @@ function TabletLayout() {
       groupChat?: any;
     }> = [];
 
-    // Add group chats
-    groupChats.forEach((groupChat: any) => {
-      allChats.push({
-        type: 'group',
-        id: groupChat.id,
-        title: groupChat.title,
-        lastMessageAt: groupChat.lastMessageAt,
-        groupChat
+    // Add group chats only in chat tab
+    if (activeTab === "chat") {
+      groupChats.forEach((groupChat: any) => {
+        allChats.push({
+          type: 'group',
+          id: groupChat.id,
+          title: groupChat.title,
+          lastMessageAt: groupChat.lastMessageAt,
+          groupChat
+        });
       });
-    });
+    }
 
     // Add individual agent conversations
     filteredAgents.forEach(agent => {
@@ -176,7 +178,7 @@ function TabletLayout() {
         return a.title.localeCompare(b.title);
       }
     });
-  }, [filteredAgents, groupChats, conversations]);
+  }, [filteredAgents, groupChats, conversations, activeTab]);
 
   const categories = [
     { value: "전체", label: t('home.categories.all') },
@@ -351,9 +353,8 @@ function TabletLayout() {
             </div>
 
             <div className="flex-1 overflow-y-auto">
-              {activeTab === "chat" && (
-                <div className="p-3 space-y-1.5">
-                  {sortedCombinedChats.map((chat) => {
+              <div className="p-3 space-y-1.5">
+                {sortedCombinedChats.map((chat) => {
                     if (chat.type === 'group') {
                       // Group chat rendering
                       return (
@@ -465,8 +466,7 @@ function TabletLayout() {
                       );
                     }
                   })}
-                </div>
-              )}
+              </div>
             </div>
           </div>
         </Panel>
