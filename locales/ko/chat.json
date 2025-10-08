@@ -149,20 +149,6 @@
       "addSelected": "선택된 에이전트 추가 ({{count}}개)",
       "addingSelected": "추가 중..."
     },
-    "relationshipTypes": {
-      "assistant": "어시스턴트/도구",
-      "mentor": "멘토/코치",
-      "tutor": "튜터/교수",
-      "collaborator": "동료/협업자",
-      "companion": "친구/컴패니언",
-      "inspirer": "창의적 파트너/영감 제공자",
-      "debater": "반대 토론자/비판적 시뮬레이터",
-      "interviewer": "인터뷰어/역할극 파트너",
-      "pm": "프로젝트 관리자/조정자",
-      "expert": "전문가/컨설턴트",
-      "native_speaker": "언어 파트너/번역가",
-      "canon_lock": "캐논락(성경 고정)"
-    },
     "languageOptions": {
       "question_language": "질문 언어",
       "native_language": "모국어",
@@ -179,6 +165,20 @@
       "french": "프랑스어",
       "german": "독일어"
     }
+  },
+  "relationshipTypes": {
+    "assistant": "어시스턴트/도구",
+    "mentor": "멘토/코치",
+    "tutor": "튜터/교수",
+    "collaborator": "동료/협업자",
+    "companion": "친구/컴패니언",
+    "inspirer": "창의적 파트너/영감 제공자",
+    "debater": "반대 토론자/비판적 시뮬레이터",
+    "interviewer": "인터뷰어/역할극 파트너",
+    "pm": "프로젝트 관리자/조정자",
+    "expert": "전문가/컨설턴트",
+    "native_speaker": "언어 파트너/번역가",
+    "canon_lock": "캐논락(성경 고정)"
   },
   "settings": {
     "agentManage": "에이전트 관리",

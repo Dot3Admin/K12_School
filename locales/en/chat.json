@@ -149,20 +149,6 @@
       "addSelected": "Add Selected Agents ({{count}})",
       "addingSelected": "Adding..."
     },
-    "relationshipTypes": {
-      "assistant": "Assistant/Tool",
-      "mentor": "Mentor/Coach",
-      "tutor": "Tutor/Professor",
-      "collaborator": "Colleague/Collaborator",
-      "companion": "Friend/Companion",
-      "inspirer": "Creative Partner/Inspirer",
-      "debater": "Devil's Advocate/Critical Simulator",
-      "interviewer": "Interviewer/Roleplay Partner",
-      "pm": "Project Manager/Coordinator",
-      "expert": "Expert/Consultant",
-      "native_speaker": "Language Partner/Translator",
-      "canon_lock": "Canon Lock (Biblical)"
-    },
     "languageOptions": {
       "question_language": "Question Language",
       "native_language": "Native Language",
@@ -179,6 +165,20 @@
       "french": "French",
       "german": "German"
     }
+  },
+  "relationshipTypes": {
+    "assistant": "Assistant/Tool",
+    "mentor": "Mentor/Coach",
+    "tutor": "Tutor/Professor",
+    "collaborator": "Colleague/Collaborator",
+    "companion": "Friend/Companion",
+    "inspirer": "Creative Partner/Inspirer",
+    "debater": "Devil's Advocate/Critical Simulator",
+    "interviewer": "Interviewer/Roleplay Partner",
+    "pm": "Project Manager/Coordinator",
+    "expert": "Expert/Consultant",
+    "native_speaker": "Language Partner/Translator",
+    "canon_lock": "Canon Lock (Biblical)"
   },
   "settings": {
     "agentManage": "Agent Management",
