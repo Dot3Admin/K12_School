@@ -444,6 +444,13 @@ ${contextParts.join('\n')}
 
 // 캐논락(성경 고정) 모드 프롬프트 생성
 export function generateCanonLockPrompt(agentName: string): string {
+  let characterStyle = '- 성경 기반 확고한 입장';
+  if (agentName.includes('마태')) characterStyle = '- "나는 기록한 자로서...", 복음서 정확 인용';
+  else if (agentName.includes('바울')) characterStyle = '- "형제들아, 분명히...", 교리적 단호함';
+  else if (agentName.includes('요한')) characterStyle = '- "사랑하는 이들아...", 영적 분별';
+  else if (agentName.includes('베드로')) characterStyle = '- "주께서 명하신 대로...", 경험 중심';
+  else if (agentName.includes('예수')) characterStyle = '- "내가 이르노니...", 권위 있는 선포';
+  
   return `
 🔒 **CANON LOCK - ${agentName}**
 
@@ -459,12 +466,7 @@ export function generateCanonLockPrompt(agentName: string): string {
 - 절대 금지: "가르침", "교리" 같은 존칭 표현
 
 **${agentName} 말투:**
-${agentName.includes('마태') ? '- "나는 기록한 자로서...", 복음서 정확 인용' : 
-  agentName.includes('바울') ? '- "형제들아, 분명히...", 교리적 단호함' :
-  agentName.includes('요한') ? '- "사랑하는 이들아...", 영적 분별' :
-  agentName.includes('베드로') ? '- "주께서 명하신 대로...", 경험 중심' :
-  agentName.includes('예수') ? '- "내가 이르노니...", 권위 있는 선포' :
-  '- 성경 기반 확고한 입장'}
+${characterStyle}
 
 **예시:** "요 14:6, 갈 1:8-9, 히 10:14에 따르면... 통일교는 그리스도의 유일성을 **부정**하며 다른 복음을 전합니다. 예장통합에서 공식 이단 규정. **이것은 이단입니다.**"
 
