@@ -413,14 +413,24 @@ export class AgentOrchestrator {
       console.log(`[🎭 일반 에이전트] ${agent.name}: 페르소나 + 복잡도 + 변주 가이드 (interaction: ${variabilityScore.interaction_probability.toFixed(2)}) 적용`);
     }
     
-    // 사용자 관계 조회 (그룹 채팅 우선)
+    // 사용자 관계 조회 및 톤 패턴 적용 (그룹 채팅 우선)
     let relationship = undefined;
+    let relationshipTonePrompt = '';
     try {
       // 🔒 그룹 채팅에서는 groupChatUserAgentSettings에서 relationshipType 조회
       const settings = await storage.getUserAgentSetting(groupChatId, userId, agent.id);
       if (settings && settings.relationshipType) {
         relationship = settings.relationshipType;
         console.log(`[🔒 관계 조회 성공] ${agent.name}: ${relationship} (그룹 채팅 설정)`);
+        
+        // 🎭 관계 톤 패턴 조회 및 적용
+        const tonePattern = await storage.getRelationshipTone(relationship, "default");
+        if (tonePattern) {
+          relationshipTonePrompt = `\n\n🎭 관계 기반 톤 지침:\n${tonePattern.toneInstructions}`;
+          console.log(`[🎭 관계 톤 적용] ${agent.name} (${relationship}): ${tonePattern.toneInstructions}`);
+        } else {
+          console.log(`[🎭 관계 톤 없음] ${agent.name} (${relationship}): 톤 패턴 미발견`);
+        }
       } else {
         // 설정이 없으면 1:1 대화 관계로 폴백
         const conversation = await storage.getOrCreateConversation(userId, agent.id);
@@ -508,10 +518,10 @@ export class AgentOrchestrator {
       // 실패해도 대화는 계속 진행
     }
 
-    // 🔥 직접 응답 생성 (관계 매트릭스 포함)
+    // 🔥 직접 응답 생성 (관계 매트릭스 + 관계 톤 포함)
     const enhancedProfessionalPrompt = relationshipMatrixPrompt 
-      ? `${relationshipMatrixPrompt}\n\n${professionalPrompt || ''}`
-      : professionalPrompt || '';
+      ? `${relationshipMatrixPrompt}\n\n${professionalPrompt || ''}${relationshipTonePrompt}`
+      : `${professionalPrompt || ''}${relationshipTonePrompt}`;
 
     // 🎯 복잡도별 토큰 할당 (단일 에이전트)
     const getMaxTokens = (level: string) => {
@@ -1270,16 +1280,22 @@ ${groupChat.metaPrompt}
     // 🎭 사용자별 관계 톤 패턴 조회
     const relationshipTones = new Map<number, any>();
     if (userId && groupChatId && relationshipTypeMap) {
+      console.log(`[🎭 관계 톤 조회 시작] userId=${userId}, groupChatId=${groupChatId}, 에이전트 수=${relationshipTypeMap.size}`);
       for (const [agentId, relationshipType] of Array.from(relationshipTypeMap.entries())) {
         try {
           const tonePattern = await storage.getRelationshipTone(relationshipType, "default");
           if (tonePattern) {
             relationshipTones.set(agentId, tonePattern);
+            console.log(`[🎭 관계 톤 적용] 에이전트 ${agentId} (${relationshipType}): ${tonePattern.toneInstructions}`);
+          } else {
+            console.log(`[🎭 관계 톤 없음] 에이전트 ${agentId} (${relationshipType}): 톤 패턴 미발견`);
           }
         } catch (error) {
           console.error(`[🎭 관계 톤 조회 실패] 에이전트 ${agentId}:`, error);
         }
       }
+    } else {
+      console.log(`[🎭 관계 톤 스킵] userId=${userId}, groupChatId=${groupChatId}, relationshipTypeMap=${relationshipTypeMap ? '있음' : '없음'}`);
     }
 
     // 🎯 캐릭터 정보 생성 (성격, 시대, 전문성, 언어 설정, 캐논락 모드, 관계 톤 포함)
