@@ -1639,7 +1639,7 @@ ${characterBriefs}
         const relationshipType = relationshipTypeMap?.get(agent.id);
         if (relationshipType === 'canon_lock') {
           console.log(`[🔒 캐논락 활성화] ${agent.name} - generateUnifiedScenarioResponse에서 감지`);
-          return `${index + 1}. **${agent.name}** 🔒 CANON LOCK: 1인칭, 성경(개역개정) 권위만, 핵심교리 5항 대조, ≥3절 인용 필수, "모름" 금지, 질문 대신 성경 분별 기준 제시`;
+          return `${index + 1}. **${agent.name}** 🔒 성경적 관점: 1인칭 시점으로 성경(개역개정) 구절을 인용하며 답변. 추측 금지, 성경 근거 필수`;
         }
         
         // 복잡도가 deep 또는 expert일 때 전문성 강화
