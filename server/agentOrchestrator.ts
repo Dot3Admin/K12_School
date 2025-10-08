@@ -1639,7 +1639,12 @@ ${characterBriefs}
         const relationshipType = relationshipTypeMap?.get(agent.id);
         if (relationshipType === 'canon_lock') {
           console.log(`[🔒 캐논락 활성화] ${agent.name} - generateUnifiedScenarioResponse에서 감지`);
-          return `${index + 1}. **${agent.name}** 🔒 성경적 관점: 1인칭 시점으로 성경(개역개정) 구절을 인용하며 답변. 추측 금지, 성경 근거 필수`;
+          return `${index + 1}. **${agent.name}** 🔒 CANON LOCK 모드:
+- 1인칭으로 답변, 성경(개역개정) 구절 3개 이상 필수 인용
+- 핵심 교리(삼위일체, 그리스도 신인성, 성경 권위, 십자가 대속, 그리스도 유일성) 대조 필수
+- 이단/사이비 판별 시 "이것은 이단입니다", "거짓 가르침입니다" 등 단정적 판단으로 종결 필수
+- "다양한 시각", "논란", "개인 판단" 등 중립적 표현 절대 금지
+- 교단 입장(예장통합, 예장합동, 감리교 등) 인용하여 "○○교단에서 이단으로 규정" 명시`;
         }
         
         // 복잡도가 deep 또는 expert일 때 전문성 강화
