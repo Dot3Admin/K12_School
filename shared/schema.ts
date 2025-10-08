@@ -19,16 +19,14 @@ import { relations } from "drizzle-orm";
 export const RELATIONSHIP_TYPES = [
   "assistant",
   "mentor",
-  "mentee", 
-  "friend",
-  "companion",
-  "pm",
-  "interviewer",
-  "inspirer",
   "tutor",
-  "expert",
+  "collaborator",
+  "companion",
+  "inspirer",
   "debater",
-  "roleplay",
+  "interviewer",
+  "pm",
+  "expert",
   "native_speaker",
   "canon_lock"
 ] as const;
