@@ -975,7 +975,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
       }
 
       // 5. 🚀⚡ STAGE 3: Hybrid 병렬 그룹 처리 또는 단일 통합 호출
-      const HYBRID_THRESHOLD = 5; // 5명 이상일 때 Hybrid 모드 활성화
+      const HYBRID_THRESHOLD = 2; // 2명 이상일 때 Hybrid 모드 활성화 (순차 스트리밍)
       const HYBRID_GROUP_SIZE = 3; // 그룹당 3명
       
       let allTurns: Array<{
