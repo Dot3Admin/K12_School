@@ -10,6 +10,7 @@ import {
   integer,
   boolean,
   numeric,
+  sql,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -208,6 +209,10 @@ export const users = pgTable("users", {
   religion: varchar("religion", { length: 100 }), // 종교 (세계관 반영)
   occupation: varchar("occupation", { length: 200 }), // 직업/하는일/역할 (맥락 적합성)
   
+  // AI 응답 톤 개인화를 위한 성향 정보
+  personalityTraits: jsonb("personality_traits").default(JSON.stringify([])), // 성향 (예: ["introvert", "analytical", "creative"])
+  learningStyle: varchar("learning_style", { length: 50 }), // 학습 스타일 (예: "visual", "auditory", "kinesthetic")
+  
   // 3. 역할 및 권한 정보
   role: varchar("role").notNull().default("user"), // 시스템 내 역할 (System Role)
   position: varchar("position"), // 조직 내 직책/역할 (Organization Role/Position)
@@ -400,6 +405,37 @@ export const groupChatUserAgentSettings = pgTable("group_chat_user_agent_setting
   agentId: integer("agent_id").references(() => agents.id).notNull(),
   relationshipType: varchar("relationship_type").default("친구"), // 사용자와 에이전트 간의 관계
   languagePreference: varchar("language_preference").default("question_language"), // 에이전트 응답 언어 설정
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// 관계 타입별 톤 패턴 테이블 (240가지 조합)
+export const relationshipTones = pgTable("relationship_tones", {
+  id: serial("id").primaryKey(),
+  relationshipType: varchar("relationship_type", { length: 50 }).notNull(), // assistant, mentor, tutor, etc.
+  toneName: varchar("tone_name", { length: 100 }).notNull(), // 간결형, 격려형, 공감형 등
+  basePrompt: text("base_prompt").notNull(), // 기본 프롬프트 템플릿
+  toneInstructions: text("tone_instructions").notNull(), // 톤별 세부 지침
+  exampleResponse: text("example_response"), // 예시 응답 (선택)
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  uniqueIndex("idx_relationship_tone").on(table.relationshipType, table.toneName),
+]);
+
+// 토론 주제 테이블
+export const debateTopics = pgTable("debate_topics", {
+  id: serial("id").primaryKey(),
+  title: varchar("title", { length: 200 }).notNull(),
+  description: text("description").notNull(),
+  category: varchar("category").notNull(),
+  gradeLevel: varchar("grade_level").notNull(),
+  subject: varchar("subject").notNull(),
+  expertAgentIds: jsonb("expert_agent_ids").default(JSON.stringify([])),
+  moderatorAgentId: integer("moderator_agent_id"),
+  estimatedDuration: integer("estimated_duration").default(30),
+  isActive: boolean("is_active").default(true),
+  createdBy: varchar("created_by").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -898,6 +934,24 @@ export const insertGroupChatUserAgentSettingsSchema = createInsertSchema(groupCh
   languagePreference: z.string().min(1, "언어 설정은 필수입니다").optional(),
 });
 
+export const insertRelationshipToneSchema = createInsertSchema(relationshipTones).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  relationshipType: z.string().min(1, "관계 타입은 필수입니다"),
+  toneName: z.string().min(1, "톤 이름은 필수입니다"),
+  basePrompt: z.string().min(1, "기본 프롬프트는 필수입니다"),
+  toneInstructions: z.string().min(1, "톤 지침은 필수입니다"),
+  exampleResponse: z.string().optional(),
+});
+
+export const insertDebateTopicSchema = createInsertSchema(debateTopics).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 // 통합 채팅 시스템 Insert Schemas
 export const insertUnifiedChatSchema = createInsertSchema(unifiedChats).omit({
   id: true,
@@ -1060,6 +1114,10 @@ export type GroupChatAgent = typeof groupChatAgents.$inferSelect;
 export type InsertGroupChatAgent = z.infer<typeof insertGroupChatAgentSchema>;
 export type GroupChatUserAgentSettings = typeof groupChatUserAgentSettings.$inferSelect;
 export type InsertGroupChatUserAgentSettings = z.infer<typeof insertGroupChatUserAgentSettingsSchema>;
+export type RelationshipTone = typeof relationshipTones.$inferSelect;
+export type InsertRelationshipTone = z.infer<typeof insertRelationshipToneSchema>;
+export type DebateTopic = typeof debateTopics.$inferSelect;
+export type InsertDebateTopic = z.infer<typeof insertDebateTopicSchema>;
 export type GroupChatMessage = typeof groupChatMessages.$inferSelect;
 export type InsertGroupChatMessage = z.infer<typeof insertGroupChatMessageSchema>;
 

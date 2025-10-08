@@ -3161,6 +3161,16 @@ export async function setupDocumentFix(app: Express) {
         })
       );
 
+      // 🚀 프롬프트 사전 생성 (백그라운드 비동기 처리 - 응답 속도 영향 없음)
+      setImmediate(async () => {
+        try {
+          const { preloadGroupChatPrompts } = await import('./promptCache');
+          await preloadGroupChatPrompts(groupChatId, userId, storage);
+        } catch (error) {
+          console.error('[프롬프트 사전 생성 실패]:', error);
+        }
+      });
+
       res.json({
         ...groupChat,
         members: membersWithUserDetails,
@@ -4970,6 +4980,19 @@ export async function setupDocumentFix(app: Express) {
       };
 
       const updatedSettings = await storage.createOrUpdateUserAgentSettings(settingsData);
+      
+      // 🔄 관계 변경 시 캐시 무효화 및 재생성 (백그라운드 비동기 처리)
+      if (relationshipType) {
+        setImmediate(async () => {
+          try {
+            const { invalidateAndRegenerate } = await import('./promptCache');
+            await invalidateAndRegenerate(groupChatId, userId, agentId, storage);
+          } catch (error) {
+            console.error('[캐시 재생성 실패]:', error);
+          }
+        });
+      }
+      
       res.json(updatedSettings);
     } catch (error) {
       console.error('Error updating user agent settings:', error);

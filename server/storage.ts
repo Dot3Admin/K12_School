@@ -12,6 +12,7 @@ import {
   groupChatAgents,
   groupChatUserAgentSettings,
   groupChatMessages,
+  relationshipTones,
   scenarioSummaries,
   unifiedChats,
   chatParticipants,
@@ -44,6 +45,8 @@ import {
   type InsertRecommendedCharacter,
   type GroupChatUserAgentSettings,
   type InsertGroupChatUserAgentSettings,
+  type RelationshipTone,
+  type InsertRelationshipTone,
   insertGroupChatSchema,
   insertGroupChatMemberSchema,
   insertGroupChatAgentSchema,
@@ -169,6 +172,11 @@ export interface IStorage {
   createOrUpdateUserAgentSettings(settingsData: InsertGroupChatUserAgentSettings): Promise<GroupChatUserAgentSettings>;
   getUserAgentSettings(groupChatId: number, userId: string): Promise<GroupChatUserAgentSettings[]>;
   getUserAgentSetting(groupChatId: number, userId: string, agentId: number): Promise<GroupChatUserAgentSettings | undefined>;
+  
+  // Relationship tones operations
+  getRelationshipTone(relationshipType: string, toneName: string): Promise<RelationshipTone | undefined>;
+  getRelationshipTonesByType(relationshipType: string): Promise<RelationshipTone[]>;
+  createRelationshipTone(toneData: InsertRelationshipTone): Promise<RelationshipTone>;
   
   createGroupChatMessage(messageData: any): Promise<any>;
   getGroupChatMessages(groupChatId: number): Promise<any[]>;
@@ -940,6 +948,41 @@ export class DatabaseStorage implements IStorage {
       console.error('Error getting user agent setting:', error);
       return undefined;
     }
+  }
+
+  async getRelationshipTone(relationshipType: string, toneName: string): Promise<RelationshipTone | undefined> {
+    try {
+      const [result] = await db.select()
+        .from(relationshipTones)
+        .where(
+          and(
+            eq(relationshipTones.relationshipType, relationshipType),
+            eq(relationshipTones.toneName, toneName)
+          )
+        )
+        .limit(1);
+      
+      return result;
+    } catch (error) {
+      console.error('Error getting relationship tone:', error);
+      return undefined;
+    }
+  }
+
+  async getRelationshipTonesByType(relationshipType: string): Promise<RelationshipTone[]> {
+    try {
+      return await db.select()
+        .from(relationshipTones)
+        .where(eq(relationshipTones.relationshipType, relationshipType));
+    } catch (error) {
+      console.error('Error getting relationship tones by type:', error);
+      return [];
+    }
+  }
+
+  async createRelationshipTone(toneData: InsertRelationshipTone): Promise<RelationshipTone> {
+    const [newTone] = await db.insert(relationshipTones).values(toneData).returning();
+    return newTone;
   }
 
   async getGroupChatMessages(groupChatId: number, limit?: number, offset?: number): Promise<any[]> {

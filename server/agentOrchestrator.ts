@@ -1171,7 +1171,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
         }
 
         // 기존 대화 생성
-        const systemPrompt = await this.createFullScenarioPrompt(orderedAgents, languageLevel, agentLanguageMap, relationshipMatrix, relationshipTypeMap, groupChatId);
+        const systemPrompt = await this.createFullScenarioPrompt(orderedAgents, languageLevel, agentLanguageMap, relationshipMatrix, relationshipTypeMap, groupChatId, userId);
         console.log(`[🎭 대화 스트리밍] ${orderedAgents.length}명 전체 시나리오 생성 시작... (순서: ${orderedAgents.map(a => a.name).join(' → ')})`);
         allTurns = await this.streamFullScenario({
           systemPrompt,
@@ -1213,7 +1213,8 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
     agentLanguageMap?: Map<number, string>,
     relationshipMatrix?: any[],
     relationshipTypeMap?: Map<number, string>,
-    groupChatId?: number
+    groupChatId?: number,
+    userId?: string
   ): Promise<string> {
     // 🔑 대화방 설정 및 커스텀 프롬프트 가져오기
     let metaPromptSection = '';
@@ -1266,7 +1267,22 @@ ${groupChat.metaPrompt}
       }
     }
 
-    // 🎯 캐릭터 정보 생성 (성격, 시대, 전문성, 언어 설정, 캐논락 모드 포함)
+    // 🎭 사용자별 관계 톤 패턴 조회
+    const relationshipTones = new Map<number, any>();
+    if (userId && groupChatId && relationshipTypeMap) {
+      for (const [agentId, relationshipType] of Array.from(relationshipTypeMap.entries())) {
+        try {
+          const tonePattern = await storage.getRelationshipTone(relationshipType, "default");
+          if (tonePattern) {
+            relationshipTones.set(agentId, tonePattern);
+          }
+        } catch (error) {
+          console.error(`[🎭 관계 톤 조회 실패] 에이전트 ${agentId}:`, error);
+        }
+      }
+    }
+
+    // 🎯 캐릭터 정보 생성 (성격, 시대, 전문성, 언어 설정, 캐논락 모드, 관계 톤 포함)
     const characterBriefs = availableAgents.map(agent => {
       const era = this.extractAgentEra(agent.name, agent.description || '');
       const cutoffYear = this.getKnowledgeCutoff(agent.name, era);
@@ -1288,6 +1304,13 @@ ${groupChat.metaPrompt}
         }
       }
 
+      // 🎭 관계 기반 톤 패턴 적용
+      const tonePattern = relationshipTones.get(agent.id);
+      let toneInstruction = '';
+      if (tonePattern) {
+        toneInstruction = `\n- 🎭 관계 톤: ${tonePattern.toneInstructions}`;
+      }
+
       // 🔒 캐논락 모드 프롬프트 추가
       const canonLockPrompt = canonLockPrompts.get(agent.id);
       if (canonLockPrompt) {
@@ -1299,7 +1322,7 @@ ${canonLockPrompt}`;
 - 지식 컷오프: ${cutoffYear}년
 - 성격: ${persona.personality}
 - 말투: ${persona.speechStyle}
-- 전문 분야: ${persona.expertise}${languageInstruction}`;
+- 전문 분야: ${persona.expertise}${languageInstruction}${toneInstruction}`;
     }).join('\n\n');
 
     // 🤝 관계 매트릭스 정보 포함
