@@ -13,7 +13,9 @@ export function estimateTokenCount(text: string): number {
   const koreanCharCount = (text.match(/[\u3131-\uD79D]/g) || []).length;
   const otherCharCount = text.length - koreanCharCount;
   
-  return Math.ceil(koreanCharCount / 2 + otherCharCount / 4);
+  // 🔧 더 정확한 토큰 계산 (OpenAI 실제 토큰과 유사하게)
+  // 한글: 1글자 ≈ 2.5 토큰, 영문: 1글자 ≈ 0.4 토큰 (단어 기준)
+  return Math.ceil(koreanCharCount * 2.5 + otherCharCount * 0.4);
 }
 
 export function countThreadTokens(messages: any[]): number {
