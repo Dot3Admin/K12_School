@@ -3064,13 +3064,13 @@ export async function setupDocumentFix(app: Express) {
         languageLevel: null // 기본값: 미적용 (AI 제약 없음)
       });
 
-      // OpenAI Assistant 생성
-      try {
-        const assistantId = await createAssistantForRoom(groupChat.id);
-        console.log(`[GroupChat] Created assistant ${assistantId} for room ${groupChat.id}`);
-      } catch (error) {
-        console.error(`[GroupChat] Failed to create assistant for room ${groupChat.id}:`, error);
-      }
+      // OpenAI Assistant 생성 (비동기 백그라운드 처리)
+      // 사용자를 기다리게 하지 않고 응답 반환 후 백그라운드에서 생성
+      createAssistantForRoom(groupChat.id).then(assistantId => {
+        console.log(`[GroupChat] ✅ Assistant ${assistantId} 생성 완료 (room ${groupChat.id})`);
+      }).catch(error => {
+        console.error(`[GroupChat] ⚠️ Assistant 생성 실패 (room ${groupChat.id}):`, error);
+      });
 
       // 생성자를 멤버로 추가
       await storage.addGroupChatMember({
