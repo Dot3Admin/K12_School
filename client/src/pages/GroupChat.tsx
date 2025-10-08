@@ -2229,7 +2229,7 @@ export default function GroupChat() {
       // 각 선택된 캐릭터를 순차적으로 추가
       for (const { character, index } of selectedCharacters) {
         try {
-          const relationship = characterRelationships[index] || "friend";
+          const relationship = characterRelationships[index] || "companion";
           const languagePreference = characterLanguages[index] || "question_language";
           const response = await fetch(`/api/group-chats/${groupChatId}/character-agent`, {
             method: 'POST',
@@ -2291,7 +2291,7 @@ export default function GroupChat() {
   };
 
   // 캐릭터 선택 핸들러 (기존 개별 추가용 - 호환성 유지)
-  const handleSelectCharacter = async (character: any, relationship: RelationshipType = "friend") => {
+  const handleSelectCharacter = async (character: any, relationship: RelationshipType = "companion") => {
     try {
       console.log('[캐릭터 선택] 선택된 캐릭터:', character, '관계:', relationship);
       
