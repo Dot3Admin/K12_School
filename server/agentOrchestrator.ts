@@ -518,10 +518,17 @@ export class AgentOrchestrator {
       // 실패해도 대화는 계속 진행
     }
 
-    // 🔥 직접 응답 생성 (관계 매트릭스 + 관계 톤 포함)
-    const enhancedProfessionalPrompt = relationshipMatrixPrompt 
-      ? `${relationshipMatrixPrompt}\n\n${professionalPrompt || ''}${relationshipTonePrompt}`
-      : `${professionalPrompt || ''}${relationshipTonePrompt}`;
+    // 🔥 직접 응답 생성 (관계 톤을 최우선 순위로 배치)
+    let enhancedProfessionalPrompt = '';
+    if (relationshipMatrixPrompt) {
+      enhancedProfessionalPrompt = relationshipTonePrompt 
+        ? `${relationshipTonePrompt}\n\n${relationshipMatrixPrompt}\n\n${professionalPrompt || ''}`
+        : `${relationshipMatrixPrompt}\n\n${professionalPrompt || ''}`;
+    } else {
+      enhancedProfessionalPrompt = relationshipTonePrompt 
+        ? `${relationshipTonePrompt}\n\n${professionalPrompt || ''}`
+        : professionalPrompt || '';
+    }
 
     // 🎯 복잡도별 토큰 할당 (단일 에이전트)
     const getMaxTokens = (level: string) => {
