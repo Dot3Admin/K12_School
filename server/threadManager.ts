@@ -160,7 +160,7 @@ export async function summarizeThread(groupChatId: number): Promise<void> {
       
       console.log(`[🔄 THREAD SUMMARIZATION] Structured summary created: ${structuredSummary.storySummary.substring(0, 100)}...`);
       
-      // DB에 시나리오 요약 저장
+      // DB에 시나리오 요약 저장 (내부용 - 사용자에게 표시 안 함)
       await storage.saveScenarioSummary({
         groupChatId,
         storySummary: structuredSummary.storySummary,
@@ -171,35 +171,17 @@ export async function summarizeThread(groupChatId: number): Promise<void> {
       // 오래된 요약 정리 (최신 3개만 유지)
       await storage.deleteOldScenarioSummaries(groupChatId, 3);
       
-      // 사용자에게 보여줄 요약 메시지 생성
-      const characterSummaries = structuredSummary.characterStates.map(cs => 
-        `  • ${cs.name}: ${cs.emotionalState || cs.style}`
-      ).join('\n');
+      console.log(`[🎯 시나리오 요약] 그룹 채팅 ${groupChatId}에 요약 저장 완료 (턴: ${structuredSummary.turnCount})`);
       
-      const summaryMessage = `📝 **시나리오 요약** (${messagesToSummarize.length}개 메시지, ${structuredSummary.turnCount}턴)\n\n` +
-        `**스토리:** ${structuredSummary.storySummary}\n\n` +
-        (characterSummaries ? `**캐릭터 상태:**\n${characterSummaries}` : '');
-      
-      const createdSummary = await storage.createGroupChatMessage({
-        groupChatId,
-        senderId: null,
-        agentId: null,
-        content: summaryMessage,
-        userTurnId: `summary_${Date.now()}_${iterationCount}`,
-        replyOrder: 0,
-        senderType: 'system'
-      });
-      
+      // 🗑️ 오래된 메시지 삭제
       console.log(`[🔄 THREAD SUMMARIZATION] Deleting ${messagesToSummarize.length} old messages`);
       const messageIdsToDelete = messagesToSummarize.map(m => m.id).filter(id => id !== undefined);
       if (messageIdsToDelete.length > 0) {
         await storage.deleteGroupChatMessages(messageIdsToDelete);
       }
       
-      messages = [
-        createdSummary,
-        ...messagesToKeep
-      ];
+      // 삭제 후 남은 메시지만 유지 (요약은 메시지로 저장하지 않음)
+      messages = [...messagesToKeep];
       
       totalTokens = countThreadTokens(messages);
       console.log(`[🔄 THREAD SUMMARIZATION] After iteration ${iterationCount}: ${totalTokens} tokens`);
