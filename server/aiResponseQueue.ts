@@ -31,8 +31,10 @@ class AIResponseQueue {
     this.queue.push(queuedTask);
     console.log(`[🎭 AI 큐 추가] ${queuedTask.content.slice(0, 50)}... (큐 크기: ${this.queue.length})`);
     
-    // 큐 처리 시작 (비동기로 실행)
-    this.processQueue();
+    // 🚀 즉시 반환: 큐 처리를 다음 이벤트 루프로 넘김 (메인 스레드 블로킹 방지)
+    setImmediate(() => {
+      this.processQueue();
+    });
     
     return queuedTask.id;
   }
