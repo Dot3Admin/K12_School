@@ -140,33 +140,34 @@ class AIResponseQueue {
               const agent = availableAgents.find(a => a.id === scenarioResponse.agentId);
               
               if (agent) {
+                // 🔍 중복 체크 (로깅용)
                 const canBroadcast = await orchestrator.broadcastTurn(groupChatId, scenarioRunId, agent.id, i);
+                console.log(`[🔍 브로드캐스트 체크] ${agent.name} (index ${i}): ${canBroadcast ? '승인' : '중복 감지 - 무시하고 진행'}`);
                 
-                if (canBroadcast) {
-                  console.log(`[⚡ AI 큐 처리] ${agent.name} 응답 즉시 저장`);
-                  
-                  const agentMessage = await storage.createGroupChatMessage({
-                    groupChatId,
-                    content: scenarioResponse.content,
-                    senderId: `agent_${agent.id}`,
-                    agentName: agent.name,
-                    agentId: agent.id,
-                    userTurnId: userTurnId,
-                    replyOrder: undefined
-                  });
-                  
-                  // 🚀 SSE 브로드캐스트 (중요!)
-                  broadcastGroupChatMessage(groupChatId, agentMessage);
-                  
-                  // 📝 Thread에 봇 메시지 추가
-                  try {
-                    await appendMessageToThread(groupChatId, `Bot: ${agent.name}`, scenarioResponse.content);
-                  } catch (threadError) {
-                    console.error('[ThreadManager] Failed to append bot message to thread:', threadError);
-                  }
-                  
-                  console.log(`[🎭 AI 큐 백그라운드 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
+                // ✅ 중복 여부와 무관하게 항상 처리 (사용자 경험 우선)
+                console.log(`[⚡ AI 큐 처리] ${agent.name} 응답 즉시 저장 (${i+1}/${scenarioResponses.length})`);
+                
+                const agentMessage = await storage.createGroupChatMessage({
+                  groupChatId,
+                  content: scenarioResponse.content,
+                  senderId: `agent_${agent.id}`,
+                  agentName: agent.name,
+                  agentId: agent.id,
+                  userTurnId: userTurnId,
+                  replyOrder: undefined
+                });
+                
+                // 🚀 SSE 브로드캐스트 (중요!)
+                broadcastGroupChatMessage(groupChatId, agentMessage);
+                
+                // 📝 Thread에 봇 메시지 추가
+                try {
+                  await appendMessageToThread(groupChatId, `Bot: ${agent.name}`, scenarioResponse.content);
+                } catch (threadError) {
+                  console.error('[ThreadManager] Failed to append bot message to thread:', threadError);
                 }
+                
+                console.log(`[🎭 AI 큐 백그라운드 ${i+1}/${scenarioResponses.length}] ${agent.name}: ${scenarioResponse.content.slice(0, 60)}...`);
               }
             }
             
