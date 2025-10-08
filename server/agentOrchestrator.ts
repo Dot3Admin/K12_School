@@ -987,9 +987,11 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
         messageId?: string;
       }> = [];
 
-      // 🎯 Hybrid 모드: 5명 이상일 때 그룹 분할 후 병렬 처리 + 즉시 브로드캐스트
+      // 🎯 Hybrid 모드: 2명 이상일 때 그룹 분할 후 병렬 처리 + 즉시 브로드캐스트
+      let hybridModeExecuted = false;
       if (availableAgents.length >= HYBRID_THRESHOLD) {
         console.log(`[🚀 HYBRID MODE] ${availableAgents.length}명 감지 → 그룹 병렬 처리 시작`);
+        hybridModeExecuted = true;
         const hybridStartTime = Date.now();
         
         // 🎯 2단계 앵커 시스템: 캐릭터 정렬 (간결형 → 본론형 → 심화형)
@@ -1104,8 +1106,8 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
         allTurns = [];
       }
       
-      // 🎯 기존 단일 통합 호출 모드 (5명 미만 또는 Hybrid 실패 시)
-      if (!allTurns || allTurns.length === 0) {
+      // 🎯 기존 단일 통합 호출 모드 (Hybrid 미실행 또는 실패 시만)
+      if (!hybridModeExecuted && (!allTurns || allTurns.length === 0)) {
         console.log(`[🚀⚡ 통합 시도] 단일 호출로 순서 결정 + 대화 생성 시도`);
         const unifiedResult = await this.generateUnifiedScenarioResponse({
           question,
