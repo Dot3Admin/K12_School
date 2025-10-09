@@ -12,6 +12,9 @@ import { broadcastGroupChatStatus } from './index';
 import { generateRelationshipMatrix, formatMatrixForPrompt, CharacterInfo, determineSpeakingOrder } from './relationshipMatrix';
 import { fetchContext } from './assistantManager';
 import { getThinkingPattern, formatThinkingPatternPrompt } from './characterThinkingPatterns';
+import { buildRelationshipContext, buildToneIntensity, buildCharacterPersona } from './characterPersonaBuilder';
+import { buildProhibitedPhrasesPrompt } from './prohibitedPhrases';
+import { logToneApplication } from './toneAuditLogger';
 
 export interface OrchestrationRequest {
   question: string;
@@ -263,9 +266,6 @@ export class AgentOrchestrator {
     
     try {
       // 관계 맥락 생성 (명령이 아닌 설명)
-      const { buildRelationshipContext, buildToneIntensity } = require('./characterPersonaBuilder');
-      const { buildProhibitedPhrasesPrompt } = require('./prohibitedPhrases');
-      
       const relationshipContext = buildRelationshipContext(relationshipType);
       const toneIntensity = buildToneIntensity(debateIntensity);
       const prohibitedPhrases = buildProhibitedPhrasesPrompt(agentName);
@@ -593,10 +593,6 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     let enhancedProfessionalPrompt = '';
     
     try {
-      const { buildCharacterPersona } = require('./characterPersonaBuilder');
-      const { buildProhibitedPhrasesPrompt } = require('./prohibitedPhrases');
-      const { logToneApplication } = require('./toneAuditLogger');
-      
       // 프롬프트 적용 전 (베이스라인)
       const beforePrompt = professionalPrompt || agent.description || '';
       
@@ -604,7 +600,7 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       const parts = [];
       
       // 1단계: 캐릭터 본질 + 사고 흐름 (서술형 페르소나)
-      const characterPersona = buildCharacterPersona(agent);
+      const characterPersona = buildCharacterPersona(agent as any);
       parts.push(characterPersona);
       console.log(`[🎭 서술형 페르소나] 1단계: 캐릭터 본질 적용 (${agent.name})`);
       
@@ -633,7 +629,7 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       // 🔍 Audit Log: 프롬프트 변화 추적
       if (groupChatId) {
         await logToneApplication({
-          agent,
+          agent: agent as any,
           relationshipType: relationship || 'unknown',
           characterArchetype: (agent as any).characterArchetype,
           debateIntensity: 0.5, // 기본값 (실제 값은 buildCharacterAwareTone에서 처리)
