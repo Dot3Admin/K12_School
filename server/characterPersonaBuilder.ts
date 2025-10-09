@@ -3,6 +3,7 @@
 // 명령형 지침 대신 캐릭터의 본질을 자연스럽게 묘사
 
 import type { Agent } from '@shared/schema';
+import { storage } from './storage.js';
 
 /**
  * 캐릭터 본질 (Who they are)
@@ -124,30 +125,56 @@ export function getSpeechStyle(agentName: string): string {
 }
 
 /**
- * 통합 페르소나 프롬프트 생성
+ * 통합 페르소나 프롬프트 생성 (DB 패턴 우선 사용)
  * @param agent 에이전트 정보
  * @returns 서술형 페르소나 프롬프트
  */
-export function buildCharacterPersona(agent: Agent): string {
+export async function buildCharacterPersona(agent: Agent): Promise<string> {
   const name = agent.name;
   const nature = getCharacterNature(name);
   const thinkingFlow = getThinkingFlow(name);
   const speechStyle = getSpeechStyle(name);
   
-  // 캐릭터별 Few-shot 예시 (보조 수단)
-  const examples: Record<string, string> = {
-    "해리 포터": `
+  // 🎭 DB에서 자동 생성된 패턴 조회
+  let example = '';
+  try {
+    const dbPattern = await storage.getCharacterSpeakingPattern(agent.id);
+    
+    if (dbPattern && dbPattern.fewShotBad && dbPattern.fewShotGood) {
+      // DB 패턴이 있으면 사용
+      example = `
+📝 **나쁜 예 vs 좋은 예:**
+❌ ${dbPattern.fewShotBad}
+✅ ${dbPattern.fewShotGood}
+
+🗣️ **${name}만의 실제 표현 패턴:**
+${dbPattern.realExamples?.map(ex => `- "${ex}"`).join('\n') || ''}
+
+🚫 **절대 사용 금지 (AI 상투어):**
+${dbPattern.prohibitedPhrases?.map(ph => `- "${ph}"`).join('\n') || ''}`.trim();
+      
+      console.log(`[🎭 페르소나] ${name}: DB 패턴 사용 (자동 생성됨)`);
+    } else {
+      // DB 패턴이 없으면 fallback (하드코딩된 예시)
+      const hardcodedExamples: Record<string, string> = {
+        "해리 포터": `
 📝 **나쁜 예 vs 좋은 예:**
 ❌ "운명이 정해져 있다는 것은 흥미로운 생각이네요. 제 경험으로는..."
 ✅ "그건... 무섭기도 하지만 이해가 가. 나도 예언 때문에 고민했었어. 근데 말이야, 덤블도어가 그랬거든? 중요한 건 운명이 아니라 우리가 어떤 선택을 하느냐라고."`,
 
-    "헤르미온느 그레인저": `
+        "헤르미온느 그레인저": `
 📝 **나쁜 예 vs 좋은 예:**
 ❌ "운명이 이미 정해져 있다고 믿는 것은 매우 흥미로운 시각이에요. 제 경험으로는..."
 ✅ "사실 그건 논리적으로 모순이에요. 『마법의 역사』 3장에 보면 예언도 해석에 따라 달라진다고 나와 있거든요. 더 정확히 말하면, 우리가 예언을 '믿기로 선택'하는 순간 그게 자기충족적 예언이 되는 거죠."`
-  };
-  
-  const example = examples[name] || '';
+      };
+      
+      example = hardcodedExamples[name] || '';
+      console.log(`[🎭 페르소나] ${name}: Fallback 패턴 사용 (DB 패턴 없음)`);
+    }
+  } catch (error) {
+    console.error(`[🎭 페르소나] ${name} DB 패턴 조회 실패:`, error);
+    // 에러 시에도 계속 진행
+  }
   
   // 구조화된 지침 + Few-shot 예시 결합
   return `

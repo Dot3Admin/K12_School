@@ -476,6 +476,20 @@ export const toneApplicationLogs = pgTable("tone_application_logs", {
   index("idx_tone_logs_relationship").on(table.relationshipType, table.createdAt),
 ]);
 
+// 🎭 캐릭터별 말하는 방식 패턴 (자동 생성)
+export const characterSpeakingPatterns = pgTable("character_speaking_patterns", {
+  id: serial("id").primaryKey(),
+  agentId: integer("agent_id").references(() => agents.id).notNull(),
+  characterName: varchar("character_name", { length: 100 }).notNull(),
+  realExamples: text("real_examples").array(), // 실제 대사 패턴 ["그건...", "론이 말했듯이"]
+  prohibitedPhrases: text("prohibited_phrases").array(), // 금지 표현 ["흥미로운", "일반적으로"]
+  fewShotBad: text("few_shot_bad"), // 나쁜 예시
+  fewShotGood: text("few_shot_good"), // 좋은 예시
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  uniqueIndex("idx_character_pattern_agent").on(table.agentId),
+]);
+
 // 토론 주제 테이블
 export const debateTopics = pgTable("debate_topics", {
   id: serial("id").primaryKey(),
@@ -1205,6 +1219,11 @@ export type InsertGroupChatMessage = z.infer<typeof insertGroupChatMessageSchema
 // 시나리오 요약 타입들
 export type ScenarioSummaryRecord = typeof scenarioSummaries.$inferSelect;
 export type InsertScenarioSummary = z.infer<typeof insertScenarioSummarySchema>;
+
+// 캐릭터 말하는 방식 패턴 타입들
+export type CharacterSpeakingPattern = typeof characterSpeakingPatterns.$inferSelect;
+export type InsertCharacterSpeakingPattern = typeof characterSpeakingPatterns.$inferInsert;
+export const insertCharacterSpeakingPatternSchema = createInsertSchema(characterSpeakingPatterns);
 
 // 새 템플릿 관련 타입들
 export type ResponseTemplate = typeof responseTemplates.$inferSelect;

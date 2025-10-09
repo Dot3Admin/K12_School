@@ -3096,6 +3096,47 @@ export async function setupDocumentFix(app: Express) {
           groupChatId: groupChat.id,
           agentId
         });
+        
+        // 🎭 백그라운드에서 캐릭터 패턴 자동 생성 (사용자를 기다리게 하지 않음)
+        (async () => {
+          try {
+            const { generateCharacterPattern } = await import("./characterPatternGenerator.js");
+            
+            // 이미 패턴이 존재하는지 확인
+            const existingPattern = await storage.getCharacterSpeakingPattern(agentId);
+            if (existingPattern) {
+              console.log(`[🎭 패턴 생성] 에이전트 ${agentId}는 이미 패턴이 존재합니다 - 스킵`);
+              return;
+            }
+            
+            // 에이전트 정보 조회
+            const agent = await storage.getAgent(agentId);
+            if (!agent) {
+              console.log(`[🎭 패턴 생성] 에이전트 ${agentId}를 찾을 수 없습니다 - 스킵`);
+              return;
+            }
+            
+            console.log(`[🎭 패턴 생성] ${agent.name}의 말하는 방식 패턴 자동 생성 시작...`);
+            
+            // AI로 패턴 생성
+            const pattern = await generateCharacterPattern(agent.name);
+            
+            // DB에 저장
+            await storage.createCharacterSpeakingPattern({
+              agentId: agent.id,
+              characterName: agent.name,
+              realExamples: pattern.realExamples,
+              prohibitedPhrases: pattern.prohibitedPhrases,
+              fewShotBad: pattern.fewShotBad,
+              fewShotGood: pattern.fewShotGood
+            });
+            
+            console.log(`[🎭 패턴 생성] ✅ ${agent.name}의 패턴 생성 및 저장 완료!`);
+          } catch (error) {
+            console.error(`[🎭 패턴 생성] ⚠️ 에이전트 ${agentId} 패턴 생성 실패:`, error);
+            // 실패해도 계속 진행 (패턴이 없으면 기본 동작 사용)
+          }
+        })();
       }
 
       // 환영 메시지 생성 (시스템 메시지)

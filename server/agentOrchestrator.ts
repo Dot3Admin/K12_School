@@ -600,7 +600,7 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       const parts = [];
       
       // 1단계: 캐릭터 본질 + 사고 흐름 (서술형 페르소나)
-      const characterPersona = buildCharacterPersona(agent as any);
+      const characterPersona = await buildCharacterPersona(agent as any);
       parts.push(characterPersona);
       console.log(`[🎭 서술형 페르소나] 1단계: 캐릭터 본질 적용 (${agent.name})`);
       

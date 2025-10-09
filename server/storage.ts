@@ -14,6 +14,7 @@ import {
   groupChatMessages,
   relationshipTones,
   scenarioSummaries,
+  characterSpeakingPatterns,
   unifiedChats,
   chatParticipants,
   chatMessages,
@@ -47,6 +48,8 @@ import {
   type InsertGroupChatUserAgentSettings,
   type RelationshipTone,
   type InsertRelationshipTone,
+  type CharacterSpeakingPattern,
+  type InsertCharacterSpeakingPattern,
   insertGroupChatSchema,
   insertGroupChatMemberSchema,
   insertGroupChatAgentSchema,
@@ -231,6 +234,10 @@ export interface IStorage {
   saveScenarioSummary(summaryData: { groupChatId: number; storySummary: string; characterStates: any; turnCount: number }): Promise<void>;
   getLatestScenarioSummary(groupChatId: number): Promise<{ storySummary: string; characterStates: any; turnCount: number } | null>;
   deleteOldScenarioSummaries(groupChatId: number, keepLatest?: number): Promise<void>;
+  
+  // Character Speaking Pattern operations (자동 생성된 말하는 방식)
+  getCharacterSpeakingPattern(agentId: number): Promise<CharacterSpeakingPattern | undefined>;
+  createCharacterSpeakingPattern(pattern: InsertCharacterSpeakingPattern): Promise<CharacterSpeakingPattern>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2050,6 +2057,38 @@ export class DatabaseStorage implements IStorage {
       console.log(`[🎯 시나리오 요약] 그룹 채팅 ${groupChatId}의 오래된 요약 ${idsToDelete.length}개 삭제 완료 (최신 ${keepLatest}개 유지)`);
     } catch (error) {
       console.error(`[🎯 시나리오 요약] 오래된 요약 삭제 오류 (그룹 채팅 ${groupChatId}):`, error);
+      throw error;
+    }
+  }
+  
+  // 🎭 캐릭터 말하는 방식 패턴 조회
+  async getCharacterSpeakingPattern(agentId: number): Promise<CharacterSpeakingPattern | undefined> {
+    try {
+      const [pattern] = await db
+        .select()
+        .from(characterSpeakingPatterns)
+        .where(eq(characterSpeakingPatterns.agentId, agentId))
+        .limit(1);
+      
+      return pattern as CharacterSpeakingPattern | undefined;
+    } catch (error) {
+      console.error(`[🎭 캐릭터 패턴] 조회 오류 (에이전트 ${agentId}):`, error);
+      return undefined;
+    }
+  }
+  
+  // 🎭 캐릭터 말하는 방식 패턴 생성
+  async createCharacterSpeakingPattern(pattern: InsertCharacterSpeakingPattern): Promise<CharacterSpeakingPattern> {
+    try {
+      const [created] = await db
+        .insert(characterSpeakingPatterns)
+        .values(pattern)
+        .returning();
+      
+      console.log(`[🎭 캐릭터 패턴] 생성 완료 (에이전트 ${pattern.agentId})`);
+      return created as CharacterSpeakingPattern;
+    } catch (error) {
+      console.error(`[🎭 캐릭터 패턴] 생성 오류:`, error);
       throw error;
     }
   }

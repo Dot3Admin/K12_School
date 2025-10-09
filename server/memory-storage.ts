@@ -2418,4 +2418,16 @@ export class MemoryStorage implements IStorage {
       console.error('Failed to load group chat messages:', error);
     }
   }
+  
+  // 🎭 Character Speaking Pattern operations (stub - not used in memory storage)
+  async getCharacterSpeakingPattern(agentId: number): Promise<any> {
+    // Memory storage stub - patterns are only used with database storage
+    return undefined;
+  }
+  
+  async createCharacterSpeakingPattern(pattern: any): Promise<any> {
+    // Memory storage stub - patterns are only used with database storage
+    console.log('[MemoryStorage] Character pattern creation skipped (database-only feature)');
+    return pattern;
+  }
 }
