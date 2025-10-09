@@ -41,6 +41,13 @@ Performance optimization priority: Fast startup and responsive UI.
     - **Two-Stage Anchor System**: Revolutionary character orchestration for debate flow, using a Quick Anchor for rapid first responses, followed by Main Anchors for substantive arguments, and Deep Analysis characters for in-depth perspectives. Features variable group splitting and hybrid parallel processing for immediate streaming of responses.
     - **Canon Lock Mode**: A strict biblical character adherence mode for theological discussions, ensuring agent responses are rooted in biblical canon (개역개정) with a structured output format including doctrine comparison, biblical citations, application, and limitations disclosure.
     - **AI Character Recommendation System**: Multi-language AI character recommendation (Korean, English, Japanese) with persistent preferences, localStorage storage, and 3D matrix-based diversity (Era/Reality × Perspective/Stance × Role/Position). Features guaranteed 6-character recommendations using gpt-4o-mini model with Structured Output for reliable JSON parsing. Includes exclusion logic for preventing duplicate recommendations across history and current chat participants, "More Characters" functionality, and V button for same-category character variations.
+    - **Descriptive Persona Architecture (Oct 2025)**: Revolutionary transformation from command-based to descriptive persona system to preserve character authenticity and prevent role dilution. Core components:
+        - **Priority Hierarchy**: character_thinking > tone_relationship > tone_intensity - ensures character cognition stays primary
+        - **Prohibited Phrases System** (`prohibitedPhrases.ts`): Filters AI clichés ("흥미로운 관점이네요", "좋은 의견이에요") and character-specific outlawed phrases
+        - **Character Persona Builder** (`characterPersonaBuilder.ts`): Constructs descriptive tone personas from relationship context and intensity
+        - **Tone Audit Logger** (`toneAuditLogger.ts`): Tracks before/after prompts in `tone_application_logs` table for debugging
+        - **Database Migration**: All 12 relationship types (assistant, companion, mentor, debater, tutor, canon_lock, collaborator, expert, inspirer, interviewer, native_speaker, pm) migrated from command format ("First, acknowledge...") to descriptive format ("당신은 사용자의 조력자입니다...")
+        - **Design Principle**: Tone instructions are now character descriptions, not action commands - preserves unique cognitive flow per character (Harry Potter vs Yi Sun-sin produce distinct response patterns)
 
 ### Scenario-Based Turn Management System
 Advanced dynamic character state tracking that enhances multi-agent conversations by combining static relationship data with evolving scenario context.
