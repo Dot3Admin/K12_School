@@ -457,6 +457,25 @@ export const relationshipTones = pgTable("relationship_tones", {
   uniqueIndex("idx_relationship_tone").on(table.relationshipType, table.toneName),
 ]);
 
+// 🎭 Tone Application Audit Log (프롬프트 변화 추적)
+export const toneApplicationLogs = pgTable("tone_application_logs", {
+  id: serial("id").primaryKey(),
+  agentId: integer("agent_id").references(() => agents.id).notNull(), // 에이전트 ID
+  agentName: varchar("agent_name", { length: 100 }).notNull(), // 에이전트 이름
+  relationshipType: varchar("relationship_type", { length: 50 }).notNull(), // 관계 타입
+  characterArchetype: varchar("character_archetype", { length: 50 }), // 캐릭터 아키타입
+  debateIntensity: numeric("debate_intensity", { precision: 3, scale: 2 }), // 톤 강도 (0.0~1.0)
+  beforePrompt: text("before_prompt").notNull(), // 톤 적용 전 프롬프트
+  afterPrompt: text("after_prompt").notNull(), // 톤 적용 후 프롬프트 (최종)
+  userId: varchar("user_id").references(() => users.id), // 관련 사용자 (선택)
+  groupChatId: integer("group_chat_id").references(() => groupChats.id), // 관련 그룹 채팅 (선택)
+  messageId: integer("message_id"), // 관련 메시지 ID (선택)
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_tone_logs_agent").on(table.agentId, table.createdAt),
+  index("idx_tone_logs_relationship").on(table.relationshipType, table.createdAt),
+]);
+
 // 토론 주제 테이블
 export const debateTopics = pgTable("debate_topics", {
   id: serial("id").primaryKey(),
@@ -990,6 +1009,22 @@ export const insertRelationshipToneSchema = createInsertSchema(relationshipTones
   promptTemplate: z.array(z.string()).optional(),
 });
 
+export const insertToneApplicationLogSchema = createInsertSchema(toneApplicationLogs).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  agentId: z.number().min(1, "에이전트 ID는 필수입니다"),
+  agentName: z.string().min(1, "에이전트 이름은 필수입니다"),
+  relationshipType: z.string().min(1, "관계 타입은 필수입니다"),
+  beforePrompt: z.string().min(1, "적용 전 프롬프트는 필수입니다"),
+  afterPrompt: z.string().min(1, "적용 후 프롬프트는 필수입니다"),
+  characterArchetype: z.string().optional(),
+  debateIntensity: z.number().min(0).max(1).optional(),
+  userId: z.string().optional(),
+  groupChatId: z.number().optional(),
+  messageId: z.number().optional(),
+});
+
 export const insertDebateTopicSchema = createInsertSchema(debateTopics).omit({
   id: true,
   createdAt: true,
@@ -1160,6 +1195,8 @@ export type GroupChatUserAgentSettings = typeof groupChatUserAgentSettings.$infe
 export type InsertGroupChatUserAgentSettings = z.infer<typeof insertGroupChatUserAgentSettingsSchema>;
 export type RelationshipTone = typeof relationshipTones.$inferSelect;
 export type InsertRelationshipTone = z.infer<typeof insertRelationshipToneSchema>;
+export type ToneApplicationLog = typeof toneApplicationLogs.$inferSelect;
+export type InsertToneApplicationLog = z.infer<typeof insertToneApplicationLogSchema>;
 export type DebateTopic = typeof debateTopics.$inferSelect;
 export type InsertDebateTopic = z.infer<typeof insertDebateTopicSchema>;
 export type GroupChatMessage = typeof groupChatMessages.$inferSelect;
