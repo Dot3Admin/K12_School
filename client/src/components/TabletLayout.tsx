@@ -477,7 +477,7 @@ function TabletLayout() {
         
         {/* Right Panel - Chat Interface */}
         <Panel defaultSize={65} minSize={55} maxSize={70}>
-          <div className="h-full bg-white">
+          <div className="h-full bg-white overflow-y-auto">
             {(() => {
               if (location.includes("/agents")) {
                 return <AgentManagement />;
