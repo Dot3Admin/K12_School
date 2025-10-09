@@ -246,9 +246,9 @@ export class AgentOrchestrator {
   }
 
   /**
-   * 🎯 캐릭터 친화적 톤 프롬프트 생성
-   * - debateIntensity에 따라 톤 강도 조절
-   * - characterArchetype와 debaterStyle에 따라 표현 방식 다르게 적용
+   * 🎯 서술형 페르소나 기반 톤 프롬프트 생성 (NEW)
+   * - 명령형 지침 제거, 서술형 페르소나로 전환
+   * - 우선순위: character_thinking > tone_relationship > tone_intensity
    */
   private buildCharacterAwareTone(
     baseToneInstructions: string,
@@ -258,79 +258,40 @@ export class AgentOrchestrator {
     agentName: string,
     relationshipType: string
   ): string {
-    // 🚨 구체적 예시 제거 (사고 패턴과 충돌 방지)
-    // "("...예시...")" 형태의 모든 구체적 예시 삭제
-    let cleanedInstructions = baseToneInstructions
-      .replace(/\(".*?"\)/g, '') // ("흥미로운 관점이네요") 같은 예시 제거
-      .replace(/\(".*?"\)/g, '') // 이중 따옴표 처리
-      .replace(/\s+/g, ' ')       // 연속 공백 정리
-      .trim();
+    // 🚨 DEPRECATED: baseToneInstructions 무시 (명령형 지침)
+    // 새로운 서술형 페르소나 시스템 사용
     
-    // 🔥 debateIntensity 기반 톤 강도 조절
-    let intensityModifier = '';
-    
-    if (debateIntensity <= 0.3) {
-      // 부드러운 톤: 캐릭터 본성 우선
-      intensityModifier = `\n💡 톤 강도: 부드러운 (${(debateIntensity * 100).toFixed(0)}%) - 캐릭터 본성을 최우선으로 유지하세요.`;
-    } else if (debateIntensity >= 0.7) {
-      // 강한 톤: 관계 톤 우선
-      intensityModifier = `\n💡 톤 강도: 강함 (${(debateIntensity * 100).toFixed(0)}%) - 관계 톤의 특성을 명확히 표현하세요.`;
-    } else {
-      // 균형잡힌 톤
-      intensityModifier = `\n💡 톤 강도: 균형 (${(debateIntensity * 100).toFixed(0)}%) - 캐릭터 본성과 관계 톤을 조화롭게 섞으세요.`;
+    try {
+      // 관계 맥락 생성 (명령이 아닌 설명)
+      const { buildRelationshipContext, buildToneIntensity } = require('./characterPersonaBuilder');
+      const { buildProhibitedPhrasesPrompt } = require('./prohibitedPhrases');
+      
+      const relationshipContext = buildRelationshipContext(relationshipType);
+      const toneIntensity = buildToneIntensity(debateIntensity);
+      const prohibitedPhrases = buildProhibitedPhrasesPrompt(agentName);
+      
+      // 🎯 최종 톤 프롬프트 조합 (서술형)
+      return `
+${relationshipContext}
+
+${toneIntensity}
+
+${prohibitedPhrases}
+`.trim();
+      
+    } catch (error) {
+      console.error('[Tone System] 서술형 페르소나 로드 실패, 폴백 사용:', error);
+      
+      // 폴백: 기본 톤 반환
+      return `
+🤝 **현재 관계 맥락:**
+당신은 지금 사용자와 ${relationshipType} 관계입니다.
+자신의 본질에 충실하면서도 상대를 존중하세요.
+
+🔊 **톤 강도: ${Math.round(debateIntensity * 100)}%**
+${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게' : '부드럽게'} 표현하세요.
+`.trim();
     }
-    
-    // 🎭 캐릭터 아키타입별 Debater 스타일 적용
-    let styleModifier = '';
-    
-    if (relationshipType === 'debater' && debaterStyle) {
-      switch (debaterStyle) {
-        case 'curious_questions':
-          styleModifier = `\n🔍 토론 스타일: 호기심형 - "${agentName}"의 성격으로 호기심 어린 질문을 던지세요.`;
-          break;
-        case 'evidence_based':
-          styleModifier = `\n📚 토론 스타일: 증거형 - "${agentName}"의 성격으로 논리적 근거를 요청하세요.`;
-          break;
-        case 'direct_critique':
-          styleModifier = `\n⚡ 토론 스타일: 직접 비판형 - "${agentName}"의 성격으로 직설적으로 문제를 지적하세요.`;
-          break;
-        case 'socratic_method':
-          styleModifier = `\n🤔 토론 스타일: 소크라테스형 - "${agentName}"의 성격으로 생각을 유도하는 질문을 하세요.`;
-          break;
-      }
-    }
-    
-    // 🎨 캐릭터 아키타입별 톤 힌트
-    let archetypeHint = '';
-    
-    if (characterArchetype) {
-      switch (characterArchetype) {
-        case 'friendly':
-          archetypeHint = `\n😊 캐릭터 톤: 친근함 - 따뜻하고 공감하는 말투를 유지하세요.`;
-          break;
-        case 'logical':
-          archetypeHint = `\n🧠 캐릭터 톤: 논리적 - 이성적이고 분석적인 말투를 유지하세요.`;
-          break;
-        case 'stern':
-          archetypeHint = `\n⚔️ 캐릭터 톤: 엄격함 - 단호하고 권위있는 말투를 유지하세요.`;
-          break;
-        case 'heroic':
-          archetypeHint = `\n🦸 캐릭터 톤: 영웅적 - 용감하고 고무적인 말투를 유지하세요.`;
-          break;
-        case 'wise':
-          archetypeHint = `\n🧙 캐릭터 톤: 현명함 - 깊이있고 통찰력있는 말투를 유지하세요.`;
-          break;
-        case 'playful':
-          archetypeHint = `\n🎭 캐릭터 톤: 장난기 - 유쾌하고 재치있는 말투를 유지하세요.`;
-          break;
-        case 'mysterious':
-          archetypeHint = `\n🔮 캐릭터 톤: 신비로움 - 수수께끼같고 매혹적인 말투를 유지하세요.`;
-          break;
-      }
-    }
-    
-    // 🎯 최종 톤 프롬프트 조합
-    return `\n\n🎭 관계 기반 톤 지침:\n${cleanedInstructions}${intensityModifier}${styleModifier}${archetypeHint}`;
   }
 
   // 🏛️ 역사적 인물 감지 (강건한 방식)
@@ -628,48 +589,78 @@ export class AgentOrchestrator {
       // 실패해도 대화는 계속 진행
     }
 
-    // 🔥 프롬프트 병합 (우선순위: Structure > Character > Tone > Matrix)
+    // 🔥 NEW: 서술형 페르소나 기반 프롬프트 생성
     let enhancedProfessionalPrompt = '';
     
-    // 🎯 새로운 프롬프트 우선순위: 사고 패턴 우선 시스템
-    const parts = [];
-    
-    // 1단계: 캐릭터 사고 패턴 (최우선 - 논리 흐름 결정)
-    const thinkingPattern = getThinkingPattern(agent.name);
-    if (thinkingPattern) {
-      parts.push(formatThinkingPatternPrompt(thinkingPattern));
-      console.log(`[🧠 프롬프트 우선순위] 1단계: 사고 패턴 적용 (${thinkingPattern.archetype})`);
-    } else {
-      console.log(`[🧠 사고 패턴 없음] ${agent.name}: 기본 논리 구조 사용`);
+    try {
+      const { buildCharacterPersona } = require('./characterPersonaBuilder');
+      const { buildProhibitedPhrasesPrompt } = require('./prohibitedPhrases');
+      const { logToneApplication } = require('./toneAuditLogger');
+      
+      // 프롬프트 적용 전 (베이스라인)
+      const beforePrompt = professionalPrompt || agent.description || '';
+      
+      // 🎯 새로운 프롬프트 우선순위: character_thinking > tone_relationship > tone_intensity
+      const parts = [];
+      
+      // 1단계: 캐릭터 본질 + 사고 흐름 (서술형 페르소나)
+      const characterPersona = buildCharacterPersona(agent);
+      parts.push(characterPersona);
+      console.log(`[🎭 서술형 페르소나] 1단계: 캐릭터 본질 적용 (${agent.name})`);
+      
+      // 2단계: 관계 맥락 + 톤 강도 (이미 buildCharacterAwareTone에 포함됨)
+      if (relationshipTonePrompt) {
+        parts.push(relationshipTonePrompt);
+        console.log(`[🤝 관계 맥락] 2단계: 관계 톤 적용 (${relationship})`);
+      }
+      
+      // 3단계: 금지 표현 (AI 상투어 차단)
+      const prohibitedPhrases = buildProhibitedPhrasesPrompt(agent.name);
+      parts.push(prohibitedPhrases);
+      console.log(`[🚫 금지 표현] 3단계: AI 상투어 필터 적용`);
+      
+      // 4단계: 관계 매트릭스 (캐릭터 간 관계, 그룹 챗 전용)
+      if (relationshipMatrixPrompt) {
+        parts.push(`🤝 **캐릭터 간 관계:**\n${relationshipMatrixPrompt}`);
+        console.log(`[🤝 관계 매트릭스] 4단계: 챗봇 간 관계 적용`);
+      }
+      
+      enhancedProfessionalPrompt = parts.join('\n\n');
+      
+      // 프롬프트 적용 후 (최종)
+      const afterPrompt = enhancedProfessionalPrompt;
+      
+      // 🔍 Audit Log: 프롬프트 변화 추적
+      if (groupChatId) {
+        await logToneApplication({
+          agent,
+          relationshipType: relationship || 'unknown',
+          characterArchetype: (agent as any).characterArchetype,
+          debateIntensity: 0.5, // 기본값 (실제 값은 buildCharacterAwareTone에서 처리)
+          beforePrompt,
+          afterPrompt,
+          userId,
+          groupChatId,
+        });
+      }
+      
+    } catch (error) {
+      console.error('[프롬프트 생성 실패] 폴백 모드 사용:', error);
+      
+      // 폴백: 기존 방식
+      const parts = [];
+      const thinkingPattern = getThinkingPattern(agent.name);
+      if (thinkingPattern) {
+        parts.push(formatThinkingPatternPrompt(thinkingPattern));
+      }
+      if (relationshipTonePrompt) {
+        parts.push(relationshipTonePrompt);
+      }
+      if (relationshipMatrixPrompt) {
+        parts.push(`🤝 **캐릭터 간 관계:**\n${relationshipMatrixPrompt}`);
+      }
+      enhancedProfessionalPrompt = parts.join('\n\n');
     }
-    
-    // 2단계: 관계별 응답 가이드 (사고 패턴을 존중하는 가이드)
-    if (responseStructurePrompt) {
-      // 템플릿을 강제가 아닌 가이드로 변경
-      const guidePrompt = responseStructurePrompt.replace('반드시 따를 것', '참고할 것');
-      parts.push(guidePrompt);
-      console.log(`[🎯 프롬프트 우선순위] 2단계: 관계 응답 가이드 적용 (${relationship})`);
-    }
-    
-    // 3단계: 캐릭터 문체 (표현만)
-    if (professionalPrompt) {
-      parts.push(`🎭 **캐릭터 표현:**\n${professionalPrompt}`);
-      console.log(`[🎯 프롬프트 우선순위] 3단계: 캐릭터 문체 적용`);
-    }
-    
-    // 4단계: 관계 톤 (어조)
-    if (relationshipTonePrompt) {
-      parts.push(`🎨 **어조 조절:**\n${relationshipTonePrompt}`);
-      console.log(`[🎯 프롬프트 우선순위] 4단계: 관계 톤 적용`);
-    }
-    
-    // 5단계: 관계 매트릭스 (캐릭터 간 관계)
-    if (relationshipMatrixPrompt) {
-      parts.push(`🤝 **캐릭터 간 관계:**\n${relationshipMatrixPrompt}`);
-      console.log(`[🎯 프롬프트 우선순위] 5단계: 관계 매트릭스 적용`);
-    }
-    
-    enhancedProfessionalPrompt = parts.join('\n\n');
 
     // 🎯 복잡도별 토큰 할당 (단일 에이전트)
     const getMaxTokens = (level: string) => {
