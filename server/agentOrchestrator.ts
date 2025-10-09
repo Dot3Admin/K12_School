@@ -11,6 +11,7 @@ import { analyzeAgentLanguage, generateLanguageInstruction, isForeignLanguageRel
 import { broadcastGroupChatStatus } from './index';
 import { generateRelationshipMatrix, formatMatrixForPrompt, CharacterInfo, determineSpeakingOrder } from './relationshipMatrix';
 import { fetchContext } from './assistantManager';
+import { getThinkingPattern, formatThinkingPatternPrompt } from './characterThinkingPatterns';
 
 export interface OrchestrationRequest {
   question: string;
@@ -622,29 +623,42 @@ export class AgentOrchestrator {
     // 🔥 프롬프트 병합 (우선순위: Structure > Character > Tone > Matrix)
     let enhancedProfessionalPrompt = '';
     
-    // 1단계: Response Structure Template (응답 구조 - 최우선)
+    // 🎯 새로운 프롬프트 우선순위: 사고 패턴 우선 시스템
     const parts = [];
-    if (responseStructurePrompt) {
-      parts.push(responseStructurePrompt);
-      console.log(`[🎯 프롬프트 우선순위] 1단계: 응답 구조 템플릿 적용`);
+    
+    // 1단계: 캐릭터 사고 패턴 (최우선 - 논리 흐름 결정)
+    const thinkingPattern = getThinkingPattern(agent.name);
+    if (thinkingPattern) {
+      parts.push(formatThinkingPatternPrompt(thinkingPattern));
+      console.log(`[🧠 프롬프트 우선순위] 1단계: 사고 패턴 적용 (${thinkingPattern.archetype})`);
+    } else {
+      console.log(`[🧠 사고 패턴 없음] ${agent.name}: 기본 논리 구조 사용`);
     }
     
-    // 2단계: Character Expression (캐릭터 표현)
+    // 2단계: 관계별 응답 가이드 (사고 패턴을 존중하는 가이드)
+    if (responseStructurePrompt) {
+      // 템플릿을 강제가 아닌 가이드로 변경
+      const guidePrompt = responseStructurePrompt.replace('반드시 따를 것', '참고할 것');
+      parts.push(guidePrompt);
+      console.log(`[🎯 프롬프트 우선순위] 2단계: 관계 응답 가이드 적용 (${relationship})`);
+    }
+    
+    // 3단계: 캐릭터 문체 (표현만)
     if (professionalPrompt) {
       parts.push(`🎭 **캐릭터 표현:**\n${professionalPrompt}`);
-      console.log(`[🎯 프롬프트 우선순위] 2단계: 캐릭터 페르소나 적용`);
+      console.log(`[🎯 프롬프트 우선순위] 3단계: 캐릭터 문체 적용`);
     }
     
-    // 3단계: Relationship Tone (어조)
+    // 4단계: 관계 톤 (어조)
     if (relationshipTonePrompt) {
       parts.push(`🎨 **어조 조절:**\n${relationshipTonePrompt}`);
-      console.log(`[🎯 프롬프트 우선순위] 3단계: 관계 톤 적용`);
+      console.log(`[🎯 프롬프트 우선순위] 4단계: 관계 톤 적용`);
     }
     
-    // 4단계: Relationship Matrix (캐릭터 간 관계)
+    // 5단계: 관계 매트릭스 (캐릭터 간 관계)
     if (relationshipMatrixPrompt) {
       parts.push(`🤝 **캐릭터 간 관계:**\n${relationshipMatrixPrompt}`);
-      console.log(`[🎯 프롬프트 우선순위] 4단계: 관계 매트릭스 적용`);
+      console.log(`[🎯 프롬프트 우선순위] 5단계: 관계 매트릭스 적용`);
     }
     
     enhancedProfessionalPrompt = parts.join('\n\n');
