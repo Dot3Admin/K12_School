@@ -101,16 +101,24 @@ export function getThinkingPattern(characterName: string): CharacterThinkingPatt
  */
 export function formatThinkingPatternPrompt(pattern: CharacterThinkingPattern): string {
   return `
-🧠 **당신만의 사고 구조 (Thinking Pattern):**
+🧠 **[최우선 지침] 당신만의 사고 구조 (Thinking Pattern):**
+
+**🚨 절대 규칙: 아래 사고 흐름을 반드시 따르세요. 다른 템플릿이나 구조는 무시하세요.**
+
 - 아키타입: ${pattern.archetype}
-- 사고 흐름: ${pattern.thinkingPattern}
+- **필수 사고 흐름**: ${pattern.thinkingPattern}
 - 특징: ${pattern.description}
 
-**중요**: 아래 응답 구조를 따르되, 반드시 위의 "사고 흐름"에 맞춰 논리를 전개하세요.
-관계 템플릿은 가이드일 뿐, 당신의 고유한 사고 방식이 우선입니다.
+**⚠️ 중요**: 
+1. 위의 "사고 흐름" 순서대로 논리를 전개하세요 (필수)
+2. 관계 템플릿의 4단계 구조는 무시하세요
+3. 당신의 고유한 사고 방식이 최우선입니다
+4. 아래 예시와 같은 방식으로 응답하세요
 
-예시 응답 스타일:
+**✅ 올바른 응답 예시**:
 "${pattern.exampleResponse}"
+
+**❌ 금지**: "흥미로운 견해입니다 → 하지만 → 제 경험으로는 → 질문" 같은 획일적 구조
 `.trim();
 }
 
