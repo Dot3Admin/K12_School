@@ -258,6 +258,14 @@ export class AgentOrchestrator {
     agentName: string,
     relationshipType: string
   ): string {
+    // 🚨 구체적 예시 제거 (사고 패턴과 충돌 방지)
+    // "("...예시...")" 형태의 모든 구체적 예시 삭제
+    let cleanedInstructions = baseToneInstructions
+      .replace(/\(".*?"\)/g, '') // ("흥미로운 관점이네요") 같은 예시 제거
+      .replace(/\(".*?"\)/g, '') // 이중 따옴표 처리
+      .replace(/\s+/g, ' ')       // 연속 공백 정리
+      .trim();
+    
     // 🔥 debateIntensity 기반 톤 강도 조절
     let intensityModifier = '';
     
@@ -322,7 +330,7 @@ export class AgentOrchestrator {
     }
     
     // 🎯 최종 톤 프롬프트 조합
-    return `\n\n🎭 관계 기반 톤 지침:\n${baseToneInstructions}${intensityModifier}${styleModifier}${archetypeHint}`;
+    return `\n\n🎭 관계 기반 톤 지침:\n${cleanedInstructions}${intensityModifier}${styleModifier}${archetypeHint}`;
   }
 
   // 🏛️ 역사적 인물 감지 (강건한 방식)
