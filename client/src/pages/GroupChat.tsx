@@ -3130,7 +3130,7 @@ export default function GroupChat() {
       {/* 메시지 영역 - 입력 영역 위까지만 스크롤 */}
       <div 
         ref={setContainerRef} 
-        className={`flex-1 overflow-y-auto p-4 space-y-2 ${!isTablet ? 'pt-20 pb-48' : 'pb-20'} max-w-4xl mx-auto w-full`} 
+        className={`flex-1 overflow-y-auto p-4 space-y-2 ${!isTablet ? 'pt-20 pb-24' : 'pb-20'} max-w-4xl mx-auto w-full`} 
         style={{ minHeight: 0 }}
       >
         {/* 🚫 Phase 4 UX: 메시지와 thinking indicators 분리 렌더링 (복잡한 정렬 제거) */}
