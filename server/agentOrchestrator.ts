@@ -244,6 +244,86 @@ export class AgentOrchestrator {
     return "시대 불명";
   }
 
+  /**
+   * 🎯 캐릭터 친화적 톤 프롬프트 생성
+   * - debateIntensity에 따라 톤 강도 조절
+   * - characterArchetype와 debaterStyle에 따라 표현 방식 다르게 적용
+   */
+  private buildCharacterAwareTone(
+    baseToneInstructions: string,
+    debateIntensity: number,
+    characterArchetype: string | null,
+    debaterStyle: string | null,
+    agentName: string,
+    relationshipType: string
+  ): string {
+    // 🔥 debateIntensity 기반 톤 강도 조절
+    let intensityModifier = '';
+    
+    if (debateIntensity <= 0.3) {
+      // 부드러운 톤: 캐릭터 본성 우선
+      intensityModifier = `\n💡 톤 강도: 부드러운 (${(debateIntensity * 100).toFixed(0)}%) - 캐릭터 본성을 최우선으로 유지하세요.`;
+    } else if (debateIntensity >= 0.7) {
+      // 강한 톤: 관계 톤 우선
+      intensityModifier = `\n💡 톤 강도: 강함 (${(debateIntensity * 100).toFixed(0)}%) - 관계 톤의 특성을 명확히 표현하세요.`;
+    } else {
+      // 균형잡힌 톤
+      intensityModifier = `\n💡 톤 강도: 균형 (${(debateIntensity * 100).toFixed(0)}%) - 캐릭터 본성과 관계 톤을 조화롭게 섞으세요.`;
+    }
+    
+    // 🎭 캐릭터 아키타입별 Debater 스타일 적용
+    let styleModifier = '';
+    
+    if (relationshipType === 'debater' && debaterStyle) {
+      switch (debaterStyle) {
+        case 'curious_questions':
+          styleModifier = `\n🔍 토론 스타일: 호기심형 - "${agentName}"의 성격으로 호기심 어린 질문을 던지세요.`;
+          break;
+        case 'evidence_based':
+          styleModifier = `\n📚 토론 스타일: 증거형 - "${agentName}"의 성격으로 논리적 근거를 요청하세요.`;
+          break;
+        case 'direct_critique':
+          styleModifier = `\n⚡ 토론 스타일: 직접 비판형 - "${agentName}"의 성격으로 직설적으로 문제를 지적하세요.`;
+          break;
+        case 'socratic_method':
+          styleModifier = `\n🤔 토론 스타일: 소크라테스형 - "${agentName}"의 성격으로 생각을 유도하는 질문을 하세요.`;
+          break;
+      }
+    }
+    
+    // 🎨 캐릭터 아키타입별 톤 힌트
+    let archetypeHint = '';
+    
+    if (characterArchetype) {
+      switch (characterArchetype) {
+        case 'friendly':
+          archetypeHint = `\n😊 캐릭터 톤: 친근함 - 따뜻하고 공감하는 말투를 유지하세요.`;
+          break;
+        case 'logical':
+          archetypeHint = `\n🧠 캐릭터 톤: 논리적 - 이성적이고 분석적인 말투를 유지하세요.`;
+          break;
+        case 'stern':
+          archetypeHint = `\n⚔️ 캐릭터 톤: 엄격함 - 단호하고 권위있는 말투를 유지하세요.`;
+          break;
+        case 'heroic':
+          archetypeHint = `\n🦸 캐릭터 톤: 영웅적 - 용감하고 고무적인 말투를 유지하세요.`;
+          break;
+        case 'wise':
+          archetypeHint = `\n🧙 캐릭터 톤: 현명함 - 깊이있고 통찰력있는 말투를 유지하세요.`;
+          break;
+        case 'playful':
+          archetypeHint = `\n🎭 캐릭터 톤: 장난기 - 유쾌하고 재치있는 말투를 유지하세요.`;
+          break;
+        case 'mysterious':
+          archetypeHint = `\n🔮 캐릭터 톤: 신비로움 - 수수께끼같고 매혹적인 말투를 유지하세요.`;
+          break;
+      }
+    }
+    
+    // 🎯 최종 톤 프롬프트 조합
+    return `\n\n🎭 관계 기반 톤 지침:\n${baseToneInstructions}${intensityModifier}${styleModifier}${archetypeHint}`;
+  }
+
   // 🏛️ 역사적 인물 감지 (강건한 방식)
   private isHistoricalFigure(agentName: string, agentDescription: string): boolean {
     const name = agentName.toLowerCase();
@@ -421,13 +501,27 @@ export class AgentOrchestrator {
       const settings = await storage.getUserAgentSetting(groupChatId, userId, agent.id);
       if (settings && settings.relationshipType) {
         relationship = settings.relationshipType;
-        console.log(`[🔒 관계 조회 성공] ${agent.name}: ${relationship} (그룹 채팅 설정)`);
+        
+        // 🔥 Drizzle numeric -> string 변환 (0도 유효하므로 null/undefined 체크)
+        const debateIntensity = settings.debateIntensity != null ? parseFloat(settings.debateIntensity.toString()) : 0.5;
+        const characterArchetype = (agent as any).characterArchetype || null;
+        const debaterStyle = (agent as any).debaterStyle || null;
+        
+        console.log(`[🔒 관계 조회 성공] ${agent.name}: ${relationship} (debate강도=${debateIntensity}, 아키타입=${characterArchetype}, 스타일=${debaterStyle})`);
         
         // 🎭 관계 톤 패턴 조회 및 적용
         const tonePattern = await storage.getRelationshipTone(relationship, "default");
         if (tonePattern) {
-          relationshipTonePrompt = `\n\n🎭 관계 기반 톤 지침:\n${tonePattern.toneInstructions}`;
-          console.log(`[🎭 관계 톤 적용] ${agent.name} (${relationship}): ${tonePattern.toneInstructions}`);
+          // 🎯 캐릭터 친화적 톤 프롬프트 생성
+          relationshipTonePrompt = this.buildCharacterAwareTone(
+            tonePattern.toneInstructions,
+            debateIntensity,
+            characterArchetype,
+            debaterStyle,
+            agent.name,
+            relationship
+          );
+          console.log(`[🎭 관계 톤 적용 완료] ${agent.name} (${relationship}): 강도=${debateIntensity}, 스타일=${debaterStyle}`);
         } else {
           console.log(`[🎭 관계 톤 없음] ${agent.name} (${relationship}): 톤 패턴 미발견`);
         }
@@ -1284,18 +1378,45 @@ ${groupChat.metaPrompt}
       }
     }
 
-    // 🎭 사용자별 관계 톤 패턴 조회
-    const relationshipTones = new Map<number, any>();
+    // 🎭 사용자별 관계 톤 패턴 조회 (캐릭터 친화적 방식)
+    const relationshipTones = new Map<number, string>();
+    const debateIntensityMap = new Map<number, number>();
+    
     if (userId && groupChatId && relationshipTypeMap) {
       console.log(`[🎭 관계 톤 조회 시작] userId=${userId}, groupChatId=${groupChatId}, 에이전트 수=${relationshipTypeMap.size}`);
+      
+      // 🔥 사용자-에이전트 설정에서 debate_intensity 조회
+      const userSettings = await storage.getUserAgentSettings(groupChatId, userId);
+      
       for (const [agentId, relationshipType] of Array.from(relationshipTypeMap.entries())) {
         try {
+          const agent = availableAgents.find(a => a.id === agentId);
+          if (!agent) continue;
+          
+          // 🔥 debate_intensity 조회 (0도 유효하므로 null/undefined 체크)
+          const setting = userSettings?.find(s => s.agentId === agentId);
+          const debateIntensity = setting?.debateIntensity != null ? parseFloat(setting.debateIntensity.toString()) : 0.5;
+          debateIntensityMap.set(agentId, debateIntensity);
+          
           const tonePattern = await storage.getRelationshipTone(relationshipType, "default");
           if (tonePattern) {
-            relationshipTones.set(agentId, tonePattern);
-            console.log(`[🎭 관계 톤 적용] 에이전트 ${agentId} (${relationshipType}): ${tonePattern.toneInstructions}`);
+            // 🎯 캐릭터 친화적 톤 프롬프트 생성
+            const characterArchetype = (agent as any).characterArchetype || null;
+            const debaterStyle = (agent as any).debaterStyle || null;
+            
+            const enhancedTone = this.buildCharacterAwareTone(
+              tonePattern.toneInstructions,
+              debateIntensity,
+              characterArchetype,
+              debaterStyle,
+              agent.name,
+              relationshipType
+            );
+            
+            relationshipTones.set(agentId, enhancedTone);
+            console.log(`[🎭 관계 톤 적용] ${agent.name} (${relationshipType}): 강도=${debateIntensity}, 아키타입=${characterArchetype}`);
           } else {
-            console.log(`[🎭 관계 톤 없음] 에이전트 ${agentId} (${relationshipType}): 톤 패턴 미발견`);
+            console.log(`[🎭 관계 톤 없음] ${agent.name} (${relationshipType}): 톤 패턴 미발견`);
           }
         } catch (error) {
           console.error(`[🎭 관계 톤 조회 실패] 에이전트 ${agentId}:`, error);
@@ -1327,11 +1448,11 @@ ${groupChat.metaPrompt}
         }
       }
 
-      // 🎭 관계 기반 톤 패턴 적용
-      const tonePattern = relationshipTones.get(agent.id);
+      // 🎭 관계 기반 톤 패턴 적용 (캐릭터 친화적 방식)
+      const enhancedTone = relationshipTones.get(agent.id);
       let toneInstruction = '';
-      if (tonePattern) {
-        toneInstruction = `\n- 🎭 관계 톤: ${tonePattern.toneInstructions}`;
+      if (enhancedTone) {
+        toneInstruction = enhancedTone; // 이미 buildCharacterAwareTone에서 포맷팅됨
       }
 
       // 🔒 캐논락 모드 프롬프트 추가
