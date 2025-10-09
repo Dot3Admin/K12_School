@@ -495,7 +495,8 @@ export class AgentOrchestrator {
     
     // 사용자 관계 조회 및 톤 패턴 적용 (그룹 채팅 우선)
     let relationship = undefined;
-    let relationshipTonePrompt = '';
+    let responseStructurePrompt = ''; // 🎯 응답 구조 템플릿 (최우선)
+    let relationshipTonePrompt = ''; // 🎨 관계 톤 (어조)
     try {
       // 🔒 그룹 채팅에서는 groupChatUserAgentSettings에서 relationshipType 조회
       const settings = await storage.getUserAgentSetting(groupChatId, userId, agent.id);
@@ -512,7 +513,13 @@ export class AgentOrchestrator {
         // 🎭 관계 톤 패턴 조회 및 적용
         const tonePattern = await storage.getRelationshipTone(relationship, "default");
         if (tonePattern) {
-          // 🎯 캐릭터 친화적 톤 프롬프트 생성
+          // 🎯 응답 구조 템플릿 추출 (Dialogue Intent Layer)
+          if (tonePattern.promptTemplate && tonePattern.promptTemplate.length > 0) {
+            responseStructurePrompt = `📋 **응답 구조 (반드시 따를 것):**\n${tonePattern.promptTemplate.join('\n')}`;
+            console.log(`[🎯 응답 구조] ${agent.name} (${relationship}): ${tonePattern.promptTemplate.length}단계 템플릿 적용`);
+          }
+          
+          // 🎨 캐릭터 친화적 톤 프롬프트 생성 (어조만)
           relationshipTonePrompt = this.buildCharacterAwareTone(
             tonePattern.toneInstructions,
             debateIntensity,
@@ -612,17 +619,35 @@ export class AgentOrchestrator {
       // 실패해도 대화는 계속 진행
     }
 
-    // 🔥 직접 응답 생성 (관계 톤을 최우선 순위로 배치)
+    // 🔥 프롬프트 병합 (우선순위: Structure > Character > Tone > Matrix)
     let enhancedProfessionalPrompt = '';
-    if (relationshipMatrixPrompt) {
-      enhancedProfessionalPrompt = relationshipTonePrompt 
-        ? `${relationshipTonePrompt}\n\n${relationshipMatrixPrompt}\n\n${professionalPrompt || ''}`
-        : `${relationshipMatrixPrompt}\n\n${professionalPrompt || ''}`;
-    } else {
-      enhancedProfessionalPrompt = relationshipTonePrompt 
-        ? `${relationshipTonePrompt}\n\n${professionalPrompt || ''}`
-        : professionalPrompt || '';
+    
+    // 1단계: Response Structure Template (응답 구조 - 최우선)
+    const parts = [];
+    if (responseStructurePrompt) {
+      parts.push(responseStructurePrompt);
+      console.log(`[🎯 프롬프트 우선순위] 1단계: 응답 구조 템플릿 적용`);
     }
+    
+    // 2단계: Character Expression (캐릭터 표현)
+    if (professionalPrompt) {
+      parts.push(`🎭 **캐릭터 표현:**\n${professionalPrompt}`);
+      console.log(`[🎯 프롬프트 우선순위] 2단계: 캐릭터 페르소나 적용`);
+    }
+    
+    // 3단계: Relationship Tone (어조)
+    if (relationshipTonePrompt) {
+      parts.push(`🎨 **어조 조절:**\n${relationshipTonePrompt}`);
+      console.log(`[🎯 프롬프트 우선순위] 3단계: 관계 톤 적용`);
+    }
+    
+    // 4단계: Relationship Matrix (캐릭터 간 관계)
+    if (relationshipMatrixPrompt) {
+      parts.push(`🤝 **캐릭터 간 관계:**\n${relationshipMatrixPrompt}`);
+      console.log(`[🎯 프롬프트 우선순위] 4단계: 관계 매트릭스 적용`);
+    }
+    
+    enhancedProfessionalPrompt = parts.join('\n\n');
 
     // 🎯 복잡도별 토큰 할당 (단일 에이전트)
     const getMaxTokens = (level: string) => {
