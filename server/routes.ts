@@ -4773,10 +4773,10 @@ export async function setupDocumentFix(app: Express) {
   app.post('/api/group-chats/:groupChatId/character-agent', isAuthenticated, async (req: any, res) => {
     try {
       const groupChatId = parseInt(req.params.groupChatId);
-      const { character, relationship = "친구", languagePreference = "question_language" } = req.body;
+      const { character, relationship = "친구", languagePreference = "question_language", debateIntensity = 0.5 } = req.body;
       const userId = req.user.id;
 
-      console.log('[캐릭터 변환] 요청 데이터:', { groupChatId, character: character?.name, relationship, languagePreference });
+      console.log('[캐릭터 변환] 요청 데이터:', { groupChatId, character: character?.name, relationship, languagePreference, debateIntensity });
 
       // 입력 검증
       if (!character) {
@@ -4894,18 +4894,19 @@ export async function setupDocumentFix(app: Express) {
       // 시스템 메시지를 클라이언트에 실시간 전송
       broadcastGroupChatMessage(groupChatId, systemMessage);
 
-      // 사용자 에이전트 설정 저장 (관계 + 언어)
+      // 사용자 에이전트 설정 저장 (관계 + 언어 + 토론 강도)
       try {
         const settingsData = {
           groupChatId,
           userId,
           agentId: newAgent.id,
           relationshipType: relationship,
-          languagePreference: languagePreference
+          languagePreference: languagePreference,
+          debateIntensity: debateIntensity.toString() // numeric 컬럼이므로 문자열로 변환
         };
         
         await storage.createOrUpdateUserAgentSettings(settingsData);
-        console.log('[에이전트 설정 저장] 완료:', { userId, agentId: newAgent.id, relationship, languagePreference });
+        console.log('[에이전트 설정 저장] 완료:', { userId, agentId: newAgent.id, relationship, languagePreference, debateIntensity });
       } catch (settingsError) {
         console.error('[에이전트 설정 저장] 오류 (에이전트는 성공적으로 추가됨):', settingsError);
         // 설정 저장 실패는 에이전트 추가 성공에 영향을 주지 않음

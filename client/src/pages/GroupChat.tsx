@@ -746,6 +746,7 @@ export default function GroupChat() {
   const [characterTopic, setCharacterTopic] = useState("");
   const [characterRelationships, setCharacterRelationships] = useState<Record<number, RelationshipType>>({});
   const [characterLanguages, setCharacterLanguages] = useState<Record<number, LanguageOption>>({});
+  const [characterDebateIntensities, setCharacterDebateIntensities] = useState<Record<number, number>>({});
   const [lastRecommendationTime, setLastRecommendationTime] = useState<number | null>(null);
   
   // 복수 캐릭터 선택 관련 상태
@@ -2231,10 +2232,11 @@ export default function GroupChat() {
         try {
           const relationship = characterRelationships[index] || "companion";
           const languagePreference = characterLanguages[index] || "question_language";
+          const debateIntensity = characterDebateIntensities[index] ?? 0.5;
           const response = await fetch(`/api/group-chats/${groupChatId}/character-agent`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ character, relationship, languagePreference }),
+            body: JSON.stringify({ character, relationship, languagePreference, debateIntensity }),
             credentials: 'include',
           });
 
@@ -2271,6 +2273,8 @@ export default function GroupChat() {
         setSuggestedCharacters([]);
         setCharacterTopic('');
         setCharacterRelationships({});
+        setCharacterLanguages({});
+        setCharacterDebateIntensities({});
         setSelectedCharacters([]);
         
         // 그룹 채팅 정보를 강제로 새로 가져오기
@@ -2922,6 +2926,42 @@ export default function GroupChat() {
                                 </SelectContent>
                               </Select>
                             </div>
+                          </div>
+
+                          {/* 🎯 토론 강도 슬라이더 */}
+                          <div className="pt-3">
+                            <div className="flex items-center justify-between mb-2">
+                              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                                토론 강도
+                              </label>
+                              <span className="text-xs text-gray-500 dark:text-gray-400">
+                                {((characterDebateIntensities[index] ?? 0.5) * 100).toFixed(0)}%
+                              </span>
+                            </div>
+                            <Slider
+                              value={[(characterDebateIntensities[index] ?? 0.5) * 100]}
+                              onValueChange={(values) => {
+                                setCharacterDebateIntensities(prev => ({
+                                  ...prev,
+                                  [index]: values[0] / 100
+                                }));
+                              }}
+                              min={0}
+                              max={100}
+                              step={10}
+                              className="w-full"
+                            />
+                            <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400 mt-1">
+                              <span>부드러움</span>
+                              <span>강함</span>
+                            </div>
+                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
+                              {(characterDebateIntensities[index] ?? 0.5) <= 0.3 
+                                ? "캐릭터 본성 우선 (따뜻하고 친근하게)" 
+                                : (characterDebateIntensities[index] ?? 0.5) >= 0.7 
+                                ? "관계 톤 우선 (도전적이고 날카롭게)" 
+                                : "균형잡힌 톤 (본성과 관계의 조화)"}
+                            </p>
                           </div>
                         </div>
                       )}
