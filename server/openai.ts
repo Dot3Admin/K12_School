@@ -2062,6 +2062,12 @@ export async function generateStreamingChatResponse(
       { role: "user", content: userMessage },
     ];
 
+    // 🔍 프롬프트 로깅 (디버깅용)
+    console.log(`\n========== [${agentName}] FULL PROMPT ==========`);
+    console.log(`[SYSTEM PROMPT]:\n${chatbotResult.finalPrompt}`);
+    console.log(`[USER MESSAGE]: ${userMessage}`);
+    console.log(`==========================================\n`);
+
     // 🎯 디코딩 다양화: 에이전트별 맞춤형 생성 파라미터 - 스트리밍 모드
     const resolvedMaxTokens = truncatedDocs.length > 0 ? 1000 : 800;
     const decodingProfile = generateDecodingProfile(agentName, chatbotType);
