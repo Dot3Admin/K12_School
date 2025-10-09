@@ -30,6 +30,7 @@ export const GLOBAL_PROHIBITED_OPENINGS = [
   "저는 생각합니다",
   "제 생각에는",
   "제가 보기에는",
+  "제 경험으로는",  // 🚫 가장 흔한 AI 상투어!
   
   // 일반화된 표현
   "일반적으로",
