@@ -610,7 +610,7 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         console.log(`[🤝 관계 맥락] 2단계: 관계 톤 적용 (${relationship})`);
       }
       
-      // 3단계: 금지 표현 (AI 상투어 차단)
+      // 3단계: 금지 표현 필터 (모든 캐릭터에 적용)
       const prohibitedPhrases = buildProhibitedPhrasesPrompt(agent.name);
       parts.push(prohibitedPhrases);
       console.log(`[🚫 금지 표현] 3단계: AI 상투어 필터 적용`);

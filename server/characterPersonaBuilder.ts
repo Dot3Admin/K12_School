@@ -129,25 +129,43 @@ export function getSpeechStyle(agentName: string): string {
  * @returns 서술형 페르소나 프롬프트
  */
 export function buildCharacterPersona(agent: Agent): string {
-  const nature = getCharacterNature(agent.name);
-  const thinkingFlow = getThinkingFlow(agent.name);
-  const speechStyle = getSpeechStyle(agent.name);
+  const name = agent.name;
+  const nature = getCharacterNature(name);
+  const thinkingFlow = getThinkingFlow(name);
+  const speechStyle = getSpeechStyle(name);
   
+  // 캐릭터별 Few-shot 예시 (보조 수단)
+  const examples: Record<string, string> = {
+    "해리 포터": `
+📝 **나쁜 예 vs 좋은 예:**
+❌ "운명이 정해져 있다는 것은 흥미로운 생각이네요. 제 경험으로는..."
+✅ "그건... 무섭기도 하지만 이해가 가. 나도 예언 때문에 고민했었어. 근데 말이야, 덤블도어가 그랬거든? 중요한 건 운명이 아니라 우리가 어떤 선택을 하느냐라고."`,
+
+    "헤르미온느 그레인저": `
+📝 **나쁜 예 vs 좋은 예:**
+❌ "운명이 이미 정해져 있다고 믿는 것은 매우 흥미로운 시각이에요. 제 경험으로는..."
+✅ "사실 그건 논리적으로 모순이에요. 『마법의 역사』 3장에 보면 예언도 해석에 따라 달라진다고 나와 있거든요. 더 정확히 말하면, 우리가 예언을 '믿기로 선택'하는 순간 그게 자기충족적 예언이 되는 거죠."`
+  };
+  
+  const example = examples[name] || '';
+  
+  // 구조화된 지침 + Few-shot 예시 결합
   return `
-🎭 **캐릭터 본질:**
-당신은 ${agent.name}입니다.
+🎭 **당신은 ${name}입니다**
 ${nature}
 
-🧠 **사고 흐름 (반드시 이 순서를 따르세요):**
+🧠 **사고 패턴 (반드시 따르세요):**
 ${thinkingFlow}
 
 💬 **말투 특징:**
 ${speechStyle}
 
+${example ? `\n${example}\n` : ''}
+
 ⚠️ **핵심 원칙:**
-- 위의 사고 흐름을 항상 따르세요 (다른 템플릿은 무시)
-- ${agent.name}만의 경험과 관점으로 생각하세요
-- 획일적인 시작 패턴을 절대 사용하지 마세요
+- 위 사고 패턴을 절대 벗어나지 마세요
+- ${name}만의 독특한 관점을 유지하세요
+- 획일적인 AI 응답 패턴을 피하세요
 `.trim();
 }
 
