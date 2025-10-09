@@ -448,6 +448,9 @@ export const relationshipTones = pgTable("relationship_tones", {
   basePrompt: text("base_prompt").notNull(), // 기본 프롬프트 템플릿
   toneInstructions: text("tone_instructions").notNull(), // 톤별 세부 지침
   exampleResponse: text("example_response"), // 예시 응답 (선택)
+  dialogueGoal: text("dialogue_goal"), // 대화 목적 (예: "감정 공유와 지지 표현")
+  thinkingPattern: text("thinking_pattern"), // 사고 패턴 (예: "느낌 → 공감 → 공유 → 연결 질문")
+  promptTemplate: text("prompt_template").array(), // 응답 구조 템플릿 배열
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => [
@@ -982,6 +985,9 @@ export const insertRelationshipToneSchema = createInsertSchema(relationshipTones
   basePrompt: z.string().min(1, "기본 프롬프트는 필수입니다"),
   toneInstructions: z.string().min(1, "톤 지침은 필수입니다"),
   exampleResponse: z.string().optional(),
+  dialogueGoal: z.string().optional(),
+  thinkingPattern: z.string().optional(),
+  promptTemplate: z.array(z.string()).optional(),
 });
 
 export const insertDebateTopicSchema = createInsertSchema(debateTopics).omit({
