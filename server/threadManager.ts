@@ -173,15 +173,12 @@ export async function summarizeThread(groupChatId: number): Promise<void> {
       
       console.log(`[🎯 시나리오 요약] 그룹 채팅 ${groupChatId}에 요약 저장 완료 (턴: ${structuredSummary.turnCount})`);
       
-      // 🗑️ 오래된 메시지 삭제
-      console.log(`[🔄 THREAD SUMMARIZATION] Deleting ${messagesToSummarize.length} old messages`);
-      const messageIdsToDelete = messagesToSummarize.map(m => m.id).filter(id => id !== undefined);
-      if (messageIdsToDelete.length > 0) {
-        await storage.deleteGroupChatMessages(messageIdsToDelete);
-      }
+      // ✅ 메시지는 삭제하지 않고 보존 (요약만 활용)
+      // 요약은 AI 프롬프트에 추가되어 컨텍스트로 사용됨
+      console.log(`[🔄 THREAD SUMMARIZATION] Messages preserved (${messagesToSummarize.length} summarized, kept in DB)`);
       
-      // 삭제 후 남은 메시지만 유지 (요약은 메시지로 저장하지 않음)
-      messages = [...messagesToKeep];
+      // 모든 메시지 유지 (삭제하지 않음)
+      messages = [...messages];
       
       totalTokens = countThreadTokens(messages);
       console.log(`[🔄 THREAD SUMMARIZATION] After iteration ${iterationCount}: ${totalTokens} tokens`);
