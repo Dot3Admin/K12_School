@@ -435,6 +435,7 @@ export const groupChatUserAgentSettings = pgTable("group_chat_user_agent_setting
   agentId: integer("agent_id").references(() => agents.id).notNull(),
   relationshipType: varchar("relationship_type").default("친구"), // 사용자와 에이전트 간의 관계
   languagePreference: varchar("language_preference").default("question_language"), // 에이전트 응답 언어 설정
+  debateIntensity: numeric("debate_intensity", { precision: 3, scale: 2 }).default("0.50"), // 토론 강도 (0.0~1.0, 기본값 0.5 = 50%)
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -962,6 +963,13 @@ export const insertGroupChatUserAgentSettingsSchema = createInsertSchema(groupCh
 }).extend({
   relationshipType: z.string().min(1, "관계 타입은 필수입니다").optional(),
   languagePreference: z.string().min(1, "언어 설정은 필수입니다").optional(),
+  debateIntensity: z.string().refine(
+    (val) => {
+      const num = parseFloat(val);
+      return !isNaN(num) && num >= 0 && num <= 1;
+    },
+    { message: "토론 강도는 0.0에서 1.0 사이여야 합니다" }
+  ).optional(),
 });
 
 export const insertRelationshipToneSchema = createInsertSchema(relationshipTones).omit({

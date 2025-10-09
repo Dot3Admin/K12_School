@@ -1933,12 +1933,6 @@ export async function generateChatResponse(
       { role: "user", content: userMessage },
     ];
 
-    // 🔍 실제 전달 프롬프트 로깅 (디버깅용)
-    console.log(`\n[🔍 PROMPT DEBUG] ${agentName} - 시스템 프롬프트 전체 내용:`);
-    console.log(`=`.repeat(80));
-    console.log(chatbotResult.finalPrompt);
-    console.log(`=`.repeat(80));
-
     // 🎯 디코딩 다양화: 에이전트별 맞춤형 생성 파라미터
     const resolvedMaxTokens = maxTokens || (truncatedDocs.length > 0 ? 1000 : 800);
     const decodingProfile = generateDecodingProfile(agentName, chatbotType);
