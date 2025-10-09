@@ -45,6 +45,32 @@ export const ROLE_POSITIONS = [
 
 export type RolePosition = typeof ROLE_POSITIONS[number];
 
+// 캐릭터 아키타입 (캐릭터 본성)
+export const CHARACTER_ARCHETYPES = [
+  "friendly",    // 친근하고 따뜻한 성격 (해리 포터, 나연)
+  "logical",     // 논리적이고 분석적 (헤르미온느, 앨런 튜링)
+  "stern",       // 엄격하고 직설적 (스네이프, 소크라테스)
+  "heroic",      // 영웅적이고 용감한 (이순신, 잔 다르크)
+  "wise",        // 현명하고 사려깊은 (공자, 세종대왕)
+  "playful",     // 유쾌하고 장난스러운 (셰익스피어, 모차르트)
+  "mysterious"   // 신비롭고 심오한 (다빈치, 융)
+] as const;
+
+export type CharacterArchetype = typeof CHARACTER_ARCHETYPES[number];
+
+// Debater 모드 스타일 (관계 톤이 debater일 때 캐릭터별 표현 방식)
+export const DEBATER_STYLES = [
+  "curious_questions",   // 호기심 많은 질문형 (friendly 캐릭터에 적합)
+  "evidence_based",      // 증거 중심 반론 (logical 캐릭터에 적합)
+  "direct_critique",     // 직접적 비판 (stern 캐릭터에 적합)
+  "strategic_challenge", // 전략적 도전 (heroic 캐릭터에 적합)
+  "socratic_method",     // 소크라테스식 문답 (wise 캐릭터에 적합)
+  "witty_banter",        // 재치있는 농담 (playful 캐릭터에 적합)
+  "philosophical_probe"  // 철학적 탐구 (mysterious 캐릭터에 적합)
+] as const;
+
+export type DebaterStyle = typeof DEBATER_STYLES[number];
+
 // 언어 설정 상수 정의
 export const LANGUAGE_OPTIONS = [
   "question_language", // 질문 언어 (기본값)
@@ -294,6 +320,10 @@ export const agents = pgTable("agents", {
   // 🎭 대화 스타일 및 관계 설정 (확률적 변주 시스템용)
   rolePosition: varchar("role_position").default("분석형"), // 대화 역할: 종합자/동의형/논쟁형/감성형/분석형
   defaultUserRelationship: varchar("default_user_relationship").default("친구"), // 사용자와의 기본 관계
+  
+  // 🎭 캐릭터 본성 및 톤 스타일 (관계 기반 톤 시스템용)
+  characterArchetype: varchar("character_archetype").default("friendly"), // 캐릭터 유형: friendly/logical/stern/heroic/wise/playful/mysterious
+  debaterStyle: varchar("debater_style").default("curious_questions"), // debater 관계 톤일 때 표현 스타일
   
   // 언어 설정
   responseLanguage: varchar("response_language").default("ko"), // 에이전트 기본 응답 언어 (ko, en, ja, zh, vi 등)
