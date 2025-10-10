@@ -388,39 +388,19 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     userLanguage?: string // 🌍 사용자 언어 설정 추가
   ): Promise<any> {
     
+    const startTime = Date.now();
     const { generateChatResponse } = await import('./openai');
-    const { enhanceAgentPersona, generateProfessionalPrompt, generateVariabilityGuide } = await import('./personaEnhancer');
+    const { enhanceAgentPersona, generateProfessionalPrompt } = await import('./personaEnhancer');
     
-    // 🎯 질문 복잡도 분석 (단일 에이전트용)
-    const complexity = await this.analyzeQuestionComplexity(userMessage);
-    console.log(`[🎯 단일 복잡도] ${agent.name}: ${complexity.level} 레벨 (${complexity.category})`);
+    // 🚀 고속 경로: 직접 멘션은 복잡도 분석 및 변주 가이드 생성 스킵
+    console.log(`[⚡ 고속 경로] ${agent.name}: 복잡도/변주 분석 생략 (직접 멘션 최적화)`);
     
-    // 🎲 complexity.category를 topic_type으로 매핑 (순환 의존성 방지)
-    const topicTypeMap: { [key: string]: '감정/고민' | '사회/경제' | '신앙/철학' | 'general' } = {
-      '감정/고민': '감정/고민',
-      '사회/경제': '사회/경제',
-      '신앙/철학': '신앙/철학',
-      '철학': '신앙/철학',
-      '사회': '사회/경제'
-    };
-    const topicType = topicTypeMap[complexity.category] || 'general';
-    console.log(`[🎲 주제 분석] ${agent.name}: ${topicType} (복잡도: ${complexity.level})`);
+    // 기본값 사용 (API 호출 없이)
+    const complexity = { level: 'normal', category: 'general' };
+    const topicType = 'general';
+    const variabilityGuide = ''; // 변주 가이드 생략
     
-    // 🎲 캐릭터별 확률 점수 계산
     const agentAny = agent as any;
-    const variabilityScore = this.calculateVariabilityScore(
-      userMessage,
-      topicType,
-      agentAny.rolePosition || null,
-      agentAny.defaultUserRelationship || 50,
-      undefined // conversationHistory는 선택적
-    );
-    
-    // 🎲 세분화된 확률값 로그 출력
-    console.log(`[🎲 세분화 확률 계산] ${agent.name}: interaction=${variabilityScore.interaction_probability.toFixed(2)}, performance=${variabilityScore.performance_probability.toFixed(2)}, length=${variabilityScore.length_variance.toFixed(2)}, contradiction=${variabilityScore.contradiction_probability.toFixed(2)}`);
-    
-    // 🎲 확률값 기반 변주 가이드 생성
-    const variabilityGuide = generateVariabilityGuide(variabilityScore);
     
     // 🎭 역사적 인물 우선 처리: 강건한 감지 로직
     let professionalPrompt = '';
@@ -445,11 +425,11 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     const depthGuidance = getResponseDepthGuidance(complexity.level, complexity.category);
 
     if (isHistoricalFigure && agentAny.additionalPrompt) {
-      // 역사적 인물의 경우 기존 additional_prompt + extra_prompt + 복잡도 가이드 + 변주 가이드 조합
-      professionalPrompt = `${agentAny.additionalPrompt}\n${agentAny.extraPrompt || ''}${depthGuidance}\n${variabilityGuide}`;
-      console.log(`[🎭 역사 인물] ${agent.name}: additional_prompt + 복잡도 + 변주 가이드 (interaction: ${variabilityScore.interaction_probability.toFixed(2)}) 적용`);
+      // 역사적 인물의 경우 기존 additional_prompt + extra_prompt + 복잡도 가이드 조합
+      professionalPrompt = `${agentAny.additionalPrompt}\n${agentAny.extraPrompt || ''}${depthGuidance}`;
+      console.log(`[🎭 역사 인물] ${agent.name}: additional_prompt + 복잡도 가이드 적용 (고속 모드)`);
     } else {
-      // 일반 에이전트는 기존 페르소나 강화 시스템 + 복잡도 가이드 + 변주 가이드 사용
+      // 일반 에이전트는 기존 페르소나 강화 시스템 + 복잡도 가이드 사용
       const enhancedPersona = enhanceAgentPersona(
         agent.name,
         agent.description || '',
@@ -459,8 +439,8 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         agent.speechStyle || '친근하고 도움이 되는 말투',
         agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
       );
-      professionalPrompt = (generateProfessionalPrompt(enhancedPersona) || '') + depthGuidance + '\n' + variabilityGuide;
-      console.log(`[🎭 일반 에이전트] ${agent.name}: 페르소나 + 복잡도 + 변주 가이드 (interaction: ${variabilityScore.interaction_probability.toFixed(2)}) 적용`);
+      professionalPrompt = (generateProfessionalPrompt(enhancedPersona) || '') + depthGuidance;
+      console.log(`[🎭 일반 에이전트] ${agent.name}: 페르소나 + 복잡도 가이드 적용 (고속 모드)`);
     }
     
     // 사용자 관계 조회 및 톤 패턴 적용 (그룹 채팅 우선)
