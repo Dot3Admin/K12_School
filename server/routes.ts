@@ -3487,15 +3487,17 @@ export async function setupDocumentFix(app: Express) {
               // 🚨 이전 방식 복원: 멘션 응답도 첫 답변 즉시, 나머지는 백그라운드
               
               // ⚡ PHASE 1: 첫 번째 멘션 응답 즉시 저장
+              const savedBotMessages: GroupChatMessage[] = [];
               if (directResponse.responses.length > 0) {
                 const firstResponse = directResponse.responses[0];
-                await storage.createGroupChatMessage({
+                const savedMessage = await storage.createGroupChatMessage({
                   groupChatId,
                   content: firstResponse.content,
                   senderId: `agent_${firstResponse.agentId}`,
                   agentName: firstResponse.agentName,
                   agentId: firstResponse.agentId
                 });
+                savedBotMessages.push(savedMessage);
                 
                 // 📝 Thread에 봇 메시지 추가
                 try {
@@ -3605,6 +3607,7 @@ export async function setupDocumentFix(app: Express) {
               
               return res.json({
                 userMessage,
+                botMessages: savedBotMessages, // 🚀 저장된 메시지 포함 (재조회 제거)
                 scenarioTurns: directResponse.responses
               });
 
