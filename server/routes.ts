@@ -4947,6 +4947,40 @@ export async function setupDocumentFix(app: Express) {
       await storage.addAgentToGroupChat(groupChatId, newAgent.id);
       console.log('[캐릭터 변환] 그룹 채팅 추가 완료');
 
+      // 🎭 백그라운드에서 캐릭터 패턴 자동 생성 (사용자를 기다리게 하지 않음)
+      (async () => {
+        try {
+          const { generateCharacterPattern } = await import("./characterPatternGenerator.js");
+          
+          // 이미 패턴이 존재하는지 확인
+          const existingPattern = await storage.getCharacterSpeakingPattern(newAgent.id);
+          if (existingPattern) {
+            console.log(`[🎭 패턴 생성] 에이전트 ${newAgent.id}는 이미 패턴이 존재합니다 - 스킵`);
+            return;
+          }
+          
+          console.log(`[🎭 패턴 생성] ${newAgent.name}의 말하는 방식 패턴 자동 생성 시작...`);
+          
+          // AI로 패턴 생성
+          const pattern = await generateCharacterPattern(newAgent.name);
+          
+          // DB에 저장
+          await storage.createCharacterSpeakingPattern({
+            agentId: newAgent.id,
+            characterName: newAgent.name,
+            realExamples: pattern.realExamples,
+            prohibitedPhrases: pattern.prohibitedPhrases,
+            fewShotBad: pattern.fewShotBad,
+            fewShotGood: pattern.fewShotGood
+          });
+          
+          console.log(`[🎭 패턴 생성] ✅ ${newAgent.name}의 패턴 생성 및 저장 완료!`);
+        } catch (error) {
+          console.error(`[🎭 패턴 생성] ⚠️ 에이전트 ${newAgent.id} 패턴 생성 실패:`, error);
+          // 실패해도 계속 진행 (패턴이 없으면 기본 동작 사용)
+        }
+      })();
+
       // 🔥 관계 설정: conversation 테이블에 relationshipType 저장
       try {
         const conversation = await storage.getOrCreateConversation(userId, newAgent.id, "general");
