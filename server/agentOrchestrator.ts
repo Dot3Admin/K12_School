@@ -610,6 +610,24 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         
         console.log(`[🎭 디버그] 관계 매트릭스 생성 완료, 관계 수: ${relationshipMatrix?.length || 0}`);
         
+        // 🔥 빈 매트릭스인 경우 백그라운드 재생성 시작 (await 하지 않음)
+        if (relationshipMatrix.length === 0 && characters.length > 1) {
+          console.log(`[🎭 관계 인식] 캐시 미스 감지 - 백그라운드 재생성 시작 (비차단)`);
+          // Promise를 시작하지만 await 하지 않음 (완전 비동기)
+          generateRelationshipMatrix(characters, {
+            groupChatId: groupChatId,
+            useCache: true,
+            cacheOnly: false, // 실제 생성
+            retryOnFailure: true,
+            maxRetries: 1,
+            userId: userId
+          }).then(() => {
+            console.log(`[🎭 백그라운드 재생성] 완료 - 그룹 채팅 ${groupChatId}`);
+          }).catch(error => {
+            console.error(`[🎭 백그라운드 재생성] 실패 - 그룹 채팅 ${groupChatId}:`, error);
+          });
+        }
+        
         // 프롬프트용 텍스트로 변환
         relationshipMatrixPrompt = formatMatrixForPrompt(relationshipMatrix);
         console.log(`[🎭 관계 인식] 관계 매트릭스 프롬프트 생성 완료 - ${relationshipMatrix.length}개 관계`);
