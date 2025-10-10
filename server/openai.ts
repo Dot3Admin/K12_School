@@ -353,6 +353,20 @@ export async function checkKnowledgeBoundary(
     const characterEra = extractCharacterEra(agentName, agentDescription);
     console.log(`[🕰️ 시대 추출] ${agentName}: "${characterEra}" (desc: ${agentDescription})`);
     
+    // 🎬 현대 캐릭터는 지식 경계 우회 (2020년대 = 모든 현대 정보 허용)
+    if (characterEra.includes('현대') || characterEra.includes('2020') || characterEra.includes('21세기')) {
+      console.log(`[✅ 현대 캐릭터] ${agentName}: 지식 경계 검사 우회 (모든 현대 정보 허용)`);
+      return {
+        mode: "answer",
+        coverage: 0.9,
+        consistency: 0.9,
+        certainty: 0.9,
+        world_guard: "in",
+        needs_clarification: false,
+        reason: "현대 캐릭터 - 현대 정보 허용"
+      };
+    }
+    
     const decidePrompt = `다음 질문에 대해 '지식 경계 점검'을 실행하고 JSON으로만 답하라.
 
 **캐릭터 정보:**
