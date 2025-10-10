@@ -26,7 +26,7 @@ import { sseClients, getNextEventId, broadcastGroupChatMessage, type SSEClient }
 import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix";
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
-import type { Agent } from '@shared/schema';
+import type { Agent, GroupChatMessage } from '@shared/schema';
 
 // 🚫 Phase 1: 서버 중복 방지 시스템 (Critical)
 const processedTurnIds = new Set<string>();
@@ -3497,9 +3497,13 @@ export async function setupDocumentFix(app: Express) {
                   content: firstResponse.content,
                   senderId: `agent_${firstResponse.agentId}`,
                   agentName: firstResponse.agentName,
-                  agentId: firstResponse.agentId
+                  agentId: firstResponse.agentId,
+                  userTurnId: userTurnId // 🔑 중복 방지용 userTurnId 추가
                 });
                 savedBotMessages.push(savedMessage);
+                
+                // 🐛 DEBUG: 저장된 메시지 구조 확인
+                console.log(`[🐛 DEBUG] savedMessage:`, JSON.stringify(savedMessage, null, 2));
                 
                 // 📝 Thread에 봇 메시지 추가 (비동기 - POST 응답 블로킹 방지)
                 setImmediate(async () => {
