@@ -26,7 +26,7 @@ import { sseClients, getNextEventId, broadcastGroupChatMessage, type SSEClient }
 import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix";
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
-import type { Agent, GroupChatMessage } from '@shared/schema';
+import type { Agent } from '@shared/schema';
 
 // 🚫 Phase 1: 서버 중복 방지 시스템 (Critical)
 const processedTurnIds = new Set<string>();
@@ -3497,8 +3497,7 @@ export async function setupDocumentFix(app: Express) {
                   content: firstResponse.content,
                   senderId: `agent_${firstResponse.agentId}`,
                   agentName: firstResponse.agentName,
-                  agentId: firstResponse.agentId,
-                  userTurnId: userTurnId // 🔑 userTurnId 추가 (중복 방지)
+                  agentId: firstResponse.agentId
                 });
                 savedBotMessages.push(savedMessage);
                 
