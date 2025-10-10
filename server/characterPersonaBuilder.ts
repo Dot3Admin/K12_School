@@ -136,13 +136,28 @@ export async function buildCharacterPersona(agent: Agent): Promise<string> {
   const speechStyle = getSpeechStyle(name);
   
   // 🎭 DB에서 자동 생성된 패턴 조회
+  let toneExamplesSection = '';
   let example = '';
+  
   try {
     const dbPattern = await storage.getCharacterSpeakingPattern(agent.id);
     
-    if (dbPattern && dbPattern.fewShotBad && dbPattern.fewShotGood) {
-      // DB 패턴이 있으면 사용
-      example = `
+    if (dbPattern) {
+      // 🆕 tone_examples 우선 적용 (최상단에 배치)
+      if (dbPattern.toneExamples && dbPattern.toneExamples.length > 0) {
+        toneExamplesSection = `
+🎭 **${name}의 말투 예시 (반드시 따르세요):**
+${dbPattern.toneExamples.map(ex => `- "${ex}"`).join('\n')}
+
+⚠️ **중요:** 이 캐릭터는 반드시 위 패턴을 따릅니다.
+---
+`.trim();
+        console.log(`[🎭 페르소나] ${name}: tone_examples 적용 (${dbPattern.toneExamples.length}개)`);
+      }
+      
+      // 기존 패턴도 유지 (Few-shot 예시)
+      if (dbPattern.fewShotBad && dbPattern.fewShotGood) {
+        example = `
 📝 **나쁜 예 vs 좋은 예:**
 ❌ ${dbPattern.fewShotBad}
 ✅ ${dbPattern.fewShotGood}
@@ -152,8 +167,9 @@ ${dbPattern.realExamples?.map(ex => `- "${ex}"`).join('\n') || ''}
 
 🚫 **절대 사용 금지 (AI 상투어):**
 ${dbPattern.prohibitedPhrases?.map(ph => `- "${ph}"`).join('\n') || ''}`.trim();
-      
-      console.log(`[🎭 페르소나] ${name}: DB 패턴 사용 (자동 생성됨)`);
+        
+        console.log(`[🎭 페르소나] ${name}: DB 패턴 사용 (자동 생성됨)`);
+      }
     } else {
       // DB 패턴이 없으면 fallback (하드코딩된 예시)
       const hardcodedExamples: Record<string, string> = {
@@ -176,8 +192,9 @@ ${dbPattern.prohibitedPhrases?.map(ph => `- "${ph}"`).join('\n') || ''}`.trim();
     // 에러 시에도 계속 진행
   }
   
-  // 구조화된 지침 + Few-shot 예시 결합
+  // 🎯 구조화된 지침 (tone_examples 최상단 배치)
   return `
+${toneExamplesSection ? `${toneExamplesSection}\n\n` : ''}
 🎭 **당신은 ${name}입니다**
 ${nature}
 
