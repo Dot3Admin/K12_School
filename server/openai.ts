@@ -283,6 +283,25 @@ function extractCharacterEra(agentName: string, agentDescription: string): strin
   const name = agentName.toLowerCase();
   const desc = agentDescription.toLowerCase();
   
+  // 🎬 현대 드라마/영화/애니메이션 캐릭터 (최우선 체크)
+  if (name.includes('우영우') || name.includes('woo young-woo')) return "현대 한국 (2020년대)";
+  if (name.includes('해리 포터') || name.includes('harry potter')) return "현대 영국 (1990-2000년대)";
+  if (name.includes('헤르미온느') || name.includes('hermione')) return "현대 영국 (1990-2000년대)";
+  if (name.includes('엘사') || name.includes('elsa')) return "현대 (2010년대)";
+  if (name.includes('아이언맨') || name.includes('tony stark')) return "현대 (2000-2020년대)";
+  if (name.includes('스파이더맨') || name.includes('spider-man')) return "현대 (2000-2020년대)";
+  
+  // 📺 드라마/영화/소설 관련 키워드로 현대 판정
+  if (desc.includes('드라마') || desc.includes('drama')) return "현대 한국 (2020년대)";
+  if (desc.includes('영화') || desc.includes('movie') || desc.includes('film')) return "현대 (2020년대)";
+  if (desc.includes('애니메이션') || desc.includes('animation') || desc.includes('만화')) return "현대 (2020년대)";
+  if (desc.includes('소설') || desc.includes('novel') || desc.includes('책')) return "현대 (2020년대)";
+  if (desc.includes('게임') || desc.includes('game')) return "현대 (2020년대)";
+  if (desc.includes('변호사') || desc.includes('lawyer')) return "현대 한국 (2020년대)";
+  if (desc.includes('의사') || desc.includes('doctor')) return "현대 (2020년대)";
+  if (desc.includes('직장인') || desc.includes('회사원')) return "현대 한국 (2020년대)";
+  if (desc.includes('학생') || desc.includes('student')) return "현대 (2020년대)";
+  
   // 역사적 인물들의 시대 매핑
   if (name.includes('세종') || name.includes('sejong')) return "조선 전기 (1418-1450)";
   if (name.includes('이순신')) return "조선 중기 (1545-1598)";
@@ -311,7 +330,7 @@ function extractCharacterEra(agentName: string, agentDescription: string): strin
   if (desc.includes('그리스') || desc.includes('로마') && desc.includes('고대')) return "고대 그리스/로마";
   if (desc.includes('중세')) return "중세시대";
   if (desc.includes('산업혁명')) return "18-19세기";
-  if (desc.includes('20세기') || desc.includes('현대')) return "20-21세기";
+  if (desc.includes('20세기') || desc.includes('현대') || desc.includes('2020년대') || desc.includes('21세기')) return "현대 (2020년대)";
   
   // 학문 분야별 기본 시대 설정
   if (desc.includes('철학자')) return "고전 철학 시대";
@@ -319,7 +338,7 @@ function extractCharacterEra(agentName: string, agentDescription: string): strin
   if (desc.includes('예술가')) return "고전 예술 시대";
   if (desc.includes('정치가')) return "근현대 정치 시대";
   
-  return "시대 불명 (일반적 지식 기준)";
+  return "현대 (일반적 지식 기준)";
 }
 
 // 🧠 지식 경계 점검 시스템 - DECIDE 프롬프트 (세계관 가드 강화)
@@ -346,10 +365,11 @@ export async function checkKnowledgeBoundary(
 **🎯 수정된 world_guard 규칙 - 기본 대화 허용:**
 - "in": 기본 인사, 안부, 감정, 날씨, 일상 대화 등 **시대 초월 보편 주제**
 - "in": 철학, 인간관계, 도덕, 윤리 등 보편적 가치
-- "in": 현대 캐릭터(판매원, 직장인 등)는 2024년 일반 이슈 대부분 OK  
+- "in": 현대 캐릭터(2020년대)는 **모든 현대 한국 정보** OK (지하철역, 지역명, 건물, 일반 장소 등)
+- "in": 현대 캐릭터는 일반 브랜드, 앱, 서비스 이름 대부분 OK (넷플릭스, 유튜브, 아이폰, K-POP 등)
 - "in": 캐릭터 시대의 기술, 문화, 사건 (조선시대→유교, 전쟁, 정치 등)
-- "out": **구체적 브랜드/앱**: 특정 K-POP 그룹명, 넷플릭스, 유튜브, 틱톡, 아이폰
-- "out": **전문 21세기 용어**: 코로나19, NFT, 메타버스, ChatGPT, 암호화폐
+- "out": **역사적 인물에게** 구체적 21세기 전문 용어: 코로나19, NFT, 메타버스, ChatGPT, 암호화폐
+- "out": **역사적 인물에게** 현대 기술/장소: 지하철, 스마트폰, 인터넷 등
 
 **평가 기준:**
 - coverage: 질문 핵심을 캐릭터가 다룰 수 있는지 0~1
