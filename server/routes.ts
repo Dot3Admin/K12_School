@@ -3127,6 +3127,7 @@ export async function setupDocumentFix(app: Express) {
               characterName: agent.name,
               realExamples: pattern.realExamples,
               prohibitedPhrases: pattern.prohibitedPhrases,
+              toneExamples: pattern.toneExamples,
               fewShotBad: pattern.fewShotBad,
               fewShotGood: pattern.fewShotGood
             });
@@ -4639,6 +4640,7 @@ export async function setupDocumentFix(app: Express) {
             characterName: agent.name,
             realExamples: pattern.realExamples,
             prohibitedPhrases: pattern.prohibitedPhrases,
+            toneExamples: pattern.toneExamples,
             fewShotBad: pattern.fewShotBad,
             fewShotGood: pattern.fewShotGood
           });
@@ -4970,6 +4972,7 @@ export async function setupDocumentFix(app: Express) {
             characterName: newAgent.name,
             realExamples: pattern.realExamples,
             prohibitedPhrases: pattern.prohibitedPhrases,
+            toneExamples: pattern.toneExamples,
             fewShotBad: pattern.fewShotBad,
             fewShotGood: pattern.fewShotGood
           });
