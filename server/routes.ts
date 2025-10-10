@@ -3376,14 +3376,16 @@ export async function setupDocumentFix(app: Express) {
         userTurnId // 🎯 userTurnId 추가
       });
       
-      // 📝 Thread에 사용자 메시지 추가
-      try {
-        const user = await storage.getUser(userId);
-        const userName = user?.firstName || user?.username || userId;
-        await appendMessageToThread(groupChatId, `User: ${userName}`, content);
-      } catch (threadError) {
-        console.error('[ThreadManager] Failed to append user message to thread:', threadError);
-      }
+      // 📝 Thread에 사용자 메시지 추가 (비동기 - POST 응답 블로킹 방지)
+      setImmediate(async () => {
+        try {
+          const user = await storage.getUser(userId);
+          const userName = user?.firstName || user?.username || userId;
+          await appendMessageToThread(groupChatId, `User: ${userName}`, content);
+        } catch (threadError) {
+          console.error('[ThreadManager] Failed to append user message to thread:', threadError);
+        }
+      });
       
       // 📡 채팅 목록 업데이트 SSE 이벤트 발송
       const { broadcastWithEventId } = await import('./index');
@@ -3499,12 +3501,14 @@ export async function setupDocumentFix(app: Express) {
                 });
                 savedBotMessages.push(savedMessage);
                 
-                // 📝 Thread에 봇 메시지 추가
-                try {
-                  await appendMessageToThread(groupChatId, `Bot: ${firstResponse.agentName}`, firstResponse.content);
-                } catch (threadError) {
-                  console.error('[ThreadManager] Failed to append bot message to thread:', threadError);
-                }
+                // 📝 Thread에 봇 메시지 추가 (비동기 - POST 응답 블로킹 방지)
+                setImmediate(async () => {
+                  try {
+                    await appendMessageToThread(groupChatId, `Bot: ${firstResponse.agentName}`, firstResponse.content);
+                  } catch (threadError) {
+                    console.error('[ThreadManager] Failed to append bot message to thread:', threadError);
+                  }
+                });
                 
                 // 📡 채팅 목록 업데이트 SSE 이벤트 발송
                 const { broadcastWithEventId } = await import('./index');
