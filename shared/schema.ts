@@ -461,15 +461,15 @@ export const relationshipTones = pgTable("relationship_tones", {
 // 🎭 Tone Application Audit Log (프롬프트 변화 추적)
 export const toneApplicationLogs = pgTable("tone_application_logs", {
   id: serial("id").primaryKey(),
-  agentId: integer("agent_id").references(() => agents.id).notNull(), // 에이전트 ID
+  agentId: integer("agent_id").references(() => agents.id, { onDelete: 'cascade' }).notNull(), // 에이전트 ID
   agentName: varchar("agent_name", { length: 100 }).notNull(), // 에이전트 이름
   relationshipType: varchar("relationship_type", { length: 50 }).notNull(), // 관계 타입
   characterArchetype: varchar("character_archetype", { length: 50 }), // 캐릭터 아키타입
   debateIntensity: numeric("debate_intensity", { precision: 3, scale: 2 }), // 톤 강도 (0.0~1.0)
   beforePrompt: text("before_prompt").notNull(), // 톤 적용 전 프롬프트
   afterPrompt: text("after_prompt").notNull(), // 톤 적용 후 프롬프트 (최종)
-  userId: varchar("user_id").references(() => users.id), // 관련 사용자 (선택)
-  groupChatId: integer("group_chat_id").references(() => groupChats.id), // 관련 그룹 채팅 (선택)
+  userId: varchar("user_id").references(() => users.id, { onDelete: 'cascade' }), // 관련 사용자 (선택)
+  groupChatId: integer("group_chat_id").references(() => groupChats.id, { onDelete: 'cascade' }), // 관련 그룹 채팅 (선택)
   messageId: integer("message_id"), // 관련 메시지 ID (선택)
   createdAt: timestamp("created_at").defaultNow(),
 }, (table) => [
