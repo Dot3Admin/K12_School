@@ -192,9 +192,23 @@ ${dbPattern.prohibitedPhrases?.map(ph => `- "${ph}"`).join('\n') || ''}`.trim();
     // 에러 시에도 계속 진행
   }
   
-  // 🎯 구조화된 지침 (tone_examples 최상단 배치)
+  // 🎯 말투 강도 설정
+  const speakingIntensity = typeof agent.speakingStyleIntensity === 'string' 
+    ? parseFloat(agent.speakingStyleIntensity) 
+    : (agent.speakingStyleIntensity || 0.5);
+  
+  const intensitySection = `
+🎵 **[말투 강도 설정]**
+이 캐릭터의 말투 강도는 **${speakingIntensity.toFixed(1)}**입니다.
+${speakingIntensity >= 0.7 ? `
+⚠️ **중요:** 다른 관계나 상황의 지침보다 **이 캐릭터의 고유한 말투 스타일이 우선**합니다.
+정보형 질문이나 간단한 답변에서도 반드시 캐릭터 특유의 문체를 유지하세요.` : ''}`.trim();
+  
+  // 🎯 구조화된 지침 (순서: 말투 예시 → 말투 강도 → 캐릭터 본질 → 사고 패턴)
   return `
 ${toneExamplesSection ? `${toneExamplesSection}\n\n` : ''}
+${intensitySection}
+
 🎭 **당신은 ${name}입니다**
 ${nature}
 
