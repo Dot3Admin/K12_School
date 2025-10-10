@@ -2981,16 +2981,10 @@ ${layerStrategy}
       "id": "unique_identifier",
       "name": "이름 (15자 이내)",
       "category": "${category}",
-      "description": "핵심 설명 (25자 이내)",
-      "personality": "성격 핵심 (15자 이내)",
-      "speechStyle": "말투 특징 (12자 이내)",
-      "expertise": "전문성 (20자 이내)",
-      "background": "배경 (25자 이내)",
+      "shortDescription": "핵심 설명 (30자 이내)",
       "tags": ["키워드1", "키워드2", "키워드3"],
       "icon": "단일 기본 이모지",
-      "color": "#RRGGBB",
-      "personaType": "celebrity|occupation|coach",
-      "reason": "연관성 설명 (30자 이내)"
+      "color": "#RRGGBB"
     }
   ]
 }
@@ -3050,7 +3044,7 @@ ${layerInstructions}
 
     console.log(`[V Button] OpenAI API 호출 (카테고리: ${category}, 시드: ${randomSeed})`);
     
-    // Structured Output으로 올바른 JSON 보장
+    // 간소화된 스키마 - 일반 추천과 동일 (속도 최적화)
     const characterSchema = {
       type: "object",
       properties: {
@@ -3067,26 +3061,17 @@ ${layerInstructions}
                 type: "string",
                 enum: ["학자", "실무자", "기업가", "정책가", "사상가", "역사인물", "예술가", "운동선수", "기타"]
               },
-              description: { type: "string", minLength: 1, maxLength: 25 },
-              personality: { type: "string", minLength: 1, maxLength: 15 },
-              speechStyle: { type: "string", minLength: 1, maxLength: 12 },
-              expertise: { type: "string", minLength: 1, maxLength: 20 },
-              background: { type: "string", minLength: 1, maxLength: 25 },
+              shortDescription: { type: "string", minLength: 1, maxLength: 30 },
               tags: {
                 type: "array",
-                items: { type: "string", maxLength: 10 },
+                items: { type: "string", maxLength: 15 },
                 minItems: 3,
                 maxItems: 5
               },
-              icon: { type: "string", maxLength: 4 },
-              color: { type: "string", pattern: "^#[0-9A-Fa-f]{6}$" },
-              personaType: {
-                type: "string",
-                enum: ["celebrity", "occupation", "coach"]
-              },
-              reason: { type: "string", minLength: 1, maxLength: 30 }
+              icon: { type: "string", minLength: 1, maxLength: 4 },
+              color: { type: "string", minLength: 7, maxLength: 7, pattern: "^#[0-9A-Fa-f]{6}$" }
             },
-            required: ["id", "name", "category", "description", "personality", "speechStyle", "expertise", "background", "tags", "icon", "color", "personaType", "reason"],
+            required: ["id", "name", "category", "shortDescription", "tags", "icon", "color"],
             additionalProperties: false
           }
         }
@@ -3097,7 +3082,7 @@ ${layerInstructions}
 
     const modelName = "gpt-4o-mini";
     const startTime = Date.now();
-    console.log(`[⚡ 속도 체크 V버튼] OpenAI API 호출 시작 - 모델: ${modelName}`);
+    console.log(`[⚡ 속도 체크 V버튼] OpenAI API 호출 시작 - 모델: ${modelName} (간소화 모드)`);
     
     const completion = await callOpenAIWithRetry(async () => {
       return openai.chat.completions.create({
@@ -3150,22 +3135,31 @@ ${layerInstructions}
 
     console.log(`[V Button] 중복 제거 후: ${filtered.length}명 (${characters.length - filtered.length}명 제외됨)`);
 
-    // 상위 6명 선택
-    const final = filtered.slice(0, 6).map((char: any) => ({
-      id: char.id || generateCharacterId(char.name),
-      name: char.name,
-      category: char.category || category,
-      description: char.description,
-      personality: char.personality,
-      speechStyle: char.speechStyle,
-      expertise: char.expertise,
-      background: char.background,
-      tags: char.tags || [],
-      icon: char.icon,
-      color: char.color,
-      personaType: char.personaType as PersonaType,
-      reason: char.reason
-    }));
+    // 카테고리 검증
+    const validCategories = ["학자", "실무자", "기업가", "정책가", "사상가", "역사인물", "예술가", "운동선수", "기타"];
+    
+    // 상위 6명 선택 (간소화 모드)
+    const final = filtered.slice(0, 6).map((char: any) => {
+      const name = char.name || "(이름 없음)";
+      const category = validCategories.includes(char.category) ? char.category : "기타";
+      const shortDesc = char.shortDescription || "흥미로운 대화 상대";
+      
+      return {
+        id: char.id || generateCharacterId(name),
+        name,
+        category,
+        description: shortDesc,
+        personality: "",
+        speechStyle: "",
+        expertise: "",
+        background: "",
+        tags: char.tags || [],
+        icon: char.icon || "👤",
+        color: char.color || "#808080",
+        personaType: "celebrity" as PersonaType,
+        reason: ""
+      };
+    });
 
     console.log(`[V Button] 최종 추천: ${final.length}명`);
     return final;
