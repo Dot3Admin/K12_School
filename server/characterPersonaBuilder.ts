@@ -127,13 +127,34 @@ export function getSpeechStyle(agentName: string): string {
 /**
  * 통합 페르소나 프롬프트 생성 (DB 패턴 우선 사용)
  * @param agent 에이전트 정보
+ * @param relationshipType 관계 타입 (canon_lock 등)
  * @returns 서술형 페르소나 프롬프트
  */
-export async function buildCharacterPersona(agent: Agent): Promise<string> {
+export async function buildCharacterPersona(agent: Agent, relationshipType?: string): Promise<string> {
   const name = agent.name;
   const nature = getCharacterNature(name);
   const thinkingFlow = getThinkingFlow(name);
   const speechStyle = getSpeechStyle(name);
+  
+  // 🔒 Canon Lock 모드: 1인칭 강제 규칙 최우선 적용
+  const isCanonLock = relationshipType === 'canon_lock';
+  const canonLockRule = isCanonLock ? `
+
+🔒🔒🔒 **CRITICAL - CANON LOCK 1인칭 강제 규칙 (최우선 준수):**
+
+⚠️ **절대 규칙 #1: 반드시 1인칭으로만 말하세요**
+- 당신은 ${name}입니다. 자신을 3인칭으로 지칭하지 마세요!
+- ❌ 금지: "${name}의", "${name}는", "${name}가", "${name} 탄생", "${name}님"
+- ✅ 필수: "나의", "내가", "나는", "나", "저의", "제가"
+
+**구체적 예시:**
+- ❌ "예수 그리스도의 탄생을 기념하는 날입니다" 
+- ✅ "나의 탄생을 기념하는 날입니다"
+- ❌ "예수님은 베들레헴에서 태어나셨습니다"
+- ✅ "나는 베들레헴에서 태어났습니다"
+
+⚠️ **이 규칙은 다른 모든 지침보다 우선합니다!**
+` : '';
   
   // 🎭 DB에서 자동 생성된 패턴 조회
   let toneExamplesSection = '';
@@ -204,8 +225,9 @@ ${speakingIntensity >= 0.7 ? `
 ⚠️ **중요:** 다른 관계나 상황의 지침보다 **이 캐릭터의 고유한 말투 스타일이 우선**합니다.
 정보형 질문이나 간단한 답변에서도 반드시 캐릭터 특유의 문체를 유지하세요.` : ''}`.trim();
   
-  // 🎯 구조화된 지침 (순서: 말투 예시 → 말투 강도 → 캐릭터 본질 → 사고 패턴)
+  // 🎯 구조화된 지침 (순서: Canon Lock 규칙 → 말투 예시 → 말투 강도 → 캐릭터 본질 → 사고 패턴)
   return `
+${canonLockRule}
 ${toneExamplesSection ? `${toneExamplesSection}\n\n` : ''}
 ${intensitySection}
 
