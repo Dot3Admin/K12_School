@@ -205,18 +205,13 @@ function validateJesusRelationships(matrix: RelationshipMatrix, characters: Char
   return isValid;
 }
 
-// 📊 저장된 매트릭스가 현재 캐릭터 구성과 일치하는지 검증 (관대한 버전)
+// 📊 저장된 매트릭스가 현재 캐릭터 구성과 일치하는지 검증 (엄격한 버전)
 function validateStoredMatrixCoverage(storedMatrix: RelationshipMatrix, currentCharacters: CharacterInfo[]): boolean {
   if (!storedMatrix || storedMatrix.length === 0) {
     return false;
   }
   
-  // 🚨 긴급 수정: 검증 로직 완화 - 매트릭스가 있으면 일단 사용
-  console.log(`[📊 매트릭스 검증] 관대한 모드 - 저장된 매트릭스 사용 (${storedMatrix.length}개 관계)`);
-  return true;
-  
-  /*
-  // 원래 엄격한 검증 로직 (일시 비활성화)
+  // ✅ 엄격한 검증: 매트릭스의 모든 캐릭터가 현재 그룹에 존재해야 함
   const currentNames = new Set(currentCharacters.map(c => normalizeCharacterName(c.name)));
   const matrixNames = new Set();
   
@@ -226,21 +221,30 @@ function validateStoredMatrixCoverage(storedMatrix: RelationshipMatrix, currentC
     matrixNames.add(normalizeCharacterName(edge.to));
   }
   
-  // 현재 캐릭터들의 50% 이상이 매트릭스에 포함되어 있으면 OK
+  // 매트릭스의 모든 캐릭터가 현재 그룹에 있는지 확인
+  let invalidCount = 0;
+  for (const matrixName of Array.from(matrixNames)) {
+    if (!currentNames.has(matrixName)) {
+      console.log(`[📊 매트릭스 검증] 불일치: "${matrixName}"는 현재 그룹에 없음`);
+      invalidCount++;
+    }
+  }
+  
+  // 현재 그룹의 캐릭터가 매트릭스에 모두 있는지 확인
   let matchCount = 0;
   for (const currentName of Array.from(currentNames)) {
     if (matrixNames.has(currentName)) {
       matchCount++;
     } else {
-      console.log(`[📊 매트릭스 검증] 누락된 캐릭터: "${currentName}"`);
+      console.log(`[📊 매트릭스 검증] 누락: "${currentName}"가 매트릭스에 없음`);
     }
   }
   
   const coverageRatio = matchCount / currentNames.size;
-  console.log(`[📊 매트릭스 검증] 커버리지: ${matchCount}/${currentNames.size} (${(coverageRatio * 100).toFixed(1)}%)`);
+  console.log(`[📊 매트릭스 검증] 커버리지: ${matchCount}/${currentNames.size} (${(coverageRatio * 100).toFixed(1)}%), 불일치: ${invalidCount}개`);
   
-  return coverageRatio >= 0.5; // 50% 이상 일치하면 사용
-  */
+  // 완벽하게 일치해야 함 (100% 커버리지 + 불일치 0개)
+  return coverageRatio === 1.0 && invalidCount === 0;
 }
 
 // 🎯 메인 관계 매트릭스 생성 함수 (DB 저장 적용)
