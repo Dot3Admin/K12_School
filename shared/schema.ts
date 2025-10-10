@@ -483,6 +483,7 @@ export const characterSpeakingPatterns = pgTable("character_speaking_patterns", 
   characterName: varchar("character_name", { length: 100 }).notNull(),
   realExamples: text("real_examples").array(), // 실제 대사 패턴 ["그건...", "론이 말했듯이"]
   prohibitedPhrases: text("prohibited_phrases").array(), // 금지 표현 ["흥미로운", "일반적으로"]
+  toneExamples: text("tone_examples").array(), // 🆕 대화형 말투 패턴 3-5개 ["그건... 고래처럼 말이에요.", "저는 우영우, 거꾸로 해도 우영우예요."]
   fewShotBad: text("few_shot_bad"), // 나쁜 예시
   fewShotGood: text("few_shot_good"), // 좋은 예시
   createdAt: timestamp("created_at").defaultNow(),
