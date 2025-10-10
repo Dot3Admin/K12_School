@@ -467,18 +467,23 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     let relationship = undefined;
     let responseStructurePrompt = ''; // 🎯 응답 구조 템플릿 (최우선)
     let relationshipTonePrompt = ''; // 🎨 관계 톤 (어조)
+    
+    // 🔥 에이전트 기본 말투 강도 (항상 계산)
+    const agentDefaultIntensity = (agent as any).speakingStyleIntensity != null ? parseFloat((agent as any).speakingStyleIntensity.toString()) : 0.5;
+    let debateIntensity = agentDefaultIntensity;
+    
     try {
       // 🔒 그룹 채팅에서는 groupChatUserAgentSettings에서 relationshipType 조회
       const settings = await storage.getUserAgentSetting(groupChatId, userId, agent.id);
       if (settings && settings.relationshipType) {
         relationship = settings.relationshipType;
         
-        // 🔥 Drizzle numeric -> string 변환 (0도 유효하므로 null/undefined 체크)
-        const debateIntensity = settings.debateIntensity != null ? parseFloat(settings.debateIntensity.toString()) : 0.5;
+        // 🔥 사용자가 개별 설정했으면 그 값 우선 사용
+        debateIntensity = settings.debateIntensity != null ? parseFloat(settings.debateIntensity.toString()) : agentDefaultIntensity;
         const characterArchetype = (agent as any).characterArchetype || null;
         const debaterStyle = (agent as any).debaterStyle || null;
         
-        console.log(`[🔒 관계 조회 성공] ${agent.name}: ${relationship} (debate강도=${debateIntensity}, 아키타입=${characterArchetype}, 스타일=${debaterStyle})`);
+        console.log(`[🔒 관계 조회 성공] ${agent.name}: ${relationship} (debate강도=${debateIntensity}, 기본=${agentDefaultIntensity}, 아키타입=${characterArchetype}, 스타일=${debaterStyle})`);
         
         // 🎭 관계 톤 패턴 조회 및 적용
         const tonePattern = await storage.getRelationshipTone(relationship, "default");
@@ -503,10 +508,27 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
           console.log(`[🎭 관계 톤 없음] ${agent.name} (${relationship}): 톤 패턴 미발견`);
         }
       } else {
-        // 설정이 없으면 1:1 대화 관계로 폴백
+        // 설정이 없으면 1:1 대화 관계로 폴백 (에이전트 기본 강도 사용)
         const conversation = await storage.getOrCreateConversation(userId, agent.id);
-        relationship = conversation?.relationshipType;
-        console.log(`[관계 조회] ${agent.name}: ${relationship || 'undefined'} (1:1 폴백)`);
+        relationship = conversation?.relationshipType || '친구'; // 기본 관계
+        console.log(`[관계 조회] ${agent.name}: ${relationship} (1:1 폴백, 기본 강도=${agentDefaultIntensity})`);
+        
+        // 🔥 폴백 시에도 톤 패턴 적용 (에이전트 기본 강도 사용)
+        const tonePattern = await storage.getRelationshipTone(relationship, "default");
+        if (tonePattern) {
+          const characterArchetype = (agent as any).characterArchetype || null;
+          const debaterStyle = (agent as any).debaterStyle || null;
+          
+          relationshipTonePrompt = this.buildCharacterAwareTone(
+            tonePattern.toneInstructions,
+            debateIntensity, // 이미 agentDefaultIntensity로 초기화됨
+            characterArchetype,
+            debaterStyle,
+            agent.name,
+            relationship
+          );
+          console.log(`[🎭 폴백 톤 적용] ${agent.name} (${relationship}): 강도=${debateIntensity}, 스타일=${debaterStyle}`);
+        }
       }
     } catch (error) {
       console.log(`[관계 조회 실패] ${agent.name}:`, error);
@@ -1427,9 +1449,12 @@ ${groupChat.metaPrompt}
           const agent = availableAgents.find(a => a.id === agentId);
           if (!agent) continue;
           
-          // 🔥 debate_intensity 조회 (0도 유효하므로 null/undefined 체크)
+          // 🔥 에이전트 기본 말투 강도 (항상 계산)
+          const agentDefaultIntensity = (agent as any).speakingStyleIntensity != null ? parseFloat((agent as any).speakingStyleIntensity.toString()) : 0.5;
+          
+          // 🔥 사용자 설정이 있으면 우선 사용, 없으면 에이전트 기본값 사용
           const setting = userSettings?.find(s => s.agentId === agentId);
-          const debateIntensity = setting?.debateIntensity != null ? parseFloat(setting.debateIntensity.toString()) : 0.5;
+          const debateIntensity = setting?.debateIntensity != null ? parseFloat(setting.debateIntensity.toString()) : agentDefaultIntensity;
           debateIntensityMap.set(agentId, debateIntensity);
           
           const tonePattern = await storage.getRelationshipTone(relationshipType, "default");
