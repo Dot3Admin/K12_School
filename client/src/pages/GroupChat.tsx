@@ -90,9 +90,14 @@ const makeMessageKey = (m: Msg) => {
     return (m as any).messageKey; // 서버 키는 이미 완전한 형태임
   }
   
-  // 사용자 메시지: 고유 ID 기반
+  // 사용자 메시지: 내용 기반 해시로 임시 ID와 실제 ID 통일
   if (isUserMessage(m as GroupChatMessage)) {
-    return `user_${m.id}`;
+    // 임시 ID인 경우 내용 해시 사용, 실제 ID인 경우도 내용 해시 사용 (일관성)
+    if (isTempId(m.id)) {
+      return `user_${m.senderId}_${hash(m.content)}`;
+    }
+    // 실제 ID도 내용 기반으로 통일 (optimistic update와 동일한 키 생성)
+    return `user_${m.senderId}_${hash(m.content)}`;
   }
   
   // 챗봇 메시지: 표준 키 강제 생성
@@ -1230,6 +1235,15 @@ export default function GroupChat() {
     },
     onSuccess: (response) => {
       console.log(`[✅ POST SUCCESS] 메시지 전송 성공, botMessages:`, response?.botMessages?.length, `scenarioTurns:`, response?.scenarioTurns?.length);
+      
+      // 🔄 사용자 메시지 교체: 임시 ID → 실제 ID (중복 방지)
+      if (response?.userMessage) {
+        console.log(`[🔄 USER MSG REPLACE] 임시 메시지를 실제 메시지로 교체: ${response.userMessage.id}`);
+        queryClient.setQueryData(
+          [`/api/group-chats/${groupChatId}/messages`],
+          (oldMessages: any) => mergeMessages(oldMessages, [response.userMessage])
+        );
+      }
       
       // 🚀 즉시 메시지: POST 응답에 포함된 봇 메시지를 직접 캐시에 추가
       if (response?.botMessages?.length > 0) {
