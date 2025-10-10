@@ -3498,7 +3498,7 @@ export async function setupDocumentFix(app: Express) {
                   senderId: `agent_${firstResponse.agentId}`,
                   agentName: firstResponse.agentName,
                   agentId: firstResponse.agentId,
-                  userTurnId: firstResponse.userTurnId || userTurnId // 🔑 응답 객체에서 userTurnId 사용 (fallback: 파라미터)
+                  userTurnId: userTurnId // 🔑 중복 방지용 userTurnId 추가
                 });
                 savedBotMessages.push(savedMessage);
                 
@@ -3548,7 +3548,7 @@ export async function setupDocumentFix(app: Express) {
                         senderId: `agent_${response.agentId}`,
                         agentName: response.agentName,
                         agentId: response.agentId,
-                        userTurnId: response.userTurnId || userTurnId // 🔑 응답 객체에서 userTurnId 사용 (fallback: 파라미터)
+                        userTurnId: userTurnId
                       });
                       
                       // 📝 Thread에 봇 메시지 추가

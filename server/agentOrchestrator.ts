@@ -358,11 +358,7 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
           userLanguage // 🌍 사용자 언어 전달
         );
         
-        // 🔑 userTurnId를 응답 객체에 포함 (중복 방지용)
-        responses.push({
-          ...response,
-          userTurnId: userTurnId // 🔑 중복 방지용 userTurnId 추가
-        });
+        responses.push(response);
         console.log(`[🎯 멘션 완료] ${agent.name}: ${response.content.slice(0, 50)}...`);
 
       } catch (error: any) {
@@ -372,8 +368,7 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
           agentId: agent.id,
           agentName: agent.name,
           content: "죄송합니다. 일시적인 문제가 발생했습니다. 다시 시도해 주세요.",
-          timestamp: new Date().toISOString(),
-          userTurnId: userTurnId // 🔑 에러 응답에도 userTurnId 추가
+          timestamp: new Date().toISOString()
         });
       }
     }
