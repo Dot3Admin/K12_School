@@ -3107,6 +3107,7 @@ function MasterAdmin() {
       // 📌 역할 및 페르소나 설정
       personaNickname: "",
       speechStyle: "",
+      speakingStyleIntensity: "0.50",
       personality: "",
       additionalPrompt: "",
       
@@ -11480,6 +11481,41 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                               )}
                             />
                           </div>
+
+                          {/* 말투 강도 설정 */}
+                          <FormField
+                            control={agentForm.control}
+                            name="speakingStyleIntensity"
+                            render={({ field }) => {
+                              const numValue = parseFloat(field.value || "0.50");
+                              return (
+                                <FormItem>
+                                  <FormLabel className="text-sm font-medium text-gray-700">
+                                    말투 강도 ({(numValue * 100).toFixed(0)}%)
+                                  </FormLabel>
+                                  <FormControl>
+                                    <div className="flex items-center gap-4">
+                                      <span className="text-xs text-gray-500">약함</span>
+                                      <input
+                                        type="range"
+                                        min="0"
+                                        max="1"
+                                        step="0.1"
+                                        value={numValue}
+                                        onChange={(e) => field.onChange(e.target.value)}
+                                        className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
+                                      />
+                                      <span className="text-xs text-gray-500">강함</span>
+                                    </div>
+                                  </FormControl>
+                                  <p className="text-xs text-gray-500 mt-1">
+                                    0.7 이상: 캐릭터 고유 말투 완전 유지 (정보형 질문에도 적용)
+                                  </p>
+                                  <FormMessage />
+                                </FormItem>
+                              );
+                            }}
+                          />
 
                           {/* 웹 검색 설정 - LLM + 웹 검색 선택 시에만 표시 */}
                           {agentForm.watch("chatbotType") === "llm-with-web-search" && (
