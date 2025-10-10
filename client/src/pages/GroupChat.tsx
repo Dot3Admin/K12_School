@@ -1039,39 +1039,38 @@ export default function GroupChat() {
         naturalDelay = cumulativeDelay;
       }
       
-      // 💭 "생각 중" 인디케이터 먼저 표시 (각 캐릭터마다 100ms 전에 시작)
-      const thinkingDelay = Math.max(0, naturalDelay - 100);
+      // 💭 "생각 중" 인디케이터 비활성화 - 일반 타이핑 인디케이터만 사용
       const thinkingId = `thinking-${turn.agentId}-${turn.order}-${Date.now()}`;
       
-      const thinkingTimeout = setTimeout(() => {
-        console.log(`[💭 생각 중] ${turn.agentName} 생각 중... (${turn.content.length}자 대사)`);
-        setThinkingIndicators(prev => [...prev, {
-          id: thinkingId,
-          agentName: turn.agentName,
-          order: turn.order
-        }]);
-        
-        // 🚨 안전장치: 10초 후 자동 제거
-        const cleanupTimeout = setTimeout(() => {
-          setThinkingIndicators(prev => 
-            prev.filter(indicator => indicator.id !== thinkingId)
-          );
-        }, 10000);
-        
-        // 안전장치 타이머도 추적 (새로운 큐 매니저 사용)
-        queueManager.addTimeout(cleanupTimeout);
-      }, thinkingDelay);
-      
-      // 생각 중 타이머 추적 (새로운 큐 매니저 사용)
-      queueManager.addTimeout(thinkingTimeout);
+      // const thinkingTimeout = setTimeout(() => {
+      //   console.log(`[💭 생각 중] ${turn.agentName} 생각 중... (${turn.content.length}자 대사)`);
+      //   setThinkingIndicators(prev => [...prev, {
+      //     id: thinkingId,
+      //     agentName: turn.agentName,
+      //     order: turn.order
+      //   }]);
+      //   
+      //   // 🚨 안전장치: 10초 후 자동 제거
+      //   const cleanupTimeout = setTimeout(() => {
+      //     setThinkingIndicators(prev => 
+      //       prev.filter(indicator => indicator.id !== thinkingId)
+      //     );
+      //   }, 10000);
+      //   
+      //   // 안전장치 타이머도 추적 (새로운 큐 매니저 사용)
+      //   queueManager.addTimeout(cleanupTimeout);
+      // }, thinkingDelay);
+      // 
+      // // 생각 중 타이머 추적 (새로운 큐 매니저 사용)
+      // queueManager.addTimeout(thinkingTimeout);
       
       const messageTimeout = setTimeout(() => {
         console.log(`[🎭 자연스러운 등장] ${turn.agentName} (${naturalDelay.toFixed(0)}ms 후, ${turn.content.length}자)`);
         
-        // 💭 정확한 ID로 해당 "생각 중" 인디케이터 제거
-        setThinkingIndicators(prev => 
-          prev.filter(indicator => indicator.id !== thinkingId)
-        );
+        // 💭 인디케이터 제거 비활성화 (더 이상 추가하지 않음)
+        // setThinkingIndicators(prev => 
+        //   prev.filter(indicator => indicator.id !== thinkingId)
+        // );
         
         // 🎯 핵심 수정: 개별 턴을 캐시에 직접 추가하여 진정한 순차 연출
         const messagesQueryKey = [`/api/group-chats/${groupChatId}/messages`];
@@ -3260,20 +3259,7 @@ export default function GroupChat() {
           </div>
         )}
         
-        {/* 🚫 Phase 4 UX: Thinking Indicators 별도 렌더링 (간소화) */}
-        {thinkingIndicators.map((indicator) => (
-          <div key={indicator.id} className="flex justify-start mb-4">
-            <div className="thinking-bubble thinking-calm relative">
-              <div className="flex items-center">
-                <div className="thinking-dots">
-                  <div className="thinking-dot"></div>
-                  <div className="thinking-dot"></div>
-                  <div className="thinking-dot"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        ))}
+        {/* 🚫 Thinking Indicators 비활성화 - 일반 타이핑 인디케이터만 사용 */}
         
         <div ref={messagesEndRef} className="h-8" />
       </div>
