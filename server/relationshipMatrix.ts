@@ -213,7 +213,7 @@ function validateStoredMatrixCoverage(storedMatrix: RelationshipMatrix, currentC
   
   // ✅ 엄격한 검증: 매트릭스의 모든 캐릭터가 현재 그룹에 존재해야 함
   const currentNames = new Set(currentCharacters.map(c => normalizeCharacterName(c.name)));
-  const matrixNames = new Set();
+  const matrixNames = new Set<string>();
   
   // 매트릭스에서 모든 캐릭터명 추출
   for (const edge of storedMatrix) {
