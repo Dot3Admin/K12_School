@@ -419,21 +419,30 @@ export async function generateRelationshipMatrix(
         
         // 완전성 검증
         const isComplete = validateCompleteness(matrix, characters);
-        if (!isComplete && attempt < maxRetries && retryOnFailure) {
-          console.log(`[🎭 관계 인식] 완전성 검증 실패, 재시도`);
-          continue;
-        }
         
-        // 예수-제자 관계 검증  
-        const isValid = validateJesusRelationships(matrix, characters);
-        if (!isValid && attempt < maxRetries && retryOnFailure) {
-          console.log(`[🎭 관계 인식] 예수-제자 관계 검증 실패, 재시도`);
-          continue;
-        }
-        
-        // 중복 제거 및 정규화된 매트릭스 반환
-        const deduplicatedMatrix = deduplicateMatrix(matrix);
+        // 중복 제거
+        let deduplicatedMatrix = deduplicateMatrix(matrix);
         console.log(`[🎭 관계 인식] 중복 제거 완료: ${matrix.length} → ${deduplicatedMatrix.length}개 관계`);
+        
+        // 🔥 불완전한 매트릭스인 경우 폴백으로 채우기
+        if (!isComplete) {
+          console.log(`[🎭 관계 인식] 불완전한 매트릭스 감지 - 폴백으로 누락 관계 채우기`);
+          const fallbackMatrix = generateFallbackMatrix(characters);
+          
+          // 기존 관계 유지하면서 누락된 관계만 폴백에서 추가
+          const existingKeys = new Set(
+            deduplicatedMatrix.map(e => `${normalizeCharacterName(e.from)}::${normalizeCharacterName(e.to)}`)
+          );
+          
+          for (const fallbackEdge of fallbackMatrix) {
+            const key = `${normalizeCharacterName(fallbackEdge.from)}::${normalizeCharacterName(fallbackEdge.to)}`;
+            if (!existingKeys.has(key)) {
+              deduplicatedMatrix.push(fallbackEdge);
+            }
+          }
+          
+          console.log(`[🎭 관계 인식] 폴백 병합 완료: ${deduplicatedMatrix.length}개 관계 (완전)`);
+        }
         
         // 🔒 DB에 저장 (에이전트↔에이전트만, 사용자 중립적)
         if (useCache) {
