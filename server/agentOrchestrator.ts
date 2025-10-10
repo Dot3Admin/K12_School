@@ -1104,25 +1104,12 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
           relationshipMatrix = await generateRelationshipMatrix(characters, {
             groupChatId: groupChatId,
             useCache: true,
-            cacheOnly: true, // 캐시 미스 시 빈 배열 반환 (속도 우선)
+            cacheOnly: true, // 캐시 미스 시 빈 배열 반환 (속도 우선, relationshipMatrix.ts에서 자동 백그라운드 재생성)
             retryOnFailure: false,
             userId: userId // 👤 사용자↔에이전트 관계 추가용
           });
           
-          // 🔥 백그라운드 사전 생성: 캐시가 없으면 다음 번을 위해 백그라운드에서 생성 시작
-          if (relationshipMatrix.length === 0) {
-            console.log(`[🎭 관계 인식] 캐시 미스 감지 - 백그라운드 사전 생성 시작`);
-            // 백그라운드에서 생성 (await 하지 않음)
-            generateRelationshipMatrix(characters, {
-              groupChatId: groupChatId,
-              useCache: true,
-              retryOnFailure: true,
-              maxRetries: 1,
-              userId: userId // 👤 사용자↔에이전트 관계 추가용
-            }).catch(error => {
-              console.error(`[🎭 관계 인식] 백그라운드 생성 실패:`, error);
-            });
-          }
+          // 🔥 백그라운드 재생성은 relationshipMatrix.ts 내부에서 자동 처리됨 (setImmediate)
         }
       } catch (error) {
         console.warn(`[🎯 관계 매트릭스] 조회 실패, 빈 배열로 진행:`, error);

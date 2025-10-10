@@ -5287,6 +5287,8 @@ export async function setupDocumentFix(app: Express) {
       // 마지막 사용자가 나간 경우 대화방 삭제
       if (remainingMembers.length === 0) {
         console.log(`[대화방 나가기] 마지막 사용자가 나감. 대화방 ${groupChatId} 자동 삭제`);
+        // 🎭 관계 매트릭스 삭제 (그룹 삭제 전)
+        await storage.deleteRelationshipMatrix(groupChatId);
         await storage.deleteGroupChat(groupChatId);
         
         // 삭제 알림 브로드캐스트 (나간 사용자에게)
@@ -5336,6 +5338,9 @@ export async function setupDocumentFix(app: Express) {
       // 멤버 ID 목록 추출 (실시간 알림용)
       const memberIds = groupChat.members.map((member: any) => member.userId);
 
+      // 🎭 관계 매트릭스 삭제 (그룹 삭제 전)
+      await storage.deleteRelationshipMatrix(groupChatId);
+      
       // 그룹 채팅 삭제
       await storage.deleteGroupChat(groupChatId);
 
