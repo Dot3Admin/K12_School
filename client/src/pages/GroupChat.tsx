@@ -3265,7 +3265,6 @@ export default function GroupChat() {
           <div key={indicator.id} className="flex justify-start mb-4">
             <div className="thinking-bubble thinking-calm relative">
               <div className="flex items-center">
-                <span className="mr-2 text-sm text-gray-600">💭 {indicator.agentName} 생각 중...</span>
                 <div className="thinking-dots">
                   <div className="thinking-dot"></div>
                   <div className="thinking-dot"></div>
