@@ -1102,7 +1102,15 @@ export class DatabaseStorage implements IStorage {
         
         if (existingMessage.length > 0) {
           console.log(`[🔒 IDEMPOTENCY] 중복 메시지 감지 - 기존 반환: lockId=${lockId}, turnId=${userTurnId?.slice(0, 8)}, ID=${existingMessage[0].id}, content="${normalizedContent.slice(0, 50)}..."`);
-          return existingMessage[0];
+          
+          // 🔑 messageKey 추가 (프론트엔드 중복 방지)
+          const msg: any = existingMessage[0];
+          if (msg.agentId && msg.userTurnId) {
+            const turnIndex = msg.replyOrder || 0;
+            msg.messageKey = `${msg.groupChatId}:${msg.userTurnId}:${msg.agentId}:${turnIndex}`;
+          }
+          
+          return msg;
         }
         
         // 3. 중복이 없으면 새 메시지 생성 (lock으로 보호됨)
@@ -1125,8 +1133,15 @@ export class DatabaseStorage implements IStorage {
           .set({ lastMessageAt: messageCreatedAt })
           .where(eq(groupChats.id, data.groupChatId));
         
+        // 🔑 messageKey 추가 (프론트엔드 중복 방지)
+        const resultWithKey: any = result;
+        if (resultWithKey.agentId && resultWithKey.userTurnId) {
+          const turnIndex = resultWithKey.replyOrder || 0;
+          resultWithKey.messageKey = `${resultWithKey.groupChatId}:${resultWithKey.userTurnId}:${resultWithKey.agentId}:${turnIndex}`;
+        }
+        
         // Lock은 트랜잭션 종료 시 자동 해제됨
-        return result;
+        return resultWithKey;
       });
       
     } catch (error) {
