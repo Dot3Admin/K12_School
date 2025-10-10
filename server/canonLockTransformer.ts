@@ -4,6 +4,13 @@
  */
 
 /**
+ * 정규식 특수문자 이스케이프
+ */
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
  * 프롬프트에서 캐릭터 이름의 3인칭 참조를 1인칭으로 변환
  * @param prompt 원본 프롬프트
  * @param characterName 캐릭터 이름 (예: "예수 그리스도")
@@ -15,55 +22,180 @@ export function convertPromptToFirstPerson(prompt: string, characterName: string
   }
 
   let converted = prompt;
+  const escapedName = escapeRegExp(characterName);
 
-  // 1. "{이름}의" → "나의" / "제" 변환
+  // 존칭 변환 (조사까지 올바르게 처리)
+  // "예수님께서는" → "저는", "예수님께서" → "제가", "예수님은" → "저는" 등
+  
+  // 복합 조사 먼저 처리 (더 긴 패턴부터)
   converted = converted.replace(
-    new RegExp(`${characterName}의`, 'g'),
+    new RegExp(`${escapedName}님께서는`, 'g'),
+    '저는'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님께서`, 'g'),
+    '제가'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님께는`, 'g'),
+    '저에게는'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님께라도`, 'g'),
+    '저에게라도'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님께`, 'g'),
+    '저에게'
+  );
+  
+  // 기본 조사
+  converted = converted.replace(
+    new RegExp(`${escapedName}님[은는]`, 'g'),
+    '저는'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님[이가]`, 'g'),
+    '제가'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님[을를]`, 'g'),
+    '저를'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님의`, 'g'),
+    '저의'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님에게`, 'g'),
+    '저에게'
+  );
+  
+  // 복합 조사 (과/와, 도, 만, 조차, 까지, 랑/이랑)
+  converted = converted.replace(
+    new RegExp(`${escapedName}님[과와]`, 'g'),
+    '저와'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님도`, 'g'),
+    '저도'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님만`, 'g'),
+    '저만'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님조차`, 'g'),
+    '저조차'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님까지`, 'g'),
+    '저까지'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님(?:이랑|랑)`, 'g'),
+    '저랑'
+  );
+  
+  // 단독 존칭 (뒤에 한글 조사 없는 경우: "예수님." "예수님," "예수님!" 등)
+  converted = converted.replace(
+    new RegExp(`${escapedName}님(?![가-힣])`, 'g'),
+    '저'
+  );
+
+  // 일반 이름 변환
+  converted = converted.replace(
+    new RegExp(`${escapedName}의`, 'g'),
     '나의'
   );
-
-  // 2. "{이름}는" / "{이름}은" → "나는" 변환
   converted = converted.replace(
-    new RegExp(`${characterName}[는은]`, 'g'),
+    new RegExp(`${escapedName}[는은]`, 'g'),
     '나는'
   );
-
-  // 3. "{이름}가" / "{이름}이" → "내가" 변환
   converted = converted.replace(
-    new RegExp(`${characterName}[가이]`, 'g'),
+    new RegExp(`${escapedName}[가이]`, 'g'),
     '내가'
   );
-
-  // 4. "{이름}를" / "{이름}을" → "나를" 변환
   converted = converted.replace(
-    new RegExp(`${characterName}[를을]`, 'g'),
+    new RegExp(`${escapedName}[를을]`, 'g'),
     '나를'
   );
-
-  // 5. "{이름}에게" → "나에게" 변환
   converted = converted.replace(
-    new RegExp(`${characterName}에게`, 'g'),
+    new RegExp(`${escapedName}에게`, 'g'),
     '나에게'
   );
-
-  // 6. 존칭 제거: "{이름}님" → "나"
+  
+  // 복합 조사 (과/와, 도, 만, 조차, 까지, 랑/이랑)
   converted = converted.replace(
-    new RegExp(`${characterName}님`, 'g'),
-    '나'
+    new RegExp(`${escapedName}[과와]`, 'g'),
+    '나와'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}도`, 'g'),
+    '나도'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}만`, 'g'),
+    '나만'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}조차`, 'g'),
+    '나조차'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}까지`, 'g'),
+    '나까지'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}(?:이랑|랑)`, 'g'),
+    '나랑'
   );
 
-  // 7. 예수 그리스도 특수 케이스: "예수님" → "나"
+  // 예수 그리스도 특수 케이스 (존칭 포함)
   if (characterName.includes('예수')) {
-    converted = converted.replace(/예수님/g, '나');
-    converted = converted.replace(/예수/g, '나');
+    // 복합 조사 먼저
+    converted = converted.replace(/예수님께서는/g, '저는');
+    converted = converted.replace(/예수님께서/g, '제가');
+    converted = converted.replace(/예수님께는/g, '저에게는');
+    converted = converted.replace(/예수님께라도/g, '저에게라도');
+    converted = converted.replace(/예수님께/g, '저에게');
+    
+    // 기본 조사
+    converted = converted.replace(/예수님[은는]/g, '저는');
+    converted = converted.replace(/예수님[이가]/g, '제가');
+    converted = converted.replace(/예수님[을를]/g, '저를');
+    converted = converted.replace(/예수님의/g, '저의');
+    converted = converted.replace(/예수님에게/g, '저에게');
+    
+    // 복합 조사
+    converted = converted.replace(/예수님[과와]/g, '저와');
+    converted = converted.replace(/예수님도/g, '저도');
+    converted = converted.replace(/예수님만/g, '저만');
+    converted = converted.replace(/예수님조차/g, '저조차');
+    converted = converted.replace(/예수님까지/g, '저까지');
+    converted = converted.replace(/예수님(?:이랑|랑)/g, '저랑');
+    
+    // 단독 존칭
+    converted = converted.replace(/예수님(?![가-힣])/g, '저');
+    
+    // 일반 이름
+    converted = converted.replace(/예수[은는]/g, '나는');
+    converted = converted.replace(/예수[이가]/g, '내가');
+    converted = converted.replace(/예수[을를]/g, '나를');
+    converted = converted.replace(/예수의/g, '나의');
+    converted = converted.replace(/예수에게/g, '나에게');
+    
+    // 복합 조사
+    converted = converted.replace(/예수[과와]/g, '나와');
+    converted = converted.replace(/예수도/g, '나도');
+    converted = converted.replace(/예수만/g, '나만');
+    converted = converted.replace(/예수조차/g, '나조차');
+    converted = converted.replace(/예수까지/g, '나까지');
+    converted = converted.replace(/예수(?:이랑|랑)/g, '나랑');
   }
 
-  // 8. 기타 인칭 대명사 변환
-  converted = converted.replace(/그의/g, '나의');
-  converted = converted.replace(/그[는은]/g, '나는');
-  converted = converted.replace(/그[가이]/g, '내가');
-  converted = converted.replace(/그[를을]/g, '나를');
-  converted = converted.replace(/그에게/g, '나에게');
+  // ⚠️ 제3자 대명사 변환 제거 (오변환 방지)
+  // "그의/그는" 같은 전역 치환은 상대방/제3자까지 1인칭으로 바꿔서 의미 왜곡
 
   return converted;
 }
@@ -80,82 +212,179 @@ export function convertResponseToFirstPerson(response: string, characterName: st
   }
 
   let converted = response;
+  const escapedName = escapeRegExp(characterName);
 
-  // 1. "{이름}의" → "나의" 변환
+  // 존칭 변환 (조사까지 올바르게 처리)
+  
+  // 복합 조사 먼저 처리 (더 긴 패턴부터)
   converted = converted.replace(
-    new RegExp(`${characterName}의`, 'g'),
+    new RegExp(`${escapedName}님께서는`, 'g'),
+    '저는'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님께서`, 'g'),
+    '제가'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님께는`, 'g'),
+    '저에게는'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님께라도`, 'g'),
+    '저에게라도'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님께`, 'g'),
+    '저에게'
+  );
+  
+  // 기본 조사
+  converted = converted.replace(
+    new RegExp(`${escapedName}님[은는]`, 'g'),
+    '저는'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님[이가]`, 'g'),
+    '제가'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님[을를]`, 'g'),
+    '저를'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님의`, 'g'),
+    '저의'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님에게`, 'g'),
+    '저에게'
+  );
+  
+  // 복합 조사 (과/와, 도, 만, 조차, 까지, 랑/이랑)
+  converted = converted.replace(
+    new RegExp(`${escapedName}님[과와]`, 'g'),
+    '저와'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님도`, 'g'),
+    '저도'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님만`, 'g'),
+    '저만'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님조차`, 'g'),
+    '저조차'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님까지`, 'g'),
+    '저까지'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}님(?:이랑|랑)`, 'g'),
+    '저랑'
+  );
+  
+  // 단독 존칭 (뒤에 한글 조사 없는 경우: "예수님." "예수님," "예수님!" 등)
+  converted = converted.replace(
+    new RegExp(`${escapedName}님(?![가-힣])`, 'g'),
+    '저'
+  );
+
+  // 일반 이름 변환
+  converted = converted.replace(
+    new RegExp(`${escapedName}의`, 'g'),
     '나의'
   );
-
-  // 2. "{이름}는" / "{이름}은" → "나는" 변환
   converted = converted.replace(
-    new RegExp(`${characterName}[는은]`, 'g'),
+    new RegExp(`${escapedName}[는은]`, 'g'),
     '나는'
   );
-
-  // 3. "{이름}가" / "{이름}이" → "내가" 변환
   converted = converted.replace(
-    new RegExp(`${characterName}[가이]`, 'g'),
+    new RegExp(`${escapedName}[가이]`, 'g'),
     '내가'
   );
-
-  // 4. "{이름}를" / "{이름}을" → "나를" 변환
   converted = converted.replace(
-    new RegExp(`${characterName}[를을]`, 'g'),
+    new RegExp(`${escapedName}[를을]`, 'g'),
     '나를'
   );
-
-  // 5. "{이름}에게" → "나에게" 변환
   converted = converted.replace(
-    new RegExp(`${characterName}에게`, 'g'),
+    new RegExp(`${escapedName}에게`, 'g'),
     '나에게'
   );
-
-  // 6. 존칭 제거: "{이름}님" → "나"
+  
+  // 복합 조사 (과/와, 도, 만, 조차, 까지, 랑/이랑)
   converted = converted.replace(
-    new RegExp(`${characterName}님[은는가이를을]?`, 'g'),
-    (match) => {
-      if (match.endsWith('은') || match.endsWith('는')) return '나는';
-      if (match.endsWith('가') || match.endsWith('이')) return '내가';
-      if (match.endsWith('를') || match.endsWith('을')) return '나를';
-      return '나';
-    }
+    new RegExp(`${escapedName}[과와]`, 'g'),
+    '나와'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}도`, 'g'),
+    '나도'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}만`, 'g'),
+    '나만'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}조차`, 'g'),
+    '나조차'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}까지`, 'g'),
+    '나까지'
+  );
+  converted = converted.replace(
+    new RegExp(`${escapedName}(?:이랑|랑)`, 'g'),
+    '나랑'
   );
 
-  // 7. 예수 그리스도 특수 케이스
+  // 예수 그리스도 특수 케이스 (존칭 포함)
   if (characterName.includes('예수')) {
-    // "예수님" 변환
-    converted = converted.replace(/예수님[은는]/g, '나는');
-    converted = converted.replace(/예수님[가이]/g, '내가');
-    converted = converted.replace(/예수님[를을]/g, '나를');
-    converted = converted.replace(/예수님의/g, '나의');
-    converted = converted.replace(/예수님에게/g, '나에게');
-    converted = converted.replace(/예수님/g, '나');
-
-    // "예수" 단독 변환
+    // 복합 조사 먼저
+    converted = converted.replace(/예수님께서는/g, '저는');
+    converted = converted.replace(/예수님께서/g, '제가');
+    converted = converted.replace(/예수님께는/g, '저에게는');
+    converted = converted.replace(/예수님께라도/g, '저에게라도');
+    converted = converted.replace(/예수님께/g, '저에게');
+    
+    // 기본 조사
+    converted = converted.replace(/예수님[은는]/g, '저는');
+    converted = converted.replace(/예수님[이가]/g, '제가');
+    converted = converted.replace(/예수님[을를]/g, '저를');
+    converted = converted.replace(/예수님의/g, '저의');
+    converted = converted.replace(/예수님에게/g, '저에게');
+    
+    // 복합 조사
+    converted = converted.replace(/예수님[과와]/g, '저와');
+    converted = converted.replace(/예수님도/g, '저도');
+    converted = converted.replace(/예수님만/g, '저만');
+    converted = converted.replace(/예수님조차/g, '저조차');
+    converted = converted.replace(/예수님까지/g, '저까지');
+    converted = converted.replace(/예수님(?:이랑|랑)/g, '저랑');
+    
+    // 단독 존칭
+    converted = converted.replace(/예수님(?![가-힣])/g, '저');
+    
+    // 일반 이름
     converted = converted.replace(/예수[은는]/g, '나는');
-    converted = converted.replace(/예수[가이]/g, '내가');
-    converted = converted.replace(/예수[를을]/g, '나를');
+    converted = converted.replace(/예수[이가]/g, '내가');
+    converted = converted.replace(/예수[을를]/g, '나를');
     converted = converted.replace(/예수의/g, '나의');
     converted = converted.replace(/예수에게/g, '나에게');
-    converted = converted.replace(/예수(?![가-힣])/g, '나'); // "예수" 뒤에 한글이 없을 때만
+    
+    // 복합 조사
+    converted = converted.replace(/예수[과와]/g, '나와');
+    converted = converted.replace(/예수도/g, '나도');
+    converted = converted.replace(/예수만/g, '나만');
+    converted = converted.replace(/예수조차/g, '나조차');
+    converted = converted.replace(/예수까지/g, '나까지');
+    converted = converted.replace(/예수(?:이랑|랑)/g, '나랑');
   }
 
-  // 8. 문장 시작 대문자 처리 (영어 응답용)
-  if (characterName.includes(' ')) {
-    const parts = characterName.split(' ');
-    parts.forEach(part => {
-      // "Jesus Christ" → "I"
-      converted = converted.replace(
-        new RegExp(`${part}'s`, 'g'),
-        'my'
-      );
-      converted = converted.replace(
-        new RegExp(`${part} `, 'g'),
-        'I '
-      );
-    });
-  }
+  // ⚠️ 영어 변환 로직 제거 (중복 "I" 생성 문제)
+  // 향후 필요 시 안전한 패턴으로 재구현
 
   return converted;
 }
