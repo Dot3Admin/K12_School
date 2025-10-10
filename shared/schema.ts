@@ -437,6 +437,7 @@ export const groupChatUserAgentSettings = pgTable("group_chat_user_agent_setting
   relationshipType: varchar("relationship_type").default("친구"), // 사용자와 에이전트 간의 관계
   languagePreference: varchar("language_preference").default("question_language"), // 에이전트 응답 언어 설정
   debateIntensity: numeric("debate_intensity", { precision: 3, scale: 2 }).default("0.50"), // 토론 강도 (0.0~1.0, 기본값 0.5 = 50%)
+  customIntensity: boolean("custom_intensity").default(false), // 사용자가 직접 조정한 값인지 여부 (true: 사용자 설정, false: 에이전트 기본값 사용)
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

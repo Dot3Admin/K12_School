@@ -238,6 +238,9 @@ export interface IStorage {
   // Character Speaking Pattern operations (자동 생성된 말하는 방식)
   getCharacterSpeakingPattern(agentId: number): Promise<CharacterSpeakingPattern | undefined>;
   createCharacterSpeakingPattern(pattern: InsertCharacterSpeakingPattern): Promise<CharacterSpeakingPattern>;
+  
+  // Agent Intensity Sync operations (에이전트 기본값 동기화)
+  syncAgentIntensityToUsers(agentId: number, newIntensity: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2089,6 +2092,29 @@ export class DatabaseStorage implements IStorage {
       return created as CharacterSpeakingPattern;
     } catch (error) {
       console.error(`[🎭 캐릭터 패턴] 생성 오류:`, error);
+      throw error;
+    }
+  }
+  
+  // 🔄 에이전트 기본 강도를 사용자 설정에 동기화 (customIntensity=false인 항목만)
+  async syncAgentIntensityToUsers(agentId: number, newIntensity: number): Promise<void> {
+    try {
+      const result = await db
+        .update(groupChatUserAgentSettings)
+        .set({ 
+          debateIntensity: newIntensity.toString(),
+          updatedAt: new Date()
+        })
+        .where(
+          and(
+            eq(groupChatUserAgentSettings.agentId, agentId),
+            eq(groupChatUserAgentSettings.customIntensity, false)
+          )
+        );
+      
+      console.log(`[🔄 동기화 완료] 에이전트 ${agentId}의 기본 강도 ${newIntensity}를 ${result.rowCount || 0}개 사용자 설정에 반영`);
+    } catch (error) {
+      console.error(`[🔄 동기화 실패] 에이전트 ${agentId}:`, error);
       throw error;
     }
   }

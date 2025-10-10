@@ -2405,6 +2405,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const intensity = parseFloat(speakingStyleIntensity);
         if (!isNaN(intensity) && intensity >= 0 && intensity <= 1) {
           updateData.speakingStyleIntensity = speakingStyleIntensity;
+          
+          // 🔄 에이전트 기본값 변경 시 customIntensity=false인 모든 설정 동기화
+          try {
+            await storage.syncAgentIntensityToUsers(agentId, intensity);
+            console.log(`[🔄 자동 동기화] 에이전트 ${agentId}의 기본 강도 ${intensity}를 사용자 설정에 반영`);
+          } catch (syncError) {
+            console.error(`[❌ 동기화 실패] 에이전트 ${agentId}:`, syncError);
+            // 동기화 실패해도 에이전트 업데이트는 계속 진행
+          }
         }
       }
 
@@ -5088,23 +5097,33 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
-  // 사용자별 에이전트 설정 업데이트 (관계, 언어)
+  // 사용자별 에이전트 설정 업데이트 (관계, 언어, 말투 강도)
   app.patch('/api/group-chats/:groupChatId/agents/:agentId/user-settings', isAuthenticated, async (req: any, res) => {
     try {
       const groupChatId = parseInt(req.params.groupChatId);
       const agentId = parseInt(req.params.agentId);
-      const { relationshipType, languagePreference } = req.body;
+      const { relationshipType, languagePreference, debateIntensity } = req.body;
       const userId = req.user.id;
 
-      console.log(`[에이전트 설정 업데이트] 사용자: ${userId}, 그룹: ${groupChatId}, 에이전트: ${agentId}, 관계: ${relationshipType}, 언어: ${languagePreference}`);
+      console.log(`[에이전트 설정 업데이트] 사용자: ${userId}, 그룹: ${groupChatId}, 에이전트: ${agentId}, 관계: ${relationshipType}, 언어: ${languagePreference}, 강도: ${debateIntensity}`);
 
-      const settingsData = {
+      const settingsData: any = {
         groupChatId,
         userId,
         agentId,
         relationshipType: relationshipType || '친구',
         languagePreference: languagePreference || 'question_language'
       };
+
+      // 🎯 debateIntensity 변경 시 customIntensity=true 설정
+      if (debateIntensity !== undefined) {
+        const intensity = parseFloat(debateIntensity);
+        if (!isNaN(intensity) && intensity >= 0 && intensity <= 1) {
+          settingsData.debateIntensity = debateIntensity.toString();
+          settingsData.customIntensity = true; // 사용자가 직접 조정한 값으로 표시
+          console.log(`[🎯 사용자 강도 설정] ${userId} → 에이전트 ${agentId}: ${intensity} (사용자 커스텀)`);
+        }
+      }
 
       const updatedSettings = await storage.createOrUpdateUserAgentSettings(settingsData);
       
