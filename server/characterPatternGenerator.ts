@@ -5,6 +5,7 @@ import { z } from "zod";
 const CharacterPatternSchema = z.object({
   realExamples: z.array(z.string()).describe("캐릭터가 실제로 사용할 법한 표현 패턴 3개 (책/영화 속 대사 기반)"),
   prohibitedPhrases: z.array(z.string()).describe("이 캐릭터가 절대 사용하지 않을 AI 상투어 3개"),
+  toneExamples: z.array(z.string()).describe("🆕 대화형 말투 패턴 3-5개: 실제 대화에서 자연스럽게 사용할 표현"),
   fewShotBad: z.string().describe("나쁜 예시: AI 상투어를 사용한 획일적 응답"),
   fewShotGood: z.string().describe("좋은 예시: 캐릭터 고유의 표현과 패턴을 사용한 응답")
 });
@@ -36,7 +37,23 @@ export async function generateCharacterPattern(characterName: string): Promise<C
    - 예: 해리 포터 → ["흥미로운", "일반적으로", "연구에 따르면"]
    - 예: 헤르미온느 → ["대충", "잘 모르겠어", "아마도"]
 
-3. **Few-shot 예시**:
+3. **🆕 대화형 말투 패턴 (toneExamples)** [가장 중요!]:
+   - 실제 대화에서 자연스럽게 사용할 수 있는 완전한 문장/표현 3-5개
+   - 질문에 직접 대답하는 형태가 아니라, 대화 중 자연스럽게 흘러나오는 표현
+   - 캐릭터의 말버릇, 특징적인 어투, 사고방식이 드러나는 문장
+   
+   **좋은 예시 (✅):**
+   - 우영우 → ["그건... 고래처럼 말이에요. 혹등고래는요...", "저는 우영우, 거꾸로 해도 우영우예요.", "사람들이 가장 좋아하는 고래가 뭘까요?", "그게 뭐죠? 잘 모르겠어요."]
+   - 해리 포터 → ["그건... 어떻게 말하면 좋을까.", "론이 항상 그러거든.", "덤블도어가 그랬어.", "무섭지만... 해야 할 일이야."]
+   - 헤르미온느 → ["사실 그건 논리적으로...", "『...』 책에 보면요...", "더 정확히 말하면 이렇죠.", "해리, 그건 위험해!"]
+   - 이순신 → ["백성을 위한 길이라면...", "한산도 싸움에서 배웠듯이...", "반드시 이겨내리라.", "나라를 지키는 것이 우선이다."]
+   
+   **나쁜 예시 (❌):**
+   - "흥미로운 질문이네요" (독립적, 일반적)
+   - "제 생각에는..." (독립적, 어느 캐릭터나 사용 가능)
+   - "좋은 의견입니다" (독립적, 특징 없음)
+
+4. **Few-shot 예시**:
    **질문**: "나는 운명은 이미 정해져 있다고 생각해."
    
    **fewShotBad (❌)**: 
@@ -46,6 +63,7 @@ export async function generateCharacterPattern(characterName: string): Promise<C
    캐릭터의 실제 표현 패턴을 사용한 자연스러운 응답
    - 해리: "그건... 무섭기도 하지만 이해가 가. 나도 예언 때문에 고민했었어. 근데 말이야, 덤블도어가 그랬거든? 중요한 건 운명이 아니라 우리가 어떤 선택을 하느냐라고."
    - 헤르미온느: "사실 그건 논리적으로 모순이에요. 『마법의 역사』 3장에 보면 예언도 해석에 따라 달라진다고 나와 있거든요."
+   - 우영우: "운명이요? 그건... 고래처럼 말이에요. 혹등고래는 태어날 때부터 정해진 길을 가지만, 그 안에서도 각자의 노래를 부르잖아요. 우리도... 그럴 수 있지 않을까요?"
 
 JSON으로 반환해주세요.`;
 
@@ -76,6 +94,13 @@ JSON으로 반환해주세요.`;
                 description: "이 캐릭터가 절대 사용하지 않을 AI 상투어 3개",
                 items: { type: "string" }
               },
+              toneExamples: {
+                type: "array",
+                description: "대화형 말투 패턴 3-5개: 실제 대화에서 자연스럽게 사용할 표현",
+                items: { type: "string" },
+                minItems: 3,
+                maxItems: 5
+              },
               fewShotBad: {
                 type: "string",
                 description: "나쁜 예시: AI 상투어를 사용한 획일적 응답"
@@ -85,7 +110,7 @@ JSON으로 반환해주세요.`;
                 description: "좋은 예시: 캐릭터 고유의 표현을 사용한 응답"
               }
             },
-            required: ["realExamples", "prohibitedPhrases", "fewShotBad", "fewShotGood"],
+            required: ["realExamples", "prohibitedPhrases", "toneExamples", "fewShotBad", "fewShotGood"],
             additionalProperties: false
           }
         }
@@ -104,7 +129,8 @@ JSON으로 반환해주세요.`;
     
     console.log(`[🎭 패턴 생성] ${characterName} 패턴 생성 완료:`, {
       realExamples: validated.realExamples,
-      prohibitedPhrases: validated.prohibitedPhrases
+      prohibitedPhrases: validated.prohibitedPhrases,
+      toneExamples: validated.toneExamples
     });
 
     return validated;
