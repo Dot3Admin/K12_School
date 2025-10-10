@@ -478,8 +478,17 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       if (settings && settings.relationshipType) {
         relationship = settings.relationshipType;
         
-        // 🔥 사용자가 개별 설정했으면 그 값 우선 사용
-        debateIntensity = settings.debateIntensity != null ? parseFloat(settings.debateIntensity.toString()) : agentDefaultIntensity;
+        // 🔥 customIntensity 플래그에 따라 강도 결정
+        const customIntensity = (settings as any).customIntensity ?? false;
+        if (customIntensity && settings.debateIntensity != null) {
+          // 사용자가 직접 설정한 값 사용
+          debateIntensity = parseFloat(settings.debateIntensity.toString());
+          console.log(`[🎯 사용자 커스텀 강도] ${agent.name}: ${debateIntensity} (사용자 설정)`);
+        } else {
+          // 에이전트 기본값 사용 (자동 동기화됨)
+          debateIntensity = agentDefaultIntensity;
+          console.log(`[🎯 에이전트 기본 강도] ${agent.name}: ${debateIntensity} (기본값)`);
+        }
         const characterArchetype = (agent as any).characterArchetype || null;
         const debaterStyle = (agent as any).debaterStyle || null;
         
@@ -1452,9 +1461,21 @@ ${groupChat.metaPrompt}
           // 🔥 에이전트 기본 말투 강도 (항상 계산)
           const agentDefaultIntensity = (agent as any).speakingStyleIntensity != null ? parseFloat((agent as any).speakingStyleIntensity.toString()) : 0.5;
           
-          // 🔥 사용자 설정이 있으면 우선 사용, 없으면 에이전트 기본값 사용
+          // 🔥 customIntensity 플래그에 따라 강도 결정
           const setting = userSettings?.find(s => s.agentId === agentId);
-          const debateIntensity = setting?.debateIntensity != null ? parseFloat(setting.debateIntensity.toString()) : agentDefaultIntensity;
+          const customIntensity = (setting as any)?.customIntensity ?? false;
+          let debateIntensity: number;
+          
+          if (customIntensity && setting?.debateIntensity != null) {
+            // 사용자가 직접 설정한 값 사용
+            debateIntensity = parseFloat(setting.debateIntensity.toString());
+            console.log(`[🎯 다중 사용자 커스텀] ${agent.name}: ${debateIntensity} (사용자 설정)`);
+          } else {
+            // 에이전트 기본값 사용 (자동 동기화됨)
+            debateIntensity = agentDefaultIntensity;
+            console.log(`[🎯 다중 에이전트 기본] ${agent.name}: ${debateIntensity} (기본값)`);
+          }
+          
           debateIntensityMap.set(agentId, debateIntensity);
           
           const tonePattern = await storage.getRelationshipTone(relationshipType, "default");
