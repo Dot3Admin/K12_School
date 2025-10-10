@@ -589,7 +589,8 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
           if (agentDetail) {
             characters.push({
               name: agentDetail.name,
-              description: agentDetail.description || ''
+              description: agentDetail.description || '',
+              agentId: agentDetail.id
             });
           }
         }
@@ -603,7 +604,8 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
           retryOnFailure: false,
           maxRetries: 0,
           useCache: true,
-          cacheOnly: true // 🔒 응답 시에는 재생성하지 않고 기존 매트릭스만 사용
+          cacheOnly: true, // 🔒 응답 시에는 재생성하지 않고 기존 매트릭스만 사용
+          userId: userId // 👤 사용자↔에이전트 관계 추가용
         });
         
         console.log(`[🎭 디버그] 관계 매트릭스 생성 완료, 관계 수: ${relationshipMatrix?.length || 0}`);
@@ -1093,7 +1095,8 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
             if (agentDetail) {
               characters.push({
                 name: agentDetail.name,
-                description: agentDetail.description || ''
+                description: agentDetail.description || '',
+                agentId: agentDetail.id
               });
             }
           }
@@ -1102,7 +1105,8 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
             groupChatId: groupChatId,
             useCache: true,
             cacheOnly: true, // 캐시 미스 시 빈 배열 반환 (속도 우선)
-            retryOnFailure: false
+            retryOnFailure: false,
+            userId: userId // 👤 사용자↔에이전트 관계 추가용
           });
           
           // 🔥 백그라운드 사전 생성: 캐시가 없으면 다음 번을 위해 백그라운드에서 생성 시작
@@ -1113,7 +1117,8 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
               groupChatId: groupChatId,
               useCache: true,
               retryOnFailure: true,
-              maxRetries: 1
+              maxRetries: 1,
+              userId: userId // 👤 사용자↔에이전트 관계 추가용
             }).catch(error => {
               console.error(`[🎭 관계 인식] 백그라운드 생성 실패:`, error);
             });
