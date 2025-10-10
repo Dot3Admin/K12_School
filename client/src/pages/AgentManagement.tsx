@@ -69,6 +69,7 @@ export default function AgentManagement() {
     name: "",
     persona: "",
     model: "",
+    speakingStyleIntensity: "0.50",
     files: [] as File[]
   });
 
@@ -297,6 +298,7 @@ export default function AgentManagement() {
       name: agent.name || "",
       persona: "",  // 추가 설정이므로 빈 값으로 시작
       model: agent.llmModel || agent.model || "gpt-4",  // llmModel 우선 사용
+      speakingStyleIntensity: agent.speakingStyleIntensity || "0.50",
       files: []
     });
     setShowEditModal(true);
@@ -320,6 +322,12 @@ export default function AgentManagement() {
       const currentModel = editingAgent.llmModel || editingAgent.model || "gpt-4";
       if (editForm.model !== currentModel) {
         formData.append('model', editForm.model);
+      }
+      
+      // 말투 강도는 기존 값과 다를 때만 전송
+      const currentIntensity = editingAgent.speakingStyleIntensity || "0.50";
+      if (editForm.speakingStyleIntensity !== currentIntensity) {
+        formData.append('speakingStyleIntensity', editForm.speakingStyleIntensity);
       }
       
       // 파일들 추가
@@ -952,6 +960,31 @@ export default function AgentManagement() {
                   <SelectItem value="claude-3-sonnet">Claude 3 Sonnet</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+
+            {/* 말투 강도 */}
+            <div>
+              <Label htmlFor="speaking-intensity">
+                말투 강도 ({((parseFloat(editForm.speakingStyleIntensity) || 0.5) * 100).toFixed(0)}%)
+              </Label>
+              <div className="flex items-center gap-4 mt-2">
+                <span className="text-xs text-gray-500">약함</span>
+                <input
+                  id="speaking-intensity"
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.1"
+                  value={parseFloat(editForm.speakingStyleIntensity) || 0.5}
+                  onChange={(e) => setEditForm(prev => ({ ...prev, speakingStyleIntensity: e.target.value }))}
+                  className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
+                  data-testid="slider-speaking-intensity"
+                />
+                <span className="text-xs text-gray-500">강함</span>
+              </div>
+              <p className="text-sm text-gray-500 mt-1">
+                0.7 이상: 캐릭터 고유 말투 완전 유지 (정보형 질문에도 적용)
+              </p>
             </div>
 
             {/* 파일 업로드 */}

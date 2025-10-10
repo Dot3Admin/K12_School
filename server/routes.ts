@@ -2357,7 +2357,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const agentId = parseInt(req.params.id);
       const userId = req.user.id;
-      const { icon, backgroundColor, isCustomIcon, name, persona, model } = req.body;
+      const { icon, backgroundColor, isCustomIcon, name, persona, model, speakingStyleIntensity } = req.body;
 
       if (isNaN(agentId)) {
         return res.status(400).json({ message: "Invalid agent ID" });
@@ -2398,6 +2398,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const validModels = ["gpt-4", "gpt-4-turbo", "gpt-3.5-turbo", "claude-3-opus", "claude-3-sonnet"];
         if (validModels.includes(model)) {
           updateData.llmModel = model;
+        }
+      }
+      if (speakingStyleIntensity !== undefined) {
+        // 말투 강도 업데이트 (0.0~1.0 범위)
+        const intensity = parseFloat(speakingStyleIntensity);
+        if (!isNaN(intensity) && intensity >= 0 && intensity <= 1) {
+          updateData.speakingStyleIntensity = speakingStyleIntensity;
         }
       }
 
