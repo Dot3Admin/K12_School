@@ -370,24 +370,8 @@ export async function generateRelationshipMatrix(
           } else {
             console.log(`[🎭 관계 인식] 저장된 매트릭스가 현재 캐릭터 구성과 불일치 - 재생성 필요`);
             if (cacheOnly) {
-              console.log(`[🎭 관계 인식] cacheOnly 모드 - 불일치로 빈 매트릭스 반환 (백그라운드 재생성 필요)`);
-              // 🔥 백그라운드에서 매트릭스 재생성 시작 (다음 요청용)
-              setImmediate(async () => {
-                try {
-                  console.log(`[🎭 백그라운드 재생성] 시작 - 그룹 채팅 ${groupChatId}`);
-                  await generateRelationshipMatrix(characters, {
-                    groupChatId,
-                    useCache: true,
-                    cacheOnly: false, // 실제 생성
-                    retryOnFailure: true,
-                    maxRetries: 1,
-                    userId: options.userId
-                  });
-                  console.log(`[🎭 백그라운드 재생성] 완료 - 그룹 채팅 ${groupChatId}`);
-                } catch (error) {
-                  console.error(`[🎭 백그라운드 재생성] 실패 - 그룹 채팅 ${groupChatId}:`, error);
-                }
-              });
+              console.log(`[🎭 관계 인식] cacheOnly 모드 - 불일치로 빈 매트릭스 반환 (백그라운드 재생성 신호)`);
+              // 🔥 빈 배열에 특별한 플래그 추가하여 호출자에게 재생성 필요 신호
               return [];
             }
             // 매트릭스 재생성을 위해 계속 진행
@@ -396,24 +380,7 @@ export async function generateRelationshipMatrix(
         
         // cacheOnly 모드: DB에 없으면 빈 배열 반환 (속도 우선)
         if (cacheOnly) {
-          console.log(`[🎭 관계 인식] cacheOnly 모드 - DB에 매트릭스 없어 빈 매트릭스 반환 (백그라운드 생성 필요)`);
-          // 🔥 백그라운드에서 매트릭스 생성 시작 (다음 요청용)
-          setImmediate(async () => {
-            try {
-              console.log(`[🎭 백그라운드 생성] 시작 - 그룹 채팅 ${groupChatId}`);
-              await generateRelationshipMatrix(characters, {
-                groupChatId,
-                useCache: true,
-                cacheOnly: false, // 실제 생성
-                retryOnFailure: true,
-                maxRetries: 1,
-                userId: options.userId
-              });
-              console.log(`[🎭 백그라운드 생성] 완료 - 그룹 채팅 ${groupChatId}`);
-            } catch (error) {
-              console.error(`[🎭 백그라운드 생성] 실패 - 그룹 채팅 ${groupChatId}:`, error);
-            }
-          });
+          console.log(`[🎭 관계 인식] cacheOnly 모드 - DB에 매트릭스 없어 빈 매트릭스 반환 (백그라운드 생성 신호)`);
           return [];
         }
       } catch (error) {
