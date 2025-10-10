@@ -15,6 +15,7 @@ import { getThinkingPattern, formatThinkingPatternPrompt } from './characterThin
 import { buildRelationshipContext, buildToneIntensity, buildCharacterPersona } from './characterPersonaBuilder';
 import { buildProhibitedPhrasesPrompt } from './prohibitedPhrases';
 import { logToneApplication } from './toneAuditLogger';
+import { transformResponseForCanonLock, transformPromptForCanonLock } from './canonLockTransformer';
 
 export interface OrchestrationRequest {
   question: string;
@@ -655,6 +656,13 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       
       enhancedProfessionalPrompt = parts.join('\n\n');
       
+      // 🔒 Canon Lock 모드: 프롬프트 3인칭 → 1인칭 자동 변환
+      enhancedProfessionalPrompt = transformPromptForCanonLock(
+        enhancedProfessionalPrompt, 
+        agent.name, 
+        relationship
+      );
+      
       // 프롬프트 적용 후 (최종)
       const afterPrompt = enhancedProfessionalPrompt;
       
@@ -724,11 +732,14 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     // 🎭 META 정보 추출
     const { cleanContent, meta } = this.extractMetaInfo(chatResponse.message);
     
+    // 🔒 Canon Lock 모드: 3인칭 → 1인칭 자동 변환
+    const finalContent = transformResponseForCanonLock(cleanContent, agent.name, relationship);
+    
     // 응답 데이터 구성
     return {
       agentId: agent.id,
       agentName: agent.name,
-      content: cleanContent,
+      content: finalContent,
       timestamp: new Date().toISOString(),
       usedDocuments: chatResponse.usedDocuments || [],
       ...(meta && { meta })
@@ -3801,7 +3812,10 @@ ${characterBriefs}
         documentsUsed: chatResponse.usedDocuments.length
       });
 
-      return { content: chatResponse.message };
+      // 🔒 Canon Lock 모드: 3인칭 → 1인칭 자동 변환
+      const finalContent = transformResponseForCanonLock(chatResponse.message, agent.name, relationship);
+
+      return { content: finalContent };
       
     } catch (error: any) {
       console.error(`[오케스트레이터] ${agent.name} API 오류:`, error);
