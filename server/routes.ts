@@ -26,7 +26,7 @@ import { sseClients, getNextEventId, broadcastGroupChatMessage, type SSEClient }
 import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix";
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
-import type { Agent, GroupChatMessage } from '@shared/schema';
+import type { Agent } from '@shared/schema';
 
 // 🚫 Phase 1: 서버 중복 방지 시스템 (Critical)
 const processedTurnIds = new Set<string>();
@@ -3376,14 +3376,22 @@ export async function setupDocumentFix(app: Express) {
         userTurnId // 🎯 userTurnId 추가
       });
       
-      // 📝 Thread에 사용자 메시지 추가 (비동기 - POST 응답 블로킹 방지)
+      // 📝 Thread에 사용자 메시지 추가
+      try {
+        const user = await storage.getUser(userId);
+        const userName = user?.firstName || user?.username || userId;
+        await appendMessageToThread(groupChatId, `User: ${userName}`, content);
+      } catch (threadError) {
+        console.error('[ThreadManager] Failed to append user message to thread:', threadError);
+      }
+      
+      // 🔄 Thread context trimming: Check and trim if token limit exceeded (백그라운드)
       setImmediate(async () => {
         try {
-          const user = await storage.getUser(userId);
-          const userName = user?.firstName || user?.username || userId;
-          await appendMessageToThread(groupChatId, `User: ${userName}`, content);
-        } catch (threadError) {
-          console.error('[ThreadManager] Failed to append user message to thread:', threadError);
+          const { checkAndTrimThread } = await import('./threadManager');
+          await checkAndTrimThread(groupChatId);
+        } catch (trimError) {
+          console.error('[ThreadManager] Failed to check/trim thread:', trimError);
         }
       });
       
@@ -3489,30 +3497,22 @@ export async function setupDocumentFix(app: Express) {
               // 🚨 이전 방식 복원: 멘션 응답도 첫 답변 즉시, 나머지는 백그라운드
               
               // ⚡ PHASE 1: 첫 번째 멘션 응답 즉시 저장
-              const savedBotMessages: GroupChatMessage[] = [];
               if (directResponse.responses.length > 0) {
                 const firstResponse = directResponse.responses[0];
-                const savedMessage = await storage.createGroupChatMessage({
+                await storage.createGroupChatMessage({
                   groupChatId,
                   content: firstResponse.content,
                   senderId: `agent_${firstResponse.agentId}`,
                   agentName: firstResponse.agentName,
-                  agentId: firstResponse.agentId,
-                  userTurnId: userTurnId // 🔑 중복 방지용 userTurnId 추가
+                  agentId: firstResponse.agentId
                 });
-                savedBotMessages.push(savedMessage);
                 
-                // 🐛 DEBUG: 저장된 메시지 구조 확인
-                console.log(`[🐛 DEBUG] savedMessage:`, JSON.stringify(savedMessage, null, 2));
-                
-                // 📝 Thread에 봇 메시지 추가 (비동기 - POST 응답 블로킹 방지)
-                setImmediate(async () => {
-                  try {
-                    await appendMessageToThread(groupChatId, `Bot: ${firstResponse.agentName}`, firstResponse.content);
-                  } catch (threadError) {
-                    console.error('[ThreadManager] Failed to append bot message to thread:', threadError);
-                  }
-                });
+                // 📝 Thread에 봇 메시지 추가
+                try {
+                  await appendMessageToThread(groupChatId, `Bot: ${firstResponse.agentName}`, firstResponse.content);
+                } catch (threadError) {
+                  console.error('[ThreadManager] Failed to append bot message to thread:', threadError);
+                }
                 
                 // 📡 채팅 목록 업데이트 SSE 이벤트 발송
                 const { broadcastWithEventId } = await import('./index');
@@ -3615,7 +3615,6 @@ export async function setupDocumentFix(app: Express) {
               
               return res.json({
                 userMessage,
-                botMessages: savedBotMessages, // 🚀 저장된 메시지 포함 (재조회 제거)
                 scenarioTurns: directResponse.responses
               });
 
@@ -5298,8 +5297,6 @@ export async function setupDocumentFix(app: Express) {
       // 마지막 사용자가 나간 경우 대화방 삭제
       if (remainingMembers.length === 0) {
         console.log(`[대화방 나가기] 마지막 사용자가 나감. 대화방 ${groupChatId} 자동 삭제`);
-        // 🎭 관계 매트릭스 삭제 (그룹 삭제 전)
-        await storage.deleteRelationshipMatrix(groupChatId);
         await storage.deleteGroupChat(groupChatId);
         
         // 삭제 알림 브로드캐스트 (나간 사용자에게)
@@ -5349,9 +5346,6 @@ export async function setupDocumentFix(app: Express) {
       // 멤버 ID 목록 추출 (실시간 알림용)
       const memberIds = groupChat.members.map((member: any) => member.userId);
 
-      // 🎭 관계 매트릭스 삭제 (그룹 삭제 전)
-      await storage.deleteRelationshipMatrix(groupChatId);
-      
       // 그룹 채팅 삭제
       await storage.deleteGroupChat(groupChatId);
 

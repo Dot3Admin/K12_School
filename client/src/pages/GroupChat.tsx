@@ -571,16 +571,6 @@ export default function GroupChat() {
         // 성공 시 재시도 큐에서 제거
         retryManager.removeRetryRequest(requestId);
         
-        // 🚀 즉시 메시지: POST 응답에 포함된 봇 메시지를 직접 캐시에 추가
-        if (result?.botMessages?.length > 0) {
-          console.log(`[⚡ 재시도 즉시 표시] POST 응답에서 ${result.botMessages.length}개 메시지 받음, 재조회 생략`);
-          
-          queryClient.setQueryData(
-            [`/api/group-chats/${groupChatId}/messages`],
-            (oldMessages: any) => mergeMessages(oldMessages, result.botMessages)
-          );
-        }
-        
         // 성공한 응답 처리 (시나리오 데이터만 저장, 순차 연출은 나중에 처리)
         if (result?.scenarioTurns?.length > 0) {
           const scenarioData = {
@@ -1229,19 +1219,7 @@ export default function GroupChat() {
       return { previousMessages };
     },
     onSuccess: (response) => {
-      console.log(`[✅ POST SUCCESS] 메시지 전송 성공, botMessages:`, response?.botMessages?.length, `scenarioTurns:`, response?.scenarioTurns?.length);
-      
-      // 🚀 즉시 메시지: POST 응답에 포함된 봇 메시지를 직접 캐시에 추가
-      if (response?.botMessages?.length > 0) {
-        console.log(`[⚡ 즉시 표시] POST 응답에서 ${response.botMessages.length}개 메시지 받음, 재조회 생략`);
-        
-        queryClient.setQueryData(
-          [`/api/group-chats/${groupChatId}/messages`],
-          (oldMessages: any) => mergeMessages(oldMessages, response.botMessages)
-        );
-        
-        // 스크롤은 SSE에서 처리하므로 여기서는 생략
-      }
+      console.log(`[✅ POST SUCCESS] 메시지 전송 성공, scenarioTurns:`, response?.scenarioTurns?.length);
       
       // 🎭 서버 응답이 새로운 한번 호출 시스템인지 확인
       if (response?.scenarioTurns?.length > 0) {

@@ -13,7 +13,6 @@ import { z } from "zod";
 export interface CharacterInfo {
   name: string;
   description?: string;
-  agentId?: number; // 사용자↔에이전트 관계 매핑용
 }
 
 // 🎭 관계 매트릭스 생성을 위한 JSON Schema (OpenAI structured output 호환)
@@ -111,80 +110,6 @@ function normalizeCharacterName(name: string): string {
     .replace(/christ/gi, '예수')
     .replace(/jesus/gi, '예수')
     .trim();
-}
-
-// 🎯 relationshipType을 관계 매트릭스 tone으로 매핑
-function mapRelationshipTypeToTone(relationshipType: string): { relation: string; tone: string } {
-  const mapping: Record<string, { relation: string; tone: string }> = {
-    assistant: { relation: "조력자", tone: "정중한 존댓말, 지원하는 태도" },
-    canon_lock: { relation: "신학적 조언자", tone: "경건한 존댓말, 성경적 권위" },
-    collaborator: { relation: "협력자", tone: "존중하는 존댓말, 협업적 태도" },
-    companion: { relation: "친구", tone: "친근한 반말, 편안한 태도" },
-    debater: { relation: "토론 상대", tone: "논리적 존댓말, 비판적 사고" },
-    expert: { relation: "전문가", tone: "정중한 존댓말, 전문적 태도" },
-    inspirer: { relation: "영감을 주는 조언자", tone: "격려하는 존댓말, 긍정적 태도" },
-    interviewer: { relation: "면접관", tone: "정중한 존댓말, 질문하는 태도" },
-    mentor: { relation: "멘토", tone: "조언하는 존댓말, 가르치는 태도" },
-    native_speaker: { relation: "원어민 친구", tone: "친근한 반말, 자연스러운 대화" },
-    pm: { relation: "프로젝트 매니저", tone: "협력적 존댓말, 관리하는 태도" },
-    tutor: { relation: "튜터", tone: "가르치는 존댓말, 설명하는 태도" }
-  };
-  
-  return mapping[relationshipType] || { relation: "정중한 동료", tone: "존중·정중, 호칭은 역할명" };
-}
-
-// 👤 사용자↔에이전트 관계 실시간 추가 헬퍼 함수
-async function augmentWithUserRelationships(
-  agentMatrix: RelationshipMatrix,
-  characters: CharacterInfo[],
-  groupChatId: number,
-  userId?: string
-): Promise<RelationshipMatrix> {
-  if (!userId) {
-    return agentMatrix;
-  }
-
-  try {
-    const { storage } = await import('./storage');
-    const userAgentSettings = await storage.getUserAgentSettings(groupChatId, userId);
-    
-    if (!userAgentSettings || userAgentSettings.length === 0) {
-      return agentMatrix;
-    }
-
-    const user = await storage.getUser(userId);
-    const userName = user?.firstName || user?.username || "사용자";
-    const finalMatrix = [...agentMatrix];
-    
-    for (const setting of userAgentSettings) {
-      const agent = characters.find(c => c.agentId === setting.agentId);
-      if (agent) {
-        const { relation, tone } = mapRelationshipTypeToTone(setting.relationshipType || 'assistant');
-        
-        // 에이전트 → 사용자 관계
-        finalMatrix.push({
-          from: agent.name,
-          to: userName,
-          relation,
-          tone
-        });
-        
-        // 사용자 → 에이전트 관계 (양방향)
-        finalMatrix.push({
-          from: userName,
-          to: agent.name,
-          relation: `${relation}와의 대화 상대`,
-          tone: "편안한 질문, 자연스러운 대화"
-        });
-      }
-    }
-    
-    console.log(`[🎭 관계 인식] 사용자↔에이전트 관계 ${userAgentSettings.length * 2}개 실시간 추가`);
-    return finalMatrix;
-  } catch (error) {
-    console.error(`[🎭 관계 인식] 사용자↔에이전트 관계 추가 오류:`, error);
-    return agentMatrix;
-  }
 }
 
 // 🔍 완전성 검증 (모든 관계 조합이 있는지 확인)
@@ -334,7 +259,6 @@ export async function generateRelationshipMatrix(
     groupChatId: number; // 필수로 변경
     useCache?: boolean;
     cacheOnly?: boolean; // 캐시 미스 시 빈 배열 반환
-    userId?: string; // 사용자 ID (사용자↔에이전트 관계 추가용)
   }
 ): Promise<RelationshipMatrix> {
   
@@ -365,13 +289,11 @@ export async function generateRelationshipMatrix(
           
           if (isValidCoverage) {
             console.log(`[🎭 관계 인식] DB에서 매트릭스 조회 성공 - ${storedMatrix.length}개 관계 (캐릭터 구성 일치)`);
-            // 👤 사용자↔에이전트 관계 실시간 추가
-            return await augmentWithUserRelationships(storedMatrix, characters, groupChatId, options.userId);
+            return storedMatrix;
           } else {
             console.log(`[🎭 관계 인식] 저장된 매트릭스가 현재 캐릭터 구성과 불일치 - 재생성 필요`);
             if (cacheOnly) {
-              console.log(`[🎭 관계 인식] cacheOnly 모드 - 불일치로 빈 매트릭스 반환 (백그라운드 재생성 신호)`);
-              // 🔥 빈 배열에 특별한 플래그 추가하여 호출자에게 재생성 필요 신호
+              console.log(`[🎭 관계 인식] cacheOnly 모드 - 불일치로 빈 매트릭스 반환`);
               return [];
             }
             // 매트릭스 재생성을 위해 계속 진행
@@ -380,7 +302,7 @@ export async function generateRelationshipMatrix(
         
         // cacheOnly 모드: DB에 없으면 빈 배열 반환 (속도 우선)
         if (cacheOnly) {
-          console.log(`[🎭 관계 인식] cacheOnly 모드 - DB에 매트릭스 없어 빈 매트릭스 반환 (백그라운드 생성 신호)`);
+          console.log(`[🎭 관계 인식] cacheOnly 모드 - DB에 매트릭스 없어 빈 매트릭스 반환`);
           return [];
         }
       } catch (error) {
@@ -419,44 +341,34 @@ export async function generateRelationshipMatrix(
         
         // 완전성 검증
         const isComplete = validateCompleteness(matrix, characters);
-        
-        // 중복 제거
-        let deduplicatedMatrix = deduplicateMatrix(matrix);
-        console.log(`[🎭 관계 인식] 중복 제거 완료: ${matrix.length} → ${deduplicatedMatrix.length}개 관계`);
-        
-        // 🔥 불완전한 매트릭스인 경우 폴백으로 채우기
-        if (!isComplete) {
-          console.log(`[🎭 관계 인식] 불완전한 매트릭스 감지 - 폴백으로 누락 관계 채우기`);
-          const fallbackMatrix = generateFallbackMatrix(characters);
-          
-          // 기존 관계 유지하면서 누락된 관계만 폴백에서 추가
-          const existingKeys = new Set(
-            deduplicatedMatrix.map(e => `${normalizeCharacterName(e.from)}::${normalizeCharacterName(e.to)}`)
-          );
-          
-          for (const fallbackEdge of fallbackMatrix) {
-            const key = `${normalizeCharacterName(fallbackEdge.from)}::${normalizeCharacterName(fallbackEdge.to)}`;
-            if (!existingKeys.has(key)) {
-              deduplicatedMatrix.push(fallbackEdge);
-            }
-          }
-          
-          console.log(`[🎭 관계 인식] 폴백 병합 완료: ${deduplicatedMatrix.length}개 관계 (완전)`);
+        if (!isComplete && attempt < maxRetries && retryOnFailure) {
+          console.log(`[🎭 관계 인식] 완전성 검증 실패, 재시도`);
+          continue;
         }
         
-        // 🔒 DB에 저장 (에이전트↔에이전트만, 사용자 중립적)
+        // 예수-제자 관계 검증  
+        const isValid = validateJesusRelationships(matrix, characters);
+        if (!isValid && attempt < maxRetries && retryOnFailure) {
+          console.log(`[🎭 관계 인식] 예수-제자 관계 검증 실패, 재시도`);
+          continue;
+        }
+        
+        // 중복 제거 및 정규화된 매트릭스 반환
+        const deduplicatedMatrix = deduplicateMatrix(matrix);
+        console.log(`[🎭 관계 인식] 중복 제거 완료: ${matrix.length} → ${deduplicatedMatrix.length}개 관계`);
+        
+        // DB에 저장
         if (useCache) {
           try {
             const { storage } = await import('./storage');
             await storage.saveRelationshipMatrix(groupChatId, deduplicatedMatrix);
-            console.log(`[🎭 관계 인식] DB에 매트릭스 저장 완료 - ${deduplicatedMatrix.length}개 관계 (에이전트 간)`);
+            console.log(`[🎭 관계 인식] DB에 매트릭스 저장 완료 - ${deduplicatedMatrix.length}개 관계`);
           } catch (error) {
             console.error(`[🎭 관계 인식] DB 저장 오류:`, error);
           }
         }
         
-        // 👤 사용자↔에이전트 관계 실시간 추가 (캐시하지 않음)
-        return await augmentWithUserRelationships(deduplicatedMatrix, characters, groupChatId, options.userId);
+        return deduplicatedMatrix;
         
       } catch (error) {
         lastError = error;
@@ -470,13 +382,11 @@ export async function generateRelationshipMatrix(
     
     // 모든 시도 실패 시 폴백
     console.log(`[🎭 관계 인식] 모든 시도 실패, 폴백 매트릭스 사용`);
-    const fallbackMatrix = generateFallbackMatrix(characters);
-    return await augmentWithUserRelationships(fallbackMatrix, characters, groupChatId, options.userId);
+    return generateFallbackMatrix(characters);
     
   } catch (error: any) {
     console.error(`[🎭 관계 인식] 매트릭스 생성 완전 실패:`, error);
-    const fallbackMatrix = generateFallbackMatrix(characters);
-    return await augmentWithUserRelationships(fallbackMatrix, characters, groupChatId, options.userId);
+    return generateFallbackMatrix(characters);
   }
 }
 

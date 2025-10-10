@@ -146,19 +146,6 @@ export async function appendMessageToThread(
     });
 
     console.log(`[ThreadManager] ✅ Appended message to thread ${threadId} for room ${roomId}: ${role} - ${message.substring(0, 50)}...`);
-    
-    // 🔄 봇 메시지일 때만 시나리오 요약 체크 (백그라운드 실행)
-    const isBotMessage = role.toLowerCase().includes('bot:') || openaiRole === 'assistant';
-    if (isBotMessage) {
-      setImmediate(async () => {
-        try {
-          const { checkAndTrimThread } = await import('./threadManager');
-          await checkAndTrimThread(roomId);
-        } catch (trimError) {
-          console.error('[ThreadManager] Failed to check/trim thread after bot message:', trimError);
-        }
-      });
-    }
   } catch (error) {
     console.error(`[ThreadManager] ❌ Error appending message to thread for room ${roomId}:`, error);
     throw error;

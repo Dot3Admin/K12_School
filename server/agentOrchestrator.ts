@@ -388,19 +388,39 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     userLanguage?: string // 🌍 사용자 언어 설정 추가
   ): Promise<any> {
     
-    const startTime = Date.now();
     const { generateChatResponse } = await import('./openai');
-    const { enhanceAgentPersona, generateProfessionalPrompt } = await import('./personaEnhancer');
+    const { enhanceAgentPersona, generateProfessionalPrompt, generateVariabilityGuide } = await import('./personaEnhancer');
     
-    // 🚀 고속 경로: 직접 멘션은 복잡도 분석 및 변주 가이드 생성 스킵
-    console.log(`[⚡ 고속 경로] ${agent.name}: 복잡도/변주 분석 생략 (직접 멘션 최적화)`);
+    // 🎯 질문 복잡도 분석 (단일 에이전트용)
+    const complexity = await this.analyzeQuestionComplexity(userMessage);
+    console.log(`[🎯 단일 복잡도] ${agent.name}: ${complexity.level} 레벨 (${complexity.category})`);
     
-    // 기본값 사용 (API 호출 없이)
-    const complexity = { level: 'normal', category: 'general' };
-    const topicType = 'general';
-    const variabilityGuide = ''; // 변주 가이드 생략
+    // 🎲 complexity.category를 topic_type으로 매핑 (순환 의존성 방지)
+    const topicTypeMap: { [key: string]: '감정/고민' | '사회/경제' | '신앙/철학' | 'general' } = {
+      '감정/고민': '감정/고민',
+      '사회/경제': '사회/경제',
+      '신앙/철학': '신앙/철학',
+      '철학': '신앙/철학',
+      '사회': '사회/경제'
+    };
+    const topicType = topicTypeMap[complexity.category] || 'general';
+    console.log(`[🎲 주제 분석] ${agent.name}: ${topicType} (복잡도: ${complexity.level})`);
     
+    // 🎲 캐릭터별 확률 점수 계산
     const agentAny = agent as any;
+    const variabilityScore = this.calculateVariabilityScore(
+      userMessage,
+      topicType,
+      agentAny.rolePosition || null,
+      agentAny.defaultUserRelationship || 50,
+      undefined // conversationHistory는 선택적
+    );
+    
+    // 🎲 세분화된 확률값 로그 출력
+    console.log(`[🎲 세분화 확률 계산] ${agent.name}: interaction=${variabilityScore.interaction_probability.toFixed(2)}, performance=${variabilityScore.performance_probability.toFixed(2)}, length=${variabilityScore.length_variance.toFixed(2)}, contradiction=${variabilityScore.contradiction_probability.toFixed(2)}`);
+    
+    // 🎲 확률값 기반 변주 가이드 생성
+    const variabilityGuide = generateVariabilityGuide(variabilityScore);
     
     // 🎭 역사적 인물 우선 처리: 강건한 감지 로직
     let professionalPrompt = '';
@@ -425,11 +445,11 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     const depthGuidance = getResponseDepthGuidance(complexity.level, complexity.category);
 
     if (isHistoricalFigure && agentAny.additionalPrompt) {
-      // 역사적 인물의 경우 기존 additional_prompt + extra_prompt + 복잡도 가이드 조합
-      professionalPrompt = `${agentAny.additionalPrompt}\n${agentAny.extraPrompt || ''}${depthGuidance}`;
-      console.log(`[🎭 역사 인물] ${agent.name}: additional_prompt + 복잡도 가이드 적용 (고속 모드)`);
+      // 역사적 인물의 경우 기존 additional_prompt + extra_prompt + 복잡도 가이드 + 변주 가이드 조합
+      professionalPrompt = `${agentAny.additionalPrompt}\n${agentAny.extraPrompt || ''}${depthGuidance}\n${variabilityGuide}`;
+      console.log(`[🎭 역사 인물] ${agent.name}: additional_prompt + 복잡도 + 변주 가이드 (interaction: ${variabilityScore.interaction_probability.toFixed(2)}) 적용`);
     } else {
-      // 일반 에이전트는 기존 페르소나 강화 시스템 + 복잡도 가이드 사용
+      // 일반 에이전트는 기존 페르소나 강화 시스템 + 복잡도 가이드 + 변주 가이드 사용
       const enhancedPersona = enhanceAgentPersona(
         agent.name,
         agent.description || '',
@@ -439,8 +459,8 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         agent.speechStyle || '친근하고 도움이 되는 말투',
         agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공'
       );
-      professionalPrompt = (generateProfessionalPrompt(enhancedPersona) || '') + depthGuidance;
-      console.log(`[🎭 일반 에이전트] ${agent.name}: 페르소나 + 복잡도 가이드 적용 (고속 모드)`);
+      professionalPrompt = (generateProfessionalPrompt(enhancedPersona) || '') + depthGuidance + '\n' + variabilityGuide;
+      console.log(`[🎭 일반 에이전트] ${agent.name}: 페르소나 + 복잡도 + 변주 가이드 (interaction: ${variabilityScore.interaction_probability.toFixed(2)}) 적용`);
     }
     
     // 사용자 관계 조회 및 톤 패턴 적용 (그룹 채팅 우선)
@@ -569,8 +589,7 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
           if (agentDetail) {
             characters.push({
               name: agentDetail.name,
-              description: agentDetail.description || '',
-              agentId: agentDetail.id
+              description: agentDetail.description || ''
             });
           }
         }
@@ -584,29 +603,10 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
           retryOnFailure: false,
           maxRetries: 0,
           useCache: true,
-          cacheOnly: true, // 🔒 응답 시에는 재생성하지 않고 기존 매트릭스만 사용
-          userId: userId // 👤 사용자↔에이전트 관계 추가용
+          cacheOnly: true // 🔒 응답 시에는 재생성하지 않고 기존 매트릭스만 사용
         });
         
         console.log(`[🎭 디버그] 관계 매트릭스 생성 완료, 관계 수: ${relationshipMatrix?.length || 0}`);
-        
-        // 🔥 빈 매트릭스인 경우 백그라운드 재생성 시작 (await 하지 않음)
-        if (relationshipMatrix.length === 0 && characters.length > 1) {
-          console.log(`[🎭 관계 인식] 캐시 미스 감지 - 백그라운드 재생성 시작 (비차단)`);
-          // Promise를 시작하지만 await 하지 않음 (완전 비동기)
-          generateRelationshipMatrix(characters, {
-            groupChatId: groupChatId,
-            useCache: true,
-            cacheOnly: false, // 실제 생성
-            retryOnFailure: true,
-            maxRetries: 1,
-            userId: userId
-          }).then(() => {
-            console.log(`[🎭 백그라운드 재생성] 완료 - 그룹 채팅 ${groupChatId}`);
-          }).catch(error => {
-            console.error(`[🎭 백그라운드 재생성] 실패 - 그룹 채팅 ${groupChatId}:`, error);
-          });
-        }
         
         // 프롬프트용 텍스트로 변환
         relationshipMatrixPrompt = formatMatrixForPrompt(relationshipMatrix);
@@ -1093,8 +1093,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
             if (agentDetail) {
               characters.push({
                 name: agentDetail.name,
-                description: agentDetail.description || '',
-                agentId: agentDetail.id
+                description: agentDetail.description || ''
               });
             }
           }
@@ -1103,25 +1102,20 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
             groupChatId: groupChatId,
             useCache: true,
             cacheOnly: true, // 캐시 미스 시 빈 배열 반환 (속도 우선)
-            retryOnFailure: false,
-            userId: userId // 👤 사용자↔에이전트 관계 추가용
+            retryOnFailure: false
           });
           
-          // 🔥 빈 매트릭스인 경우 백그라운드 재생성 시작 (await 하지 않음)
+          // 🔥 백그라운드 사전 생성: 캐시가 없으면 다음 번을 위해 백그라운드에서 생성 시작
           if (relationshipMatrix.length === 0) {
-            console.log(`[🎭 관계 인식] 캐시 미스 감지 - 백그라운드 재생성 시작 (비차단)`);
-            // Promise를 시작하지만 await 하지 않음 (완전 비동기)
+            console.log(`[🎭 관계 인식] 캐시 미스 감지 - 백그라운드 사전 생성 시작`);
+            // 백그라운드에서 생성 (await 하지 않음)
             generateRelationshipMatrix(characters, {
               groupChatId: groupChatId,
               useCache: true,
-              cacheOnly: false, // 실제 생성
               retryOnFailure: true,
-              maxRetries: 1,
-              userId: userId
-            }).then(() => {
-              console.log(`[🎭 백그라운드 재생성] 완료 - 그룹 채팅 ${groupChatId}`);
+              maxRetries: 1
             }).catch(error => {
-              console.error(`[🎭 백그라운드 재생성] 실패 - 그룹 채팅 ${groupChatId}:`, error);
+              console.error(`[🎭 관계 인식] 백그라운드 생성 실패:`, error);
             });
           }
         }
