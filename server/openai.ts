@@ -351,6 +351,7 @@ export async function checkKnowledgeBoundary(
   try {
     // 캐릭터별 시대적 컷오프 추출
     const characterEra = extractCharacterEra(agentName, agentDescription);
+    console.log(`[🕰️ 시대 추출] ${agentName}: "${characterEra}" (desc: ${agentDescription})`);
     
     const decidePrompt = `다음 질문에 대해 '지식 경계 점검'을 실행하고 JSON으로만 답하라.
 
