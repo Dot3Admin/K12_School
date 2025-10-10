@@ -100,13 +100,16 @@ function generateFallbackMatrix(characters: CharacterInfo[]): RelationshipMatrix
   return fallbackMatrix;
 }
 
-// 🔍 이름 정규화 함수
+// 🔍 이름 정규화 함수 (괄호, 공백 제거 + 소문자 변환)
 function normalizeCharacterName(name: string): string {
   return name.trim().toLowerCase()
+    .replace(/\s*\([^)]*\)/g, '') // 괄호와 내용 제거 (예: "우영우 (가상 캐릭터)" → "우영우")
+    .replace(/\s+/g, ' ') // 중복 공백 제거
     .replace(/예수님/g, '예수')
     .replace(/예수 그리스도/g, '예수')
     .replace(/christ/gi, '예수')
-    .replace(/jesus/gi, '예수');
+    .replace(/jesus/gi, '예수')
+    .trim();
 }
 
 // 🔍 완전성 검증 (모든 관계 조합이 있는지 확인)

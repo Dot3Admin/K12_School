@@ -113,82 +113,47 @@ export async function summarizeThread(groupChatId: number): Promise<void> {
   try {
     console.log(`[🔄 THREAD SUMMARIZATION] Starting for group chat ${groupChatId}`);
     
-    let messages = await storage.getGroupChatMessages(groupChatId);
+    const messages = await storage.getGroupChatMessages(groupChatId);
     
     if (messages.length === 0) {
       console.log(`[🔄 THREAD SUMMARIZATION] No messages to summarize`);
       return;
     }
     
-    let totalTokens = countThreadTokens(messages);
-    console.log(`[🔄 THREAD SUMMARIZATION] Initial tokens: ${totalTokens}`);
+    const totalTokens = countThreadTokens(messages);
+    console.log(`[🔄 THREAD SUMMARIZATION] Current tokens: ${totalTokens}`);
     
     if (totalTokens <= TOKEN_LIMIT) {
       console.log(`[🔄 THREAD SUMMARIZATION] Token count ${totalTokens} is below limit ${TOKEN_LIMIT}, no summarization needed`);
       return;
     }
     
-    let iterationCount = 0;
-    const MAX_ITERATIONS = 5;
+    // 🎯 요약할 메시지 범위 결정 (전체 메시지의 70%)
+    const messagesNeededToSummarize = Math.ceil(messages.length * 0.7);
+    const messagesToSummarize = messages.slice(0, messagesNeededToSummarize);
     
-    while (totalTokens > TOKEN_LIMIT && iterationCount < MAX_ITERATIONS) {
-      iterationCount++;
-      console.log(`[🔄 THREAD SUMMARIZATION] Iteration ${iterationCount}: ${totalTokens} tokens`);
-      
-      const messagesNeededToDelete = Math.ceil(messages.length * 0.7);
-      const messagesToSummarize = messages.slice(0, messagesNeededToDelete);
-      const messagesToKeep = messages.slice(messagesNeededToDelete);
-      
-      if (messagesToSummarize.length === 0) {
-        console.log(`[🔄 THREAD SUMMARIZATION] No more messages to summarize, stopping`);
-        break;
-      }
-      
-      const conversationText = messagesToSummarize.map(msg => {
-        if (msg.senderId) {
-          return `User: ${msg.content}`;
-        } else if (msg.agentId) {
-          const agentName = msg.agent?.name || `Agent ${msg.agentId}`;
-          return `${agentName}: ${msg.content}`;
-        } else {
-          return `System: ${msg.content}`;
-        }
-      }).join('\n');
-      
-      // 🎯 구조화된 요약 생성
-      const structuredSummary = await generateStructuredSummary(groupChatId, messagesToSummarize);
-      
-      console.log(`[🔄 THREAD SUMMARIZATION] Structured summary created: ${structuredSummary.storySummary.substring(0, 100)}...`);
-      
-      // DB에 시나리오 요약 저장 (내부용 - 사용자에게 표시 안 함)
-      await storage.saveScenarioSummary({
-        groupChatId,
-        storySummary: structuredSummary.storySummary,
-        characterStates: structuredSummary.characterStates,
-        turnCount: structuredSummary.turnCount
-      });
-      
-      // 오래된 요약 정리 (최신 3개만 유지)
-      await storage.deleteOldScenarioSummaries(groupChatId, 3);
-      
-      console.log(`[🎯 시나리오 요약] 그룹 채팅 ${groupChatId}에 요약 저장 완료 (턴: ${structuredSummary.turnCount})`);
-      
-      // ✅ 메시지는 삭제하지 않고 보존 (요약만 활용)
-      // 요약은 AI 프롬프트에 추가되어 컨텍스트로 사용됨
-      console.log(`[🔄 THREAD SUMMARIZATION] Messages preserved (${messagesToSummarize.length} summarized, kept in DB)`);
-      
-      // 모든 메시지 유지 (삭제하지 않음)
-      messages = [...messages];
-      
-      totalTokens = countThreadTokens(messages);
-      console.log(`[🔄 THREAD SUMMARIZATION] After iteration ${iterationCount}: ${totalTokens} tokens`);
+    if (messagesToSummarize.length === 0) {
+      console.log(`[🔄 THREAD SUMMARIZATION] No messages to summarize`);
+      return;
     }
     
-    if (totalTokens > TOKEN_LIMIT) {
-      console.warn(`[🔄 THREAD SUMMARIZATION] Warning: Still ${totalTokens} tokens after ${iterationCount} iterations (limit: ${TOKEN_LIMIT})`);
-    } else {
-      console.log(`[🔄 THREAD SUMMARIZATION] Complete after ${iterationCount} iterations. Final token count: ${totalTokens}`);
-    }
+    // 🎯 구조화된 요약 생성
+    const structuredSummary = await generateStructuredSummary(groupChatId, messagesToSummarize);
+    
+    console.log(`[🔄 THREAD SUMMARIZATION] Summary created: ${structuredSummary.storySummary.substring(0, 100)}...`);
+    
+    // DB에 시나리오 요약 저장 (내부용 - AI 프롬프트에 활용)
+    await storage.saveScenarioSummary({
+      groupChatId,
+      storySummary: structuredSummary.storySummary,
+      characterStates: structuredSummary.characterStates,
+      turnCount: messages.length
+    });
+    
+    // 오래된 요약 정리 (최신 3개만 유지)
+    await storage.deleteOldScenarioSummaries(groupChatId, 3);
+    
+    console.log(`[🎯 시나리오 요약] 그룹 채팅 ${groupChatId}에 요약 저장 완료 (메시지 ${messagesToSummarize.length}/${messages.length}개 요약)`);
     
   } catch (error) {
     console.error('[🔄 THREAD SUMMARIZATION ERROR]:', error);
@@ -201,10 +166,25 @@ export async function checkAndTrimThread(groupChatId: number): Promise<void> {
     const messages = await storage.getGroupChatMessages(groupChatId);
     const totalTokens = countThreadTokens(messages);
     
-    if (totalTokens > TOKEN_LIMIT) {
-      console.log(`[🔄 AUTO-TRIM] Thread ${groupChatId} exceeds ${TOKEN_LIMIT} tokens (${totalTokens}), triggering summarization`);
-      await summarizeThread(groupChatId);
+    if (totalTokens <= TOKEN_LIMIT) {
+      return; // 토큰 제한 이하면 요약 불필요
     }
+    
+    // 🔒 중복 실행 방지: 최근 요약 확인
+    const latestSummary = await storage.getLatestScenarioSummary(groupChatId);
+    
+    if (latestSummary) {
+      const messagesSinceLastSummary = messages.length - latestSummary.turnCount;
+      
+      // 마지막 요약 이후 메시지가 5개 미만이면 스킵 (불필요한 재요약 방지)
+      if (messagesSinceLastSummary < 5) {
+        console.log(`[🔄 AUTO-TRIM] 최근 요약 존재 (메시지 ${messagesSinceLastSummary}개 증가) - 요약 스킵`);
+        return;
+      }
+    }
+    
+    console.log(`[🔄 AUTO-TRIM] Thread ${groupChatId} exceeds ${TOKEN_LIMIT} tokens (${totalTokens}), triggering summarization`);
+    await summarizeThread(groupChatId);
   } catch (error) {
     console.error('[🔄 AUTO-TRIM ERROR]:', error);
   }

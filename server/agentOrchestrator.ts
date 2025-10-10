@@ -596,13 +596,14 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         
         console.log(`[🎭 디버그] 캐릭터 정보 구성 완료:`, characters.map(c => c.name));
         
-        // 관계 매트릭스 생성 (캐시 포함)
-        console.log(`[🎭 디버그] 관계 매트릭스 생성 시작...`);
+        // 관계 매트릭스 조회 (캐시만 사용, 재생성하지 않음)
+        console.log(`[🎭 디버그] 관계 매트릭스 조회...`);
         const relationshipMatrix = await generateRelationshipMatrix(characters, {
           groupChatId: groupChatId,
-          retryOnFailure: true,
-          maxRetries: 1,
-          useCache: true
+          retryOnFailure: false,
+          maxRetries: 0,
+          useCache: true,
+          cacheOnly: true // 🔒 응답 시에는 재생성하지 않고 기존 매트릭스만 사용
         });
         
         console.log(`[🎭 디버그] 관계 매트릭스 생성 완료, 관계 수: ${relationshipMatrix?.length || 0}`);
