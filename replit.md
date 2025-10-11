@@ -48,6 +48,13 @@ Performance optimization priority: Fast startup and responsive UI.
         - **Tone Audit Logger** (`toneAuditLogger.ts`): Tracks before/after prompts in `tone_application_logs` table for debugging
         - **Database Migration**: All 12 relationship types (assistant, companion, mentor, debater, tutor, canon_lock, collaborator, expert, inspirer, interviewer, native_speaker, pm) migrated from command format ("First, acknowledge...") to descriptive format ("당신은 사용자의 조력자입니다...")
         - **Design Principle**: Tone instructions are now character descriptions, not action commands - preserves unique cognitive flow per character (Harry Potter vs Yi Sun-sin produce distinct response patterns)
+    - **Dynamic Dialogue Template v3 (Oct 2025)**: Advanced conversational rhythm and emotional connectivity system for multi-character debates, especially Canon Lock mode biblical conversations. Core components:
+        - **Emotion Connector Pool**: 8 natural Korean expressions (그 말씀을 듣고 보니, 형제님께서 말씀하신 대로, etc.) used with 60% probability for organic flow without forced repetition
+        - **Metaphorical Tone Profiles**: Character-specific writing styles expressed through biblical/literary metaphors instead of numerical patterns (e.g., "씨앗 비유처럼 짧고 함축적으로", "율법 조항 인용처럼 구체적이고 길게")
+        - **Rhythm Differentiation**: Unequal sentence patterns (짧음/중간/긺) assigned per character archetype to create natural conversational variety
+        - **Collective Awareness Phrases**: Group dialogue expressions like "모두가 말씀하신 대로...", "우리가 함께 나눈..." for cohesive multi-character interactions
+        - **Jesus Resonance Closure**: Special finale style for Jesus character - "공명(resonance)" not "요약(summary)" - reflecting on brothers' words with lingering spiritual insight
+        - **Implementation**: `characterToneProfile.ts` generates profiles, `agentOrchestrator.ts` assembles prompts, all "요약" tokens eliminated from LLM-facing text to ensure resonance-only closure
 
 ### Scenario-Based Turn Management System
 Advanced dynamic character state tracking that enhances multi-agent conversations by combining static relationship data with evolving scenario context.
