@@ -1191,6 +1191,13 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
         messageId?: string;
       }> = [];
 
+      // 🎯 복잡도 분석을 Hybrid 모드 시작 전에 한 번만 수행 (중복 방지)
+      let sharedComplexity: { level: string; category: string; reasoning: string } | undefined;
+      if (availableAgents.length >= HYBRID_THRESHOLD) {
+        sharedComplexity = await this.analyzeQuestionComplexity(question);
+        console.log(`[🎯 복잡도 사전 분석] ${sharedComplexity.level} 레벨 (${sharedComplexity.category}) - ${sharedComplexity.reasoning}`);
+      }
+
       // 🎯 Hybrid 모드: 2명 이상일 때 그룹 분할 후 병렬 처리 + 즉시 브로드캐스트
       let hybridModeExecuted = false;
       if (availableAgents.length >= HYBRID_THRESHOLD) {
@@ -1241,7 +1248,8 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
               relationshipTypeMap,
               gptModel,
               gptTemperature,
-              previousGroupResponses: previousGroupResponses.length > 0 ? previousGroupResponses : undefined
+              previousGroupResponses: previousGroupResponses.length > 0 ? previousGroupResponses : undefined,
+              sharedComplexity // 🎯 복잡도 분석 결과 전달
             });
             
             const groupTime = Date.now() - groupStartTime;
@@ -1805,7 +1813,8 @@ ${characterBriefs}
     relationshipTypeMap,
     gptModel,
     gptTemperature,
-    previousGroupResponses
+    previousGroupResponses,
+    sharedComplexity
   }: {
     question: string;
     availableAgents: Agent[];
@@ -1820,6 +1829,7 @@ ${characterBriefs}
     gptModel?: string;
     gptTemperature?: number;
     previousGroupResponses?: Array<{ agentName: string; content: string; }>;
+    sharedComplexity?: { level: string; category: string; reasoning: string; };
   }): Promise<{
     success: boolean;
     results?: Array<{
@@ -1855,9 +1865,13 @@ ${characterBriefs}
       // 📊 그룹 채팅 정보 가져오기
       const groupChat = await storage.getGroupChatById(groupChatId);
       
-      // 0. 🎯 질문 복잡도 분석 (새로 추가)
-      const complexity = await this.analyzeQuestionComplexity(question);
-      console.log(`[🎯 복잡도 적용] ${complexity.level} 레벨 (${complexity.category}) - ${complexity.reasoning}`);
+      // 0. 🎯 질문 복잡도 분석 (sharedComplexity가 없을 때만 수행)
+      const complexity = sharedComplexity || await this.analyzeQuestionComplexity(question);
+      if (!sharedComplexity) {
+        console.log(`[🎯 복잡도 적용] ${complexity.level} 레벨 (${complexity.category}) - ${complexity.reasoning}`);
+      } else {
+        console.log(`[🎯 복잡도 재사용] ${complexity.level} 레벨 (${complexity.category}) - 이미 분석됨`);
+      }
 
       // 1. 🎲 먼저 확률값 계산 (characterList에 포함하기 위해)
       console.log(`[🎲 통합 시나리오] ${availableAgents.length}개 에이전트 확률 계산 시작`);
