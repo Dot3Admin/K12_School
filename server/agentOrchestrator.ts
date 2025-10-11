@@ -1987,6 +1987,24 @@ ${constrainedAgents.join('\n')}
           `• ${r.from} ↔ ${r.to}: ${r.relation}`).join('\n')}`
         : '';
 
+      // 3-1. 🎯 호칭 가이드라인 생성 (각 에이전트별)
+      let allHonorificGuidelines = '';
+      if (relationshipMatrix && relationshipMatrix.length > 0) {
+        const guidelinesByAgent: string[] = [];
+        
+        for (const agent of availableAgents) {
+          const honorificGuideline = buildHonorificGuidelines(relationshipMatrix, agent.name);
+          if (honorificGuideline) {
+            guidelinesByAgent.push(`\n**${agent.name}의 호칭 규칙:**\n${honorificGuideline}`);
+          }
+        }
+        
+        if (guidelinesByAgent.length > 0) {
+          allHonorificGuidelines = `\n\n📌 **관계별 호칭 가이드라인:**${guidelinesByAgent.join('\n')}`;
+          console.log(`[📌 호칭 규칙] 통합 프롬프트에 ${guidelinesByAgent.length}개 에이전트 호칭 가이드라인 추가`);
+        }
+      }
+
       // 2. 🎯 복잡도별 응답 길이 및 깊이 지시사항 생성
       const getResponseGuidance = (level: string, category: string) => {
         switch (level) {
@@ -2102,7 +2120,7 @@ ${threadContextSection}COMPLEXITY: ${complexity.level} (${complexity.category})
 - Guidance: ${responseGuidance.guidance}
 
 ⚠️ CRITICAL - ONLY RESPOND AS THESE EXACT CHARACTERS:
-${characterList}${relationshipInfo}${scenarioContext}
+${characterList}${relationshipInfo}${allHonorificGuidelines}${scenarioContext}
 
 CORE RULES:
 1. ⚠️ MANDATORY: ONLY respond as the ${availableAgents.length} characters listed above - NO OTHER CHARACTERS ALLOWED
