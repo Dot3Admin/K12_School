@@ -554,12 +554,16 @@ function convertMentionToApostolicForm(
  * @param response 원본 응답
  * @param characterName 캐릭터 이름
  * @param relationshipType 관계 타입
+ * @param relationshipMatrix 관계 매트릭스 (선택, @멘션 호칭 변환용)
+ * @param speakerName 발화자 이름 (선택, 기본값은 characterName)
  * @returns 변환된 응답 (Canon Lock이 아니면 원본 반환)
  */
 export function transformResponseForCanonLock(
   response: string,
   characterName: string,
-  relationshipType?: string
+  relationshipType?: string,
+  relationshipMatrix?: RelationshipMatrix | null,
+  speakerName?: string
 ): string {
   if (!isCanonLockMode(relationshipType)) {
     return response;
@@ -568,8 +572,16 @@ export function transformResponseForCanonLock(
   // Step 1: 3인칭 → 1인칭 변환
   let transformed = convertResponseToFirstPerson(response, characterName);
   
-  // Step 2: 자기 존칭 제거
+  // Step 2: 자기 존칭 제거 ("오셨노라" → "왔노라")
   transformed = removeSelfHonorific(transformed);
+  
+  // Step 3: 논박형 → 보완 확장형 변환 ("하지만" → "형제의 말씀을 들으니...")
+  transformed = transformApostolicTone(transformed);
+  
+  // Step 4: @멘션 호칭 변환 ("@마태님" → "마태 형제여,")
+  if (relationshipMatrix && speakerName) {
+    transformed = convertMentionToApostolicForm(transformed, relationshipMatrix, speakerName);
+  }
   
   if (transformed !== response) {
     console.log(`[🔒 Canon Lock] 응답 변환 완료: ${characterName}`);

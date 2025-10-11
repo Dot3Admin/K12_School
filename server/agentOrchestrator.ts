@@ -1374,7 +1374,9 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
           scenarioId,
           userTurnId,
           gptModel,
-          gptTemperature
+          gptTemperature,
+          relationshipMatrix,
+          relationshipTypeMap
         });
       }
 
@@ -2170,7 +2172,7 @@ CRITICAL: One strong disagreement, diverse logic, role differentiation.`;
       console.log(`[🚀⚡ 통합 스트리밍] 완료: ${streamTime}ms, ${buffer.length}자 수신`);
 
       // 7. 📝 통합 응답 파싱 (실시간 중복 방지 포함)
-      const parsedResults = await this.parseUnifiedResponse(buffer, availableAgents, groupChatId, userTurnId, relationshipTypeMap);
+      const parsedResults = await this.parseUnifiedResponse(buffer, availableAgents, groupChatId, userTurnId, relationshipTypeMap, relationshipMatrix);
       
       if (parsedResults.success && parsedResults.results) {
         // 🔍 사후 완전성 검증: 모든 선택된 에이전트가 응답했는지 확인
@@ -2589,7 +2591,8 @@ JSON 형태로 응답해주세요:
     availableAgents: Agent[],
     groupChatId?: number,
     userTurnId?: string,
-    relationshipTypeMap?: Map<number, string>
+    relationshipTypeMap?: Map<number, string>,
+    relationshipMatrix?: any[]
   ): Promise<{
     success: boolean;
     results?: Array<{
@@ -2691,12 +2694,14 @@ JSON 형태로 응답해주세요:
         // 🎭 META 정보 추출
         const { cleanContent, meta } = this.extractMetaInfo(turn.message);
 
-        // 🔒 Canon Lock 응답 후처리 (자신 존칭 제거)
+        // 🔒 Canon Lock 응답 후처리 (자신 존칭 제거 + 논박형→보완형 + @멘션 호칭 변환)
         const relationshipType = relationshipTypeMap?.get(agent.id);
         const finalContent = transformResponseForCanonLock(
           cleanContent,
           agent.name,
-          relationshipType
+          relationshipType,
+          relationshipMatrix,
+          agent.name // speakerName
         );
 
         results.push({
@@ -2734,7 +2739,9 @@ JSON 형태로 응답해주세요:
     scenarioId,
     userTurnId,
     gptModel,
-    gptTemperature
+    gptTemperature,
+    relationshipMatrix,
+    relationshipTypeMap
   }: {
     systemPrompt: string;
     userPrompt: string;
@@ -2745,6 +2752,8 @@ JSON 형태로 응답해주세요:
     userTurnId?: string;
     gptModel?: string;
     gptTemperature?: number;
+    relationshipMatrix?: any[];
+    relationshipTypeMap?: Map<number, string>;
   }): Promise<Array<{
     agentId: number;
     agentName: string;
