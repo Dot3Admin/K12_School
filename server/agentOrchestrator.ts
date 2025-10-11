@@ -2,6 +2,7 @@
 // 대화 흐름을 관리하고 메인 응답 및 리액션 봇을 조율하는 시스템
 
 import OpenAI from 'openai';
+import PQueue from 'p-queue';
 import { routeQuestion, type Agent, type RouteAnalysis } from './chatbotRouter';
 import { messageQueue } from './messageQueue';
 import { storage } from './storage';
@@ -1189,24 +1190,25 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
         // 🎯 2단계 앵커 시스템: 캐릭터 정렬 (간결형 → 본론형 → 심화형)
         const sortedAgents = this.sortAgentsByResponseStyle(availableAgents);
         
-        // 🎯 가변 그룹 분할: [1, 2, 3, ...] 패턴
-        // 첫 그룹(1명): 간결형 앵커 - 빠른 첫 응답 (목표 3-5초)
-        // 둘째 그룹(2명): 본론형 앵커 - 정식 화두 제시
-        // 나머지 그룹(3명씩): 심화/반박
-        const agentGroups = this.splitAgentsIntoGroups(sortedAgents, [1, 2, 3]);
+        // 🎯 개선된 그룹 분할: 모두 1명씩 독립 그룹으로 분할
+        // 각 에이전트가 독립 스트림으로 응답 → 토큰 길이 균형 + 속도 균일화
+        const agentGroups = this.splitAgentsIntoGroups(sortedAgents, [1]);
         
         // 🎯 시나리오 실행 ID 생성 (중복 방지용)
         const scenarioRunId = `scenario_${groupChatId}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
         
-        // 각 그룹별 병렬 API 호출 + 완료 즉시 저장/브로드캐스트
-        console.log(`[🚀 HYBRID] ${agentGroups.length}개 그룹 병렬 호출 시작...`);
+        // 🎯 동시 요청 제한 큐 생성 (concurrency: 2)
+        // OpenAI API 큐 대기 방지 + 안정적인 병렬 처리
+        const apiQueue = new PQueue({ concurrency: 2 });
+        console.log(`[🚀 HYBRID] ${agentGroups.length}개 그룹 병렬 호출 시작 (최대 동시 2개)...`);
         
         let firstGroupCompleted = false;
         const orderCounters: number[] = agentGroups.map((_, idx) => 
           agentGroups.slice(0, idx).reduce((sum, g) => sum + g.length, 0)
         );
         
-        const groupPromises = agentGroups.map(async (group, groupIndex) => {
+        const groupPromises = agentGroups.map((group, groupIndex) => 
+          apiQueue.add(async () => {
           const groupStartTime = Date.now();
           const startOrder = orderCounters[groupIndex];
           console.log(`[🚀 그룹 ${groupIndex + 1}/${agentGroups.length}] ${group.map(a => a.name).join(', ')} 호출 시작 (order: ${startOrder}~)`);
@@ -1289,7 +1291,8 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
             console.error(`[❌ 그룹 ${groupIndex + 1}] 처리 오류:`, error);
             return { success: false, error: String(error) };
           }
-        });
+        })
+      );
         
         // Promise.allSettled로 모든 그룹 완료 대기 (로깅용)
         const groupResults = await Promise.allSettled(groupPromises);
