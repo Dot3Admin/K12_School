@@ -474,6 +474,30 @@ function removeSelfHonorific(text: string): string {
 }
 
 /**
+ * 논박형 접속사를 보완 확장형으로 변환 (사도간 대화용)
+ * @param text 원본 텍스트
+ * @returns 보완 확장형으로 변환된 텍스트
+ */
+function transformApostolicTone(text: string): string {
+  let transformed = text;
+  
+  // 문장 시작 또는 마침표 뒤의 논박형 접속사를 보완 확장형으로 변환
+  transformed = transformed
+    .replace(/(^|\.\s*)(하지만)/gi, "$1형제의 말씀을 들으니 떠오르는 생각이 있습니다,")
+    .replace(/(^|\.\s*)(그러나)/gi, "$1형제께서 말씀하신 것처럼,")
+    .replace(/같지만/gi, "형제의 뜻을 이어 말씀드리면")
+    .replace(/그럼에도 불구하고/gi, "그 말씀 안에서도 우리가 깨닫게 됩니다,")
+    .replace(/반면에/gi, "다른 사도의 전한 말씀을 떠올리니,");
+  
+  // 변환이 발생했는지 로깅
+  if (transformed !== text) {
+    console.log(`[🔒 사도 어투] 논박형 → 보완 확장형 변환 완료`);
+  }
+  
+  return transformed;
+}
+
+/**
  * 응답을 Canon Lock 모드에 맞게 변환
  * @param response 원본 응답
  * @param characterName 캐릭터 이름
