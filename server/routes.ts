@@ -27,6 +27,7 @@ import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix"
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
+import { transformResponseForCanonLock } from "./canonLockTransformer";
 
 // 🚫 Phase 1: 서버 중복 방지 시스템 (Critical)
 const processedTurnIds = new Set<string>();
@@ -3499,9 +3500,24 @@ export async function setupDocumentFix(app: Express) {
               // ⚡ PHASE 1: 첫 번째 멘션 응답 즉시 저장
               if (directResponse.responses.length > 0) {
                 const firstResponse = directResponse.responses[0];
+                
+                // 🔒 Canon Lock 변환 적용 (첫 번째 멘션 응답)
+                const groupChatAgents = await storage.getGroupChatAgents(groupChatId);
+                const firstAgentRelation = groupChatAgents.find(gca => gca.agentId === firstResponse.agentId);
+                const relationshipType = firstAgentRelation?.relationshipType || 'companion';
+                const relationshipMatrix = await storage.getRelationshipMatrix(groupChatId);
+                
+                const transformedContent = transformResponseForCanonLock(
+                  firstResponse.content,
+                  firstResponse.agentName,
+                  relationshipType,
+                  relationshipMatrix || [],
+                  firstResponse.agentName
+                );
+                
                 await storage.createGroupChatMessage({
                   groupChatId,
-                  content: firstResponse.content,
+                  content: transformedContent,
                   senderId: `agent_${firstResponse.agentId}`,
                   agentName: firstResponse.agentName,
                   agentId: firstResponse.agentId
@@ -3509,7 +3525,7 @@ export async function setupDocumentFix(app: Express) {
                 
                 // 📝 Thread에 봇 메시지 추가
                 try {
-                  await appendMessageToThread(groupChatId, `Bot: ${firstResponse.agentName}`, firstResponse.content);
+                  await appendMessageToThread(groupChatId, `Bot: ${firstResponse.agentName}`, transformedContent);
                 } catch (threadError) {
                   console.error('[ThreadManager] Failed to append bot message to thread:', threadError);
                 }
@@ -3519,10 +3535,10 @@ export async function setupDocumentFix(app: Express) {
                 broadcastWithEventId('chat_list_update', { 
                   groupChatId, 
                   timestamp: new Date().toISOString(),
-                  lastMessage: { content: firstResponse.content, senderId: `agent_${firstResponse.agentId}` }
+                  lastMessage: { content: transformedContent, senderId: `agent_${firstResponse.agentId}` }
                 }, `chat_list_${groupChatId}_immediate`);
                 
-                console.log(`[⚡ 즉시 멘션 저장] 첫 번째: ${firstResponse.agentName}: ${firstResponse.content.slice(0, 60)}...`);
+                console.log(`[⚡ 즉시 멘션 저장] 첫 번째: ${firstResponse.agentName}: ${transformedContent.slice(0, 60)}...`);
               }
               
               // 🚀 PHASE 2: 나머지 멘션 응답들은 백그라운드에서 순차 처리
@@ -3530,6 +3546,10 @@ export async function setupDocumentFix(app: Express) {
                 setImmediate(async () => {
                   let backgroundProcessingSuccess = false;
                   try {
+                    // 🔒 관계 정보 한 번만 조회 (백그라운드 최적화)
+                    const relationshipMatrix = await storage.getRelationshipMatrix(groupChatId);
+                    const groupChatAgents = await storage.getGroupChatAgents(groupChatId);
+                    
                     for (let i = 1; i < directResponse.responses.length; i++) {
                       const response = directResponse.responses[i];
                       
@@ -3542,9 +3562,21 @@ export async function setupDocumentFix(app: Express) {
                       // 🚀 타이밍 일관성: 모든 메시지 즉시 처리 (대기 제거)
                       console.log(`[⚡ 즉시 처리] ${response.agentName} 응답 즉시 저장`);
                       
+                      // 🔒 Canon Lock 변환 적용 (나머지 멘션 응답)
+                      const bgAgentRelation = groupChatAgents.find(gca => gca.agentId === response.agentId);
+                      const bgRelationshipType = bgAgentRelation?.relationshipType || 'companion';
+                      
+                      const transformedBgContent = transformResponseForCanonLock(
+                        response.content,
+                        response.agentName,
+                        bgRelationshipType,
+                        relationshipMatrix || [],
+                        response.agentName
+                      );
+                      
                       await storage.createGroupChatMessage({
                         groupChatId,
-                        content: response.content,
+                        content: transformedBgContent,
                         senderId: `agent_${response.agentId}`,
                         agentName: response.agentName,
                         agentId: response.agentId,
@@ -3553,7 +3585,7 @@ export async function setupDocumentFix(app: Express) {
                       
                       // 📝 Thread에 봇 메시지 추가
                       try {
-                        await appendMessageToThread(groupChatId, `Bot: ${response.agentName}`, response.content);
+                        await appendMessageToThread(groupChatId, `Bot: ${response.agentName}`, transformedBgContent);
                       } catch (threadError) {
                         console.error('[ThreadManager] Failed to append bot message to thread:', threadError);
                       }
@@ -3563,10 +3595,10 @@ export async function setupDocumentFix(app: Express) {
                       broadcastWithEventId('chat_list_update', { 
                         groupChatId, 
                         timestamp: new Date().toISOString(),
-                        lastMessage: { content: response.content, senderId: `agent_${response.agentId}` }
+                        lastMessage: { content: transformedBgContent, senderId: `agent_${response.agentId}` }
                       }, `chat_list_${groupChatId}_bg_${i}`);
                       
-                      console.log(`[🎯 백그라운드 멘션 저장 ${i+1}/${directResponse.responses.length}] ${response.agentName}: ${response.content.slice(0, 60)}...`);
+                      console.log(`[🎯 백그라운드 멘션 저장 ${i+1}/${directResponse.responses.length}] ${response.agentName}: ${transformedBgContent.slice(0, 60)}...`);
                       cleanupOldTurnIds(); // 메모리 정리
                       
                       // ⏱️ 응답 간 0.7초 지연 (마지막 메시지는 제외)
