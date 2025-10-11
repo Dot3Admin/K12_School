@@ -15,7 +15,7 @@ import { getThinkingPattern, formatThinkingPatternPrompt } from './characterThin
 import { buildRelationshipContext, buildToneIntensity, buildCharacterPersona } from './characterPersonaBuilder';
 import { buildProhibitedPhrasesPrompt } from './prohibitedPhrases';
 import { logToneApplication } from './toneAuditLogger';
-import { transformResponseForCanonLock, transformPromptForCanonLock } from './canonLockTransformer';
+import { transformPromptForCanonLock } from './canonLockTransformer';
 
 export interface OrchestrationRequest {
   question: string;
@@ -732,14 +732,11 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     // 🎭 META 정보 추출
     const { cleanContent, meta } = this.extractMetaInfo(chatResponse.message);
     
-    // 🔒 Canon Lock 모드: 3인칭 → 1인칭 자동 변환
-    const finalContent = transformResponseForCanonLock(cleanContent, agent.name, relationship);
-    
-    // 응답 데이터 구성
+    // 응답 데이터 구성 (프롬프트에서 1인칭 처리됨)
     return {
       agentId: agent.id,
       agentName: agent.name,
-      content: finalContent,
+      content: cleanContent,
       timestamp: new Date().toISOString(),
       usedDocuments: chatResponse.usedDocuments || [],
       ...(meta && { meta })
@@ -3812,10 +3809,8 @@ ${characterBriefs}
         documentsUsed: chatResponse.usedDocuments.length
       });
 
-      // 🔒 Canon Lock 모드: 3인칭 → 1인칭 자동 변환
-      const finalContent = transformResponseForCanonLock(chatResponse.message, agent.name, relationship);
-
-      return { content: finalContent };
+      // 응답 반환 (프롬프트에서 1인칭 처리됨)
+      return { content: chatResponse.message };
       
     } catch (error: any) {
       console.error(`[오케스트레이터] ${agent.name} API 오류:`, error);
