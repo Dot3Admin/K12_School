@@ -29,8 +29,14 @@ const iconMap: Record<string, any> = {
 
 export default function AgentManagement() {
   const { t } = useTranslation();
-  const { groupChatId } = useParams();
-  const [, setLocation] = useLocation();
+  const { groupChatId: groupChatIdFromParams } = useParams();
+  const [location, setLocation] = useLocation();
+  
+  // Extract groupChatId from URL if useParams doesn't work (TabletLayout case)
+  const groupChatId = groupChatIdFromParams || (() => {
+    const match = location.match(/\/group-chat\/(\d+)/);
+    return match ? match[1] : null;
+  })();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { user } = useAuth();
