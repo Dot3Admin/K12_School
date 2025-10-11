@@ -99,34 +99,39 @@ class AIResponseQueue {
 
       // ⚡ PHASE 1: 첫 번째 응답 즉시 저장 + 브로드캐스트
       if (scenarioResponses.length > 0) {
-        const firstResponse = scenarioResponses[0];
+        const firstResponse = scenarioResponses[0] as any;
         const firstAgent = availableAgents.find(a => a.id === firstResponse.agentId);
         
         if (firstAgent) {
-          const canBroadcast = await orchestrator.broadcastTurn(groupChatId, scenarioRunId, firstAgent.id, 0);
-          
-          if (canBroadcast) {
-            const firstMessage = await storage.createGroupChatMessage({
-              groupChatId,
-              content: firstResponse.content,
-              senderId: `agent_${firstAgent.id}`,
-              agentName: firstAgent.name,
-              agentId: firstAgent.id,
-              userTurnId: userTurnId,
-              replyOrder: undefined
-            });
+          // 🔍 점진적 파싱에서 이미 저장된 경우 건너뛰기
+          if (firstResponse.savedMessageId) {
+            console.log(`[⏭️ 중복 방지] 첫 번째 응답 이미 저장됨 (ID: ${firstResponse.savedMessageId}) - 건너뛰기`);
+          } else {
+            const canBroadcast = await orchestrator.broadcastTurn(groupChatId, scenarioRunId, firstAgent.id, 0);
             
-            // 🚀 SSE 브로드캐스트 (중요!)
-            broadcastGroupChatMessage(groupChatId, firstMessage);
-            
-            // 📝 Thread에 봇 메시지 추가
-            try {
-              await appendMessageToThread(groupChatId, `Bot: ${firstAgent.name}`, firstResponse.content);
-            } catch (threadError) {
-              console.error('[ThreadManager] Failed to append first bot message to thread:', threadError);
+            if (canBroadcast) {
+              const firstMessage = await storage.createGroupChatMessage({
+                groupChatId,
+                content: firstResponse.content,
+                senderId: `agent_${firstAgent.id}`,
+                agentName: firstAgent.name,
+                agentId: firstAgent.id,
+                userTurnId: userTurnId,
+                replyOrder: undefined
+              });
+              
+              // 🚀 SSE 브로드캐스트 (중요!)
+              broadcastGroupChatMessage(groupChatId, firstMessage);
+              
+              // 📝 Thread에 봇 메시지 추가
+              try {
+                await appendMessageToThread(groupChatId, `Bot: ${firstAgent.name}`, firstResponse.content);
+              } catch (threadError) {
+                console.error('[ThreadManager] Failed to append first bot message to thread:', threadError);
+              }
+              
+              console.log(`[⚡ AI 큐 즉시 저장] ${firstAgent.name}: ${firstResponse.content.slice(0, 60)}...`);
             }
-            
-            console.log(`[⚡ AI 큐 즉시 저장] ${firstAgent.name}: ${firstResponse.content.slice(0, 60)}...`);
           }
         }
       }
@@ -136,10 +141,16 @@ class AIResponseQueue {
         setImmediate(async () => {
           try {
             for (let i = 1; i < scenarioResponses.length; i++) {
-              const scenarioResponse = scenarioResponses[i];
+              const scenarioResponse = scenarioResponses[i] as any;
               const agent = availableAgents.find(a => a.id === scenarioResponse.agentId);
               
               if (agent) {
+                // 🔍 점진적 파싱에서 이미 저장된 경우 건너뛰기
+                if (scenarioResponse.savedMessageId) {
+                  console.log(`[⏭️ 중복 방지] ${agent.name} 이미 저장됨 (ID: ${scenarioResponse.savedMessageId}) - 건너뛰기`);
+                  continue;
+                }
+                
                 // 🔍 중복 체크 (로깅용)
                 const canBroadcast = await orchestrator.broadcastTurn(groupChatId, scenarioRunId, agent.id, i);
                 console.log(`[🔍 브로드캐스트 체크] ${agent.name} (index ${i}): ${canBroadcast ? '승인' : '중복 감지 - 무시하고 진행'}`);

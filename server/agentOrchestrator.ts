@@ -2376,6 +2376,7 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
         content: string;
         reactionType: 'supportive' | 'questioning' | 'complementary';
         order: number;
+        savedMessageId?: number; // 점진적 파싱에서 저장된 메시지 ID
       }> = [];
 
       for await (const chunk of stream) {
@@ -2474,15 +2475,21 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
                     }
 
                     // 즉시 저장 & 브로드캐스트
-                    await this.saveAndBroadcastMessageImmediate(
+                    const savedMessageId = await this.saveAndBroadcastMessageImmediate(
                       result,
                       groupChatId,
-                      userTurnId,
+                      userTurnId || '',
                       scenarioId,
                       relationshipTypeMap,
                       relationshipMatrix,
                       startTime
                     );
+                    
+                    // 저장된 메시지 ID 기록 (중복 방지용)
+                    if (savedMessageId) {
+                      (result as any).savedMessageId = savedMessageId;
+                      console.log(`[💾 저장 완료] ${matchedAgent.name} - 메시지 ID: ${savedMessageId}`);
+                    }
                   }
                 } catch (parseError) {
                   // 개별 객체 파싱 실패는 무시 (아직 완성 안 됨)
@@ -2603,8 +2610,9 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
         console.log(`[🚀⚡ 통합 성공] ${totalTime}ms, 최종 ${parsedResults.results.length}개 응답 생성`);
         return parsedResults;
       } else {
-        console.warn(`[🚀⚡ 통합 파싱 실패] fallback 필요: ${parsedResults.error}`);
-        return { success: false, error: parsedResults.error };
+        const errorMsg = (parsedResults as any).error || '알 수 없는 오류';
+        console.warn(`[🚀⚡ 통합 파싱 실패] fallback 필요: ${errorMsg}`);
+        return { success: false, error: errorMsg };
       }
 
     } catch (error: any) {
@@ -2632,18 +2640,20 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
     relationshipTypeMap?: Map<number, string>,
     relationshipMatrix?: any[],
     startTime?: number
-  ): Promise<void> {
+  ): Promise<number | null> {
     try {
       // Canon Lock 변환 (필요시)
       let finalContent = messageData.content;
       const agentRelationType = relationshipTypeMap?.get(messageData.agentId);
       
       if (agentRelationType === 'canon_lock') {
-        const { applyCanonLockTransformation } = await import('./canonLockTransform');
-        const transformed = applyCanonLockTransformation(
+        const { transformResponseForCanonLock } = await import('./canonLockTransformer');
+        const transformed = transformResponseForCanonLock(
           finalContent,
           messageData.agentName,
-          relationshipMatrix || []
+          agentRelationType,
+          relationshipMatrix || [],
+          messageData.agentName
         );
         finalContent = transformed;
         console.log(`[🔒 Canon Lock] 점진적 파싱 중 변환 완료: ${messageData.agentName}`);
@@ -2672,10 +2682,13 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
       }, `group_chat_message_${groupChatId}_${savedMessage.id}`);
 
       const elapsedFromStart = startTime ? Date.now() - startTime : 0;
-      console.log(`[⚡ 즉시 브로드캐스트] ${messageData.agentName} (${elapsedFromStart}ms): ${finalContent.substring(0, 50)}...`);
+      console.log(`[⚡ 즉시 브로드캐스트] ${messageData.agentName} (${elapsedFromStart}ms, ID=${savedMessage.id}): ${finalContent.substring(0, 50)}...`);
+
+      return savedMessage.id; // 저장된 메시지 ID 반환
 
     } catch (error) {
       console.error(`[💾 점진적 저장 오류]:`, error);
+      return null;
     }
   }
 
