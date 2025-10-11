@@ -1208,15 +1208,18 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
         // 🎯 시나리오 실행 ID 생성 (중복 방지용)
         const scenarioRunId = `scenario_${groupChatId}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
         
-        // 🎯 동시 요청 제한 큐 생성 (concurrency: 2)
-        // OpenAI API 큐 대기 방지 + 안정적인 병렬 처리
-        const apiQueue = new PQueue({ concurrency: 2 });
-        console.log(`[🚀 HYBRID] ${agentGroups.length}개 그룹 병렬 호출 시작 (최대 동시 2개)...`);
+        // 🎯 순차 처리로 변경 (concurrency: 1)
+        // 이전 그룹들의 응답을 다음 그룹의 컨텍스트로 전달하기 위해 순차 처리 필수
+        const apiQueue = new PQueue({ concurrency: 1 });
+        console.log(`[🚀 HYBRID] ${agentGroups.length}개 그룹 순차 호출 시작 (컨텍스트 전파용)...`);
         
         let firstGroupCompleted = false;
         const orderCounters: number[] = agentGroups.map((_, idx) => 
           agentGroups.slice(0, idx).reduce((sum, g) => sum + g.length, 0)
         );
+        
+        // 🎯 이전 그룹들의 응답을 저장할 배열
+        const previousGroupResponses: Array<{ agentName: string; content: string; }> = [];
         
         const groupPromises = agentGroups.map((group, groupIndex) => 
           apiQueue.add(async () => {
@@ -1237,7 +1240,8 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
               agentLanguageMap,
               relationshipTypeMap,
               gptModel,
-              gptTemperature
+              gptTemperature,
+              previousGroupResponses: previousGroupResponses.length > 0 ? previousGroupResponses : undefined
             });
             
             const groupTime = Date.now() - groupStartTime;
@@ -1284,6 +1288,27 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
                     
                     console.log(`[⚡ 즉시 저장 ${groupIndex + 1}-${localOrder}] ${agent.name}: ${transformedContent.slice(0, 50)}...`);
                   }
+                }
+              }
+              
+              // 🎯 이전 그룹 응답 저장 (다음 그룹의 컨텍스트용)
+              for (const turn of result.results) {
+                const agent = group.find(a => a.id === turn.agentId);
+                if (agent) {
+                  // Canon Lock 변환 후 내용 저장
+                  const relationshipType = relationshipTypeMap?.get(agent.id);
+                  const transformedContent = transformResponseForCanonLock(
+                    turn.content,
+                    agent.name,
+                    relationshipType,
+                    relationshipMatrix,
+                    agent.name
+                  );
+                  previousGroupResponses.push({
+                    agentName: agent.name,
+                    content: transformedContent
+                  });
+                  console.log(`[📝 컨텍스트 추가] ${agent.name}의 응답을 다음 그룹 컨텍스트에 추가 (총 ${previousGroupResponses.length}개)`);
                 }
               }
               
@@ -1779,7 +1804,8 @@ ${characterBriefs}
     agentLanguageMap,
     relationshipTypeMap,
     gptModel,
-    gptTemperature
+    gptTemperature,
+    previousGroupResponses
   }: {
     question: string;
     availableAgents: Agent[];
@@ -1793,6 +1819,7 @@ ${characterBriefs}
     relationshipTypeMap?: Map<number, string>;
     gptModel?: string;
     gptTemperature?: number;
+    previousGroupResponses?: Array<{ agentName: string; content: string; }>;
   }): Promise<{
     success: boolean;
     results?: Array<{
@@ -1813,8 +1840,17 @@ ${characterBriefs}
 
     try {
       // 🧵 Thread 컨텍스트 가져오기
-      const threadContext = await fetchContext(groupChatId);
+      let threadContext = await fetchContext(groupChatId);
       console.log(`[🧵 Thread Context] Retrieved ${threadContext.length} characters from conversation history`);
+      
+      // 🎯 이전 그룹 응답을 Thread Context에 추가 (Hybrid 모드 순차 처리용)
+      if (previousGroupResponses && previousGroupResponses.length > 0) {
+        const previousContext = previousGroupResponses
+          .map(resp => `${resp.agentName}: ${resp.content}`)
+          .join('\n\n');
+        threadContext += `\n\n🆕 현재 시나리오에서 이미 발언한 캐릭터:\n${previousContext}`;
+        console.log(`[📝 컨텍스트 확장] ${previousGroupResponses.length}개 이전 그룹 응답을 Thread Context에 추가`);
+      }
       
       // 📊 그룹 채팅 정보 가져오기
       const groupChat = await storage.getGroupChatById(groupChatId);
@@ -2154,7 +2190,17 @@ ${toneGuidelines}
    - 다른 캐릭터는 필요시 예수님께 질문하고, 예수님이 공명하며 답변
 
 **대화의 원리:**
-5. **💬 감정 연결어 Pool** (자연스러운 상호작용):
+5. **⚠️ 컨텍스트 참조 규칙 (CRITICAL)**:
+   ✅ **허용**: 위 "CONVERSATION CONTEXT" 섹션에 실제로 나온 캐릭터의 발언만 참조하세요
+   ❌ **금지**: 위 캐릭터 리스트에는 있지만 대화 맥락에 아직 등장하지 않은 캐릭터의 발언을 미리 참조하지 마세요
+   
+   **예시**:
+   - ✅ "모세의 말씀을 들으니..." (모세가 위 대화 맥락에 실제 발언한 경우)
+   - ❌ "예수님의 말씀을 들으니..." (예수님이 아직 발언하지 않은 경우)
+   
+   ⚠️ **CRITICAL**: 캐릭터 리스트 ≠ 대화 맥락. 리스트에 있어도 맥락에 없으면 참조 금지!
+
+6. **💬 감정 연결어 Pool** (자연스러운 상호작용):
    이 대화는 '논쟁'이 아니라, '서로의 말씀을 듣고 마음으로 반응하는 묵상형 대화'입니다.
    각 캐릭터는 **가끔**(매번은 아님) 이전 발언을 감정적으로 받아들이는 연결 문장을 사용합니다.
    
@@ -2174,25 +2220,26 @@ ${toneGuidelines}
    - "좋은 의견입니다" / "동의합니다" (너무 직접적)
    - "형제의 말씀처럼..." (매번 반복되는 패턴)
    
-6. **🎚️ 리듬 불균등화** (CRITICAL - 자연스러운 대화의 핵심):
+7. **🎚️ 리듬 불균등화** (CRITICAL - 자연스러운 대화의 핵심):
    발언 길이를 일정하게 유지하지 마세요. 실제 대화처럼 변주를 만드세요:
    - 짧은 공감 (1-2문장) → 긴 설명 (4-6문장) → 중간 반응 (2-3문장) → 질문 (1-2문장)
    - 어떤 인물은 짧게, 어떤 인물은 길게 말하여 템포에 변화를 주세요
    - 캐릭터별 톤 프로파일의 리듬 가이드를 철저히 따르세요
 
-7. **🤝 집단 인식 문장 사용** (공동 대화의 순간):
+8. **🤝 집단 인식 문장 사용** (공동 대화의 순간):
+   ⚠️ **CRITICAL**: CONVERSATION CONTEXT에 실제 등장한 캐릭터만 언급하세요!
    한두 명의 캐릭터는 복수의 다른 캐릭터를 언급하여 '함께 이야기하는 느낌'을 만드세요:
-   - "모세와 마태께서 말씀하신 것처럼..."
-   - "모두가 말씀하신 대로..."
-   - "우리가 함께 나눈 이야기를 돌아보면..."
-   - 특히 마지막 발언자는 여러 형제의 말씀을 함께 언급하세요
+   - "모세와 마태께서 말씀하신 것처럼..." (모세와 마태가 이미 발언한 경우만)
+   - "모두가 말씀하신 대로..." (여러 캐릭터가 이미 발언한 경우만)
+   - "우리가 함께 나눈 이야기를 돌아보면..." (일반적 표현, 특정 캐릭터 지칭 없음)
+   - 특히 마지막 발언자는 여러 형제의 말씀을 함께 언급하세요 (단, 실제 발언한 형제만!)
 
-8. **새로운 관점 덧붙이기**: 서로의 말이 반복되지 않도록 새로운 관점이나 체험을 덧붙입니다
+9. **새로운 관점 덧붙이기**: 서로의 말이 반복되지 않도록 새로운 관점이나 체험을 덧붙입니다
    - 감정 연결 후 → 자신만의 독특한 관점/경험 제시
    - 발언이 겹치면 이전 인물의 말에서 한 가지 문장만 자연스럽게 이어받으세요
    
-9. **다양한 논리 구조**: 단언/질문/예시/비유/조건을 캐릭터별로 분산
-10. **패턴 금지**: "A이지만 B도" 패턴 최대 1회, 다양한 시작 문구, "동의합니다" 금지
+10. **다양한 논리 구조**: 단언/질문/예시/비유/조건을 캐릭터별로 분산
+11. **패턴 금지**: "A이지만 B도" 패턴 최대 1회, 다양한 시작 문구, "동의합니다" 금지
 
 OUTPUT (strict JSON only, exact character names from the list above):
 [

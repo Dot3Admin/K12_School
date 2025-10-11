@@ -363,15 +363,27 @@ export function buildHonorificGuidelines(
   speakerName: string
 ): string {
   if (!relationshipMatrix || !speakerName) {
+    console.log(`[🚫 호칭 규칙] relationshipMatrix 또는 speakerName 없음`);
+    return "";
+  }
+
+  // relationshipMatrix가 배열인지 확인
+  const matrixArray = Array.isArray(relationshipMatrix) ? relationshipMatrix : [];
+  
+  if (matrixArray.length === 0) {
+    console.log(`[🚫 호칭 규칙] relationshipMatrix가 비어있음`);
     return "";
   }
 
   // 발화자가 from인 모든 관계 찾기
-  const outgoingRelationships = relationshipMatrix.filter(
+  const outgoingRelationships = matrixArray.filter(
     edge => edge.from === speakerName
   );
 
+  console.log(`[🔍 호칭 규칙] ${speakerName}의 outgoing 관계: ${outgoingRelationships.length}개`);
+
   if (outgoingRelationships.length === 0) {
+    console.log(`[🚫 호칭 규칙] ${speakerName}의 outgoing 관계 없음`);
     return "";
   }
 
@@ -384,12 +396,16 @@ export function buildHonorificGuidelines(
     if (honorific) {
       // "예수님께 말할 때는 반드시 '주님'이라고 호칭하세요"
       guidelines.push(`- **${relationship.to}**님께 말할 때는 반드시 **"${honorific}"**라고 호칭하세요`);
+      console.log(`[✅ 호칭 추출] ${speakerName} → ${relationship.to}: "${honorific}"`);
     }
   }
 
   if (guidelines.length === 0) {
+    console.log(`[🚫 호칭 규칙] ${speakerName}의 호칭 없음 (tone에서 추출 실패)`);
     return "";
   }
+
+  console.log(`[✅ 호칭 규칙] ${speakerName}: ${guidelines.length}개 호칭 규칙 생성`);
 
   return `
 📌 **관계별 호칭 규칙 (반드시 준수):**
