@@ -1656,6 +1656,10 @@ between ${availableAgents.length} characters based on their relationships and th
 - Each character responds based on their personality, expertise, and relationship with others
 - Create organic conversation flow, not mechanical sequential patterns (avoid A→B→C→D chains)
 
+🚨 **CRITICAL REQUIREMENT - ALL ${availableAgents.length} CHARACTERS MUST RESPOND!**
+⚠️ MANDATORY: Generate EXACTLY ${availableAgents.length} responses - one for each character listed below.
+❌ FAILURE to include all ${availableAgents.length} characters will result in system error.
+
 🚨 **CHARACTER NAME ENFORCEMENT - CRITICAL!**
 The "character" field MUST use exactly these names only:
 ${agentNameList}
@@ -1663,6 +1667,11 @@ ${agentNameList}
 ⚠️ DO NOT shorten, modify, or change these names! Use brackets, special characters, and exact spelling!
 Wrong: "피터 파커" → Correct: "피터 파커 (스파이더맨)"
 Wrong: "그레첸" → Correct: "그레첸 카슨 그린크래프트 (Gretc"
+
+✅ VERIFICATION CHECKLIST:
+- [ ] Have I generated responses for ALL ${availableAgents.length} characters?
+- [ ] Have I used the EXACT names from the list above?
+- [ ] Is my output valid JSON?
 
 🎯 **응답 가이드라인 (자연스러운 대화 우선)**
 
@@ -1681,7 +1690,7 @@ Wrong: "그레첸" → Correct: "그레첸 카슨 그린크래프트 (Gretc"
 - 각 캐릭터는 자신의 전문성과 성격에 맞는 기여를 할 것
 - 질문의 성격에 따라 누가 먼저, 누가 깊게, 누가 간단히 말할지 결정
 - 서로의 발언에 자연스럽게 반응하며 대화 발전
-- 모든 선택된 캐릭터가 각각 1회씩 응답
+- ⚠️ **CRITICAL: 모든 ${availableAgents.length}명의 캐릭터가 각각 정확히 1회씩 응답해야 함**
 
 CHARACTER CONSISTENCY:
 - Use character personas, values, and knowledge cutoffs to guide speech.
@@ -1689,11 +1698,12 @@ CHARACTER CONSISTENCY:
 - If a character doesn't know something (due to their knowledge cutoff), express curiosity or ask questions.
 
 OUTPUT FORMAT (with exact names):
+- ⚠️ CRITICAL: Return a JSON array with EXACTLY ${availableAgents.length} dialogue turns
 - Always return a JSON array of dialogue turns:
 [
   {"character":"${exactAgentNames[0] || '첫번째_에이전트'}","text":"..."},
   {"character":"${exactAgentNames[1] || '두번째_에이전트'}","text":"..."},
-  {"character":"${exactAgentNames[2] || '세번째_에이전트'}","text":"..."}
+  {"character":"${exactAgentNames[2] || '세번째_에이전트'}","text":"..."}${availableAgents.length > 3 ? `,\n  {"character":"${exactAgentNames[3] || '네번째_에이전트'}","text":"..."}` : ''}
 ]
 - Maintain chronological order.
 - Each element is one turn of speech.
@@ -1701,7 +1711,7 @@ OUTPUT FORMAT (with exact names):
 
 STYLE:
 - Keep each turn natural (1–3 sentences, vary the length).
-- All selected characters must respond exactly once.
+- ⚠️ ABSOLUTE REQUIREMENT: ALL ${availableAgents.length} characters must respond exactly once.
 - Generate the first character's line fully first so it can be streamed early.
 ${relationshipInfo}${canonLockRoleInfo}
 
