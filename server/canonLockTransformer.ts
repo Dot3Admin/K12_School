@@ -32,6 +32,12 @@ export function extractHonorific(tone: string): string {
   const pattern3 = tone.match(/['"]([^'"]+)['"](?:으로|라고)\s*부름/);
   if (pattern3) return pattern3[1];
   
+  // 패턴 4: "정중한 동료", "정중한 존칭" 같은 톤에 대한 기본 호칭 반환
+  const lowerTone = tone.toLowerCase();
+  if (lowerTone.includes("동료")) return "형제여";
+  if (lowerTone.includes("정중한 존칭")) return "귀하";
+  if (lowerTone.includes("경건한") || lowerTone.includes("존경")) return "존귀하신 분";
+  
   return "";
 }
 
