@@ -2811,7 +2811,7 @@ JSON 배열 형식으로 대화 생성:
           }
         ],
         max_tokens: 800, // 전체 시나리오 길이
-        temperature: gptTemperature !== undefined ? Math.min(gptTemperature, 0.8) : 0.8, // 속도 최적화
+        temperature: gptTemperature !== undefined ? gptTemperature : 1.0, // 원래 설정 복구
         stream: true // 🔥 실제 스트리밍 활성화!
       }),
       "풀 시나리오 스트리밍",
