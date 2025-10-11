@@ -13,7 +13,7 @@ import type { CharacterArchetype, RolePosition, DebaterStyle } from '@shared/sch
 export type ToneProfile = {
   rhythm: '짧음' | '중간' | '긺';           // 대화 분량
   emotionIntensity: '논리적' | '감정적' | '사색적';  // 감정 강도
-  style: '단언' | '질문' | '비유' | '요약';   // 문체 유형
+  style: '단언' | '질문' | '비유' | '요약';   // 문체 유형 (요약='공명과 여운'으로 해석)
   description: string;                     // 프롬프트용 설명
 };
 
@@ -56,13 +56,13 @@ export function generateToneProfile(
   rolePosition: RolePosition = '분석형',
   personality?: string
 ): ToneProfile {
-  // 🌟 예수님 특례: 항상 요약/결론 역할
+  // 🌟 예수님 특례: 공명(Resonance) 마무리
   if (agentName === '예수 그리스도' || agentName.includes('예수')) {
     return {
       rhythm: '짧음',
       emotionIntensity: '사색적',
       style: '요약',
-      description: '짧고 강력한 진리 선포. 결론과 요약을 담당. 사랑과 지혜가 담긴 간결한 말씀.'
+      description: '형제들의 말씀을 내면에서 되새기며 공명(resonance)하는 여운 있는 마무리. 깨달음을 전하는 짧고 함축적인 말씀.'
     };
   }
 
@@ -82,7 +82,7 @@ export function generateToneProfile(
   const styleDesc = style === '단언' ? '명확한 주장과 단언' :
                     style === '질문' ? '질문과 탐구' :
                     style === '비유' ? '비유와 이야기' :
-                    '요약과 정리';
+                    '공명과 여운';
 
   return {
     rhythm: archetypeData.rhythm,
@@ -100,11 +100,35 @@ export function generateToneProfile(
  * @returns LLM 프롬프트용 가이드라인 텍스트
  */
 export function toneProfileToPrompt(agentName: string, profile: ToneProfile): string {
+  // 비유적 리듬 표현
+  const rhythmDescription = profile.rhythm === '짧음' 
+    ? '씨앗 비유처럼 짧고 함축적으로 (1-2문장)' 
+    : profile.rhythm === '중간' 
+    ? '내면 고백처럼 중간 길이로 (2-4문장)' 
+    : '율법 조항 인용처럼 구체적이고 길게 (4-6문장)';
+  
+  // 감정 강도 표현
+  const emotionDescription = profile.emotionIntensity === '논리적'
+    ? '근거와 사실 중심, 이성적 접근'
+    : profile.emotionIntensity === '감정적'
+    ? '공감과 마음의 반응 중심, 정서적 접근'
+    : '깊은 사색과 통찰 중심, 묵상적 접근';
+  
+  // 문체 스타일 표현 (요약→공명 변환)
+  const styleLabel = profile.style === '요약' ? '공명' : profile.style;
+  const styleDescription = profile.style === '단언'
+    ? '명확한 주장과 확신'
+    : profile.style === '질문'
+    ? '질문으로 탐구하고 이끔'
+    : profile.style === '비유'
+    ? '비유와 이야기로 설명'
+    : '형제들의 말씀을 되새기며 여운을 남김';
+  
   return `
 📝 ${agentName}의 대화 스타일:
-- 리듬: ${profile.rhythm} (${profile.rhythm === '짧음' ? '1-2문장 정도의 간결한 발언' : profile.rhythm === '중간' ? '3-4문장 정도의 적절한 발언' : '5문장 이상의 깊이 있는 발언'})
-- 감정: ${profile.emotionIntensity} (${profile.emotionIntensity === '논리적' ? '근거와 사실 중심' : profile.emotionIntensity === '감정적' ? '공감과 마음의 반응 중심' : '깊은 사색과 통찰 중심'})
-- 문체: ${profile.style} (${profile.style === '단언' ? '명확한 주장 제시' : profile.style === '질문' ? '질문으로 탐구' : profile.style === '비유' ? '비유와 이야기로 설명' : '핵심 정리와 요약'})
+- 리듬: ${profile.rhythm} (${rhythmDescription})
+- 감정: ${profile.emotionIntensity} (${emotionDescription})
+- 문체: ${styleLabel} (${styleDescription})
 ⚡ ${profile.description}`;
 }
 
