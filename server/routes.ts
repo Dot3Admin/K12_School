@@ -3507,6 +3507,8 @@ export async function setupDocumentFix(app: Express) {
                 const relationshipType = firstAgentRelation?.relationshipType || 'companion';
                 const relationshipMatrix = await storage.getRelationshipMatrix(groupChatId);
                 
+                console.log(`[🔒 변환 준비] ${firstResponse.agentName}: relationshipType=${relationshipType}`);
+                
                 const transformedContent = transformResponseForCanonLock(
                   firstResponse.content,
                   firstResponse.agentName,
@@ -3514,6 +3516,8 @@ export async function setupDocumentFix(app: Express) {
                   relationshipMatrix || [],
                   firstResponse.agentName
                 );
+                
+                console.log(`[🔒 변환 결과] ${firstResponse.agentName}: 원본길이=${firstResponse.content.length}, 변환길이=${transformedContent.length}`);
                 
                 await storage.createGroupChatMessage({
                   groupChatId,
@@ -3566,6 +3570,8 @@ export async function setupDocumentFix(app: Express) {
                       const bgAgentRelation = groupChatAgents.find(gca => gca.agentId === response.agentId);
                       const bgRelationshipType = bgAgentRelation?.relationshipType || 'companion';
                       
+                      console.log(`[🔒 백그라운드 변환 준비] ${response.agentName}: relationshipType=${bgRelationshipType}`);
+                      
                       const transformedBgContent = transformResponseForCanonLock(
                         response.content,
                         response.agentName,
@@ -3573,6 +3579,8 @@ export async function setupDocumentFix(app: Express) {
                         relationshipMatrix || [],
                         response.agentName
                       );
+                      
+                      console.log(`[🔒 백그라운드 변환 결과] ${response.agentName}: 원본길이=${response.content.length}, 변환길이=${transformedBgContent.length}`);
                       
                       await storage.createGroupChatMessage({
                         groupChatId,
