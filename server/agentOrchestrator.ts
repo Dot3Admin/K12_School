@@ -17,6 +17,7 @@ import { buildRelationshipContext, buildToneIntensity, buildCharacterPersona, bu
 import { buildProhibitedPhrasesPrompt } from './prohibitedPhrases';
 import { logToneApplication } from './toneAuditLogger';
 import { transformPromptForCanonLock, transformResponseForCanonLock } from './canonLockTransformer';
+import { generateToneProfiles, generateToneGuidelinesPrompt } from './characterToneProfile';
 
 export interface OrchestrationRequest {
   question: string;
@@ -2107,6 +2108,18 @@ ${characterStatesText}
           }
         }
 
+        // 🎨 캐릭터별 톤 프로파일 자동 생성
+        const toneProfileMap = generateToneProfiles(
+          availableAgents.map(agent => ({
+            name: agent.name,
+            characterArchetype: (agent as any).characterArchetype,
+            rolePosition: (agent as any).rolePosition,
+            personality: agent.personality || undefined
+          }))
+        );
+        const toneGuidelines = generateToneGuidelinesPrompt(toneProfileMap);
+        console.log(`[🎨 톤 프로파일] ${availableAgents.length}명의 캐릭터 톤 프로파일 생성 완료`);
+
         // 언어 레벨 제약사항 추가 (null이 아닐 때만)
         const languageLevelConstraint = languageLevel !== null && languageLevel !== undefined 
           ? `${generateLanguageLevelPrompt(languageLevel)}\n\n` 
@@ -2121,25 +2134,45 @@ ${threadContextSection}COMPLEXITY: ${complexity.level} (${complexity.category})
 
 ⚠️ CRITICAL - ONLY RESPOND AS THESE EXACT CHARACTERS:
 ${characterList}${relationshipInfo}${allHonorificGuidelines}${scenarioContext}
+${toneGuidelines}
 
 🎭 DIALOGUE PRINCIPLES (자연스러운 상호작용):
 1. ⚠️ MANDATORY: ONLY respond as the ${availableAgents.length} characters listed above - NO OTHER CHARACTERS ALLOWED
 2. ALL ${availableAgents.length} listed characters respond EXACTLY ONCE
 
-**대화의 원리:**
-3. **마음의 반응 중심**: 각 인물은 '상대의 말을 들으며 느낀 마음'을 중심으로 발언합니다
-   - 직접적 언급('형제의 말씀처럼')은 가끔만 사용
-   - 대신 감정적/신앙적 반응 형태로 표현 (예: "그 말씀을 들으며 마음이 뜨거워졌다", "그 말에 깊이 공감한다")
+**🎯 동적 역할 배정 (질문과 전문성 기반):**
+3. **질문 분석 → 역할 배정**:
+   - 질문 내용과 각 캐릭터의 전문성, 관계 매트릭스를 분석
+   - 1번째 발언: 주제 제시형 (전문가가 먼저 주제 설명)
+   - 중간 발언: 반응형 (감정 연결어로 이전 발언 수용 + 새로운 관점)
+   - 마지막 발언: 요약형 (전체 대화 정리)
    
-4. **새로운 관점 덧붙이기**: 서로의 말이 반복되지 않도록 새로운 관점이나 체험을 덧붙입니다
+4. **⭐ 예수 그리스도 특례 (최우선 규칙)**:
+   - ${availableAgents.some(a => a.name === '예수 그리스도' || a.name.includes('예수')) ? '✅ 예수 그리스도가 있습니다 → 반드시 마지막 순서 + 요약/결론 역할' : '(예수님 없음)'}
+   - 예수님은 다른 캐릭터들의 대화를 듣고 마지막에 진리와 사랑으로 요약
+   - 다른 캐릭터는 필요시 예수님께 질문하고, 예수님이 답변
+
+**대화의 원리:**
+5. **💬 감정 연결어로 시작** (CRITICAL - 상호작용의 핵심):
+   각 캐릭터는 이전 발언을 감정적으로 받아들이는 연결 문장으로 시작합니다.
+   
+   ✅ **감정 연결어 예시**:
+   - "모세의 말씀을 들으며 제 마음에 남은 것은..."
+   - "그 말씀이 제 가슴을 울립니다. 특히..."
+   - "그대의 말에서 새로운 빛을 봅니다..."
+   - "그 말을 들으니 제 마음이 뜨거워집니다..."
+   - "형제의 말씀이 저를 깊이 생각하게 합니다..."
+   
+   ⛔ 피해야 할 표현:
+   - "좋은 의견입니다" / "동의합니다" (너무 직접적)
+   - "형제의 말씀처럼..." (직접 인용보다 감정 우선)
+   
+6. **새로운 관점 덧붙이기**: 서로의 말이 반복되지 않도록 새로운 관점이나 체험을 덧붙입니다
+   - 감정 연결 후 → 자신만의 독특한 관점/경험 제시
    - 발언이 겹치면 이전 인물의 말에서 한 가지 문장만 자연스럽게 이어받으세요
    
-5. **예수님과의 대화** (예수 그리스도가 있을 경우):
-   - 필요한 경우(반드시 아님) 다른 에이전트는 예수님께 묻고
-   - 예수님이 그에 대한 답을 해줍니다
-   
-6. **다양한 논리 구조**: 단언/질문/예시/비유/조건을 캐릭터별로 분산
-7. **패턴 금지**: "A이지만 B도" 패턴 최대 1회, 다양한 시작 문구, "동의합니다" 금지
+7. **다양한 논리 구조**: 단언/질문/예시/비유/조건을 캐릭터별로 분산
+8. **패턴 금지**: "A이지만 B도" 패턴 최대 1회, 다양한 시작 문구, "동의합니다" 금지
 
 OUTPUT (strict JSON only, exact character names from the list above):
 [
@@ -2155,19 +2188,26 @@ Each entry MUST have: speaker (EXACT name from character list), message, mention
 - Pattern repetition`;
       }
 
-      // ⚡ 경량화된 사용자 프롬프트  
+      // ⚡ 경량화된 사용자 프롬프트
+      const hasJesus = availableAgents.some(a => a.name === '예수 그리스도' || a.name.includes('예수'));
+      
       const unifiedUserPrompt = `QUESTION: "${question}"
 COMPLEXITY: ${complexity.level} (${complexity.category})
 
 🎭 EXECUTE (자연스러운 대화 생성):
-1. 각 캐릭터는 이전 발언을 들으며 **느낀 마음/감정**을 중심으로 응답
-2. **직접 언급보다 감정적 반응** 우선 (예: "그 말씀에 마음이 움직인다")
-3. 새로운 관점/체험 덧붙이기, 반복 금지
-4. 예수 그리스도 있으면 다른 캐릭터가 질문 → 예수님 답변 패턴 고려
+1. **질문 분석 → 역할 배정**: 질문과 각 캐릭터 전문성·관계를 분석해 발언 순서 결정
+   - 1번째: 주제 제시형 (전문가 먼저)
+   - 중간: 반응형 (감정 연결어 + 새로운 관점)
+   - 마지막: 요약형
+   ${hasJesus ? '\n   ⭐ 예수 그리스도 → 반드시 마지막 순서 + 요약/결론 역할' : ''}
+
+2. 각 캐릭터는 이전 발언을 들으며 **느낀 마음/감정**을 중심으로 응답
+3. **직접 언급보다 감정적 반응** 우선 (예: "그 말씀에 마음이 움직인다")
+4. 새로운 관점/체험 덧붙이기, 반복 금지
 5. 다양한 논리 구조 분산 (단언/질문/예시/비유/조건)
 6. Output JSON only
 
-⚡ CRITICAL: 마음의 반응 중심, 자연스러운 이어받기, 새로운 관점 제시.`;
+⚡ CRITICAL: ${hasJesus ? '예수님 마지막 순서 필수! ' : ''}마음의 반응 중심, 자연스러운 이어받기, 새로운 관점 제시.`;
 
       // 5. 🔥 복잡도별 + 멀티-에이전트 맞춤 토큰 할당
       const getMaxTokens = (level: string, agentCount: number) => {
