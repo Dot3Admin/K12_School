@@ -102,7 +102,7 @@ function generateFallbackMatrix(characters: CharacterInfo[]): RelationshipMatrix
           from: characters[i].name,
           to: characters[j].name,
           relation: "정중한 동료",
-          tone: "존중·정중, 호칭은 역할명"
+          tone: "정중한 말투, 존칭 '귀하'"
         });
       }
     }
