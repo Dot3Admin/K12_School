@@ -2094,6 +2094,23 @@ ${constrainedAgents.join('\n')}
 
       const responseGuidance = getResponseGuidance(complexity.level, complexity.category);
 
+      // 🔒 Canon Lock 단순 인사 규칙 (성경 구절 생략)
+      const hasCanonLock = relationshipTypeMap && Array.from(relationshipTypeMap.values()).some(type => type === 'canon_lock');
+      const isSimpleGreeting = complexity.level === 'simple' && (
+        complexity.category === '일반' || 
+        complexity.category === '기타' || 
+        complexity.category.includes('인사') ||
+        complexity.category.includes('일상')
+      );
+      const canonLockSimpleRule = hasCanonLock && isSimpleGreeting ? `
+
+⚠️ **Canon Lock 단순 인사 규칙:**
+이 질문은 단순 인사입니다. Canon Lock 모드 캐릭터도 **성경 구절 없이** 간단하고 따뜻한 환영만 하세요.
+- ✅ 허용: "안녕하세요", "평안하십니까", "함께하게 되어 기쁩니다" 등 1-2문장
+- ❌ 금지: 성경 구절 인용, 긴 설명, 교리적 내용
+- 목표: 따뜻하고 자연스러운 첫 인사 (한두 문장으로 간결하게)
+` : '';
+
       // 4. ⚡ 최적화된 통합 프롬프트 (핵심 + 필수 스키마 유지)
       // 커스텀 프롬프트 확인 (있으면 기본 프롬프트 대신 사용)
       let unifiedSystemPrompt: string;
@@ -2181,7 +2198,7 @@ ${threadContextSection}COMPLEXITY: ${complexity.level} (${complexity.category})
 - Depth: ${responseGuidance.depth}
 - Length: ${responseGuidance.length}
 - Guidance: ${responseGuidance.guidance}
-
+${canonLockSimpleRule}
 ⚠️ CRITICAL - ONLY RESPOND AS THESE EXACT CHARACTERS:
 ${characterList}${relationshipInfo}${allHonorificGuidelines}${scenarioContext}
 ${toneGuidelines}
@@ -2768,7 +2785,8 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
 - expert: 전문 지식 필요, 의료/법률/학술적 질문 (5-7문장 전문적 응답 필요)
 
 **카테고리:**
-- 상담/심리, 학업, 관계, 건강, 일반정보, 철학, 기타
+- 인사/일상, 상담/심리, 학업, 관계, 건강, 일반정보, 철학, 기타
+- "안녕하세요", "안녕" 등 인사말은 반드시 "인사/일상" 카테고리로 분류
 
 JSON 형태로 응답해주세요:
 {
