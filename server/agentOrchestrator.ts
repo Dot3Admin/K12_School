@@ -2810,7 +2810,7 @@ JSON 배열 형식으로 대화 생성:
 - 자연스러운 길이로 답변 (강제 제한 없음)` 
           }
         ],
-        max_tokens: 1200, // 전체 시나리오 길이 (4명 응답 보장)
+        max_tokens: 800, // 전체 시나리오 길이
         temperature: gptTemperature !== undefined ? Math.min(gptTemperature, 0.8) : 0.8, // 속도 최적화
         stream: true // 🔥 실제 스트리밍 활성화!
       }),
