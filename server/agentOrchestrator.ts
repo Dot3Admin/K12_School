@@ -2078,24 +2078,30 @@ ${threadContextSection}COMPLEXITY: ${complexity.level} (${complexity.category})
 - Length: ${responseGuidance.length}
 - Guidance: ${responseGuidance.guidance}
 
-CHARACTERS:
+⚠️ CRITICAL - ONLY RESPOND AS THESE EXACT CHARACTERS:
 ${characterList}${relationshipInfo}${scenarioContext}
 
 CORE RULES:
-1. ALL ${availableAgents.length} respond once, match role position style
-2. Probability ≥ 0.6 → mention "@Name" or "Name님이"; ≥ 0.4 → oppose/alternative view
-3. STRONG OPPOSITION (CRITICAL): Min 1 character **완전히 반대합니다** with @name
-4. Distribute logic types: 단언/질문/예시/비유/조건 across characters
-5. Ban "A이지만 B도" pattern (max 1); vary openings
-6. NO "I agree" / "동의합니다"
+1. ⚠️ MANDATORY: ONLY respond as the ${availableAgents.length} characters listed above - NO OTHER CHARACTERS ALLOWED
+2. ALL ${availableAgents.length} listed characters respond EXACTLY ONCE
+3. Probability ≥ 0.6 → mention "@Name" or "Name님이"; ≥ 0.4 → oppose/alternative view
+4. STRONG OPPOSITION (CRITICAL): Min 1 character **완전히 반대합니다** with @name
+5. Distribute logic types: 단언/질문/예시/비유/조건 across characters
+6. Ban "A이지만 B도" pattern (max 1); vary openings
+7. NO "I agree" / "동의합니다"
 
-OUTPUT (strict JSON only, exact character names):
+OUTPUT (strict JSON only, exact character names from the list above):
 [
   {"speaker":"${availableAgents[0]?.name || 'Name1'}","message":"response","mentions":"@OtherName or embedded reference","role":"supportive"}
 ]
-Each entry MUST have: speaker (exact name), message, mentions (character reference or "none"), role (supportive/questioning/complementary).
+Each entry MUST have: speaker (EXACT name from character list), message, mentions (character reference or "none"), role (supportive/questioning/complementary).
 
-FORBIDDEN: Text outside JSON, name changes, incomplete JSON, pattern repetition.`;
+⛔ ABSOLUTELY FORBIDDEN: 
+- Responding as characters NOT in the above list
+- Text outside JSON
+- Name changes
+- Incomplete JSON
+- Pattern repetition`;
       }
 
       // ⚡ 경량화된 사용자 프롬프트  
