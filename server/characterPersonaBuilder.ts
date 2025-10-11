@@ -2,8 +2,9 @@
 // 🎭 서술형 페르소나 빌더
 // 명령형 지침 대신 캐릭터의 본질을 자연스럽게 묘사
 
-import type { Agent } from '@shared/schema';
+import type { Agent, RelationshipMatrix } from '@shared/schema';
 import { storage } from './storage.js';
+import { extractHonorific } from './canonLockTransformer.js';
 
 /**
  * 캐릭터 본질 (Who they are)
@@ -351,10 +352,58 @@ export function buildToneIntensity(intensity: number): string {
   }
 }
 
+/**
+ * 관계별 호칭 가이드라인 생성
+ * @param relationshipMatrix 관계 매트릭스
+ * @param speakerName 발화자 이름
+ * @returns 호칭 가이드라인 프롬프트
+ */
+export function buildHonorificGuidelines(
+  relationshipMatrix: RelationshipMatrix | null,
+  speakerName: string
+): string {
+  if (!relationshipMatrix || !speakerName) {
+    return "";
+  }
+
+  // 발화자가 from인 모든 관계 찾기
+  const outgoingRelationships = relationshipMatrix.filter(
+    edge => edge.from === speakerName
+  );
+
+  if (outgoingRelationships.length === 0) {
+    return "";
+  }
+
+  // 호칭 가이드라인 생성
+  const guidelines: string[] = [];
+  
+  for (const relationship of outgoingRelationships) {
+    const honorific = extractHonorific(relationship.tone);
+    
+    if (honorific) {
+      // "예수님께 말할 때는 반드시 '주님'이라고 호칭하세요"
+      guidelines.push(`- **${relationship.to}**님께 말할 때는 반드시 **"${honorific}"**라고 호칭하세요`);
+    }
+  }
+
+  if (guidelines.length === 0) {
+    return "";
+  }
+
+  return `
+📌 **관계별 호칭 규칙 (반드시 준수):**
+${guidelines.join('\n')}
+
+⚠️ **중요:** 위 호칭을 정확히 사용하여 캐릭터 간 관계를 명확히 표현하세요. 잘못된 호칭(예: "님", "@멘션")은 사용하지 마세요.
+`.trim();
+}
+
 export default {
   buildCharacterPersona,
   buildRelationshipContext,
   buildToneIntensity,
+  buildHonorificGuidelines,
   getCharacterNature,
   getThinkingFlow,
   getSpeechStyle

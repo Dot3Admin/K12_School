@@ -13,7 +13,7 @@ import { broadcastGroupChatStatus } from './index';
 import { generateRelationshipMatrix, formatMatrixForPrompt, CharacterInfo, determineSpeakingOrder } from './relationshipMatrix';
 import { fetchContext } from './assistantManager';
 import { getThinkingPattern, formatThinkingPatternPrompt } from './characterThinkingPatterns';
-import { buildRelationshipContext, buildToneIntensity, buildCharacterPersona } from './characterPersonaBuilder';
+import { buildRelationshipContext, buildToneIntensity, buildCharacterPersona, buildHonorificGuidelines } from './characterPersonaBuilder';
 import { buildProhibitedPhrasesPrompt } from './prohibitedPhrases';
 import { logToneApplication } from './toneAuditLogger';
 import { transformPromptForCanonLock, transformResponseForCanonLock } from './canonLockTransformer';
@@ -570,6 +570,7 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
 
     // 🤝 관계 매트릭스 생성 및 주입
     let relationshipMatrixPrompt = '';
+    let relationshipMatrix: any = null; // 호칭 가이드라인 생성용
     console.log(`[🎭 디버그] 관계 매트릭스 로직 시작 - 그룹 채팅 ID: ${groupChatId}`);
     
     try {
@@ -600,7 +601,7 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         
         // 관계 매트릭스 조회 (캐시만 사용, 재생성하지 않음)
         console.log(`[🎭 디버그] 관계 매트릭스 조회...`);
-        const relationshipMatrix = await generateRelationshipMatrix(characters, {
+        relationshipMatrix = await generateRelationshipMatrix(characters, {
           groupChatId: groupChatId,
           retryOnFailure: false,
           maxRetries: 0,
@@ -649,10 +650,19 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       parts.push(prohibitedPhrases);
       console.log(`[🚫 금지 표현] 3단계: AI 상투어 필터 적용`);
       
-      // 4단계: 관계 매트릭스 (캐릭터 간 관계, 그룹 챗 전용)
+      // 4단계: 호칭 가이드라인 (관계 매트릭스 기반)
+      if (relationshipMatrix && relationshipMatrix.length > 0) {
+        const honorificGuidelines = buildHonorificGuidelines(relationshipMatrix, agent.name);
+        if (honorificGuidelines) {
+          parts.push(honorificGuidelines);
+          console.log(`[📌 호칭 규칙] 4단계: 관계별 호칭 가이드라인 적용 (${agent.name})`);
+        }
+      }
+      
+      // 5단계: 관계 매트릭스 (캐릭터 간 관계, 그룹 챗 전용)
       if (relationshipMatrixPrompt) {
         parts.push(`🤝 **캐릭터 간 관계:**\n${relationshipMatrixPrompt}`);
-        console.log(`[🤝 관계 매트릭스] 4단계: 챗봇 간 관계 적용`);
+        console.log(`[🤝 관계 매트릭스] 5단계: 챗봇 간 관계 적용`);
       }
       
       enhancedProfessionalPrompt = parts.join('\n\n');

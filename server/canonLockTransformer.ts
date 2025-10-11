@@ -510,6 +510,67 @@ function transformApostolicTone(text: string): string {
 }
 
 /**
+ * 이름 정규화 함수 (Fuzzy Matching용)
+ * "예수 그리스도님" → "예수그리스도"
+ */
+function normalizeName(name: string): string {
+  return name
+    .replace(/님$/, '') // "님" 제거
+    .replace(/\s+/g, '') // 공백 제거
+    .toLowerCase()
+    .trim();
+}
+
+/**
+ * 관계 매트릭스에서 매칭되는 관계 찾기 (Fuzzy Matching)
+ * @param relationshipMatrix 관계 매트릭스
+ * @param speakerName 발화자 이름
+ * @param mentionedName 멘션된 이름
+ * @returns 매칭된 관계 또는 undefined
+ */
+function findRelationshipFuzzy(
+  relationshipMatrix: RelationshipMatrix,
+  speakerName: string,
+  mentionedName: string
+): typeof relationshipMatrix[0] | undefined {
+  // 전략 1: 정확한 일치
+  let relationship = relationshipMatrix.find(
+    edge => edge.from === speakerName && edge.to === mentionedName
+  );
+  if (relationship) {
+    console.log(`[🔒 매칭 성공] 정확한 일치: ${speakerName} → ${mentionedName}`);
+    return relationship;
+  }
+  
+  // 전략 2: 정규화 후 일치 ("예수 그리스도" ↔ "예수님")
+  const normalizedMention = normalizeName(mentionedName);
+  relationship = relationshipMatrix.find(edge => {
+    const normalizedTo = normalizeName(edge.to);
+    return edge.from === speakerName && normalizedTo === normalizedMention;
+  });
+  if (relationship) {
+    console.log(`[🔒 매칭 성공] 정규화 일치: ${speakerName} → ${relationship.to} (멘션: ${mentionedName})`);
+    return relationship;
+  }
+  
+  // 전략 3: 부분 일치 ("예수 그리스도" ↔ "예수")
+  relationship = relationshipMatrix.find(edge => {
+    const normalizedTo = normalizeName(edge.to);
+    return edge.from === speakerName && (
+      normalizedTo.includes(normalizedMention) || 
+      normalizedMention.includes(normalizedTo)
+    );
+  });
+  if (relationship) {
+    console.log(`[🔒 매칭 성공] 부분 일치: ${speakerName} → ${relationship.to} (멘션: ${mentionedName})`);
+    return relationship;
+  }
+  
+  console.log(`[🔒 매칭 실패] ${speakerName} → ${mentionedName} (관계 없음)`);
+  return undefined;
+}
+
+/**
  * @멘션을 성경적 호칭으로 변환 (Canon Lock 전용)
  * @param text 원본 텍스트
  * @param relationshipMatrix 관계 매트릭스
@@ -533,10 +594,8 @@ function convertMentionToApostolicForm(
     const fullMention = match[0]; // @마태님
     const mentionedName = match[1].trim(); // 마태
     
-    // relationshipMatrix에서 발화자 → 멘션된 사람 관계 찾기
-    const relationship = relationshipMatrix.find(
-      edge => edge.from === speakerName && edge.to === mentionedName
-    );
+    // 🎯 Fuzzy Matching으로 관계 찾기
+    const relationship = findRelationshipFuzzy(relationshipMatrix, speakerName, mentionedName);
     
     if (relationship) {
       // tone에서 호칭 추출
@@ -544,12 +603,12 @@ function convertMentionToApostolicForm(
       
       if (honorific) {
         // "@마태님" → "마태 형제여,"
-        const replacement = `${mentionedName} ${honorific},`;
+        const replacement = `${relationship.to} ${honorific},`;
         converted = converted.replace(fullMention, replacement);
         console.log(`[🔒 호칭 변환] "${fullMention}" → "${replacement}"`);
       } else {
         // 호칭이 없으면 "님" 제거만
-        const replacement = mentionedName;
+        const replacement = relationship.to;
         converted = converted.replace(fullMention, replacement);
       }
     } else {
@@ -559,6 +618,58 @@ function convertMentionToApostolicForm(
   }
   
   return converted;
+}
+
+/**
+ * 일반 텍스트 내 잘못된 호칭 자동 보정 (Canon Lock 전용)
+ * @param text 원본 텍스트
+ * @param relationshipMatrix 관계 매트릭스
+ * @param speakerName 발화자 이름
+ * @returns 호칭이 보정된 텍스트
+ */
+function correctHonorificInText(
+  text: string,
+  relationshipMatrix: RelationshipMatrix | null,
+  speakerName: string
+): string {
+  if (!relationshipMatrix || !speakerName) return text;
+  
+  let corrected = text;
+  
+  // relationshipMatrix에서 모든 고유 캐릭터 이름 추출
+  const allNames = new Set<string>();
+  relationshipMatrix.forEach(edge => {
+    allNames.add(edge.from);
+    allNames.add(edge.to);
+  });
+  
+  // 각 이름에 대해 "이름님" 패턴 찾아서 보정
+  for (const name of allNames) {
+    if (name === speakerName) continue; // 자기 자신은 제외
+    
+    // Fuzzy Matching으로 관계 찾기
+    const relationship = findRelationshipFuzzy(relationshipMatrix, speakerName, name);
+    
+    if (relationship) {
+      const honorific = extractHonorific(relationship.tone);
+      
+      if (honorific) {
+        // "모세님" → "모세 형제여" 패턴 변환
+        const escapedName = escapeRegExp(name);
+        const pattern = new RegExp(`${escapedName}님`, 'g');
+        const replacement = `${relationship.to} ${honorific}`;
+        
+        const beforeCorrect = corrected;
+        corrected = corrected.replace(pattern, replacement);
+        
+        if (beforeCorrect !== corrected) {
+          console.log(`[🔒 호칭 보정] "${name}님" → "${replacement}"`);
+        }
+      }
+    }
+  }
+  
+  return corrected;
 }
 
 /**
@@ -593,6 +704,11 @@ export function transformResponseForCanonLock(
   // Step 4: @멘션 호칭 변환 ("@마태님" → "마태 형제여,")
   if (relationshipMatrix && speakerName) {
     transformed = convertMentionToApostolicForm(transformed, relationshipMatrix, speakerName);
+  }
+  
+  // Step 5: 일반 텍스트 내 잘못된 호칭 자동 보정 ("모세님" → "모세 형제여")
+  if (relationshipMatrix && speakerName) {
+    transformed = correctHonorificInText(transformed, relationshipMatrix, speakerName);
   }
   
   if (transformed !== response) {
