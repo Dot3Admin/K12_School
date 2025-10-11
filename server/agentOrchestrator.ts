@@ -2365,10 +2365,18 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
         true // isStreaming
       );
 
-      // 6. 🌊 스트리밍 응답 수집
+      // 6. 🌊 스트리밍 응답 수집 + 점진적 파싱 (스마트 Hybrid)
       let buffer = '';
       const startStreamTime = Date.now();
       let firstChunkReceived = false;
+      let parsedCount = 0; // 이미 파싱한 응답 개수
+      const allParsedResults: Array<{
+        agentId: number;
+        agentName: string;
+        content: string;
+        reactionType: 'supportive' | 'questioning' | 'complementary';
+        order: number;
+      }> = [];
 
       for await (const chunk of stream) {
         const delta = chunk.choices[0]?.delta?.content || '';
@@ -2380,13 +2388,151 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
           console.log(`[🚀⚡ 통합 스트리밍] 첫 토큰 수신: ${firstTokenTime}ms`);
           firstChunkReceived = true;
         }
+
+        // 🎯 점진적 파싱: 완성된 JSON 객체가 있는지 체크
+        if (parsedCount < availableAgents.length) {
+          try {
+            // 🔧 개선된 JSON 객체 추출: 괄호 깊이 추적으로 중첩 처리
+            const extractJsonObjects = (text: string): string[] => {
+              const objects: string[] = [];
+              let depth = 0;
+              let start = -1;
+              let inString = false;
+              let escape = false;
+              
+              for (let i = 0; i < text.length; i++) {
+                const char = text[i];
+                const prev = i > 0 ? text[i-1] : '';
+                
+                // 문자열 내부 추적
+                if (char === '"' && !escape) {
+                  inString = !inString;
+                }
+                
+                // 이스케이프 처리
+                escape = (char === '\\' && !escape);
+                
+                if (inString) continue;
+                
+                // 객체 시작
+                if (char === '{') {
+                  if (depth === 0) start = i;
+                  depth++;
+                }
+                // 객체 종료
+                else if (char === '}') {
+                  depth--;
+                  if (depth === 0 && start !== -1) {
+                    const objStr = text.substring(start, i + 1);
+                    // speaker와 message 필드가 있는지 확인
+                    if (objStr.includes('"speaker"') && objStr.includes('"message"')) {
+                      objects.push(objStr);
+                    }
+                    start = -1;
+                  }
+                }
+              }
+              
+              return objects;
+            };
+            
+            const extractedObjects = extractJsonObjects(buffer);
+            
+            if (extractedObjects.length > parsedCount) {
+              // 새로운 완성된 객체 발견!
+              for (let i = parsedCount; i < extractedObjects.length; i++) {
+                const objStr = extractedObjects[i];
+                try {
+                  const parsed = JSON.parse(objStr);
+                  
+                  // 에이전트 매칭
+                  const matchedAgent = availableAgents.find(a => 
+                    a.name === parsed.speaker || 
+                    a.name.includes(parsed.speaker) ||
+                    parsed.speaker.includes(a.name)
+                  );
+
+                  if (matchedAgent && !allParsedResults.find(r => r.agentId === matchedAgent.id)) {
+                    const elapsedTime = Date.now() - startStreamTime;
+                    console.log(`[⚡ 점진적 파싱] ${i + 1}/${availableAgents.length}번째 응답 완성 (${elapsedTime}ms): ${matchedAgent.name}`);
+                    
+                    const result = {
+                      agentId: matchedAgent.id,
+                      agentName: matchedAgent.name,
+                      content: parsed.message || '',
+                      reactionType: (parsed.role || 'supportive') as 'supportive' | 'questioning' | 'complementary',
+                      order: i
+                    };
+                    
+                    allParsedResults.push(result);
+                    parsedCount++;
+
+                    // 🚀 즉시 브로드캐스트 (특히 첫 응답!)
+                    if (i === 0) {
+                      const firstResponseTime = Date.now() - startTime;
+                      console.log(`[🎉 첫 응답 완성!] ${firstResponseTime}ms - ${matchedAgent.name} 즉시 브로드캐스트`);
+                    }
+
+                    // 즉시 저장 & 브로드캐스트
+                    await this.saveAndBroadcastMessageImmediate(
+                      result,
+                      groupChatId,
+                      userTurnId,
+                      scenarioId,
+                      relationshipTypeMap,
+                      relationshipMatrix,
+                      startTime
+                    );
+                  }
+                } catch (parseError) {
+                  // 개별 객체 파싱 실패는 무시 (아직 완성 안 됨)
+                }
+              }
+            }
+          } catch (error) {
+            // 점진적 파싱 실패는 무시하고 계속 진행
+          }
+        }
       }
 
       const streamTime = Date.now() - startStreamTime;
-      console.log(`[🚀⚡ 통합 스트리밍] 완료: ${streamTime}ms, ${buffer.length}자 수신`);
+      console.log(`[🚀⚡ 통합 스트리밍] 완료: ${streamTime}ms, ${buffer.length}자 수신, ${parsedCount}/${availableAgents.length}개 점진적 파싱`);
 
-      // 7. 📝 통합 응답 파싱 (실시간 중복 방지 포함)
-      const parsedResults = await this.parseUnifiedResponse(buffer, availableAgents, groupChatId, userTurnId, relationshipTypeMap, relationshipMatrix);
+      // 7. 📝 최종 파싱 (누락된 응답 처리)
+      let parsedResults;
+      if (parsedCount < availableAgents.length) {
+        // 이미 처리된 에이전트 ID 수집
+        const processedAgentIds = new Set(allParsedResults.map(r => r.agentId));
+        const missingAgents = availableAgents.filter(a => !processedAgentIds.has(a.id));
+        
+        console.log(`[🔧 최종 파싱] ${missingAgents.length}개 누락 응답 처리 중... (${missingAgents.map(a => a.name).join(', ')})`);
+        
+        // 누락된 에이전트만 파싱 (중복 저장 방지)
+        const finalParseResults = await this.parseUnifiedResponse(
+          buffer, 
+          missingAgents, // 누락된 에이전트만 전달
+          groupChatId, 
+          userTurnId, 
+          relationshipTypeMap, 
+          relationshipMatrix
+        );
+        
+        // 점진적 파싱 결과 + 최종 파싱 결과 병합
+        parsedResults = {
+          success: true,
+          results: [
+            ...allParsedResults,
+            ...(finalParseResults.results || [])
+          ]
+        };
+      } else {
+        // 모두 점진적으로 파싱됨
+        console.log(`[✅ 점진적 파싱 완료] ${availableAgents.length}개 에이전트 모두 처리됨`);
+        parsedResults = {
+          success: true,
+          results: allParsedResults
+        };
+      }
       
       if (parsedResults.success && parsedResults.results) {
         // 🔍 사후 완전성 검증: 모든 선택된 에이전트가 응답했는지 확인
@@ -2468,6 +2614,68 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
         success: false, 
         error: String(error)
       };
+    }
+  }
+
+  // 💾 점진적 파싱용 즉시 저장 및 브로드캐스트 (Canon Lock 변환 포함)
+  private async saveAndBroadcastMessageImmediate(
+    messageData: {
+      agentId: number;
+      agentName: string;
+      content: string;
+      reactionType: 'supportive' | 'questioning' | 'complementary';
+      order: number;
+    },
+    groupChatId: number,
+    userTurnId: string,
+    scenarioId: string,
+    relationshipTypeMap?: Map<number, string>,
+    relationshipMatrix?: any[],
+    startTime?: number
+  ): Promise<void> {
+    try {
+      // Canon Lock 변환 (필요시)
+      let finalContent = messageData.content;
+      const agentRelationType = relationshipTypeMap?.get(messageData.agentId);
+      
+      if (agentRelationType === 'canon_lock') {
+        const { applyCanonLockTransformation } = await import('./canonLockTransform');
+        const transformed = applyCanonLockTransformation(
+          finalContent,
+          messageData.agentName,
+          relationshipMatrix || []
+        );
+        finalContent = transformed;
+        console.log(`[🔒 Canon Lock] 점진적 파싱 중 변환 완료: ${messageData.agentName}`);
+      }
+
+      // 메시지 키 생성
+      const messageKey = `${groupChatId}:${userTurnId}:${messageData.agentId}:${messageData.order}`;
+      const messageId = `${groupChatId}_${scenarioId}_${messageData.agentId}_${messageData.order}`;
+
+      // 즉시 저장
+      const savedMessage = await storage.createGroupChatMessage({
+        groupChatId: groupChatId,
+        senderId: messageData.agentId.toString(),
+        content: finalContent,
+        messageKey: messageKey,
+        userTurnId: userTurnId,
+        replyOrder: messageData.order + 1, // order는 0-based, replyOrder는 1-based
+        senderType: 'agent' as const
+      });
+
+      // 즉시 브로드캐스트
+      const { broadcastWithEventId } = await import('./index');
+      broadcastWithEventId('group_chat_message', {
+        groupChatId: groupChatId,
+        message: savedMessage
+      }, `group_chat_message_${groupChatId}_${savedMessage.id}`);
+
+      const elapsedFromStart = startTime ? Date.now() - startTime : 0;
+      console.log(`[⚡ 즉시 브로드캐스트] ${messageData.agentName} (${elapsedFromStart}ms): ${finalContent.substring(0, 50)}...`);
+
+    } catch (error) {
+      console.error(`[💾 점진적 저장 오류]:`, error);
     }
   }
 
