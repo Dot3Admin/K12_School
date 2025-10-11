@@ -1333,8 +1333,8 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
         }
       }
 
-      // Fallback 체크
-      if (!allTurns || allTurns.length === 0) {
+      // Fallback 체크 (Hybrid 모드가 실행되지 않았고, allTurns가 비어있을 때만)
+      if (!hybridModeExecuted && (!allTurns || allTurns.length === 0)) {
         // 🆘 Fallback: 기존 로직 사용
         console.warn(`[🆘 Fallback] 모든 통합 방식 실패, 기존 순차 로직 사용`);
         
