@@ -18,6 +18,7 @@ import { buildProhibitedPhrasesPrompt } from './prohibitedPhrases';
 import { logToneApplication } from './toneAuditLogger';
 import { transformPromptForCanonLock, transformResponseForCanonLock } from './canonLockTransformer';
 import { generateToneProfiles, generateToneGuidelinesPrompt } from './characterToneProfile';
+import { generateTurnBasedScenario, type TurnResponse } from './turnBasedScenario';
 
 export interface OrchestrationRequest {
   question: string;
@@ -222,6 +223,134 @@ export class AgentOrchestrator {
         this.scenarioStatusMap.delete(scenarioId);
         console.log(`[🗑️ 시나리오 정리] ${scenarioId} 메모리에서 삭제`);
       }, 5 * 60 * 1000);
+    }
+  }
+
+  /**
+   * 🎯 턴 기반 시나리오 생성 (개선 버전)
+   * 각 챗봇이 이전 발언자를 인식하고 순차적으로 반응
+   * 관계 기반 가중치와 확률적 반응 선택으로 획일성 방지
+   */
+  async generateTurnBasedResponses(
+    question: string,
+    availableAgents: Agent[],
+    groupChatId: number,
+    userId: string,
+    options: {
+      userTurnId?: string;
+      detectedLanguage?: string;
+    } = {}
+  ): Promise<Array<{
+    agentId: number;
+    agentName: string;
+    content: string;
+    reactionType: 'supportive' | 'questioning' | 'complementary';
+    order: number;
+    detailedReaction?: string; // 세부 반응 타입 (선택적)
+    reactionCategory?: string; // 반응 카테고리 (선택적)
+    emotionalTone?: string; // 감정 톤 (선택적)
+  }>> {
+    console.log(`[🎭 턴 기반 시나리오] ${availableAgents.length}명의 에이전트로 순차 생성 시작`);
+    const startTime = Date.now();
+
+    try {
+      // 1. 시나리오 초기화
+      const scenarioId = this.initializeScenario(groupChatId, availableAgents.length);
+
+      // 2. 기본 설정 조회
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      const languageLevel = groupChat?.languageLevel ?? null;
+      const gptModel = groupChat?.model || 'gpt-4o-mini';
+      const gptTemperature = parseFloat(String(groupChat?.temperature || 1.0));
+
+      // 3. 관계 매트릭스 조회
+      let relationshipMatrix: any[] = [];
+      try {
+        const groupAgents = await storage.getGroupChatAgents(groupChatId);
+        if (groupAgents && groupAgents.length > 1) {
+          const characters: CharacterInfo[] = [];
+          for (const ga of groupAgents) {
+            const agentDetail = await storage.getAgent(ga.agentId);
+            if (agentDetail) {
+              characters.push({
+                name: agentDetail.name,
+                description: agentDetail.description || ''
+              });
+            }
+          }
+          
+          relationshipMatrix = await generateRelationshipMatrix(characters, {
+            groupChatId: groupChatId,
+            useCache: true,
+            cacheOnly: true,
+            retryOnFailure: false
+          });
+        }
+      } catch (error) {
+        console.warn(`[🎯 관계 매트릭스] 조회 실패, 빈 배열로 진행:`, error);
+        relationshipMatrix = [];
+      }
+
+      // 4. 사용자-에이전트 관계 타입 조회
+      const relationshipTypeMap = new Map<number, string>();
+      try {
+        const settings = await storage.getUserAgentSettings(groupChatId, userId);
+        if (settings && settings.length > 0) {
+          for (const setting of settings) {
+            if (setting.relationshipType) {
+              relationshipTypeMap.set(setting.agentId, setting.relationshipType);
+            }
+          }
+          console.log(`[🔑 관계 타입] ${relationshipTypeMap.size}개 에이전트 관계 타입 로드 완료`);
+        }
+      } catch (error) {
+        console.warn(`[🔑 관계 타입] 조회 실패, 빈 맵으로 진행:`, error);
+      }
+
+      // 5. 턴 기반 응답 생성 (관계 정보 포함)
+      const turnResponses = await generateTurnBasedScenario(
+        question,
+        availableAgents,
+        this.openai,
+        {
+          relationshipMatrix,
+          languageLevel,
+          model: gptModel,
+          temperature: gptTemperature,
+          relationshipTypeMap // 관계 타입 맵 전달
+        }
+      );
+
+      // 6. 응답을 표준 형식으로 변환 (레거시 호환)
+      const results = turnResponses.map((turn: TurnResponse, index: number) => ({
+        agentId: turn.agentId,
+        agentName: turn.agentName,
+        content: turn.content,
+        reactionType: turn.legacyReactionType, // 레거시 시스템 호환
+        order: index,
+        detailedReaction: turn.reactionType, // 세부 반응 타입 저장
+        reactionCategory: turn.reactionCategory, // 카테고리 저장
+        emotionalTone: turn.emotionalTone // 감정 톤 저장
+      }));
+
+      // 7. 시나리오 완료
+      this.completeScenario(scenarioId, groupChatId);
+
+      const elapsed = Date.now() - startTime;
+      console.log(`[🎉 턴 기반 시나리오 완료] ${results.length}개 응답, ${elapsed}ms 소요`);
+      
+      // 반응 타입 분포 로깅
+      const reactionDist = results.reduce((acc, r) => {
+        const key = r.detailedReaction || 'unknown';
+        acc[key] = (acc[key] || 0) + 1;
+        return acc;
+      }, {} as Record<string, number>);
+      console.log(`[📊 반응 분포] ${Object.entries(reactionDist).map(([k, v]) => `${k}: ${v}`).join(', ')}`);
+
+      return results;
+    } catch (error) {
+      console.error('[❌ 턴 기반 시나리오 오류]', error);
+      throw error;
     }
   }
 
