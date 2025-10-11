@@ -3,11 +3,36 @@
  * 3인칭 → 1인칭 자동 변환을 통해 캐릭터가 자신을 직접 말하도록 강제
  */
 
+import type { RelationshipMatrix } from '@shared/schema';
+
 /**
  * 정규식 특수문자 이스케이프
  */
 function escapeRegExp(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * tone 필드에서 호칭 정보 추출
+ * @param tone 톤 문자열 (예: "항상 존댓말, 존칭 '주님'")
+ * @returns 추출된 호칭 (예: "주님") 또는 빈 문자열
+ */
+export function extractHonorific(tone: string): string {
+  if (!tone) return "";
+  
+  // 패턴 1: 존칭 '주님' 또는 존칭 "주님"
+  const pattern1 = tone.match(/존칭\s*['"]([^'"]+)['"]/);
+  if (pattern1) return pattern1[1];
+  
+  // 패턴 2: 호칭은 형제여 또는 호칭: 형제여
+  const pattern2 = tone.match(/호칭[은는:]\s*['"]?([^'",.\n]+)['"]?/);
+  if (pattern2) return pattern2[1].trim();
+  
+  // 패턴 3: '주님'으로 부름 또는 "형제여"라고 부름
+  const pattern3 = tone.match(/['"]([^'"]+)['"](?:으로|라고)\s*부름/);
+  if (pattern3) return pattern3[1];
+  
+  return "";
 }
 
 /**
