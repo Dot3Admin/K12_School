@@ -1856,9 +1856,9 @@ ${characterBriefs}
       // 🎯 이전 그룹 응답을 Thread Context에 추가 (Hybrid 모드 순차 처리용)
       if (previousGroupResponses && previousGroupResponses.length > 0) {
         const previousContext = previousGroupResponses
-          .map(resp => `${resp.agentName}: ${resp.content}`)
+          .map((resp, idx) => `[이전 발언 ${idx + 1}]: ${resp.content}`)
           .join('\n\n');
-        threadContext += `\n\n🆕 현재 시나리오에서 이미 발언한 캐릭터:\n${previousContext}`;
+        threadContext += `\n\n🆕 현재 턴에서 이미 나온 발언 (응답할 때 자연스럽게 참조 가능):\n${previousContext}`;
         console.log(`[📝 컨텍스트 확장] ${previousGroupResponses.length}개 이전 그룹 응답을 Thread Context에 추가`);
       }
       
