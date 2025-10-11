@@ -498,6 +498,58 @@ function transformApostolicTone(text: string): string {
 }
 
 /**
+ * @멘션을 성경적 호칭으로 변환 (Canon Lock 전용)
+ * @param text 원본 텍스트
+ * @param relationshipMatrix 관계 매트릭스
+ * @param speakerName 발화자 이름
+ * @returns 호칭이 변환된 텍스트
+ */
+function convertMentionToApostolicForm(
+  text: string,
+  relationshipMatrix: RelationshipMatrix | null,
+  speakerName: string
+): string {
+  if (!relationshipMatrix || !speakerName) return text;
+  
+  let converted = text;
+  
+  // @멘션 패턴 찾기 (예: @마태님, @요한, @베드로님)
+  const mentionPattern = /@([가-힣a-zA-Z\s]+)(?:님)?/g;
+  const mentions = [...text.matchAll(mentionPattern)];
+  
+  for (const match of mentions) {
+    const fullMention = match[0]; // @마태님
+    const mentionedName = match[1].trim(); // 마태
+    
+    // relationshipMatrix에서 발화자 → 멘션된 사람 관계 찾기
+    const relationship = relationshipMatrix.find(
+      edge => edge.from === speakerName && edge.to === mentionedName
+    );
+    
+    if (relationship) {
+      // tone에서 호칭 추출
+      const honorific = extractHonorific(relationship.tone);
+      
+      if (honorific) {
+        // "@마태님" → "마태 형제여,"
+        const replacement = `${mentionedName} ${honorific},`;
+        converted = converted.replace(fullMention, replacement);
+        console.log(`[🔒 호칭 변환] "${fullMention}" → "${replacement}"`);
+      } else {
+        // 호칭이 없으면 "님" 제거만
+        const replacement = mentionedName;
+        converted = converted.replace(fullMention, replacement);
+      }
+    } else {
+      // 관계가 없으면 "님" 제거만
+      converted = converted.replace(fullMention, mentionedName);
+    }
+  }
+  
+  return converted;
+}
+
+/**
  * 응답을 Canon Lock 모드에 맞게 변환
  * @param response 원본 응답
  * @param characterName 캐릭터 이름
