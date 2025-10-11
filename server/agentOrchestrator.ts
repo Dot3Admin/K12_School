@@ -1244,9 +1244,19 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
                   const canBroadcast = await this.broadcastTurn(groupChatId, scenarioRunId, agent.id, localOrder);
                   
                   if (canBroadcast) {
+                    // 🔒 Canon Lock 응답 변환 적용 (Hybrid 모드)
+                    const relationshipType = relationshipTypeMap?.get(agent.id);
+                    const transformedContent = transformResponseForCanonLock(
+                      turn.content,
+                      agent.name,
+                      relationshipType,
+                      relationshipMatrix,
+                      agent.name // speakerName
+                    );
+                    
                     const savedMessage = await storage.createGroupChatMessage({
                       groupChatId,
-                      content: turn.content,
+                      content: transformedContent,
                       senderId: `agent_${agent.id}`,
                       agentName: agent.name,
                       agentId: agent.id,
@@ -1259,7 +1269,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
                     
                     localOrder++;
                     
-                    console.log(`[⚡ 즉시 저장 ${groupIndex + 1}-${localOrder}] ${agent.name}: ${turn.content.slice(0, 50)}...`);
+                    console.log(`[⚡ 즉시 저장 ${groupIndex + 1}-${localOrder}] ${agent.name}: ${transformedContent.slice(0, 50)}...`);
                   }
                 }
               }
