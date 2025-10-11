@@ -481,13 +481,25 @@ function removeSelfHonorific(text: string): string {
 function transformApostolicTone(text: string): string {
   let transformed = text;
   
+  // 따옴표로 감싸진 부분(성경 구절 등)을 임시로 보호
+  const quotedParts: string[] = [];
+  let protectedText = text.replace(/['"]([^'"]+)['"]/g, (match) => {
+    quotedParts.push(match);
+    return `__QUOTE_${quotedParts.length - 1}__`;
+  });
+  
   // 문장 시작 또는 마침표 뒤의 논박형 접속사를 보완 확장형으로 변환
-  transformed = transformed
+  protectedText = protectedText
     .replace(/(^|\.\s*)(하지만)/gi, "$1형제의 말씀을 들으니 떠오르는 생각이 있습니다,")
     .replace(/(^|\.\s*)(그러나)/gi, "$1형제께서 말씀하신 것처럼,")
     .replace(/같지만/gi, "형제의 뜻을 이어 말씀드리면")
     .replace(/그럼에도 불구하고/gi, "그 말씀 안에서도 우리가 깨닫게 됩니다,")
     .replace(/반면에/gi, "다른 사도의 전한 말씀을 떠올리니,");
+  
+  // 보호된 따옴표 부분 복원
+  transformed = protectedText.replace(/__QUOTE_(\d+)__/g, (_, index) => {
+    return quotedParts[parseInt(index)];
+  });
   
   // 변환이 발생했는지 로깅
   if (transformed !== text) {
