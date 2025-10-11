@@ -15,7 +15,7 @@ import { getThinkingPattern, formatThinkingPatternPrompt } from './characterThin
 import { buildRelationshipContext, buildToneIntensity, buildCharacterPersona } from './characterPersonaBuilder';
 import { buildProhibitedPhrasesPrompt } from './prohibitedPhrases';
 import { logToneApplication } from './toneAuditLogger';
-import { transformPromptForCanonLock } from './canonLockTransformer';
+import { transformPromptForCanonLock, transformResponseForCanonLock } from './canonLockTransformer';
 
 export interface OrchestrationRequest {
   question: string;
@@ -732,11 +732,18 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     // 🎭 META 정보 추출
     const { cleanContent, meta } = this.extractMetaInfo(chatResponse.message);
     
+    // 🔒 Canon Lock 응답 후처리 (자신 존칭 제거)
+    const finalContent = transformResponseForCanonLock(
+      cleanContent,
+      agent.name,
+      relationship
+    );
+    
     // 응답 데이터 구성 (프롬프트에서 1인칭 처리됨)
     return {
       agentId: agent.id,
       agentName: agent.name,
-      content: cleanContent,
+      content: finalContent,
       timestamp: new Date().toISOString(),
       usedDocuments: chatResponse.usedDocuments || [],
       ...(meta && { meta })
@@ -2163,7 +2170,7 @@ CRITICAL: One strong disagreement, diverse logic, role differentiation.`;
       console.log(`[🚀⚡ 통합 스트리밍] 완료: ${streamTime}ms, ${buffer.length}자 수신`);
 
       // 7. 📝 통합 응답 파싱 (실시간 중복 방지 포함)
-      const parsedResults = await this.parseUnifiedResponse(buffer, availableAgents, groupChatId, userTurnId);
+      const parsedResults = await this.parseUnifiedResponse(buffer, availableAgents, groupChatId, userTurnId, relationshipTypeMap);
       
       if (parsedResults.success && parsedResults.results) {
         // 🔍 사후 완전성 검증: 모든 선택된 에이전트가 응답했는지 확인
@@ -2581,7 +2588,8 @@ JSON 형태로 응답해주세요:
     rawResponse: string, 
     availableAgents: Agent[],
     groupChatId?: number,
-    userTurnId?: string
+    userTurnId?: string,
+    relationshipTypeMap?: Map<number, string>
   ): Promise<{
     success: boolean;
     results?: Array<{
@@ -2683,10 +2691,18 @@ JSON 형태로 응답해주세요:
         // 🎭 META 정보 추출
         const { cleanContent, meta } = this.extractMetaInfo(turn.message);
 
+        // 🔒 Canon Lock 응답 후처리 (자신 존칭 제거)
+        const relationshipType = relationshipTypeMap?.get(agent.id);
+        const finalContent = transformResponseForCanonLock(
+          cleanContent,
+          agent.name,
+          relationshipType
+        );
+
         results.push({
           agentId: agent.id,
           agentName: agent.name,
-          content: cleanContent,
+          content: finalContent,
           reactionType,
           order: i + 1,
           ...(meta && { meta })

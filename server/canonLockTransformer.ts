@@ -423,6 +423,32 @@ export function transformPromptForCanonLock(
 }
 
 /**
+ * 1인칭 주어 뒤의 자기 존칭 제거 (Canon Lock 전용)
+ * @param text 원본 텍스트
+ * @returns 존칭이 제거된 텍스트
+ */
+function removeSelfHonorific(text: string): string {
+  let cleaned = text;
+  
+  // 1인칭 주어 패턴
+  const firstPersonSubjects = /(나는|내가|나의|저는|제가|저의)/g;
+  
+  // "오셨노라" → "왔노라" 패턴 변환
+  // 1인칭 주어 뒤에서만 변환하도록 주의
+  cleaned = cleaned.replace(
+    /(나는|내가|나의|저는|제가|저의)([^.!?\n]*?)오셨노라/g,
+    '$1$2왔노라'
+  );
+  
+  // 변환이 발생했는지 로깅
+  if (cleaned !== text) {
+    console.log(`[🔒 존칭 제거] "오셨노라" → "왔노라" 자동 변환 완료`);
+  }
+  
+  return cleaned;
+}
+
+/**
  * 응답을 Canon Lock 모드에 맞게 변환
  * @param response 원본 응답
  * @param characterName 캐릭터 이름
@@ -438,10 +464,14 @@ export function transformResponseForCanonLock(
     return response;
   }
 
-  const transformed = convertResponseToFirstPerson(response, characterName);
+  // Step 1: 3인칭 → 1인칭 변환
+  let transformed = convertResponseToFirstPerson(response, characterName);
+  
+  // Step 2: 자기 존칭 제거
+  transformed = removeSelfHonorific(transformed);
   
   if (transformed !== response) {
-    console.log(`[🔒 Canon Lock] 응답 1인칭 변환 완료: ${characterName}`);
+    console.log(`[🔒 Canon Lock] 응답 변환 완료: ${characterName}`);
     console.log(`[🔒 변환 전] ${response.substring(0, 150)}...`);
     console.log(`[🔒 변환 후] ${transformed.substring(0, 150)}...`);
   }
