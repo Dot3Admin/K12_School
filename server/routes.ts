@@ -3712,6 +3712,10 @@ export async function setupDocumentFix(app: Express) {
             cleanupOldTurnIds(); // 메모리 정리
           }
           
+          // 🚫 typing_end 방지: 큐 워커가 완료 시 발송하므로 여기서는 차단
+          sentTypingEnd = true;
+          console.log('[🚫 @모두 처리] typing_end는 큐 워커 완료 시 발송 - finally 블록 차단');
+          
           // ✅ 즉시 응답 반환 (큐 워커가 백그라운드에서 AI 응답 생성)
           return res.json({
             ...userMessage
@@ -3763,6 +3767,10 @@ export async function setupDocumentFix(app: Express) {
               await storage.unlockGroupChatResponse(groupChatId);
               cleanupOldTurnIds(); // 메모리 정리
             }
+
+            // 🚫 typing_end 방지: 큐 워커가 완료 시 발송하므로 여기서는 차단
+            sentTypingEnd = true;
+            console.log('[🚫 여러 에이전트 처리] typing_end는 큐 워커 완료 시 발송 - finally 블록 차단');
 
             // ✅ 즉시 응답 반환 (큐 워커가 백그라운드에서 AI 응답 생성)
             return res.json({
