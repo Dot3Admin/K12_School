@@ -2278,10 +2278,12 @@ ${toneGuidelines}
 11. **패턴 금지**: "A이지만 B도" 패턴 최대 1회, 다양한 시작 문구, "동의합니다" 금지
 
 OUTPUT (strict JSON only, exact character names from the list above):
+⚠️ CRITICAL: Generate EXACTLY ${availableAgents.length} responses - one per character, NO MORE, NO LESS!
 [
-  {"speaker":"${availableAgents[0]?.name || 'Name1'}","message":"response","mentions":"@OtherName or embedded reference","role":"supportive"}
+  {"speaker":"${availableAgents[0]?.name || 'Name1'}","message":"response","mentions":"@OtherName or embedded reference","role":"supportive"}${availableAgents.length > 1 ? `,\n  {"speaker":"${availableAgents[1]?.name || 'Name2'}","message":"response","mentions":"reference or none","role":"questioning"}` : ''}${availableAgents.length > 2 ? ` ... (total ${availableAgents.length} entries)` : ''}
 ]
 Each entry MUST have: speaker (EXACT name from character list), message, mentions (character reference or "none"), role (supportive/questioning/complementary).
+Array length MUST be exactly ${availableAgents.length} - verify before returning!
 
 ⛔ ABSOLUTELY FORBIDDEN: 
 - Responding as characters NOT in the above list
@@ -2311,7 +2313,7 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
 6. 다양한 논리 구조 분산 (단언/질문/예시/비유/조건)
 7. Output JSON only
 
-⚡ CRITICAL: ${hasJesus ? '예수님 마지막 순서 + 공명 마무리 필수! ' : ''}리듬 변주, 감정 Pool 활용, 집단 인식 표현 사용.`;
+⚡ CRITICAL: Generate EXACTLY ${availableAgents.length} responses (one per character). ${hasJesus ? '예수님 마지막 순서 + 공명 마무리 필수! ' : ''}리듬 변주, 감정 Pool 활용, 집단 인식 표현 사용.`;
 
       // 5. 🔥 복잡도별 + 멀티-에이전트 맞춤 토큰 할당
       const getMaxTokens = (level: string, agentCount: number) => {
