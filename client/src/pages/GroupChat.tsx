@@ -863,53 +863,23 @@ export default function GroupChat() {
     }, delay);
   }, [messageQueue, messages]); // messageQueue와 messages 감시
 
-  // 🔧 typing_end 처리: 최신 state로 새 봇 메시지 확인 및 인디케이터 제거
+  // 🔧 typing_end 처리: 점진적 파싱 지원 (메시지 도착 여부와 무관하게 즉시 제거)
   useEffect(() => {
     if (!shouldEndTyping) return;
     
-    // 현재 봇 메시지 개수
-    const currentBotCount = messages.filter(m => m.agentId).length;
-    const hasNewBotMessage = currentBotCount > typingStartBotCountRef.current;
+    console.log(`[🔍 typing_end 수신] 점진적 파싱 완료 - typing indicator 즉시 제거`);
     
-    console.log(`[🔍 typing_end 확인] typing_start 시점: ${typingStartBotCountRef.current}개, 현재: ${currentBotCount}개, 새 메시지: ${hasNewBotMessage}`);
-    
-    if (waitingForBotMessageId) {
-      // ID가 이미 설정된 경우: displayedIds에 포함되었는지 확인
-      if (displayedIds.has(waitingForBotMessageId)) {
-        console.log(`✅ [봇 메시지 표시] ID ${waitingForBotMessageId} 화면에 표시됨 - 인디케이터 제거`);
-        requestAnimationFrame(() => {
-          setIsAnyBotTyping(false);
-          setIsGroupChatBusy(false);
-          setTypingBotInfo(null);
-          setIsSendingDisabled(false);
-          setShouldEndTyping(false);
-          setWaitingForBotMessageId(null);
-        });
-      }
-    } else if (hasNewBotMessage) {
-      // 새 봇 메시지가 도착함
-      const lastBotMessage = messages.filter(m => m.agentId).sort((a, b) => b.id - a.id)[0];
-      
-      if (displayedIds.has(lastBotMessage.id)) {
-        // 이미 화면에 표시됨 - 즉시 제거
-        console.log(`✅ [즉시 제거] 새 봇 메시지 ID ${lastBotMessage.id} 이미 화면에 표시됨 - 인디케이터 제거`);
-        requestAnimationFrame(() => {
-          setIsAnyBotTyping(false);
-          setIsGroupChatBusy(false);
-          setTypingBotInfo(null);
-          setIsSendingDisabled(false);
-          setShouldEndTyping(false);
-        });
-      } else {
-        // 메시지는 있지만 아직 화면에 미표시 - ID 추적 시작
-        console.log(`⏳ [ID 추적 시작] 새 봇 메시지 ID ${lastBotMessage.id} 화면 표시 대기`);
-        setWaitingForBotMessageId(lastBotMessage.id);
-      }
-    } else {
-      // 새 메시지 없음 - 계속 대기
-      console.log(`⏳ [대기 중] 새 봇 메시지 도착 대기... (현재: ${currentBotCount}개, 시작: ${typingStartBotCountRef.current}개)`);
-    }
-  }, [shouldEndTyping, waitingForBotMessageId, displayedIds, messages]);
+    // typing_end 이벤트를 받으면 조건 없이 typing indicator 제거
+    // (점진적 파싱으로 메시지가 이미 도착한 상태이므로 대기 불필요)
+    requestAnimationFrame(() => {
+      setIsAnyBotTyping(false);
+      setIsGroupChatBusy(false);
+      setTypingBotInfo(null);
+      setIsSendingDisabled(false);
+      setShouldEndTyping(false);
+      setWaitingForBotMessageId(null);
+    });
+  }, [shouldEndTyping]);
 
   // ✅ Phase 2 단일 처리: uniqueMessages는 displayedIds에 포함된 messages만 표시
   const uniqueMessages = useMemo(() => {

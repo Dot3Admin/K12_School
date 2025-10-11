@@ -2674,11 +2674,17 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
         senderType: 'agent' as const
       });
 
-      // 즉시 브로드캐스트
+      // 에이전트 정보 조회
+      const agent = await storage.getAgent(messageData.agentId);
+
+      // 즉시 브로드캐스트 (agent 정보 포함)
       const { broadcastWithEventId } = await import('./index');
       broadcastWithEventId('group_chat_message', {
         groupChatId: groupChatId,
-        message: savedMessage
+        message: {
+          ...savedMessage,
+          agent
+        }
       }, `group_chat_message_${groupChatId}_${savedMessage.id}`);
 
       const elapsedFromStart = startTime ? Date.now() - startTime : 0;
