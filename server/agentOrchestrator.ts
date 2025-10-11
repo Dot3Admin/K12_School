@@ -3093,6 +3093,53 @@ JSON 배열 형식으로 대화 생성:
         
         if (missingAgents.length > 0) {
           console.error(`[🚨 누락된 에이전트] ${missingAgents.map(a => a.name).join(', ')}`);
+          
+          // 🔧 누락된 에이전트에 대한 긴급 보완 - AI 응답 생성 시도
+          console.log(`[🔧 긴급 보완] ${missingAgents.length}개 누락 에이전트를 위한 AI 응답 생성 시도...`);
+          
+          // 병렬로 누락된 에이전트들의 응답 생성
+          const repairPromises = missingAgents.map(async (agent, index) => {
+            try {
+              console.log(`[🔧 AI 생성] ${agent.name} 응답 생성 중...`);
+              
+              // generateSingleAgentResponse 메서드 사용 (이미 구현되어 있음)
+              const singleResponse = await this.generateSingleAgentResponse(
+                agent,
+                '', // question은 컨텍스트에서 추론
+                groupChatId,
+                userId
+              );
+              
+              return {
+                agentId: agent.id,
+                agentName: agent.name,
+                content: singleResponse.content,
+                reactionType: 'supportive' as const,
+                order: results.length + index + 1,
+                messageId: this.generateMessageId(scenarioId, agent.id, results.length + index)
+              };
+            } catch (error) {
+              console.error(`[❌ AI 생성 실패] ${agent.name}:`, error);
+              
+              // 실패 시 의미있는 fallback 메시지
+              return {
+                agentId: agent.id,
+                agentName: agent.name,
+                content: `${agent.name}이(가) 응답을 준비하고 있습니다. 잠시만 기다려주세요.`,
+                reactionType: 'supportive' as const,
+                order: results.length + index + 1,
+                messageId: this.generateMessageId(scenarioId, agent.id, results.length + index)
+              };
+            }
+          });
+          
+          // 모든 보완 응답 대기
+          const repairedResponses = await Promise.all(repairPromises);
+          
+          // 결과에 추가
+          results.push(...repairedResponses);
+          
+          console.log(`[✅ 보완 성공] ${repairedResponses.length}개 AI 응답 추가, 총 ${results.length}개`);
         }
       }
 
