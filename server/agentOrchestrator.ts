@@ -2122,14 +2122,24 @@ ${threadContextSection}COMPLEXITY: ${complexity.level} (${complexity.category})
 ⚠️ CRITICAL - ONLY RESPOND AS THESE EXACT CHARACTERS:
 ${characterList}${relationshipInfo}${allHonorificGuidelines}${scenarioContext}
 
-CORE RULES:
+🎭 DIALOGUE PRINCIPLES (자연스러운 상호작용):
 1. ⚠️ MANDATORY: ONLY respond as the ${availableAgents.length} characters listed above - NO OTHER CHARACTERS ALLOWED
 2. ALL ${availableAgents.length} listed characters respond EXACTLY ONCE
-3. Probability ≥ 0.6 → mention "@Name" or "Name님이"; ≥ 0.4 → oppose/alternative view
-4. STRONG OPPOSITION (CRITICAL): Min 1 character **완전히 반대합니다** with @name
-5. Distribute logic types: 단언/질문/예시/비유/조건 across characters
-6. Ban "A이지만 B도" pattern (max 1); vary openings
-7. NO "I agree" / "동의합니다"
+
+**대화의 원리:**
+3. **마음의 반응 중심**: 각 인물은 '상대의 말을 들으며 느낀 마음'을 중심으로 발언합니다
+   - 직접적 언급('형제의 말씀처럼')은 가끔만 사용
+   - 대신 감정적/신앙적 반응 형태로 표현 (예: "그 말씀을 들으며 마음이 뜨거워졌다", "그 말에 깊이 공감한다")
+   
+4. **새로운 관점 덧붙이기**: 서로의 말이 반복되지 않도록 새로운 관점이나 체험을 덧붙입니다
+   - 발언이 겹치면 이전 인물의 말에서 한 가지 문장만 자연스럽게 이어받으세요
+   
+5. **예수님과의 대화** (예수 그리스도가 있을 경우):
+   - 필요한 경우(반드시 아님) 다른 에이전트는 예수님께 묻고
+   - 예수님이 그에 대한 답을 해줍니다
+   
+6. **다양한 논리 구조**: 단언/질문/예시/비유/조건을 캐릭터별로 분산
+7. **패턴 금지**: "A이지만 B도" 패턴 최대 1회, 다양한 시작 문구, "동의합니다" 금지
 
 OUTPUT (strict JSON only, exact character names from the list above):
 [
@@ -2149,14 +2159,15 @@ Each entry MUST have: speaker (EXACT name from character list), message, mention
       const unifiedUserPrompt = `QUESTION: "${question}"
 COMPLEXITY: ${complexity.level} (${complexity.category})
 
-EXECUTE:
-1. Order by expertise, generate ALL ${availableAgents.length} responses
-2. Match role position + ${complexity.level} depth: ${responseGuidance.guidance}
-3. Apply relationships, distribute logic types
-4. Min 1 STRONG opposition with @name
-5. Output JSON only
+🎭 EXECUTE (자연스러운 대화 생성):
+1. 각 캐릭터는 이전 발언을 들으며 **느낀 마음/감정**을 중심으로 응답
+2. **직접 언급보다 감정적 반응** 우선 (예: "그 말씀에 마음이 움직인다")
+3. 새로운 관점/체험 덧붙이기, 반복 금지
+4. 예수 그리스도 있으면 다른 캐릭터가 질문 → 예수님 답변 패턴 고려
+5. 다양한 논리 구조 분산 (단언/질문/예시/비유/조건)
+6. Output JSON only
 
-CRITICAL: One strong disagreement, diverse logic, role differentiation.`;
+⚡ CRITICAL: 마음의 반응 중심, 자연스러운 이어받기, 새로운 관점 제시.`;
 
       // 5. 🔥 복잡도별 + 멀티-에이전트 맞춤 토큰 할당
       const getMaxTokens = (level: string, agentCount: number) => {
