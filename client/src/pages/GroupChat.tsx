@@ -1787,28 +1787,29 @@ export default function GroupChat() {
         // 플래그만 설정, useEffect에서 최신 state로 처리
         setShouldEndTyping(true);
         
-        // 🔒 시나리오 시스템 처리
+        // 🔒 시나리오 시스템 처리 (typing indicator 끄기와는 독립적)
         const savedScenario = localStorage.getItem(`scenario_${groupChatId}`);
-        if (scenarioInProgressRef.current) {
-          console.log('[⚠️ 시나리오 무시] 이미 시나리오 실행 중');
-          return;
-        }
         
-        const scenarioData = JSON.parse(savedScenario || 'null');
-        if (scenarioData?.turns && scenarioData.turns.length > 1) {
-          startScenario(scenarioData);
-          queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
-          return;
-        }
+        // ⚠️ 시나리오 진행 중이 아닌 경우에만 시나리오 로직 실행
+        if (!scenarioInProgressRef.current) {
+          const scenarioData = JSON.parse(savedScenario || 'null');
+          if (scenarioData?.turns && scenarioData.turns.length > 1) {
+            startScenario(scenarioData);
+            queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
+            return;
+          }
 
-        // 🚨 순차 연출 중이면 메시지 업데이트 차단
-        const currentScenario = JSON.parse(localStorage.getItem(`scenario_${groupChatId}`) || 'null');
-        if (queueState.revealInProgress || queueManager.isCurrentlyProcessing() || (currentScenario?.turns && currentScenario.turns.length > 1)) {
-          console.log('🎭 순차 연출 중 - 메시지 fetch 차단됨');
-          return;
+          // 🚨 순차 연출 중이면 메시지 업데이트 차단
+          const currentScenario = JSON.parse(localStorage.getItem(`scenario_${groupChatId}`) || 'null');
+          if (queueState.revealInProgress || queueManager.isCurrentlyProcessing() || (currentScenario?.turns && currentScenario.turns.length > 1)) {
+            console.log('🎭 순차 연출 중 - 메시지 fetch 차단됨');
+            return;
+          }
+          
+          console.log('🔄 챗봇 응답 완료 - 글로벌 SSE에서 실시간 처리됨');
+        } else {
+          console.log('[⚠️ 시나리오 진행 중] 시나리오 로직 스킵 (typing_end는 처리됨)');
         }
-        
-        console.log('🔄 챗봇 응답 완료 - 글로벌 SSE에서 실시간 처리됨');
         // ✅ 글로벌 SSE에서 즉시 캐시 업데이트하므로 중복 invalidation 제거
       }
     };
