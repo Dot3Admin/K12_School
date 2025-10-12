@@ -2923,6 +2923,89 @@ export async function suggestCharacterVariations(
       return genericVariations.slice(0, 6); // 최대 6명
     }
     
+    // 🎨 창작형 캐릭터 감지 및 특별 처리
+    const isCreativeCharacter = baseCharacter.personaType === 'creative' || category === '창작형' || baseTags.includes('창작형');
+    
+    if (isCreativeCharacter) {
+      console.log(`[V Button - Creative Character] 창작형 캐릭터 감지: ${baseCharacter.name}`);
+      
+      // 세계관 추출 (worldview 또는 background에서)
+      const baseWorldview = baseCharacter.worldview || baseCharacter.background || baseCharacter.description || "";
+      const topic = baseCharacter.expertise || baseCharacter.occupation || baseCharacter.description || "일상";
+      console.log(`[V Button - Creative Character] 주제: ${topic}, 세계관: ${baseWorldview}`);
+      
+      // 키워드 추출 (tags 또는 topic에서)
+      const keywords = baseTags.length > 0 ? baseTags : [topic];
+      
+      // 중복 제거를 위한 배열 복사
+      const excludedNames = [...excludeHistory.normalizedNames];
+      
+      // 6명의 유사 세계관 창작 캐릭터 생성
+      const creativeVariations: CharacterSuggestion[] = [];
+      let attempts = 0;
+      const maxAttempts = 10;
+      
+      while (creativeVariations.length < 6 && attempts < maxAttempts) {
+        const needed = 6 - creativeVariations.length;
+        const newCreativeChars = await generateCreativeCharacter(
+          topic,
+          keywords,
+          userLanguage,
+          needed,
+          excludedNames,
+          baseWorldview // 기준 세계관 전달
+        );
+        
+        for (const char of newCreativeChars) {
+          const normalized = normalizeCharacterName(char.name);
+          
+          // 중복 제거
+          const isDuplicate = excludedNames.includes(normalized);
+          
+          if (!isDuplicate && creativeVariations.length < 6) {
+            // 🎯 Variation 메타데이터 추가 (UI 호환성)
+            creativeVariations.push({
+              ...char,
+              isVariation: true,
+              baseCharacter: baseCharacter.name
+            });
+            excludedNames.push(normalized);
+            console.log(`[V Button - Creative Character]   ${creativeVariations.length}. ${char.name} (${char.worldview})`);
+          }
+        }
+        
+        attempts++;
+      }
+      
+      // 6명 보장을 위한 padding
+      while (creativeVariations.length < 6) {
+        const remainingCount = 6 - creativeVariations.length;
+        console.warn(`[V Button - Creative Character] Padding 필요 (${creativeVariations.length}/6), ${remainingCount}명 생성`);
+        
+        creativeVariations.push({
+          id: `creative_placeholder_${Date.now()}_${creativeVariations.length}`,
+          name: `${topic} 탐험자 ${creativeVariations.length + 1}`,
+          category: '창작형',
+          description: `${topic}을 탐험하는 창작 캐릭터`,
+          personality: "호기심 가득",
+          speechStyle: "창의적인 대화",
+          expertise: topic,
+          background: `${topic}에 대한 독특한 관점`,
+          tags: keywords,
+          icon: "✨",
+          color: "#9333EA",
+          personaType: 'creative' as PersonaType,
+          worldview: baseWorldview || `${topic}에 대한 열린 태도`, // 기준 세계관 포함
+          isVariation: true,
+          baseCharacter: baseCharacter.name
+        });
+        console.log(`[V Button - Creative Character] Placeholder 추가: ${topic} 탐험자 ${creativeVariations.length} (세계관: ${baseWorldview || '기본'})`);
+      }
+      
+      console.log(`[V Button - Creative Character] ${creativeVariations.length}명의 창작형 변형 생성 완료`);
+      return creativeVariations.slice(0, 6); // 정확히 6명
+    }
+    
     // 캐릭터 타입 감지
     const characterType = detectCharacterType(baseCharacter);
     console.log(`[V Button - Adaptive 3-Layer] "${baseCharacter.name}" 타입: ${characterType}, 태그: ${baseTags.join(', ')}`);
@@ -4019,22 +4102,33 @@ export async function generateCreativeCharacter(
   keywords: string[],
   userLanguage: string,
   count: number = 1,
-  excludeNames: string[] = []
+  excludeNames: string[] = [],
+  baseWorldview?: string
 ): Promise<CharacterSuggestion[]> {
   try {
-    console.log(`[Creative Character] 창작 캐릭터 생성 시작: "${topic}" (${count}명)`);
+    console.log(`[Creative Character] 창작 캐릭터 생성 시작: "${topic}" (${count}명)${baseWorldview ? `, 기준 세계관: ${baseWorldview}` : ''}`);
     const responseLanguage = getResponseLanguage(userLanguage);
+
+    const worldviewGuidance = baseWorldview ? `
+🌍 **기준 세계관/가치관:**
+"${baseWorldview}"
+
+⚠️ **중요**: 위 세계관과 **유사하거나 연결된** 세계관/가치관을 가진 캐릭터를 생성하세요.
+- 같은 철학적 배경
+- 유사한 가치 체계
+- 관련된 신념 구조
+` : '';
 
     const systemPrompt = `당신은 주제에 맞는 구체적이고 독창적인 창작 캐릭터를 생성하는 전문가입니다.
 
 🎯 **임무:**
 주제와 관련된 흥미롭고 입체적인 창작 캐릭터를 생성하세요.
-
+${worldviewGuidance}
 📌 **캐릭터 생성 원칙:**
 1. **실존하지 않는 완전한 창작 인물**이어야 함
 2. 주제와 **직접적으로 연결된 경험**을 가져야 함
 3. 구체적인 배경, 성격, 목표를 갖춘 **입체적 인물**
-4. 다양한 관점과 깊이를 제공할 수 있는 **독특한 세계관**
+4. 다양한 관점과 깊이를 제공할 수 있는 **독특한 세계관**${baseWorldview ? '\n5. **기준 세계관과 유사한 가치관**을 가져야 함' : ''}
 
 🔹 **8개 필수 필드:**
 1. **name**: 창작 인물 이름 (15자 이내, 한국인/외국인 모두 가능)
@@ -4044,7 +4138,7 @@ export async function generateCreativeCharacter(
 5. **personality**: 핵심 성격 특징 (20자 이내)
 6. **experience**: 주제 관련 핵심 경험 (40자 이내)
 7. **goal**: 캐릭터의 목표/동기 (30자 이내)
-8. **worldview**: 세계관/가치관 (30자 이내)
+8. **worldview**: 세계관/가치관 (30자 이내)${baseWorldview ? ' - 기준 세계관과 유사해야 함' : ''}
 
 📚 **창작 캐릭터 예시:**
 
