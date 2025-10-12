@@ -4225,7 +4225,7 @@ export async function analyzeTopic(topic: string, userLanguage: string): Promise
       analysis.mix.creative = 6 - analysis.mix.famous - analysis.mix.ordinary;
     }
 
-    console.log(`[Topic Analysis] 완료 - 카테고리: ${analysis.category}, 비율: F${analysis.mix.famous}/O${analysis.mix.ordinary}/C${analysis.mix.creative}`);
+    console.log(`[Topic Analysis] 완료 - 카테고리: ${analysis.category}, isCharacter: ${analysis.isCharacter}, 비율: F${analysis.mix.famous}/O${analysis.mix.ordinary}/C${analysis.mix.creative}`);
     console.log(`[Topic Analysis] 키워드: ${analysis.keywords.join(', ')}`);
     console.log(`[Topic Analysis] 근거: ${analysis.reasoning}`);
 
