@@ -4126,19 +4126,19 @@ export async function analyzeTopic(topic: string, userLanguage: string): Promise
 - 이유: 캐릭터 본인 + 관련 인물이 중요
 
 **작품 제목 주제 (웹툰, 소설, 드라마, 영화, 게임 등)** → 유명인 중심
-- 예: "나혼자만 레벨업" → famous: 3, ordinary: 1, creative: 2
+- 예: "나혼자만 레벨업" → famous: 4, ordinary: 1, creative: 1
 - 예: "오징어 게임" → famous: 4, ordinary: 1, creative: 1
-- 예: "이상한 변호사 우영우" → famous: 3, ordinary: 1, creative: 2
+- 예: "이상한 변호사 우영우" → famous: 4, ordinary: 1, creative: 1
 - 이유: 주인공과 주요 등장인물이 핵심, 작가도 포함
 
-**전문/학술 주제** → 유명인 중심, 균형
-- 예: "양자역학" → famous: 3, ordinary: 1, creative: 2
-- 예: "철학 입문" → famous: 3, ordinary: 1, creative: 2
-- 이유: 전문가 의견 + 다양한 관점
+**전문/학술 주제** → 유명인 중심
+- 예: "양자역학" → famous: 4, ordinary: 1, creative: 1
+- 예: "철학 입문" → famous: 4, ordinary: 1, creative: 1
+- 이유: 전문가와 권위자의 의견이 중요
 
-**일상/고민 주제** → 일반인 많이 (유지)
-- 예: "취업 고민" → famous: 2, ordinary: 3, creative: 1
-- 이유: 실제 경험담이 가장 중요
+**일상/고민 주제** → 유명인+경험담 균형
+- 예: "취업 고민" → famous: 3, ordinary: 2, creative: 1
+- 이유: 전문가 조언 + 실제 경험담
 
 **학교/청소년 주제** → 균형
 - 예: "고등학생" → famous: 2, ordinary: 2, creative: 2
