@@ -3486,16 +3486,59 @@ export async function suggestCharacters(
       console.log(`[Primary Recommendation] 창작형 캐릭터 ${creativeCount}명 생성 완료`);
     }
     
-    // 5️⃣ 부족한 경우 fallback - 유명인으로 채우기
-    if (recommendations.length < 5) {
-      const needed = 5 - recommendations.length;
-      console.warn(`[Primary Recommendation] 목표 미달 (${recommendations.length}/5), 유명인 ${needed}명 추가 생성`);
+    // 5️⃣ 🎯 주제 캐릭터 강제 포함 (캐릭터 이름 주제일 경우)
+    const topicNormalized = normalizeCharacterName(topic);
+    const topicIncluded = recommendations.some(char => 
+      normalizeCharacterName(char.name) === topicNormalized
+    );
+    
+    if (!topicIncluded && !excludedNames.includes(topicNormalized)) {
+      // 주제가 캐릭터 이름인지 판단 - 단순 형식 기반 (간단하고 확실한 방법)
+      const isShortNameFormat = (
+        topic.length >= 2 && // 너무 짧지 않음 (최소 2자)
+        topic.length <= 20 && // 짧은 이름
+        topic.trim().split(/\s+/).length <= 3 && // 3단어 이하
+        !/^(어떻게|왜|무엇|언제|누가|어디서|how|why|what|when|who|where)/.test(topic.toLowerCase()) // 질문 아님
+      );
+      
+      if (isShortNameFormat) {
+        console.log(`[Primary Recommendation] 🎯 주제 "${topic}"를 캐릭터로 추가 (짧은 이름 형식 감지)`);
+        
+        // 주제를 캐릭터로 추가
+        const topicCharacter: CharacterSuggestion = {
+          id: generateCharacterId(topic),
+          name: topic,
+          category: '예술가',
+          description: `${topic} - 주인공`,
+          personality: "",
+          speechStyle: "",
+          expertise: "",
+          background: "",
+          tags: analysis.keywords,
+          icon: "⭐",
+          color: "#FFD700",
+          personaType: 'celebrity' as PersonaType
+        };
+        
+        // 첫 번째에 추가
+        recommendations.unshift(topicCharacter);
+        excludedNames.push(topicNormalized);
+        console.log(`[Primary Recommendation] 주제 캐릭터 "${topic}" 첫 번째에 추가 완료`);
+      }
+    }
+    
+    // 6️⃣ 부족한 경우 fallback - 유명인으로 채우기
+    if (recommendations.length < 6) {
+      const needed = 6 - recommendations.length;
+      console.warn(`[Primary Recommendation] 목표 미달 (${recommendations.length}/6), 유명인 ${needed}명 추가 생성`);
       
       const fallbackChars = await generateFamousCharacters(
         topic,
         userLanguage,
         needed,
-        { ids: excludeHistory.ids, normalizedNames: excludedNames }
+        { ids: excludeHistory.ids, normalizedNames: excludedNames },
+        analysis.category,
+        analysis.keywords
       );
       
       for (const char of fallbackChars) {
@@ -3503,15 +3546,15 @@ export async function suggestCharacters(
         if (!excludedNames.includes(normalized)) {
           recommendations.push(char);
           excludedNames.push(normalized);
-          if (recommendations.length >= 5) break;
+          if (recommendations.length >= 6) break;
         }
       }
     }
     
-    // 6️⃣ 최종 padding - 5명 절대 보장
-    while (recommendations.length < 5) {
-      const remainingCount = 5 - recommendations.length;
-      console.warn(`[Primary Recommendation] 최종 padding 필요 (${recommendations.length}/5), ${remainingCount}명 생성`);
+    // 7️⃣ 최종 padding - 6명 절대 보장
+    while (recommendations.length < 6) {
+      const remainingCount = 6 - recommendations.length;
+      console.warn(`[Primary Recommendation] 최종 padding 필요 (${recommendations.length}/6), ${remainingCount}명 생성`);
       
       // 일반인 캐릭터로 padding (중복 가능성 낮음)
       const dialogueDepths: ('Intro' | 'Growth' | 'Mature' | 'Insight')[] = ['Intro', 'Growth', 'Mature', 'Insight'];
@@ -3562,10 +3605,10 @@ export async function suggestCharacters(
       }
     }
     
-    // 7️⃣ 최종 검증 및 반환
+    // 8️⃣ 최종 검증 및 반환
     if (recommendations.length === 0) {
-      // 이 시점에는 도달 불가능 (padding으로 항상 5명 보장)
-      console.error('[Primary Recommendation] Critical: 5명 보장 실패 (도달 불가능)');
+      // 이 시점에는 도달 불가능 (padding으로 항상 6명 보장)
+      console.error('[Primary Recommendation] Critical: 6명 보장 실패 (도달 불가능)');
       return [{
         name: "⚠️ 시스템 오류",
         description: "캐릭터 생성 실패",
@@ -3589,8 +3632,8 @@ export async function suggestCharacters(
     console.log(`[Primary Recommendation] 완료 - 총 ${recommendations.length}명 추천`);
     console.log(`[Primary Recommendation] 타입 분포:`, typeDistribution);
     
-    // 정확히 5명 반환 (초과 방지)
-    return recommendations.slice(0, 5);
+    // 정확히 6명 반환 (초과 방지)
+    return recommendations.slice(0, 6);
 
   } catch (error) {
     console.error('[Primary Recommendation] 전체 오류:', error);
