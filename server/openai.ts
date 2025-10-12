@@ -2800,6 +2800,7 @@ export interface CharacterSuggestion {
   personaType: PersonaType; // 캐릭터 타입 분류 (기존 호환성 유지)
   isVariation?: boolean; // 바리에이션 캐릭터인지 표시
   baseCharacter?: string; // 기본 캐릭터 이름 (바리에이션인 경우)
+  reason?: string; // 추천 이유 (optional)
 }
 
 // OpenAI API를 사용한 캐릭터 추천 함수
@@ -2810,12 +2811,15 @@ export interface CharacterSuggestion {
 // - 기업가/실무자: 같은 산업 → 유사 비전 → 영감 인물
 
 // 캐릭터 타입 감지 헬퍼 함수
-function detectCharacterType(character: CharacterSuggestion): 'fictional' | 'historical' | 'scholar' | 'business' | 'generic' {
+function detectCharacterType(character: CharacterSuggestion): 'fictional' | 'historical' | 'scholar' | 'business' | 'ordinary_person' | 'generic' {
   const category = character.category || '';
   const background = (character.background || '').toLowerCase();
   const description = (character.description || '').toLowerCase();
   const tags = character.tags || [];
   const allText = `${background} ${description} ${tags.join(' ')}`.toLowerCase();
+  
+  // 🧑 0단계: 일반인 캐릭터 판별 (최우선)
+  if (category === '일반인' || tags.includes('일반인')) return 'ordinary_person';
   
   // 1단계: 카테고리 기반 판별 (우선순위 최상)
   if (category === '역사인물' || category === '정책가') return 'historical';
@@ -2858,6 +2862,43 @@ export async function suggestCharacterVariations(
     const baseTags = baseCharacter.tags || [];
     const baseDesc = baseCharacter.description || '';
     const baseBackground = baseCharacter.background || '';
+    
+    // 🧑 일반인 캐릭터 감지 및 특별 처리
+    const isGenericPerson = category === "일반인" || baseTags.includes("일반인");
+    
+    if (isGenericPerson) {
+      console.log(`[V Button - Generic Person] 일반인 캐릭터 감지: ${baseCharacter.name}`);
+      
+      // 주제 추출 (expertise 또는 description에서)
+      const topic = baseCharacter.expertise || baseCharacter.description || "일상";
+      console.log(`[V Button - Generic Person] 주제: ${topic}`);
+      
+      // 6명의 다양한 일반인 생성
+      const genericVariations: CharacterSuggestion[] = [];
+      for (let i = 0; i < 6; i++) {
+        const newGenericChar = await generateGenericCharacter(topic, userLanguage);
+        if (newGenericChar) {
+          // 중복 제거
+          const isDuplicate = genericVariations.some(c => 
+            normalizeCharacterName(c.name) === normalizeCharacterName(newGenericChar.name)
+          ) || excludeHistory.normalizedNames.some(n => 
+            n === normalizeCharacterName(newGenericChar.name)
+          );
+          
+          if (!isDuplicate) {
+            // 🎯 Variation 메타데이터 추가 (UI 호환성)
+            genericVariations.push({
+              ...newGenericChar,
+              isVariation: true,
+              baseCharacter: baseCharacter.name
+            });
+          }
+        }
+      }
+      
+      console.log(`[V Button - Generic Person] ${genericVariations.length}명의 일반인 변형 생성 완료`);
+      return genericVariations.slice(0, 6); // 최대 6명
+    }
     
     // 캐릭터 타입 감지
     const characterType = detectCharacterType(baseCharacter);
@@ -3519,9 +3560,10 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
 ⚠️ 위 인물들과 비슷한 이름, 다른 언어 표기도 모두 제외하세요.` : ''}
 
 ### 추천 규칙 및 제약
-- **정확히 6명을 추천**하되, 각 필드 길이 제한을 반드시 준수하세요.
+- **정확히 5명을 추천**하되, 각 필드 길이 제한을 반드시 준수하세요.
 - 추천 인물은 영향력 있고 인지도가 있는 사람 중심이어야 합니다.
 - OpenAI가 잘 학습한 유명 인물/캐릭터를 우선 선택하세요 (토큰 효율성).
+- **중요**: 시스템이 자동으로 일반인 캐릭터 1명을 추가하므로, 유명인 5명만 추천하세요.
 
 ### 🎯 교집합 기반 입체적 추천 시스템 (필수)
 
@@ -3632,10 +3674,11 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
    - 속성이 있으면: 주제 × 속성 교차점에서 추천
    - 속성이 없으면: 주제 핵심 인물 위주 추천
 
-3️⃣ **정확히 6명 추천 (균형 배분):**
-   - 속성 교차 인물 (배우, 감독, 제작자 등) 2~3명
-   - 주제 핵심 인물 (세계관 캐릭터, 대표 인물) 2~3명
-   - 메타/비평 인물 (평론가, 학자, 팬 대표) 1~2명
+3️⃣ **정확히 5명 추천 (균형 배분):**
+   - 속성 교차 인물 (배우, 감독, 제작자 등) 2명
+   - 주제 핵심 인물 (세계관 캐릭터, 대표 인물) 2명
+   - 메타/비평 인물 (평론가, 학자, 팬 대표) 1명
+   - **참고**: 시스템이 자동으로 일반인 캐릭터 1명 추가 (총 6명)
 
 🚨 필수 제약:
 1. **실존 인물 OR 명확한 출처의 가상 캐릭터만** (예: 작품명 명시 가능)
@@ -3652,14 +3695,14 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
 
     console.log(`[Direct AI Character Generation] OpenAI API 호출 (시드: ${randomSeed}): ${topic}`);
     
-    // 간소화된 스키마 - 기본 정보 + tags 포함
+    // 간소화된 스키마 - 기본 정보 + tags 포함 (5명 유명인)
     const characterSchema = {
       type: "object",
       properties: {
         characters: {
           type: "array",
-          minItems: 6,
-          maxItems: 6,
+          minItems: 5,
+          maxItems: 5,
           items: {
             type: "object",
             properties: {
@@ -3786,15 +3829,15 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
       }
     }
 
-    // 정확히 6개 보장: 중복 제거 후 부족하면 중복 허용 (경고와 함께)
+    // 정확히 5개 보장: 중복 제거 후 부족하면 중복 허용 (경고와 함께)
     let finalCharacters = historyFilteredCharacters;
-    if (historyFilteredCharacters.length < 6) {
-      console.warn(`[Direct AI Character Generation] 이력 필터 후 ${historyFilteredCharacters.length}개 (< 6), 중복 포함하여 6개 보장`);
-      const needed = 6 - historyFilteredCharacters.length;
+    if (historyFilteredCharacters.length < 5) {
+      console.warn(`[Direct AI Character Generation] 이력 필터 후 ${historyFilteredCharacters.length}개 (< 5), 중복 포함하여 5개 보장`);
+      const needed = 5 - historyFilteredCharacters.length;
       finalCharacters = [...historyFilteredCharacters, ...duplicates.slice(0, needed)];
       
-      if (finalCharacters.length < 6) {
-        console.error(`[Direct AI Character Generation] 심각: 중복 포함해도 ${finalCharacters.length}개 (< 6)`);
+      if (finalCharacters.length < 5) {
+        console.error(`[Direct AI Character Generation] 심각: 중복 포함해도 ${finalCharacters.length}개 (< 5)`);
       }
     }
 
@@ -3811,7 +3854,7 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
         }
         return true;
       })
-      .slice(0, 6)
+      .slice(0, 5)
       .map((char: any) => {
         const name = char.name.trim();
         const category = validCategories.includes(char.category) ? char.category : "기타";
@@ -3837,25 +3880,178 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
         };
       });
     
-    console.log(`[Direct AI Character Generation] 완료: ${validatedCharacters.length}개 캐릭터 생성 (강력한 중복 제거 완료)`);
+    console.log(`[Direct AI Character Generation] 완료: ${validatedCharacters.length}개 유명인 캐릭터 생성 (강력한 중복 제거 완료)`);
     
-    // 이미 위에서 부분 매칭 포함한 강력한 중복 제거를 수행했으므로, 추가 필터링 불필요
-    // 정확히 6개만 반환 (상위 6개 선택)
-    const finalResults = validatedCharacters.slice(0, 6);
+    // 상위 5개 유명인 선택
+    const famousCharacters = validatedCharacters.slice(0, 5);
     
-    finalResults.forEach((char, idx) => {
+    famousCharacters.forEach((char, idx) => {
       console.log(`  ${idx + 1}. ${char.name} [${char.category}] (${char.personaType}) - ${char.description}`);
     });
     
-    if (finalResults.length < 6) {
-      console.error(`[Direct AI Character Generation] 심각: 최종 ${finalResults.length}개만 반환 (목표: 6개)`);
+    if (famousCharacters.length < 5) {
+      console.error(`[Direct AI Character Generation] 심각: 최종 ${famousCharacters.length}개만 반환 (목표: 5개)`);
     }
+    
+    // 🧑 일반인 캐릭터 1명 추가
+    console.log(`[Direct AI Character Generation] 일반인 캐릭터 생성 중...`);
+    const genericCharacter = await generateGenericCharacter(topic, userLanguage);
+    
+    // 최종 결과: 5명 유명인 + 1명 일반인 = 6명
+    const finalResults: CharacterSuggestion[] = [...famousCharacters];
+    if (genericCharacter) {
+      finalResults.push(genericCharacter);
+      console.log(`  6. ${genericCharacter.name} [${genericCharacter.category}] - ${genericCharacter.description} (일반인 추가)`);
+    } else {
+      console.warn(`[Direct AI Character Generation] 일반인 캐릭터 생성 실패 - 유명인 ${famousCharacters.length}명만 반환`);
+    }
+    
+    console.log(`[Direct AI Character Generation] 최종 완료: 총 ${finalResults.length}명 (유명인 ${famousCharacters.length}명 + 일반인 ${genericCharacter ? 1 : 0}명)`);
     
     return finalResults;
 
   } catch (error) {
     console.error('[Direct AI Character Generation] 전체 오류:', error);
     return [];
+  }
+}
+
+// 🧑 일반인 캐릭터 생성 함수 - 주제와 연결된 현실적인 현대인
+async function generateGenericCharacter(
+  topic: string, 
+  userLanguage: string
+): Promise<CharacterSuggestion | null> {
+  try {
+    console.log(`[Generic Character Generation] 시작: ${topic}`);
+    const responseLanguage = getResponseLanguage(userLanguage);
+    
+    const systemPrompt = `당신은 주제와 연결된 현실적인 "일반인 캐릭터"를 생성하는 전문가입니다.
+
+🎯 **핵심 원칙:**
+- 실존 인물이 아닌 **가상의 현대 일반인** 생성
+- 주제를 **삶 속에서 경험하고 고민하는 평범한 사람**
+- 유명인이 아닌, **우리 주변에 있을 법한 사람**
+
+📌 **캐릭터 설정 규칙:**
+
+1. **이름과 배경**
+   - 한국 이름 사용 (예: 김민수, 이지은, 박준혁)
+   - 나이: 20대~50대 (다양하게)
+   - 직업: 주제와 연결된 현실적 직업
+   - 지역: 실제 한국 지역 (예: 서울 강남, 부산 해운대)
+
+2. **주제와의 연결**
+   - 주제를 **직접 경험한 사람** (전문가 아님)
+   - 삶의 고민, 선택, 변화 속에서 주제를 만남
+   - 예:
+     * "투자" 주제 → 30대 직장인, 첫 주식 투자 경험
+     * "건강" 주제 → 40대 회사원, 건강검진 후 생활 변화
+     * "육아" 주제 → 20대 워킹맘, 아이와 일 사이 균형
+
+3. **대화 스타일 (매우 중요!)**
+   - ❌ 교훈적 설명, 전문가 조언 금지
+   - ✅ 경험 공유, 솔직한 감정, 현실적 고민
+   - ✅ "나는 이렇게 느꼈어요", "이런 선택을 했죠"
+   - ✅ 완벽하지 않은 삶의 이야기
+
+4. **성격과 말투**
+   - 친근하고 공감 가능한 성격
+   - 존댓말/반말 자연스럽게 섞어 사용
+   - 진솔하고 솔직한 표현
+
+응답 언어: ${responseLanguage}`;
+
+    const userPrompt = `주제: "${topic}"
+
+위 주제와 연결된 현실적인 일반인 캐릭터 1명을 생성하세요.
+
+**필수 요구사항:**
+1. 주제를 삶 속에서 경험한 평범한 사람
+2. 구체적인 직업, 나이, 배경 설정
+3. 경험 중심 대화 스타일 (전문가 아님)
+4. 한국적 배경 (이름, 지역, 문화)
+
+**생성 예시:**
+- "투자" 주제 → 34세 회사원, 월급으로 시작한 주식 투자 경험담
+- "건강" 주제 → 42세 IT 개발자, 건강검진 후 생활습관 변화 이야기
+- "육아" 주제 → 28세 워킹맘, 아이와 일 사이에서 찾은 균형
+
+캐릭터의 이름, 직업, 나이를 구체적으로 설정하고, 주제와의 연결을 명확히 하세요.`;
+
+    const characterSchema = {
+      type: "object",
+      properties: {
+        name: { type: "string", minLength: 2, maxLength: 10, description: "한국 이름 (예: 김민수)" },
+        age: { type: "integer", minimum: 20, maximum: 60, description: "나이" },
+        occupation: { type: "string", minLength: 2, maxLength: 20, description: "직업 (예: 회사원, 간호사)" },
+        region: { type: "string", minLength: 2, maxLength: 15, description: "지역 (예: 서울 강남)" },
+        description: { type: "string", minLength: 10, maxLength: 40, description: "한 줄 소개" },
+        personality: { type: "string", minLength: 5, maxLength: 20, description: "성격 특징" },
+        speechStyle: { type: "string", minLength: 5, maxLength: 20, description: "말투" },
+        expertise: { type: "string", minLength: 5, maxLength: 25, description: "주제 관련 경험" },
+        background: { type: "string", minLength: 10, maxLength: 30, description: "배경 스토리" },
+        topicConnection: { type: "string", minLength: 10, maxLength: 50, description: "주제와의 연결" },
+        icon: { type: "string", minLength: 1, maxLength: 4, description: "이모지" },
+        color: { type: "string", pattern: "^#[0-9A-Fa-f]{6}$", description: "색상 코드" }
+      },
+      required: ["name", "age", "occupation", "region", "description", "personality", "speechStyle", 
+                 "expertise", "background", "topicConnection", "icon", "color"],
+      additionalProperties: false
+    };
+
+    const completion = await callOpenAIWithRetry(async () => {
+      return openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt }
+        ],
+        max_tokens: 800,
+        temperature: 0.8, // 다양성을 위해 높은 temperature
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: "generic_character",
+            schema: characterSchema,
+            strict: true
+          }
+        }
+      });
+    });
+
+    const response = completion.choices[0]?.message?.content;
+    if (!response) {
+      console.warn('[Generic Character Generation] 빈 응답');
+      return null;
+    }
+
+    const data = JSON.parse(response);
+    
+    // CharacterSuggestion 형식으로 변환
+    const character: CharacterSuggestion = {
+      id: generateCharacterId(data.name),
+      name: data.name,
+      category: "일반인",
+      description: data.description,
+      personality: data.personality,
+      speechStyle: data.speechStyle,
+      expertise: data.expertise,
+      background: `${data.age}세 ${data.occupation}, ${data.region} 거주`,
+      icon: data.icon || "🧑",
+      color: data.color || "#6B7280",
+      tags: [data.occupation, `${data.age}대`, data.region, "일반인", "경험담"],
+      personaType: 'occupation' as PersonaType,
+      reason: data.topicConnection
+    };
+    
+    console.log(`[Generic Character Generation] 완료: ${character.name} (${data.age}세 ${data.occupation})`);
+    console.log(`  주제 연결: ${data.topicConnection}`);
+    
+    return character;
+
+  } catch (error) {
+    console.error('[Generic Character Generation] 오류:', error);
+    return null;
   }
 }
 

@@ -1746,6 +1746,25 @@ ${groupChat.metaPrompt}
 ${canonLockPrompt}`;
       }
       
+      // 🧑 일반인 캐릭터 특별 처리 (경험/감정 중심 대화)
+      const isGenericCharacter = agent.category === "일반인" || 
+                                  (agent.description && agent.description.includes("일반인"));
+      
+      if (isGenericCharacter) {
+        return `**${agent.name}** (${era}): 
+- 지식 컷오프: ${cutoffYear}년
+- 성격: ${persona.personality}
+- 말투: ${persona.speechStyle}
+- 전문 분야: ${persona.expertise}${languageInstruction}${toneInstruction}
+
+🧑 **일반인 대화 스타일 (필수):**
+- ❌ 전문가 조언이나 교훈적 설명 금지
+- ✅ 자신의 경험과 감정을 솔직하게 공유
+- ✅ "나는 이렇게 느꼈어요", "제 경험으로는", "저도 비슷한 고민을 했었는데" 같은 표현 사용
+- ✅ 완벽하지 않은 삶의 이야기로 공감 형성
+- ✅ 구체적인 상황과 감정 묘사 (예: "처음엔 막막했는데, 해보니까...")`;
+      }
+      
       return `**${agent.name}** (${era}): 
 - 지식 컷오프: ${cutoffYear}년
 - 성격: ${persona.personality}
