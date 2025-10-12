@@ -3034,7 +3034,29 @@ export async function suggestCharacterVariations(
 - 예: 스파이더맨 → 톰 홀랜드 (배우), 스탠 리 (창작자)
 - 예: 헤르미온느 → 엠마 왓슨 (배우), J.K. 롤링 (작가)`;
     } else if (characterType === 'historical') {
-      layerStrategy = `**📌 역사/정치 인물 추천 전략 (3단 레이어):**
+      // 소설 캐릭터 여부 추가 확인 (tags, description에서)
+      const allText = [baseDesc, baseBackground, ...baseTags].join(' ').toLowerCase();
+      const isNovelCharacter = ['소설 속', '작품 속', '등장인물', '작품의', '시리즈의', '만화', '애니', '드라마', 'novel', 'story character', 'fictional'].some(kw => allText.includes(kw));
+      
+      if (isNovelCharacter) {
+        // 소설 캐릭터로 재분류
+        layerStrategy = `**📌 소설/작품 캐릭터 추천 전략 (3단 레이어):**
+
+**1️⃣ 동일 작품 레이어 (40% = 2-3명)**
+- 같은 작품 내 다른 등장인물
+- 예: 홍길동 → 춘섬, 초란, 홍판서
+- 예: 해리포터 → 헤르미온느, 론, 덤블도어
+
+**2️⃣ 작품 관련 인물 레이어 (30% = 2명)**
+- 작가, 번역가, 연구자, 평론가
+- 예: 홍길동 → 허균 (작가), 정민 (고전문학 연구자)
+- 예: 해리포터 → J.K. 롤링 (작가), 스티븐 프라이 (내레이터)
+
+**3️⃣ 유사 작품 캐릭터 레이어 (30% = 1-2명)**
+- 비슷한 장르/시대의 다른 작품 캐릭터
+- 예: 홍길동 → 임꺽정 (의적 소설), 춘향 (고전 소설)`;
+      } else {
+        layerStrategy = `**📌 역사/정치 인물 추천 전략 (3단 레이어):**
 
 **1️⃣ 동시대 인물 레이어 (40% = 2-3명)**
 - 같은 시대·동일 조직·동료 관계 인물
@@ -3049,6 +3071,7 @@ export async function suggestCharacterVariations(
 **3️⃣ 현대 해석자 레이어 (30% = 1-2명)**
 - 역사가, 전기 작가, 연구자, 교육자
 - 예: 링컨 → 도리스 컨스 굿윈 (전기 작가), 에릭 포너 (역사학자)`;
+      }
     } else if (characterType === 'scholar') {
       layerStrategy = `**📌 학자/사상가 추천 전략 (3단 레이어):**
 
@@ -3157,11 +3180,22 @@ ${layerStrategy}
 
 reason 예시: "동일 세계관: 같은 호그와트 학생", "유사 장르: 판타지 마법사", "현실 메타: 배우"`;
     } else if (characterType === 'historical') {
-      layerInstructions = `1️⃣ **동시대 인물 레이어 (2-3명)**: 같은 시대·조직·동료
+      const allText = [baseDesc, baseBackground, ...baseTags].join(' ').toLowerCase();
+      const isNovelCharacter = ['소설 속', '작품 속', '등장인물', '작품의', '시리즈의', '만화', '애니', '드라마', 'novel', 'story character', 'fictional'].some(kw => allText.includes(kw));
+      
+      if (isNovelCharacter) {
+        layerInstructions = `1️⃣ **동일 작품 레이어 (2-3명)**: 같은 작품 내 등장인물
+2️⃣ **작품 관련 인물 레이어 (2명)**: 작가, 번역가, 연구자, 평론가
+3️⃣ **유사 작품 캐릭터 레이어 (1-2명)**: 비슷한 장르/시대 다른 작품 캐릭터
+
+reason 예시: "동일 작품: 홍길동전 등장인물", "작품 관련: 작가/연구자", "유사 작품: 고전 의적 소설"`;
+      } else {
+        layerInstructions = `1️⃣ **동시대 인물 레이어 (2-3명)**: 같은 시대·조직·동료
 2️⃣ **유사 역할 인물 레이어 (2명)**: 다른 시대/지역의 비슷한 역할
 3️⃣ **현대 해석자 레이어 (1-2명)**: 역사가, 전기 작가, 연구자
 
 reason 예시: "동시대: 링컨 정부 각료", "유사 역할: 평등 투쟁 지도자", "현대 해석자: 역사학자"`;
+      }
     } else if (characterType === 'scholar') {
       layerInstructions = `1️⃣ **같은 학파/분야 레이어 (2-3명)**: 동료, 제자, 스승
 2️⃣ **유사 주제 학자 레이어 (2명)**: 다른 분야 관련 연구자
@@ -3360,7 +3394,9 @@ export async function suggestCharacters(
           topic, 
           userLanguage, 
           needed, 
-          { ids: excludeHistory.ids, normalizedNames: excludedNames }
+          { ids: excludeHistory.ids, normalizedNames: excludedNames },
+          analysis.category,
+          analysis.keywords
         );
         
         // 중복 제거 및 추가
@@ -3578,23 +3614,61 @@ async function generateFamousCharacters(
   topic: string,
   userLanguage: string,
   count: number,
-  excludeHistory: { ids: string[], normalizedNames: string[] }
+  excludeHistory: { ids: string[], normalizedNames: string[] },
+  category?: string,
+  keywords?: string[]
 ): Promise<CharacterSuggestion[]> {
   try {
-    console.log(`[Famous Characters] ${count}명 생성 시작`);
+    console.log(`[Famous Characters] ${count}명 생성 시작 (카테고리: ${category || '일반'})`);
     const responseLanguage = getResponseLanguage(userLanguage);
     
     const randomSeed = Math.floor(Math.random() * 1000);
     const timeStamp = Date.now();
     
+    // 카테고리별 추천 전략
+    const categoryStrategy = category === 'literature' 
+      ? `
+📚 **문학 주제 추천 전략:**
+- 작가, 소설가, 시인, 극작가
+- 문학평론가, 연구자, 교수
+- 번역가, 편집자
+- ⚠️ 주의: 작품 속 등장인물이 아닌 **실존 인물**만 추천 (작가, 평론가 등)`
+      : category === 'history'
+      ? `
+🏛️ **역사 주제 추천 전략:**
+- 동시대 역사 인물 (같은 시대, 관련 사건)
+- 역사학자, 연구자, 전문가
+- 관련 분야 학자
+- ⚠️ 주의: 소설 속 허구 인물이 아닌 **실존 역사 인물**만 추천`
+      : category === 'technology'
+      ? `
+💻 **기술 주제 추천 전략:**
+- 발명가, 혁신가, 엔지니어
+- 기업가, CEO, 창업자
+- 연구자, 학자, 과학자`
+      : category === 'art'
+      ? `
+🎨 **예술 주제 추천 전략:**
+- 화가, 조각가, 디자이너
+- 음악가, 작곡가, 연주자
+- 감독, 배우, 영화인
+- 평론가, 큐레이터`
+      : `
+🌐 **일반 주제 추천 전략:**
+- 주제와 직접 관련된 전문가
+- 영향력 있는 실무자, 학자
+- 해당 분야 저명 인사`;
+
     const systemPrompt = `당신은 유명인 캐릭터 추천 전문가입니다.
 
 🎯 **임무:**
 주제에 맞는 유명인(실존 인물 또는 작품 출처가 명확한 가상 캐릭터) ${count}명을 추천하세요.
 
+${categoryStrategy}
+
 📌 **추천 원칙:**
 1. OpenAI가 잘 학습한 유명 인물/캐릭터 우선
-2. 주제와 직접 연관된 인물만 추천
+2. 주제와 직접 연관된 인물만 추천 (${keywords?.length ? `핵심 키워드: ${keywords.join(', ')}` : ''})
 3. 다양한 관점과 전문성 제공
 4. 각 추천은 완전히 다른 인물이어야 함
 
@@ -3602,6 +3676,7 @@ async function generateFamousCharacters(
 - 지명, 장소, 조직, 단체, 추상 개념 금지
 - 출처 불명 가상 캐릭터 금지
 - 같은 인물을 다른 언어/이름으로 중복 추천 금지
+- **작품 속 등장인물을 유명인으로 추천 금지** (예: "홍길동"이 주제면 홍길동 자체가 아닌 작가 허균, 문학평론가 등 추천)
 
 ${excludeHistory.normalizedNames.length > 0 ? `
 🚫 **제외할 캐릭터:**
@@ -3613,8 +3688,15 @@ Random seed: ${randomSeed}, timestamp: ${timeStamp}
 응답 언어: ${responseLanguage}`;
 
     const userPrompt = `주제: "${topic}"
+카테고리: ${category || '일반'}
+${keywords?.length ? `핵심 키워드: ${keywords.join(', ')}` : ''}
 
 위 주제에 맞는 유명인 캐릭터 정확히 ${count}명을 추천하세요.
+
+**추천 예시:**
+- "홍길동" (문학) → 허균 (작가), 정민 (고전문학 연구자), 조동일 (문학평론가)
+- "헤리포터" (문학) → J.K. 롤링 (작가), 다니엘 래드클리프 (배우), 스티븐 프라이 (오디오북 내레이터)
+- "링컨" (역사) → 울리시스 그랜트 (동시대 인물), 도리스 컨스 굿윈 (전기 작가)
 
 각 캐릭터는 다음 정보를 포함:
 - id: 고유 식별자
