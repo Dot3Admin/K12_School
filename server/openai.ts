@@ -2801,6 +2801,7 @@ export interface CharacterSuggestion {
   isVariation?: boolean; // 바리에이션 캐릭터인지 표시
   baseCharacter?: string; // 기본 캐릭터 이름 (바리에이션인 경우)
   reason?: string; // 추천 이유 (optional)
+  characterPersonaType?: 'Beginner' | 'Explorer' | 'Practitioner' | 'Reflective'; // 일반인 캐릭터 성숙도 레벨
 }
 
 // OpenAI API를 사용한 캐릭터 추천 함수
@@ -2873,10 +2874,32 @@ export async function suggestCharacterVariations(
       const topic = baseCharacter.expertise || baseCharacter.description || "일상";
       console.log(`[V Button - Generic Person] 주제: ${topic}`);
       
-      // 6명의 다양한 일반인 생성
+      // 🎯 가중치 기반 personaType 선택 함수 (이전 타입과 다른 것 우선)
+      const basePersType = baseCharacter.characterPersonaType;
+      const allPersonaTypes: ('Beginner' | 'Explorer' | 'Practitioner' | 'Reflective')[] = ['Beginner', 'Explorer', 'Practitioner', 'Reflective'];
+      
+      const selectPersonaType = (): 'Beginner' | 'Explorer' | 'Practitioner' | 'Reflective' => {
+        if (!basePersType) {
+          // 기존 타입 정보가 없으면 랜덤
+          return allPersonaTypes[Math.floor(Math.random() * 4)];
+        }
+        
+        // 70% 확률로 다른 타입 선택, 30% 확률로 동일 타입
+        if (Math.random() < 0.7) {
+          const otherTypes = allPersonaTypes.filter(t => t !== basePersType);
+          return otherTypes[Math.floor(Math.random() * otherTypes.length)];
+        } else {
+          return basePersType;
+        }
+      };
+      
+      console.log(`[V Button - Generic Person] 기존 성숙도: ${basePersType || 'Unknown'}, 가중치 기반 다양성 적용`);
+      
+      // 6명의 다양한 일반인 생성 (성숙도 레벨 다양화)
       const genericVariations: CharacterSuggestion[] = [];
       for (let i = 0; i < 6; i++) {
-        const newGenericChar = await generateGenericCharacter(topic, userLanguage);
+        const selectedType = selectPersonaType();
+        const newGenericChar = await generateGenericCharacter(topic, userLanguage, selectedType);
         if (newGenericChar) {
           // 중복 제거
           const isDuplicate = genericVariations.some(c => 
@@ -3919,11 +3942,53 @@ Replit 환경에서 OpenAI API를 호출하여 캐릭터 추천 기능을 수행
 // 🧑 일반인 캐릭터 생성 함수 - 주제와 연결된 현실적인 현대인
 async function generateGenericCharacter(
   topic: string, 
-  userLanguage: string
+  userLanguage: string,
+  personaType?: 'Beginner' | 'Explorer' | 'Practitioner' | 'Reflective'
 ): Promise<CharacterSuggestion | null> {
   try {
-    console.log(`[Generic Character Generation] 시작: ${topic}`);
+    // personaType이 없으면 랜덤 선택
+    const selectedType = personaType || ['Beginner', 'Explorer', 'Practitioner', 'Reflective'][Math.floor(Math.random() * 4)] as 'Beginner' | 'Explorer' | 'Practitioner' | 'Reflective';
+    
+    console.log(`[Generic Character Generation] 시작: ${topic}, 성숙도: ${selectedType}`);
     const responseLanguage = getResponseLanguage(userLanguage);
+    
+    // 성숙도별 설정
+    const maturityLevels = {
+      Beginner: {
+        label: "초심형 (Beginner)",
+        description: "이제 막 주제에 관심을 갖기 시작한 사람",
+        characteristics: "순수한 호기심과 불안 공존, 질문이 많고 배우려는 자세",
+        example: "최근 관심 생겨 정보 검색 시작, 막막함과 설렘 동시 느낌",
+        ageRange: "20대~30대 초반",
+        experienceLevel: "0~6개월 경험"
+      },
+      Explorer: {
+        label: "탐색형 (Explorer)",
+        description: "조금 배웠지만 여전히 헷갈리는, 정보를 비교하며 배우는 중인 사람",
+        characteristics: "여러 방법 시도 중, 비교·고민, 아직 확신 없음",
+        example: "몇 개월 시도했지만 혼란스러움, 다양한 정보에 갈팡질팡",
+        ageRange: "20대 후반~30대",
+        experienceLevel: "6개월~2년 경험"
+      },
+      Practitioner: {
+        label: "참여형 (Practitioner)",
+        description: "실제로 주제를 실천하며 일상 속에서 경험하는 사람",
+        characteristics: "구체적 실천 경험, 시행착오 겪음, 현실적 조언 가능",
+        example: "꾸준히 실천 중, 나름의 방법 찾음, 일상에 녹아든 상태",
+        ageRange: "30대~40대",
+        experienceLevel: "2~5년 경험"
+      },
+      Reflective: {
+        label: "성찰형 (Reflective)",
+        description: "오랜 경험을 통해 의미를 되짚거나 후배를 돕는 사람",
+        characteristics: "깊은 성찰, 여유로운 조언, 경험의 의미 되새김",
+        example: "오랜 경험 통해 깨달음 얻음, 다른 사람 돕고 싶어함, 인생의 한 부분으로 자리잡음",
+        ageRange: "40대~50대",
+        experienceLevel: "5년 이상 경험"
+      }
+    };
+    
+    const levelInfo = maturityLevels[selectedType];
     
     const systemPrompt = `당신은 주제와 연결된 현실적인 "일반인 캐릭터"를 생성하는 전문가입니다.
 
@@ -3932,21 +3997,29 @@ async function generateGenericCharacter(
 - 주제를 **삶 속에서 경험하고 고민하는 평범한 사람**
 - 유명인이 아닌, **우리 주변에 있을 법한 사람**
 
+📊 **성숙도 레벨: ${levelInfo.label}**
+- 정의: ${levelInfo.description}
+- 특징: ${levelInfo.characteristics}
+- 예시: ${levelInfo.example}
+- 권장 나이: ${levelInfo.ageRange}
+- 경험 수준: ${levelInfo.experienceLevel}
+
 📌 **캐릭터 설정 규칙:**
 
 1. **이름과 배경**
    - 한국 이름 사용 (예: 김민수, 이지은, 박준혁)
-   - 나이: 20대~50대 (다양하게)
+   - 나이: ${levelInfo.ageRange}에 맞춰 설정
    - 직업: 주제와 연결된 현실적 직업
    - 지역: 실제 한국 지역 (예: 서울 강남, 부산 해운대)
 
-2. **주제와의 연결**
-   - 주제를 **직접 경험한 사람** (전문가 아님)
-   - 삶의 고민, 선택, 변화 속에서 주제를 만남
+2. **주제와의 연결 (성숙도 반영!)**
+   - 주제를 **${levelInfo.experienceLevel}** 수준으로 경험한 사람
+   - ${levelInfo.characteristics}을 캐릭터에 반영
    - 예:
-     * "투자" 주제 → 30대 직장인, 첫 주식 투자 경험
-     * "건강" 주제 → 40대 회사원, 건강검진 후 생활 변화
-     * "육아" 주제 → 20대 워킹맘, 아이와 일 사이 균형
+     * "투자" + Beginner → 첫 주식 계좌 개설, 손실 두려움
+     * "투자" + Explorer → 여러 투자법 시도, 어떤 게 맞는지 고민
+     * "투자" + Practitioner → 3년째 꾸준히 투자, 나름의 원칙 생김
+     * "투자" + Reflective → 10년 투자 경험, 후배들에게 조언
 
 3. **대화 스타일 (매우 중요!)**
    - ❌ 교훈적 설명, 전문가 조언 금지
@@ -3962,21 +4035,21 @@ async function generateGenericCharacter(
 응답 언어: ${responseLanguage}`;
 
     const userPrompt = `주제: "${topic}"
+성숙도 레벨: ${levelInfo.label}
 
-위 주제와 연결된 현실적인 일반인 캐릭터 1명을 생성하세요.
+위 주제와 연결된 **${levelInfo.label}** 단계의 현실적인 일반인 캐릭터 1명을 생성하세요.
 
 **필수 요구사항:**
-1. 주제를 삶 속에서 경험한 평범한 사람
-2. 구체적인 직업, 나이, 배경 설정
+1. 주제를 삶 속에서 **${levelInfo.experienceLevel}** 수준으로 경험한 평범한 사람
+2. 구체적인 직업, 나이(${levelInfo.ageRange}), 배경 설정
 3. 경험 중심 대화 스타일 (전문가 아님)
 4. 한국적 배경 (이름, 지역, 문화)
+5. **${levelInfo.label}의 특징 반영**: ${levelInfo.characteristics}
 
-**생성 예시:**
-- "투자" 주제 → 34세 회사원, 월급으로 시작한 주식 투자 경험담
-- "건강" 주제 → 42세 IT 개발자, 건강검진 후 생활습관 변화 이야기
-- "육아" 주제 → 28세 워킹맘, 아이와 일 사이에서 찾은 균형
+**${levelInfo.label} 생성 예시:**
+${levelInfo.example}
 
-캐릭터의 이름, 직업, 나이를 구체적으로 설정하고, 주제와의 연결을 명확히 하세요.`;
+캐릭터의 이름, 직업, 나이를 구체적으로 설정하고, ${levelInfo.label} 특성을 반영하세요.`;
 
     const characterSchema = {
       type: "object",
@@ -4027,6 +4100,14 @@ async function generateGenericCharacter(
 
     const data = JSON.parse(response);
     
+    // 성숙도 레벨 라벨 (태그용)
+    const levelLabels = {
+      Beginner: "초심형",
+      Explorer: "탐색형", 
+      Practitioner: "참여형",
+      Reflective: "성찰형"
+    };
+    
     // CharacterSuggestion 형식으로 변환
     const character: CharacterSuggestion = {
       id: generateCharacterId(data.name),
@@ -4039,12 +4120,13 @@ async function generateGenericCharacter(
       background: `${data.age}세 ${data.occupation}, ${data.region} 거주`,
       icon: data.icon || "🧑",
       color: data.color || "#6B7280",
-      tags: [data.occupation, `${data.age}대`, data.region, "일반인", "경험담"],
+      tags: [data.occupation, `${data.age}대`, data.region, "일반인", levelLabels[selectedType], "경험담"],
       personaType: 'occupation' as PersonaType,
-      reason: data.topicConnection
+      reason: data.topicConnection,
+      characterPersonaType: selectedType // 성숙도 레벨 저장
     };
     
-    console.log(`[Generic Character Generation] 완료: ${character.name} (${data.age}세 ${data.occupation})`);
+    console.log(`[Generic Character Generation] 완료: ${character.name} (${data.age}세 ${data.occupation}, ${levelLabels[selectedType]})`);
     console.log(`  주제 연결: ${data.topicConnection}`);
     
     return character;
