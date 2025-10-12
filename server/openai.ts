@@ -3651,11 +3651,13 @@ Random seed: ${randomSeed}, timestamp: ${timeStamp}
               icon: { type: "string", maxLength: 4 },
               color: { type: "string", pattern: "^#[0-9A-Fa-f]{6}$" }
             },
-            required: ["id", "name", "category", "shortDescription", "tags", "icon", "color"]
+            required: ["id", "name", "category", "shortDescription", "tags", "icon", "color"],
+            additionalProperties: false
           }
         }
       },
-      required: ["characters"]
+      required: ["characters"],
+      additionalProperties: false
     };
 
     const completion = await callOpenAIWithRetry(async () => {
@@ -4028,11 +4030,13 @@ export async function analyzeTopic(topic: string, userLanguage: string): Promise
             ordinary: { type: "integer", minimum: 0, maximum: 5 },
             creative: { type: "integer", minimum: 0, maximum: 5 }
           },
-          required: ["famous", "ordinary", "creative"]
+          required: ["famous", "ordinary", "creative"],
+          additionalProperties: false
         },
         reasoning: { type: "string", description: "비율 결정 근거" }
       },
-      required: ["category", "keywords", "mix", "reasoning"]
+      required: ["category", "keywords", "mix", "reasoning"],
+      additionalProperties: false
     };
 
     const completion = await callOpenAIWithRetry(async () => {
@@ -4209,11 +4213,13 @@ ${excludeNames.join(', ')}
               goal: { type: "string", maxLength: 30 },
               worldview: { type: "string", maxLength: 30 }
             },
-            required: ["name", "age", "gender", "occupation", "personality", "experience", "goal", "worldview"]
+            required: ["name", "age", "gender", "occupation", "personality", "experience", "goal", "worldview"],
+            additionalProperties: false
           }
         }
       },
-      required: ["characters"]
+      required: ["characters"],
+      additionalProperties: false
     };
 
     const completion = await callOpenAIWithRetry(async () => {
