@@ -4119,6 +4119,7 @@ function ensureUniqueId(baseId: string, existingIds: Set<string>): string {
 export interface TopicAnalysis {
   category: string; // 주제 카테고리
   keywords: string[]; // 핵심 키워드
+  isCharacter: boolean; // 주제가 실제 인물/캐릭터 이름인지 여부
   mix: {
     famous: number;    // 유명인 캐릭터 수
     ordinary: number;  // 일반인 캐릭터 수
@@ -4176,18 +4177,24 @@ export async function analyzeTopic(topic: string, userLanguage: string): Promise
 
 위 주제를 분석하고, 가장 적합한 캐릭터 조합을 결정하세요.
 
-⚠️ **중요**: 주제가 캐릭터/인물 이름인 경우, famous 비중을 최대한 높이세요!
-- 예: "홍길동" → famous: 5, ordinary: 0, creative: 1
-- 예: "해리포터" → famous: 5, ordinary: 0, creative: 1
+⚠️ **중요 1: 주제가 인물/캐릭터인지 판단**
+주제가 실제 인물이나 캐릭터의 이름인지 명확히 판단하세요:
+- ✅ 인물/캐릭터: "홍길동", "해리포터", "아인슈타인", "손흥민", "성진우", "우영우"
+- ❌ 주제/개념: "고등학교 수학", "취업 준비", "수학 공부", "영어 회화", "철학 입문"
+
+⚠️ **중요 2: 인물인 경우 famous 비중 최대화**
+- 예: "홍길동" → isCharacter: true, famous: 5, ordinary: 0, creative: 1
+- 예: "고등학교 수학" → isCharacter: false, famous: 2, ordinary: 3, creative: 1
 
 출력:
 1. category: 주제 카테고리 (예: literature, science, career, daily, philosophy, art, sport 등)
 2. keywords: 핵심 키워드 3-5개 (주제 관련 중요 단어)
-3. mix: 캐릭터 타입별 추천 수 (총 6명)
+3. isCharacter: 주제가 실제 인물/캐릭터 이름인지 여부 (true/false)
+4. mix: 캐릭터 타입별 추천 수 (총 6명)
    - famous: 유명인 수 (0-6)
    - ordinary: 일반인 수 (0-6)
    - creative: 창작형 수 (0-6)
-4. reasoning: 이 비율을 선택한 근거 (1-2문장)`;
+5. reasoning: 이 비율을 선택한 근거 (1-2문장)`;
 
     const analysisSchema = {
       type: "object",
@@ -4199,6 +4206,10 @@ export async function analyzeTopic(topic: string, userLanguage: string): Promise
           minItems: 3,
           maxItems: 5,
           description: "핵심 키워드" 
+        },
+        isCharacter: { 
+          type: "boolean", 
+          description: "주제가 실제 인물/캐릭터 이름인지 여부" 
         },
         mix: {
           type: "object",
@@ -4212,7 +4223,7 @@ export async function analyzeTopic(topic: string, userLanguage: string): Promise
         },
         reasoning: { type: "string", description: "비율 결정 근거" }
       },
-      required: ["category", "keywords", "mix", "reasoning"],
+      required: ["category", "keywords", "isCharacter", "mix", "reasoning"],
       additionalProperties: false
     };
 
@@ -4242,6 +4253,7 @@ export async function analyzeTopic(topic: string, userLanguage: string): Promise
       return {
         category: 'general',
         keywords: [topic],
+        isCharacter: false,
         mix: { famous: 4, ordinary: 1, creative: 1 },
         reasoning: '기본 비율 적용'
       };
@@ -4271,6 +4283,7 @@ export async function analyzeTopic(topic: string, userLanguage: string): Promise
     return {
       category: 'general',
       keywords: [topic],
+      isCharacter: false,
       mix: { famous: 4, ordinary: 1, creative: 1 },
       reasoning: '오류로 인한 기본 비율 적용'
     };
