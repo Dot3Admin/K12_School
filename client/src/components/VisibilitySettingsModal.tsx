@@ -180,6 +180,22 @@ const VisibilitySettingsModal = ({ isOpen, onClose, agent }: VisibilitySettingsM
               </div>
             </div>
 
+            {/* Non-Admin Info Message */}
+            {!isMasterAdmin && (
+              <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
+                <div className="flex items-start space-x-2">
+                  <Globe className="w-5 h-5 text-blue-600 mt-0.5" />
+                  <div className="flex-1">
+                    <h4 className="font-medium korean-text text-sm mb-1">공개 설정 안내</h4>
+                    <p className="text-sm text-gray-600 korean-text">
+                      공개 범위 설정은 마스터 관리자만 변경할 수 있습니다. 
+                      현재는 조회만 가능합니다.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Agent Sharing Target */}
             <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
               <h3 className="font-medium korean-text text-sm mb-3">에이전트 공유 대상</h3>
@@ -363,8 +379,9 @@ const VisibilitySettingsModal = ({ isOpen, onClose, agent }: VisibilitySettingsM
               </Button>
               <Button
                 type="submit"
-                disabled={updateVisibilityMutation.isPending || !hasChanges || (isMasterAdmin && visibility === "group" && !selectedUpperCategory)}
+                disabled={!isMasterAdmin || updateVisibilityMutation.isPending || !hasChanges || (isMasterAdmin && visibility === "group" && !selectedUpperCategory)}
                 className="flex-1 korean-text"
+                title={!isMasterAdmin ? "마스터 관리자만 설정을 변경할 수 있습니다" : ""}
               >
                 {updateVisibilityMutation.isPending ? (
                   <div className="flex items-center space-x-2">
@@ -374,7 +391,7 @@ const VisibilitySettingsModal = ({ isOpen, onClose, agent }: VisibilitySettingsM
                 ) : (
                   <div className="flex items-center space-x-2">
                     <Save className="w-4 h-4" />
-                    <span>설정 저장</span>
+                    <span>{isMasterAdmin ? "설정 저장" : "조회 전용"}</span>
                   </div>
                 )}
               </Button>
