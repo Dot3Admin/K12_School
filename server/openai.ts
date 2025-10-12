@@ -4170,10 +4170,15 @@ export async function analyzeTopic(topic: string, userLanguage: string): Promise
 
 **중요: 작품 제목(웹툰, 소설, 드라마, 영화 등)은 isCharacter: false**
 
-⚠️ **중요 2: 인물인 경우 famous 비중 최대화**
+⚠️ **중요 2: 비율 정확히 따르기**
 - 예: "홍길동" → isCharacter: true, famous: 5, ordinary: 0, creative: 1
-- 예: "나혼자만 레벨업" → isCharacter: false, famous: 5, ordinary: 0, creative: 1 (작품 제목)
-- 예: "고등학교 수학" → isCharacter: false, famous: 2, ordinary: 3, creative: 1 (주제)
+- 예: "나혼자만 레벨업" (작품) → isCharacter: false, famous: 4, ordinary: 1, creative: 1
+- 예: "기독교" (종교/학술) → isCharacter: false, famous: 4, ordinary: 1, creative: 1
+- 예: "양자역학" (전문) → isCharacter: false, famous: 4, ordinary: 1, creative: 1
+- 예: "취업 고민" (일상) → isCharacter: false, famous: 3, ordinary: 2, creative: 1
+- 예: "고등학생" (학교) → isCharacter: false, famous: 2, ordinary: 2, creative: 2
+
+⚠️ **중요: 위 예시 비율을 정확히 따르세요. 임의로 변경하지 마세요.**
 
 출력:
 1. category: 주제 카테고리 (예: literature, science, career, daily, philosophy, art, sport 등)
@@ -4972,6 +4977,7 @@ async function generateGenericCharacter(
 3. 경험 중심 대화 스타일 (전문가 아님)
 4. 한국적 배경 (이름, 지역, 문화)
 5. **${levelInfo.label}의 특징 반영**: ${levelInfo.characteristics}
+6. **한 줄 소개는 35자 이하로 간결하게** (예: "○○에 관심을 갖기 시작한 직장인")
 
 **${levelInfo.label} 생성 예시:**
 ${levelInfo.example}
@@ -4985,7 +4991,7 @@ ${levelInfo.example}
         age: { type: "integer", minimum: 20, maximum: 60, description: "나이" },
         occupation: { type: "string", minLength: 2, maxLength: 20, description: "직업 (예: 회사원, 간호사)" },
         region: { type: "string", minLength: 2, maxLength: 15, description: "지역 (예: 서울 강남)" },
-        description: { type: "string", minLength: 10, maxLength: 40, description: "한 줄 소개" },
+        description: { type: "string", minLength: 10, maxLength: 35, description: "간결한 한 줄 소개 (35자 이하)" },
         personality: { type: "string", minLength: 5, maxLength: 20, description: "성격 특징" },
         speechStyle: { type: "string", minLength: 5, maxLength: 20, description: "말투" },
         expertise: { type: "string", minLength: 5, maxLength: 25, description: "주제 관련 경험" },
