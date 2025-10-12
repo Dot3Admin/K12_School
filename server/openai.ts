@@ -3493,16 +3493,55 @@ export async function suggestCharacters(
     );
     
     if (!topicIncluded && !excludedNames.includes(topicNormalized)) {
-      // 주제가 캐릭터 이름인지 판단 - 단순 형식 기반 (간단하고 확실한 방법)
+      // 작품 제목 감지: 복합 조건 사용
+      const workTypeKeywords = [
+        // 한국어
+        '웹툰', '소설', '드라마', '영화', '만화', '애니메이션', '시리즈', 
+        '작품', '책', 'TV', '영상', '애니', '라이트노벨',
+        // 영어
+        'webtoon', 'novel', 'drama', 'movie', 'series', 'work', 'fiction',
+        'film', 'show', 'anime', 'manga', 'book', 'story', 'tale'
+      ];
+      
+      // keywords에 매체 키워드가 있는지 확인 (유니코드 안전한 매칭)
+      const hasMediaKeyword = analysis.keywords.some(kw => {
+        const kwLower = kw.toLowerCase().trim();
+        return workTypeKeywords.some(work => {
+          const workLower = work.toLowerCase().trim();
+          // 정확한 매칭 또는 공백/구두점으로 분리된 단어로 매칭
+          if (kwLower === workLower) return true;
+          // "웹툰 작가"에서 "웹툰" 찾기
+          const words = kwLower.split(/[\s,\.]+/);
+          return words.includes(workLower);
+        });
+      });
+      
+      const wordCount = topic.trim().split(/\s+/).length;
+      
+      // 작품 제목 판단 로직:
+      // 1. 주제 자체에 작품 타입 키워드 포함
+      // 2. (2단어 이상) AND (keywords에 매체 키워드 존재)
+      const topicLower = topic.toLowerCase().trim();
+      const topicContainsWorkType = workTypeKeywords.some(work => {
+        const workLower = work.toLowerCase().trim();
+        // 정확한 매칭 또는 공백/구두점으로 분리된 단어로 매칭
+        if (topicLower === workLower) return true;
+        const topicWords = topicLower.split(/[\s,\.]+/);
+        return topicWords.includes(workLower);
+      });
+      
+      const isWorkTitle = topicContainsWorkType || (wordCount >= 2 && hasMediaKeyword);
+      
+      // 주제가 캐릭터 이름인지 판단
       const isShortNameFormat = (
         topic.length >= 2 && // 너무 짧지 않음 (최소 2자)
         topic.length <= 20 && // 짧은 이름
-        topic.trim().split(/\s+/).length <= 3 && // 3단어 이하
-        !/^(어떻게|왜|무엇|언제|누가|어디서|how|why|what|when|who|where)/.test(topic.toLowerCase()) // 질문 아님
+        wordCount <= 3 && // 3단어 이하
+        !/^(어떻게|왜|무엇|언제|누가|어디서|how|why|what|when|who|where)/.test(topicLower) // 질문 아님
       );
       
-      if (isShortNameFormat) {
-        console.log(`[Primary Recommendation] 🎯 주제 "${topic}"를 캐릭터로 추가 (짧은 이름 형식 감지)`);
+      if (isShortNameFormat && !isWorkTitle) {
+        console.log(`[Primary Recommendation] 🎯 주제 "${topic}"를 캐릭터로 추가 (캐릭터 이름 형식 감지)`);
         
         // 주제를 캐릭터로 추가
         const topicCharacter: CharacterSuggestion = {
@@ -3524,6 +3563,8 @@ export async function suggestCharacters(
         recommendations.unshift(topicCharacter);
         excludedNames.push(topicNormalized);
         console.log(`[Primary Recommendation] 주제 캐릭터 "${topic}" 첫 번째에 추가 완료`);
+      } else if (isWorkTitle) {
+        console.log(`[Primary Recommendation] ⚠️ 주제 "${topic}"는 작품 제목으로 판단 - 강제 추가 제외`);
       }
     }
     
