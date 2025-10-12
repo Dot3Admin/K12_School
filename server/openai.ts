@@ -4131,21 +4131,23 @@ export async function analyzeTopic(topic: string, userLanguage: string): Promise
 - 예: "이상한 변호사 우영우" → famous: 3, ordinary: 1, creative: 2
 - 이유: 주인공과 주요 등장인물이 핵심, 작가도 포함
 
-**전문/학술 주제** → 유명인 많이
-- 예: "양자역학" → famous: 4, ordinary: 1, creative: 1
-- 이유: 전문 지식은 전문가가 필요
+**전문/학술 주제** → 유명인 중심, 균형
+- 예: "양자역학" → famous: 3, ordinary: 1, creative: 2
+- 예: "철학 입문" → famous: 3, ordinary: 1, creative: 2
+- 이유: 전문가 의견 + 다양한 관점
 
-**일상/고민 주제** → 일반인 많이
-- 예: "취업 고민" → famous: 1, ordinary: 4, creative: 1
-- 이유: 실제 경험담이 중요
+**일상/고민 주제** → 일반인 많이 (유지)
+- 예: "취업 고민" → famous: 2, ordinary: 3, creative: 1
+- 이유: 실제 경험담이 가장 중요
 
-**학교/청소년 주제** → 일반인·창작형 많이
+**학교/청소년 주제** → 균형
 - 예: "고등학생" → famous: 2, ordinary: 2, creative: 2
-- 이유: 학생 경험은 일반인이 더 공감 가능
+- 예: "대학 생활" → famous: 2, ordinary: 2, creative: 2
+- 이유: 다양한 관점 필요
 
-**창작/상상 주제** → 창작형 많이
-- 예: "판타지 모험" → famous: 1, ordinary: 1, creative: 4
-- 이유: 상상력과 창의성 필요
+**창작/상상 주제** → 창작형 많이 (유지)
+- 예: "판타지 모험" → famous: 2, ordinary: 1, creative: 3
+- 이유: 상상력과 창의성 중요
 
 **제약조건:**
 - 총합은 항상 6명 (famous + ordinary + creative = 6)
