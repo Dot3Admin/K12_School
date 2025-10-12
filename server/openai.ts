@@ -3535,6 +3535,157 @@ function ensureUniqueId(baseId: string, existingIds: Set<string>): string {
   return uniqueId;
 }
 
+// 📊 주제 분석 엔진 - 캐릭터 타입별 추천 비율 동적 결정
+export interface TopicAnalysis {
+  category: string; // 주제 카테고리
+  keywords: string[]; // 핵심 키워드
+  mix: {
+    famous: number;    // 유명인 캐릭터 수
+    ordinary: number;  // 일반인 캐릭터 수
+    creative: number;  // 창작형 캐릭터 수
+  };
+  reasoning: string; // 비율 결정 근거
+}
+
+export async function analyzeTopic(topic: string, userLanguage: string): Promise<TopicAnalysis> {
+  try {
+    console.log(`[Topic Analysis] 주제 분석 시작: "${topic}"`);
+    const responseLanguage = getResponseLanguage(userLanguage);
+
+    const systemPrompt = `당신은 주제를 분석하여 적절한 캐릭터 조합을 결정하는 전문가입니다.
+
+🎯 **임무:**
+주제를 분석하고, 해당 주제에 가장 적합한 캐릭터 타입별 추천 비율을 결정하세요.
+
+📌 **캐릭터 타입 설명:**
+1. **유명인 (famous)**: LLM이 학습한 실존/가상 인물 (예: 아인슈타인, 해리포터, 스티브 잡스)
+2. **일반인 (ordinary)**: 주제와 연결된 경험을 가진 평범한 현대인 (예: 고3 수험생, 30대 직장인)
+3. **창작형 (creative)**: 주제에 맞춰 새로 창작한 구체적 배경의 캐릭터
+
+📊 **비율 결정 원칙:**
+
+**학교/청소년 주제** → 일반인·창작형 많이
+- 예: "고등학생" → famous: 2, ordinary: 2, creative: 1
+- 이유: 학생 경험은 일반인이 더 공감 가능
+
+**전문/학술 주제** → 유명인 많이
+- 예: "양자역학" → famous: 4, ordinary: 1, creative: 0
+- 이유: 전문 지식은 전문가가 필요
+
+**일상/고민 주제** → 일반인 많이
+- 예: "취업 고민" → famous: 1, ordinary: 3, creative: 1
+- 이유: 실제 경험담이 중요
+
+**창작/상상 주제** → 창작형 많이
+- 예: "판타지 모험" → famous: 1, ordinary: 0, creative: 4
+- 이유: 상상력과 창의성 필요
+
+**제약조건:**
+- 총합은 항상 5명 (famous + ordinary + creative = 5)
+- 최소값: 각 타입 0명 이상
+- 주제에 따라 유연하게 조정
+
+응답 언어: ${responseLanguage}`;
+
+    const userPrompt = `주제: "${topic}"
+
+위 주제를 분석하고, 가장 적합한 캐릭터 조합을 결정하세요.
+
+출력:
+1. category: 주제 카테고리 (예: school, science, career, daily, philosophy, art, sport 등)
+2. keywords: 핵심 키워드 3-5개 (주제 관련 중요 단어)
+3. mix: 캐릭터 타입별 추천 수 (총 5명)
+   - famous: 유명인 수 (0-5)
+   - ordinary: 일반인 수 (0-5)
+   - creative: 창작형 수 (0-5)
+4. reasoning: 이 비율을 선택한 근거 (1-2문장)`;
+
+    const analysisSchema = {
+      type: "object",
+      properties: {
+        category: { type: "string", description: "주제 카테고리" },
+        keywords: { 
+          type: "array", 
+          items: { type: "string" },
+          minItems: 3,
+          maxItems: 5,
+          description: "핵심 키워드" 
+        },
+        mix: {
+          type: "object",
+          properties: {
+            famous: { type: "integer", minimum: 0, maximum: 5 },
+            ordinary: { type: "integer", minimum: 0, maximum: 5 },
+            creative: { type: "integer", minimum: 0, maximum: 5 }
+          },
+          required: ["famous", "ordinary", "creative"]
+        },
+        reasoning: { type: "string", description: "비율 결정 근거" }
+      },
+      required: ["category", "keywords", "mix", "reasoning"]
+    };
+
+    const completion = await callOpenAIWithRetry(async () => {
+      return openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt }
+        ],
+        max_tokens: 500,
+        temperature: 0.3,
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: "topic_analysis",
+            schema: analysisSchema,
+            strict: true
+          }
+        }
+      });
+    });
+
+    const response = completion.choices[0]?.message?.content;
+    if (!response) {
+      console.warn('[Topic Analysis] 빈 응답, 기본값 사용');
+      return {
+        category: 'general',
+        keywords: [topic],
+        mix: { famous: 3, ordinary: 2, creative: 0 },
+        reasoning: '기본 비율 적용'
+      };
+    }
+
+    const analysis: TopicAnalysis = JSON.parse(response);
+    
+    // 총합 검증
+    const total = analysis.mix.famous + analysis.mix.ordinary + analysis.mix.creative;
+    if (total !== 5) {
+      console.warn(`[Topic Analysis] 총합 ${total}개 (≠5), 자동 조정`);
+      const ratio = 5 / total;
+      analysis.mix.famous = Math.round(analysis.mix.famous * ratio);
+      analysis.mix.ordinary = Math.round(analysis.mix.ordinary * ratio);
+      analysis.mix.creative = 5 - analysis.mix.famous - analysis.mix.ordinary;
+    }
+
+    console.log(`[Topic Analysis] 완료 - 카테고리: ${analysis.category}, 비율: F${analysis.mix.famous}/O${analysis.mix.ordinary}/C${analysis.mix.creative}`);
+    console.log(`[Topic Analysis] 키워드: ${analysis.keywords.join(', ')}`);
+    console.log(`[Topic Analysis] 근거: ${analysis.reasoning}`);
+
+    return analysis;
+
+  } catch (error) {
+    console.error('[Topic Analysis] 오류:', error);
+    // 기본값 반환
+    return {
+      category: 'general',
+      keywords: [topic],
+      mix: { famous: 3, ordinary: 2, creative: 0 },
+      reasoning: '오류로 인한 기본 비율 적용'
+    };
+  }
+}
+
 // 캐시 없는 직접 AI 캐릭터 생성 (실시간 다양성 보장)
 async function generateAICharactersDirectly(
   topic: string, 
