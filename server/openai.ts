@@ -3251,21 +3251,209 @@ export async function suggestCharacters(
   excludeHistory: { ids: string[], normalizedNames: string[] } = { ids: [], normalizedNames: [] }
 ): Promise<CharacterSuggestion[]> {
   try {
-    console.log('[Direct OpenAI Character Suggestion] 시작:', topic, excludeHistory.ids.length > 0 ? `(제외: ${excludeHistory.ids.length}개 ID, ${excludeHistory.normalizedNames.length}개 이름)` : '');
+    console.log('[Primary Character Recommendation] 시작:', topic, excludeHistory.ids.length > 0 ? `(제외: ${excludeHistory.ids.length}개)` : '');
     
-    // OpenAI API 직접 호출 - 캐시와 아키타입 없이 순수 AI 생성만
-    const aiCharacters = await generateAICharactersDirectly(topic, userLanguage, excludeHistory);
-    console.log('[Direct OpenAI Character Suggestion] AI 직접 생성:', aiCharacters.length, '개');
+    // 1️⃣ 주제 분석 - 타입별 추천 비율 결정
+    const analysis = await analyzeTopic(topic, userLanguage);
+    console.log(`[Primary Recommendation] 분석 완료 - ${analysis.category} 카테고리`);
+    console.log(`[Primary Recommendation] 추천 비율 - Famous: ${analysis.mix.famous}, Ordinary: ${analysis.mix.ordinary}, Creative: ${analysis.mix.creative}`);
+    console.log(`[Primary Recommendation] 키워드: ${analysis.keywords.join(', ')}`);
+    console.log(`[Primary Recommendation] 근거: ${analysis.reasoning}`);
     
-    if (aiCharacters.length === 0) {
-      // AI 생성 실패 시 에러 정보 반환
+    const recommendations: CharacterSuggestion[] = [];
+    // excludeHistory 배열 복사하여 mutation 방지
+    const excludedNames = [...(excludeHistory.normalizedNames || [])];
+    
+    // 2️⃣ 유명인 캐릭터 생성 (retry 로직 포함)
+    if (analysis.mix.famous > 0) {
+      console.log(`[Primary Recommendation] 유명인 캐릭터 ${analysis.mix.famous}명 생성 중...`);
+      let famousCount = 0;
+      let retryAttempts = 0;
+      const maxRetries = 3;
+      
+      while (famousCount < analysis.mix.famous && retryAttempts < maxRetries) {
+        const needed = analysis.mix.famous - famousCount;
+        const famousChars = await generateFamousCharacters(
+          topic, 
+          userLanguage, 
+          needed, 
+          { ids: excludeHistory.ids, normalizedNames: excludedNames }
+        );
+        
+        // 중복 제거 및 추가
+        for (const char of famousChars) {
+          const normalized = normalizeCharacterName(char.name);
+          if (!excludedNames.includes(normalized)) {
+            recommendations.push(char);
+            excludedNames.push(normalized);
+            famousCount++;
+            if (famousCount >= analysis.mix.famous) break;
+          }
+        }
+        
+        retryAttempts++;
+        if (famousCount < analysis.mix.famous && retryAttempts < maxRetries) {
+          console.log(`[Primary Recommendation] 유명인 ${famousCount}/${analysis.mix.famous}명, 재시도 ${retryAttempts}/${maxRetries}`);
+        }
+      }
+      
+      console.log(`[Primary Recommendation] 유명인 캐릭터 ${famousCount}명 생성 완료`);
+    }
+    
+    // 3️⃣ 일반인 캐릭터 생성 (retry 로직 포함)
+    if (analysis.mix.ordinary > 0) {
+      console.log(`[Primary Recommendation] 일반인 캐릭터 ${analysis.mix.ordinary}명 생성 중...`);
+      const dialogueDepths: ('Intro' | 'Growth' | 'Mature' | 'Insight')[] = ['Intro', 'Growth', 'Mature', 'Insight'];
+      let ordinaryCount = 0;
+      let attempt = 0;
+      const maxAttempts = analysis.mix.ordinary * 3; // 각 캐릭터당 3번 시도
+      
+      while (ordinaryCount < analysis.mix.ordinary && attempt < maxAttempts) {
+        const depth = dialogueDepths[ordinaryCount % dialogueDepths.length];
+        const ordinaryChar = await generateGenericCharacter(topic, userLanguage, depth);
+        
+        if (ordinaryChar) {
+          const normalized = normalizeCharacterName(ordinaryChar.name);
+          if (!excludedNames.includes(normalized)) {
+            recommendations.push(ordinaryChar);
+            excludedNames.push(normalized);
+            ordinaryCount++;
+            console.log(`[Primary Recommendation]   ${ordinaryCount}. ${ordinaryChar.name} (${depth}) 생성`);
+          } else {
+            console.log(`[Primary Recommendation]   중복 건너뜀: ${ordinaryChar.name}`);
+          }
+        }
+        
+        attempt++;
+      }
+      
+      console.log(`[Primary Recommendation] 일반인 캐릭터 ${ordinaryCount}명 생성 완료`);
+    }
+    
+    // 4️⃣ 창작형 캐릭터 생성 (retry 로직 포함)
+    if (analysis.mix.creative > 0) {
+      console.log(`[Primary Recommendation] 창작형 캐릭터 ${analysis.mix.creative}명 생성 중...`);
+      let creativeCount = 0;
+      let retryAttempts = 0;
+      const maxRetries = 3;
+      
+      while (creativeCount < analysis.mix.creative && retryAttempts < maxRetries) {
+        const needed = analysis.mix.creative - creativeCount;
+        const creativeChars = await generateCreativeCharacter(
+          topic,
+          analysis.keywords,
+          userLanguage,
+          needed,
+          excludedNames
+        );
+        
+        // 중복 제거 및 추가
+        for (const char of creativeChars) {
+          const normalized = normalizeCharacterName(char.name);
+          if (!excludedNames.includes(normalized)) {
+            recommendations.push(char);
+            excludedNames.push(normalized);
+            creativeCount++;
+            if (creativeCount >= analysis.mix.creative) break;
+          }
+        }
+        
+        retryAttempts++;
+        if (creativeCount < analysis.mix.creative && retryAttempts < maxRetries) {
+          console.log(`[Primary Recommendation] 창작형 ${creativeCount}/${analysis.mix.creative}명, 재시도 ${retryAttempts}/${maxRetries}`);
+        }
+      }
+      
+      console.log(`[Primary Recommendation] 창작형 캐릭터 ${creativeCount}명 생성 완료`);
+    }
+    
+    // 5️⃣ 부족한 경우 fallback - 유명인으로 채우기
+    if (recommendations.length < 5) {
+      const needed = 5 - recommendations.length;
+      console.warn(`[Primary Recommendation] 목표 미달 (${recommendations.length}/5), 유명인 ${needed}명 추가 생성`);
+      
+      const fallbackChars = await generateFamousCharacters(
+        topic,
+        userLanguage,
+        needed,
+        { ids: excludeHistory.ids, normalizedNames: excludedNames }
+      );
+      
+      for (const char of fallbackChars) {
+        const normalized = normalizeCharacterName(char.name);
+        if (!excludedNames.includes(normalized)) {
+          recommendations.push(char);
+          excludedNames.push(normalized);
+          if (recommendations.length >= 5) break;
+        }
+      }
+    }
+    
+    // 6️⃣ 최종 padding - 5명 절대 보장
+    while (recommendations.length < 5) {
+      const remainingCount = 5 - recommendations.length;
+      console.warn(`[Primary Recommendation] 최종 padding 필요 (${recommendations.length}/5), ${remainingCount}명 생성`);
+      
+      // 일반인 캐릭터로 padding (중복 가능성 낮음)
+      const dialogueDepths: ('Intro' | 'Growth' | 'Mature' | 'Insight')[] = ['Intro', 'Growth', 'Mature', 'Insight'];
+      const depth = dialogueDepths[recommendations.length % 4];
+      const paddingChar = await generateGenericCharacter(topic, userLanguage, depth);
+      
+      if (paddingChar) {
+        const normalized = normalizeCharacterName(paddingChar.name);
+        if (!excludedNames.includes(normalized)) {
+          recommendations.push(paddingChar);
+          excludedNames.push(normalized);
+          console.log(`[Primary Recommendation] Padding 추가: ${paddingChar.name} (${depth})`);
+        } else {
+          // 중복이면 fallback placeholder 추가
+          recommendations.push({
+            id: `placeholder_${Date.now()}_${recommendations.length}`,
+            name: `주제 관심자 ${recommendations.length + 1}`,
+            category: '일반인',
+            description: `${topic}에 관심 있는 사람`,
+            personality: "호기심 많음",
+            speechStyle: "친근한 대화",
+            expertise: topic,
+            background: `${topic}에 대해 배우고 싶어함`,
+            tags: [topic, "일반인", "관심자"],
+            icon: "👤",
+            color: "#6B7280",
+            personaType: 'occupation' as PersonaType
+          });
+          console.log(`[Primary Recommendation] Placeholder 추가: 주제 관심자 ${recommendations.length}`);
+        }
+      } else {
+        // generateGenericCharacter 실패 시 placeholder 추가
+        recommendations.push({
+          id: `placeholder_${Date.now()}_${recommendations.length}`,
+          name: `주제 관심자 ${recommendations.length + 1}`,
+          category: '일반인',
+          description: `${topic}에 관심 있는 사람`,
+          personality: "호기심 많음",
+          speechStyle: "친근한 대화",
+          expertise: topic,
+          background: `${topic}에 대해 배우고 싶어함`,
+          tags: [topic, "일반인", "관심자"],
+          icon: "👤",
+          color: "#6B7280",
+          personaType: 'occupation' as PersonaType
+        });
+        console.log(`[Primary Recommendation] Placeholder 추가 (생성 실패): 주제 관심자 ${recommendations.length}`);
+      }
+    }
+    
+    // 7️⃣ 최종 검증 및 반환
+    if (recommendations.length === 0) {
+      // 이 시점에는 도달 불가능 (padding으로 항상 5명 보장)
+      console.error('[Primary Recommendation] Critical: 5명 보장 실패 (도달 불가능)');
       return [{
-        name: "⚠️ AI 생성 실패",
-        description: "OpenAI API 응답을 받지 못했습니다",
-        personality: "시스템 오류",
-        speechStyle: "오류 메시지",
-        expertise: "오류 진단",
-        background: `주제 "${topic}"에 대한 AI 캐릭터 생성에 실패했습니다. 로그를 확인해주세요.`,
+        name: "⚠️ 시스템 오류",
+        description: "캐릭터 생성 실패",
+        personality: "오류",
+        speechStyle: "오류",
+        expertise: "오류",
+        background: "시스템 오류",
         icon: "⚠️",
         color: "#FF0000",
         personaType: 'occupation'
@@ -3273,18 +3461,21 @@ export async function suggestCharacters(
     }
     
     // 타입별 분포 로깅
-    const typeDistribution = aiCharacters.reduce((acc, char) => {
-      acc[char.personaType] = (acc[char.personaType] || 0) + 1;
+    const typeDistribution = recommendations.reduce((acc, char) => {
+      const type = char.personaType || 'unknown';
+      acc[type] = (acc[type] || 0) + 1;
       return acc;
-    }, {} as Record<PersonaType, number>);
-    console.log('[Direct OpenAI Character Suggestion] 타입 분포:', typeDistribution);
+    }, {} as Record<string, number>);
     
-    return aiCharacters;
+    console.log(`[Primary Recommendation] 완료 - 총 ${recommendations.length}명 추천`);
+    console.log(`[Primary Recommendation] 타입 분포:`, typeDistribution);
+    
+    // 정확히 5명 반환 (초과 방지)
+    return recommendations.slice(0, 5);
 
   } catch (error) {
-    console.error('[Direct OpenAI Character Suggestion] 오류:', error);
+    console.error('[Primary Recommendation] 전체 오류:', error);
     
-    // 에러 발생 시 에러 정보를 캐릭터로 반환
     return [{
       name: "🚨 시스템 오류",
       description: "캐릭터 생성 중 오류가 발생했습니다",
@@ -3296,6 +3487,142 @@ export async function suggestCharacters(
       color: "#FF4444",
       personaType: 'occupation'
     }];
+  }
+}
+
+// 🌟 유명인 캐릭터 생성 함수 (기존 generateAICharactersDirectly 로직 활용)
+async function generateFamousCharacters(
+  topic: string,
+  userLanguage: string,
+  count: number,
+  excludeHistory: { ids: string[], normalizedNames: string[] }
+): Promise<CharacterSuggestion[]> {
+  try {
+    console.log(`[Famous Characters] ${count}명 생성 시작`);
+    const responseLanguage = getResponseLanguage(userLanguage);
+    
+    const randomSeed = Math.floor(Math.random() * 1000);
+    const timeStamp = Date.now();
+    
+    const systemPrompt = `당신은 유명인 캐릭터 추천 전문가입니다.
+
+🎯 **임무:**
+주제에 맞는 유명인(실존 인물 또는 작품 출처가 명확한 가상 캐릭터) ${count}명을 추천하세요.
+
+📌 **추천 원칙:**
+1. OpenAI가 잘 학습한 유명 인물/캐릭터 우선
+2. 주제와 직접 연관된 인물만 추천
+3. 다양한 관점과 전문성 제공
+4. 각 추천은 완전히 다른 인물이어야 함
+
+🚫 **금지 사항:**
+- 지명, 장소, 조직, 단체, 추상 개념 금지
+- 출처 불명 가상 캐릭터 금지
+- 같은 인물을 다른 언어/이름으로 중복 추천 금지
+
+${excludeHistory.normalizedNames.length > 0 ? `
+🚫 **제외할 캐릭터:**
+${excludeHistory.normalizedNames.slice(0, 8).join(', ')}${excludeHistory.normalizedNames.length > 8 ? ` 외 ${excludeHistory.normalizedNames.length - 8}명` : ''}
+` : ''}
+
+Random seed: ${randomSeed}, timestamp: ${timeStamp}
+
+응답 언어: ${responseLanguage}`;
+
+    const userPrompt = `주제: "${topic}"
+
+위 주제에 맞는 유명인 캐릭터 정확히 ${count}명을 추천하세요.
+
+각 캐릭터는 다음 정보를 포함:
+- id: 고유 식별자
+- name: 이름 (15자 이내)
+- category: 학자|실무자|기업가|정책가|사상가|역사인물|예술가|운동선수|기타
+- shortDescription: 한 줄 설명 (30자 이내)
+- tags: 키워드 3-5개
+- icon: 단일 이모지
+- color: #RRGGBB`;
+
+    const famousSchema = {
+      type: "object",
+      properties: {
+        characters: {
+          type: "array",
+          minItems: count,
+          maxItems: count,
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string" },
+              name: { type: "string", maxLength: 15 },
+              category: { 
+                type: "string", 
+                enum: ["학자", "실무자", "기업가", "정책가", "사상가", "역사인물", "예술가", "운동선수", "기타"]
+              },
+              shortDescription: { type: "string", maxLength: 30 },
+              tags: { 
+                type: "array", 
+                items: { type: "string" },
+                minItems: 3,
+                maxItems: 5
+              },
+              icon: { type: "string", maxLength: 4 },
+              color: { type: "string", pattern: "^#[0-9A-Fa-f]{6}$" }
+            },
+            required: ["id", "name", "category", "shortDescription", "tags", "icon", "color"]
+          }
+        }
+      },
+      required: ["characters"]
+    };
+
+    const completion = await callOpenAIWithRetry(async () => {
+      return openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt }
+        ],
+        max_tokens: 2000,
+        temperature: 0.7,
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: "famous_characters",
+            schema: famousSchema,
+            strict: true
+          }
+        }
+      });
+    });
+
+    const response = completion.choices[0]?.message?.content;
+    if (!response) {
+      console.warn('[Famous Characters] 빈 응답');
+      return [];
+    }
+
+    const data = JSON.parse(response);
+    const characters: CharacterSuggestion[] = data.characters.map((char: any) => ({
+      id: generateCharacterId(char.name),
+      name: char.name,
+      category: char.category,
+      description: char.shortDescription,
+      personality: "",
+      speechStyle: "",
+      expertise: "",
+      background: "",
+      tags: char.tags || [],
+      icon: char.icon || "👤",
+      color: char.color || "#808080",
+      personaType: "celebrity" as PersonaType
+    }));
+
+    console.log(`[Famous Characters] 생성 완료: ${characters.length}명`);
+    return characters;
+
+  } catch (error) {
+    console.error('[Famous Characters] 오류:', error);
+    return [];
   }
 }
 
