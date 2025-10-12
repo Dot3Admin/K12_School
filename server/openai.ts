@@ -3667,10 +3667,15 @@ async function generateFamousCharacters(
     const categoryStrategy = category === 'literature' 
       ? `
 📚 **문학 주제 추천 전략:**
+⭐ **최우선: 작품 속 주인공과 주요 등장인물** (웹툰, 소설, 드라마, 영화 등)
+- 예: "나혼자만 레벨업" → 성진우(주인공), 유진호, 차해인, 최종인 등
+- 예: "오징어 게임" → 성기훈(주인공), 조상우, 강새벽 등
+- 예: "해리포터" → 해리 포터(주인공), 헤르미온느, 론 위즐리 등
+
+🎬 **차선: 작가, 감독, 배우 등 제작진**
 - 작가, 소설가, 시인, 극작가
-- 문학평론가, 연구자, 교수
-- 번역가, 편집자
-- ⚠️ 주의: 작품 속 등장인물이 아닌 **실존 인물**만 추천 (작가, 평론가 등)`
+- 감독, 배우, 제작자
+- 문학평론가, 연구자, 교수`
       : category === 'history'
       ? `
 🏛️ **역사 주제 추천 전략:**
@@ -3743,6 +3748,11 @@ Random seed: ${randomSeed}, timestamp: ${timeStamp}
 ${keywords?.length ? `핵심 키워드: ${keywords.join(', ')}` : ''}
 
 위 주제에 맞는 유명인 캐릭터 정확히 ${count}명을 추천하세요.
+
+⭐ **작품 제목인 경우 - 등장인물 우선 추천:**
+- 주인공과 주요 등장인물을 최우선으로 추천
+- 작가, 감독, 배우는 등장인물 다음에 추천
+- 예: "나혼자만 레벨업" → 성진우(주인공), 유진호, 차해인, 최종인, 추공(작가)
 
 **추천 예시:**
 - "홍길동" (문학) → 허균 (작가), 정민 (고전문학 연구자), 조동일 (문학평론가)
@@ -4114,6 +4124,12 @@ export async function analyzeTopic(topic: string, userLanguage: string): Promise
 - 예: "홍길동" → famous: 5, ordinary: 0, creative: 1
 - 예: "해리포터" → famous: 5, ordinary: 0, creative: 1
 - 이유: 캐릭터 본인 + 관련 인물이 중요
+
+**작품 제목 주제 (웹툰, 소설, 드라마, 영화, 게임 등)** → 유명인 매우 많이
+- 예: "나혼자만 레벨업" → famous: 4, ordinary: 1, creative: 1
+- 예: "오징어 게임" → famous: 4, ordinary: 1, creative: 1
+- 예: "이상한 변호사 우영우" → famous: 5, ordinary: 0, creative: 1
+- 이유: 주인공과 주요 등장인물이 중요, 작가/감독도 포함
 
 **전문/학술 주제** → 유명인 많이
 - 예: "양자역학" → famous: 4, ordinary: 1, creative: 1
