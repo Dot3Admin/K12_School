@@ -4125,11 +4125,11 @@ export async function analyzeTopic(topic: string, userLanguage: string): Promise
 - 예: "해리포터" → famous: 5, ordinary: 0, creative: 1
 - 이유: 캐릭터 본인 + 관련 인물이 중요
 
-**작품 제목 주제 (웹툰, 소설, 드라마, 영화, 게임 등)** → 유명인 매우 많이
-- 예: "나혼자만 레벨업" → famous: 4, ordinary: 1, creative: 1
+**작품 제목 주제 (웹툰, 소설, 드라마, 영화, 게임 등)** → 유명인 중심
+- 예: "나혼자만 레벨업" → famous: 3, ordinary: 1, creative: 2
 - 예: "오징어 게임" → famous: 4, ordinary: 1, creative: 1
-- 예: "이상한 변호사 우영우" → famous: 5, ordinary: 0, creative: 1
-- 이유: 주인공과 주요 등장인물이 중요, 작가/감독도 포함
+- 예: "이상한 변호사 우영우" → famous: 3, ordinary: 1, creative: 2
+- 이유: 주인공과 주요 등장인물이 핵심, 작가도 포함
 
 **전문/학술 주제** → 유명인 많이
 - 예: "양자역학" → famous: 4, ordinary: 1, creative: 1
