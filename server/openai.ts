@@ -3686,6 +3686,176 @@ export async function analyzeTopic(topic: string, userLanguage: string): Promise
   }
 }
 
+// 🎨 창작형 캐릭터 생성기 - 구체적 배경의 창작 인물 생성
+export async function generateCreativeCharacter(
+  topic: string,
+  keywords: string[],
+  userLanguage: string,
+  count: number = 1,
+  excludeNames: string[] = []
+): Promise<CharacterSuggestion[]> {
+  try {
+    console.log(`[Creative Character] 창작 캐릭터 생성 시작: "${topic}" (${count}명)`);
+    const responseLanguage = getResponseLanguage(userLanguage);
+
+    const systemPrompt = `당신은 주제에 맞는 구체적이고 독창적인 창작 캐릭터를 생성하는 전문가입니다.
+
+🎯 **임무:**
+주제와 관련된 흥미롭고 입체적인 창작 캐릭터를 생성하세요.
+
+📌 **캐릭터 생성 원칙:**
+1. **실존하지 않는 완전한 창작 인물**이어야 함
+2. 주제와 **직접적으로 연결된 경험**을 가져야 함
+3. 구체적인 배경, 성격, 목표를 갖춘 **입체적 인물**
+4. 다양한 관점과 깊이를 제공할 수 있는 **독특한 세계관**
+
+🔹 **8개 필수 필드:**
+1. **name**: 창작 인물 이름 (15자 이내, 한국인/외국인 모두 가능)
+2. **age**: 구체적 나이 (예: 28, 45, 17)
+3. **gender**: 성별 (남성/여성/기타)
+4. **occupation**: 직업/역할 (20자 이내)
+5. **personality**: 핵심 성격 특징 (20자 이내)
+6. **experience**: 주제 관련 핵심 경험 (40자 이내)
+7. **goal**: 캐릭터의 목표/동기 (30자 이내)
+8. **worldview**: 세계관/가치관 (30자 이내)
+
+📚 **창작 캐릭터 예시:**
+
+**주제: "고등학생"**
+- 이름: 박지훈
+- 나이: 17
+- 성별: 남성
+- 직업: 고3 수험생 겸 웹툰 작가 지망생
+- 성격: 창의적이지만 현실적 압박에 시달림
+- 경험: 입시 준비와 꿈 사이에서 갈등하며 밤마다 웹툰 연습
+- 목표: 수능 후 웹툰 플랫폼에 정식 연재 도전
+- 세계관: 꿈과 현실의 균형을 찾아야 한다는 신념
+
+**주제: "AI 윤리"**
+- 이름: Dr. Sarah Kim
+- 나이: 42
+- 성별: 여성
+- 직업: AI 윤리 연구원 겸 전직 개발자
+- 성격: 원칙적이지만 기술에 대한 애정이 깊음
+- 경험: 자신이 개발한 AI가 편향된 결정을 내려 고민
+- 목표: 공정하고 투명한 AI 가이드라인 수립
+- 세계관: 기술은 중립적이지만 사용은 윤리적이어야 함
+
+🚫 **금지 사항:**
+- 실존 인물 이름 사용 금지
+- 유명인/역사 인물 차용 금지
+- 추상적이거나 불명확한 배경 금지
+- 8개 필드 중 하나라도 빈 값 금지
+
+응답 언어: ${responseLanguage}`;
+
+    const userPrompt = `주제: "${topic}"
+키워드: ${keywords.join(', ')}
+
+위 주제에 맞는 창작 캐릭터 ${count}명을 생성하세요.
+
+${excludeNames.length > 0 ? `
+🚫 다음 이름과 중복되지 않도록 주의:
+${excludeNames.join(', ')}
+` : ''}
+
+각 캐릭터는 반드시 8개 필수 필드를 모두 포함해야 합니다:
+- name (15자 이내)
+- age (숫자)
+- gender (남성/여성/기타)
+- occupation (20자 이내)
+- personality (20자 이내)
+- experience (40자 이내)
+- goal (30자 이내)
+- worldview (30자 이내)`;
+
+    const creativeSchema = {
+      type: "object",
+      properties: {
+        characters: {
+          type: "array",
+          minItems: count,
+          maxItems: count,
+          items: {
+            type: "object",
+            properties: {
+              name: { type: "string", maxLength: 15 },
+              age: { type: "integer", minimum: 1, maximum: 120 },
+              gender: { type: "string", enum: ["남성", "여성", "기타", "Male", "Female", "Other"] },
+              occupation: { type: "string", maxLength: 20 },
+              personality: { type: "string", maxLength: 20 },
+              experience: { type: "string", maxLength: 40 },
+              goal: { type: "string", maxLength: 30 },
+              worldview: { type: "string", maxLength: 30 }
+            },
+            required: ["name", "age", "gender", "occupation", "personality", "experience", "goal", "worldview"]
+          }
+        }
+      },
+      required: ["characters"]
+    };
+
+    const completion = await callOpenAIWithRetry(async () => {
+      return openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt }
+        ],
+        max_tokens: 1500,
+        temperature: 0.8,
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: "creative_characters",
+            schema: creativeSchema,
+            strict: true
+          }
+        }
+      });
+    });
+
+    const response = completion.choices[0]?.message?.content;
+    if (!response) {
+      console.warn('[Creative Character] 빈 응답');
+      return [];
+    }
+
+    const data = JSON.parse(response);
+    const characters: CharacterSuggestion[] = data.characters.map((char: any) => ({
+      id: generateCharacterId(char.name),
+      name: char.name,
+      category: '창작형',
+      description: `${char.age}세 ${char.gender} ${char.occupation}`,
+      personality: char.personality,
+      speechStyle: `${char.worldview}를 바탕으로 한 대화`,
+      expertise: char.occupation,
+      background: `${char.experience}. ${char.goal}`,
+      tags: [char.occupation, char.personality, keywords[0] || topic],
+      icon: '✨',
+      color: '#9333EA',
+      personaType: 'creative' as PersonaType,
+      age: char.age,
+      gender: char.gender,
+      occupation: char.occupation,
+      experience: char.experience,
+      goal: char.goal,
+      worldview: char.worldview
+    }));
+
+    console.log(`[Creative Character] 생성 완료: ${characters.length}명`);
+    characters.forEach(c => {
+      console.log(`  - ${c.name} (${c.age}세 ${c.gender}, ${c.occupation}): ${c.worldview}`);
+    });
+
+    return characters;
+
+  } catch (error) {
+    console.error('[Creative Character] 오류:', error);
+    return [];
+  }
+}
+
 // 캐시 없는 직접 AI 캐릭터 생성 (실시간 다양성 보장)
 async function generateAICharactersDirectly(
   topic: string, 
