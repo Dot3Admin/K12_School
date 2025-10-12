@@ -4133,12 +4133,16 @@ export async function analyzeTopic(topic: string, userLanguage: string): Promise
 
 ⚠️ **중요 1: 주제가 인물/캐릭터인지 판단**
 주제가 실제 인물이나 캐릭터의 이름인지 명확히 판단하세요:
-- ✅ 인물/캐릭터: "홍길동", "해리포터", "아인슈타인", "손흥민", "성진우", "우영우"
+- ✅ 인물/캐릭터 이름: "홍길동", "해리포터", "아인슈타인", "손흥민", "성진우", "우영우"
+- ❌ 작품 제목: "나혼자만 레벨업", "해리포터 시리즈", "반지의 제왕", "이상한 변호사 우영우"
 - ❌ 주제/개념: "고등학교 수학", "취업 준비", "수학 공부", "영어 회화", "철학 입문"
+
+**중요: 작품 제목(웹툰, 소설, 드라마, 영화 등)은 isCharacter: false**
 
 ⚠️ **중요 2: 인물인 경우 famous 비중 최대화**
 - 예: "홍길동" → isCharacter: true, famous: 5, ordinary: 0, creative: 1
-- 예: "고등학교 수학" → isCharacter: false, famous: 2, ordinary: 3, creative: 1
+- 예: "나혼자만 레벨업" → isCharacter: false, famous: 5, ordinary: 0, creative: 1 (작품 제목)
+- 예: "고등학교 수학" → isCharacter: false, famous: 2, ordinary: 3, creative: 1 (주제)
 
 출력:
 1. category: 주제 카테고리 (예: literature, science, career, daily, philosophy, art, sport 등)
