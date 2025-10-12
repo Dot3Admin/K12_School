@@ -4058,24 +4058,29 @@ export async function analyzeTopic(topic: string, userLanguage: string): Promise
 
 📊 **비율 결정 원칙:**
 
-**학교/청소년 주제** → 일반인·창작형 많이
-- 예: "고등학생" → famous: 2, ordinary: 2, creative: 1
-- 이유: 학생 경험은 일반인이 더 공감 가능
+**캐릭터 이름 주제** → 유명인 압도적
+- 예: "홍길동" → famous: 5, ordinary: 0, creative: 1
+- 예: "해리포터" → famous: 5, ordinary: 0, creative: 1
+- 이유: 캐릭터 본인 + 관련 인물이 중요
 
 **전문/학술 주제** → 유명인 많이
-- 예: "양자역학" → famous: 4, ordinary: 1, creative: 0
+- 예: "양자역학" → famous: 4, ordinary: 1, creative: 1
 - 이유: 전문 지식은 전문가가 필요
 
 **일상/고민 주제** → 일반인 많이
-- 예: "취업 고민" → famous: 1, ordinary: 3, creative: 1
+- 예: "취업 고민" → famous: 1, ordinary: 4, creative: 1
 - 이유: 실제 경험담이 중요
 
+**학교/청소년 주제** → 일반인·창작형 많이
+- 예: "고등학생" → famous: 2, ordinary: 2, creative: 2
+- 이유: 학생 경험은 일반인이 더 공감 가능
+
 **창작/상상 주제** → 창작형 많이
-- 예: "판타지 모험" → famous: 1, ordinary: 0, creative: 4
+- 예: "판타지 모험" → famous: 1, ordinary: 1, creative: 4
 - 이유: 상상력과 창의성 필요
 
 **제약조건:**
-- 총합은 항상 5명 (famous + ordinary + creative = 5)
+- 총합은 항상 6명 (famous + ordinary + creative = 6)
 - 최소값: 각 타입 0명 이상
 - 주제에 따라 유연하게 조정
 
@@ -4085,13 +4090,17 @@ export async function analyzeTopic(topic: string, userLanguage: string): Promise
 
 위 주제를 분석하고, 가장 적합한 캐릭터 조합을 결정하세요.
 
+⚠️ **중요**: 주제가 캐릭터/인물 이름인 경우, famous 비중을 최대한 높이세요!
+- 예: "홍길동" → famous: 5, ordinary: 0, creative: 1
+- 예: "해리포터" → famous: 5, ordinary: 0, creative: 1
+
 출력:
-1. category: 주제 카테고리 (예: school, science, career, daily, philosophy, art, sport 등)
+1. category: 주제 카테고리 (예: literature, science, career, daily, philosophy, art, sport 등)
 2. keywords: 핵심 키워드 3-5개 (주제 관련 중요 단어)
-3. mix: 캐릭터 타입별 추천 수 (총 5명)
-   - famous: 유명인 수 (0-5)
-   - ordinary: 일반인 수 (0-5)
-   - creative: 창작형 수 (0-5)
+3. mix: 캐릭터 타입별 추천 수 (총 6명)
+   - famous: 유명인 수 (0-6)
+   - ordinary: 일반인 수 (0-6)
+   - creative: 창작형 수 (0-6)
 4. reasoning: 이 비율을 선택한 근거 (1-2문장)`;
 
     const analysisSchema = {
@@ -4108,9 +4117,9 @@ export async function analyzeTopic(topic: string, userLanguage: string): Promise
         mix: {
           type: "object",
           properties: {
-            famous: { type: "integer", minimum: 0, maximum: 5 },
-            ordinary: { type: "integer", minimum: 0, maximum: 5 },
-            creative: { type: "integer", minimum: 0, maximum: 5 }
+            famous: { type: "integer", minimum: 0, maximum: 6 },
+            ordinary: { type: "integer", minimum: 0, maximum: 6 },
+            creative: { type: "integer", minimum: 0, maximum: 6 }
           },
           required: ["famous", "ordinary", "creative"],
           additionalProperties: false
@@ -4147,7 +4156,7 @@ export async function analyzeTopic(topic: string, userLanguage: string): Promise
       return {
         category: 'general',
         keywords: [topic],
-        mix: { famous: 3, ordinary: 2, creative: 0 },
+        mix: { famous: 4, ordinary: 1, creative: 1 },
         reasoning: '기본 비율 적용'
       };
     }
@@ -4156,12 +4165,12 @@ export async function analyzeTopic(topic: string, userLanguage: string): Promise
     
     // 총합 검증
     const total = analysis.mix.famous + analysis.mix.ordinary + analysis.mix.creative;
-    if (total !== 5) {
-      console.warn(`[Topic Analysis] 총합 ${total}개 (≠5), 자동 조정`);
-      const ratio = 5 / total;
+    if (total !== 6) {
+      console.warn(`[Topic Analysis] 총합 ${total}개 (≠6), 자동 조정`);
+      const ratio = 6 / total;
       analysis.mix.famous = Math.round(analysis.mix.famous * ratio);
       analysis.mix.ordinary = Math.round(analysis.mix.ordinary * ratio);
-      analysis.mix.creative = 5 - analysis.mix.famous - analysis.mix.ordinary;
+      analysis.mix.creative = 6 - analysis.mix.famous - analysis.mix.ordinary;
     }
 
     console.log(`[Topic Analysis] 완료 - 카테고리: ${analysis.category}, 비율: F${analysis.mix.famous}/O${analysis.mix.ordinary}/C${analysis.mix.creative}`);
@@ -4176,7 +4185,7 @@ export async function analyzeTopic(topic: string, userLanguage: string): Promise
     return {
       category: 'general',
       keywords: [topic],
-      mix: { famous: 3, ordinary: 2, creative: 0 },
+      mix: { famous: 4, ordinary: 1, creative: 1 },
       reasoning: '오류로 인한 기본 비율 적용'
     };
   }
