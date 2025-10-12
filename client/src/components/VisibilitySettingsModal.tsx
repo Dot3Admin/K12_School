@@ -55,8 +55,10 @@ const VisibilitySettingsModal = ({ isOpen, onClose, agent }: VisibilitySettingsM
     queryKey: ["/api/organization-categories"],
   });
 
-  // Check if user is master admin
+  // Check if user is master admin or agent admin
   const isMasterAdmin = (user as any)?.role === 'master_admin' || (user as any)?.systemRole === 'master_admin';
+  const isAgentAdmin = (user as any)?.role === 'agent_admin' || isMasterAdmin;
+  const canEditVisibility = isAgentAdmin;
 
   // Initialize settings from agent data
   useEffect(() => {
@@ -181,14 +183,14 @@ const VisibilitySettingsModal = ({ isOpen, onClose, agent }: VisibilitySettingsM
             </div>
 
             {/* Non-Admin Info Message */}
-            {!isMasterAdmin && (
+            {!canEditVisibility && (
               <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
                 <div className="flex items-start space-x-2">
                   <Globe className="w-5 h-5 text-blue-600 mt-0.5" />
                   <div className="flex-1">
                     <h4 className="font-medium korean-text text-sm mb-1">공개 설정 안내</h4>
                     <p className="text-sm text-gray-600 korean-text">
-                      공개 범위 설정은 마스터 관리자만 변경할 수 있습니다. 
+                      공개 범위 설정은 에이전트 관리자만 변경할 수 있습니다. 
                       현재는 조회만 가능합니다.
                     </p>
                   </div>
@@ -219,8 +221,8 @@ const VisibilitySettingsModal = ({ isOpen, onClose, agent }: VisibilitySettingsM
               </div>
             </div>
 
-            {/* Visibility Scope - Only for Master Admin */}
-            {isMasterAdmin && (
+            {/* Visibility Scope - For Agent Admin and Master Admin */}
+            {canEditVisibility && (
               <div className="space-y-2">
                 <Label className="korean-text">공개 범위</Label>
                 <Select
@@ -251,8 +253,8 @@ const VisibilitySettingsModal = ({ isOpen, onClose, agent }: VisibilitySettingsM
 
 
 
-            {/* Group Category Selection - Only for Master Admin */}
-            {isMasterAdmin && visibility === 'group' && (
+            {/* Group Category Selection - For Agent Admin and Master Admin */}
+            {canEditVisibility && visibility === 'group' && (
               <div className="space-y-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
                 <h4 className="font-medium korean-text text-sm">공개 대상 조직 선택</h4>
                 <div className="grid grid-cols-1 gap-4">
@@ -379,9 +381,9 @@ const VisibilitySettingsModal = ({ isOpen, onClose, agent }: VisibilitySettingsM
               </Button>
               <Button
                 type="submit"
-                disabled={!isMasterAdmin || updateVisibilityMutation.isPending || !hasChanges || (isMasterAdmin && visibility === "group" && !selectedUpperCategory)}
+                disabled={!canEditVisibility || updateVisibilityMutation.isPending || !hasChanges || (canEditVisibility && visibility === "group" && !selectedUpperCategory)}
                 className="flex-1 korean-text"
-                title={!isMasterAdmin ? "마스터 관리자만 설정을 변경할 수 있습니다" : ""}
+                title={!canEditVisibility ? "에이전트 관리자만 설정을 변경할 수 있습니다" : ""}
               >
                 {updateVisibilityMutation.isPending ? (
                   <div className="flex items-center space-x-2">
@@ -391,7 +393,7 @@ const VisibilitySettingsModal = ({ isOpen, onClose, agent }: VisibilitySettingsM
                 ) : (
                   <div className="flex items-center space-x-2">
                     <Save className="w-4 h-4" />
-                    <span>{isMasterAdmin ? "설정 저장" : "조회 전용"}</span>
+                    <span>{canEditVisibility ? "설정 저장" : "조회 전용"}</span>
                   </div>
                 )}
               </Button>
