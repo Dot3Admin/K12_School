@@ -72,6 +72,30 @@ const USER_RELATION_WEIGHTS: Record<string, Record<ReactionCategory, number>> = 
 };
 
 /**
+ * 🎯 예수님 캐릭터 전용 가중치
+ * - 비유와 이야기 중심 (meta 40%)
+ * - 함께 탐색하는 방식 (cooperative 35%)
+ * - 따뜻한 공감과 관계 (relational 20%)
+ * - 논리적 반박보다 질문으로 생각 유도 (cognitive 5%)
+ */
+const JESUS_RELATION_WEIGHTS: Record<string, Record<ReactionCategory, number>> = {
+  casual: { meta: 0.4, cooperative: 0.35, relational: 0.2, cognitive: 0.05 }, // 일상 대화
+  theological: { meta: 0.5, cooperative: 0.3, relational: 0.15, cognitive: 0.05 } // 신학적 질문
+};
+
+/**
+ * 🎯 신학적 질문 키워드
+ */
+const THEOLOGICAL_KEYWORDS = [
+  '하나님', '성경', '신', '구원', '믿음', '기도', '죄', '천국', '지옥', '영혼',
+  '교회', '십자가', '부활', '성령', '예배', '율법', '복음', '은혜', '사랑',
+  '회개', '용서', '계명', '성경적', '신학', '교리', '말씀',
+  'God', 'Bible', 'faith', 'prayer', 'sin', 'heaven', 'hell', 'soul',
+  'church', 'cross', 'resurrection', 'Holy Spirit', 'worship', 'gospel', 'grace',
+  'forgiveness', 'commandment', 'biblical', 'theology', 'doctrine', 'scripture'
+];
+
+/**
  * 🎯 감정 톤 옵션
  */
 const EMOTIONAL_TONES = [
@@ -105,6 +129,28 @@ function randomPick<T>(array: T[]): T {
 }
 
 /**
+ * 🎯 예수님 캐릭터 감지
+ */
+function isJesusCharacter(agentName: string): boolean {
+  const jesusNames = ['예수', 'Jesus', 'jesus', '예수님', '그리스도', 'Christ'];
+  return jesusNames.some(name => agentName.includes(name));
+}
+
+/**
+ * 🎯 질문 유형 분석 (신학적 vs 일상적)
+ */
+function analyzeQuestionType(question: string): 'theological' | 'casual' {
+  const lowerQuestion = question.toLowerCase();
+  
+  // 신학적 키워드가 있는지 확인
+  const hasTheologicalKeyword = THEOLOGICAL_KEYWORDS.some(keyword => 
+    lowerQuestion.includes(keyword.toLowerCase())
+  );
+  
+  return hasTheologicalKeyword ? 'theological' : 'casual';
+}
+
+/**
  * 🎯 반응 유형을 레거시 타입으로 매핑
  */
 function mapToLegacyReaction(detailedReaction: DetailedReaction, category: ReactionCategory): LegacyReactionType {
@@ -134,14 +180,47 @@ function mapToLegacyReaction(detailedReaction: DetailedReaction, category: React
 }
 
 /**
- * 🎯 관계 기반 반응 유형 선택
+ * 🎯 관계 기반 반응 유형 선택 (예수님 캐릭터 특별 처리)
  */
-function selectReactionType(relationshipToUser?: string): { 
+function selectReactionType(
+  relationshipToUser?: string,
+  agentName?: string,
+  question?: string
+): { 
   category: ReactionCategory; 
   reaction: DetailedReaction;
   emotionalTone: string;
+  isCanonLock?: boolean; // Canon Lock 모드 여부
 } {
-  // 관계 타입에 따른 가중치 가져오기
+  // 예수님 캐릭터 특별 처리
+  if (agentName && isJesusCharacter(agentName)) {
+    const questionType = question ? analyzeQuestionType(question) : 'casual';
+    
+    // 신학적 질문일 경우 Canon Lock 강제
+    if (questionType === 'theological') {
+      const emotionalTone = randomPick(EMOTIONAL_TONES);
+      console.log(`[✝️ 예수님 Canon Lock 모드] 신학적 질문 → canon_lock 강제, 감정: ${emotionalTone}`);
+      
+      return {
+        category: 'meta',
+        reaction: 'canon_lock',
+        emotionalTone,
+        isCanonLock: true
+      };
+    }
+    
+    // 일상 질문일 경우 예수님 전용 가중치 사용
+    const weights = JESUS_RELATION_WEIGHTS.casual;
+    const category = weightedRandom(weights);
+    const reaction = randomPick(REACTION_MODEL[category]);
+    const emotionalTone = randomPick(EMOTIONAL_TONES);
+    
+    console.log(`[✝️ 예수님 일상 모드] 카테고리: ${category} → 반응: ${reaction} → 감정: ${emotionalTone}`);
+    
+    return { category, reaction, emotionalTone, isCanonLock: false };
+  }
+  
+  // 일반 캐릭터는 관계 타입에 따른 가중치 사용
   const weights = USER_RELATION_WEIGHTS[relationshipToUser || 'default'] || USER_RELATION_WEIGHTS.default;
   
   // 1단계: 카테고리 선택 (가중치 기반)
@@ -155,7 +234,7 @@ function selectReactionType(relationshipToUser?: string): {
   
   console.log(`[🎯 반응 선택] 관계: ${relationshipToUser || 'default'} → 카테고리: ${category} → 반응: ${reaction} → 감정: ${emotionalTone}`);
   
-  return { category, reaction, emotionalTone };
+  return { category, reaction, emotionalTone, isCanonLock: false };
 }
 
 /**
@@ -257,13 +336,14 @@ const REACTION_GUIDELINES: Record<DetailedReaction, string> = {
 };
 
 /**
- * 🎯 턴별 프롬프트 생성 (관계 기반 가중치 시스템 통합)
+ * 🎯 턴별 프롬프트 생성 (관계 기반 가중치 시스템 통합, 예수님 Canon Lock 지원)
  */
 export function createTurnPrompt(
   context: TurnContext, 
   selectedReaction: DetailedReaction,
   reactionCategory: ReactionCategory,
-  emotionalTone: string
+  emotionalTone: string,
+  isCanonLock?: boolean
 ): { system: string; user: string } {
   const {
     prevSpeaker,
@@ -315,6 +395,29 @@ export function createTurnPrompt(
   // 선택된 반응 타입 가이드
   const selectedGuideline = REACTION_GUIDELINES[selectedReaction];
 
+  // Canon Lock 모드 특별 지침 (예수님 캐릭터의 신학적 질문)
+  const canonLockGuideline = isCanonLock ? `
+
+**✝️ Canon Lock 모드 활성화됨**
+이것은 신학적 질문입니다. 다음 원칙을 따르세요:
+
+1. **성경 기반**: 응답은 성경(개역개정)에 근거해야 합니다
+2. **비유로 풀어내기**: 직접적인 교리 설명보다는 비유, 이야기, 예화로 자연스럽게 전달
+3. **따뜻한 접근**: 판단하거나 강요하지 말고, 함께 생각해보도록 초대
+4. **교리적 정확성**: 성경적 진리를 왜곡하지 말되, 딱딱하지 않게 표현
+5. **경험적 연결**: 성경 속 경험이나 비유를 현재 상황과 연결
+
+예시 스타일:
+- "씨 뿌리는 자의 비유를 생각해보면..."
+- "제가 산상수훈에서 말씀드렸던 것처럼..."
+- "성경에서 이런 이야기가 있습니다..."
+
+획일적인 표현 금지:
+- "성경에 따르면 ~입니다" (❌)
+- "성경은 ~라고 말씀합니다" (❌)
+- "교리적으로 ~입니다" (❌)
+` : '';
+
   // 시스템 프롬프트
   const systemPrompt = `${languageConstraint}
 
@@ -333,6 +436,8 @@ ${relationshipInfo}
 
 ${selectedGuideline}
 
+${canonLockGuideline}
+
 **중요 지침:**
 당신은 ${currentAgentName}입니다.
 당신과 사용자의 관계는 ${relationshipToUser || '중립적'}입니다.
@@ -348,6 +453,7 @@ ${selectedGuideline}
 3. 획일적인 패턴("동의합니다", "좋은 지적이네요")을 절대 사용하지 마세요
 4. 1-3문장으로 간결하게, 그러나 즉흥적이고 자연스럽게
 5. ${emotionalTone} 톤을 미묘하게 반영하세요
+${isCanonLock ? '6. Canon Lock 모드: 비유와 이야기로 성경적 진리를 자연스럽게 전달하세요' : ''}
 
 **출력 형식:**
 JSON 객체 하나만 반환:
@@ -375,7 +481,7 @@ ${prevSpeaker && prevMessage ? `
 }
 
 /**
- * 🎯 턴 기반 응답 생성 (확률적 반응 선택 통합)
+ * 🎯 턴 기반 응답 생성 (확률적 반응 선택 통합, 예수님 특별 처리)
  */
 export async function generateTurnResponse(
   context: TurnContext,
@@ -383,11 +489,15 @@ export async function generateTurnResponse(
   model: string = 'gpt-4o-mini',
   temperature: number = 1.0
 ): Promise<TurnResponse> {
-  // 1단계: 확률적으로 반응 유형 선택
-  const { category, reaction, emotionalTone } = selectReactionType(context.relationshipToUser);
+  // 1단계: 확률적으로 반응 유형 선택 (예수님 캐릭터 감지 포함)
+  const { category, reaction, emotionalTone, isCanonLock } = selectReactionType(
+    context.relationshipToUser,
+    context.currentAgentName,
+    context.topicContext
+  );
   
   // 2단계: 선택된 반응에 맞는 프롬프트 생성
-  const { system, user } = createTurnPrompt(context, reaction, category, emotionalTone);
+  const { system, user } = createTurnPrompt(context, reaction, category, emotionalTone, isCanonLock);
 
   try {
     const completion = await openai.chat.completions.create({
@@ -419,7 +529,11 @@ export async function generateTurnResponse(
     console.error(`[턴 기반 생성 오류] ${context.currentAgentName}:`, error);
     
     // 폴백 응답
-    const { category: fallbackCategory, reaction: fallbackReaction } = selectReactionType(context.relationshipToUser);
+    const { category: fallbackCategory, reaction: fallbackReaction } = selectReactionType(
+      context.relationshipToUser,
+      context.currentAgentName,
+      context.topicContext
+    );
     const legacyType = mapToLegacyReaction(fallbackReaction, fallbackCategory);
     
     return {
