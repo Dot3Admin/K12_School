@@ -479,19 +479,23 @@ function TabletLayout() {
         <Panel defaultSize={65} minSize={55} maxSize={70}>
           <div className="h-full bg-white overflow-y-auto">
             {(() => {
-              if (location.includes("/agents")) {
+              // Extract groupChatId from URL if present
+              const groupChatMatch = location.match(/\/group-chat\/(\d+)/);
+              const groupChatId = groupChatMatch ? groupChatMatch[1] : null;
+              
+              if (location.includes("/agents") && groupChatId) {
                 return <AgentManagement />;
               }
-              if (location.includes("/settings")) {
+              if (location.includes("/settings") && groupChatId) {
                 return <ChatSettings />;
               }
-              if (location.includes("/members")) {
+              if (location.includes("/members") && groupChatId) {
                 return <UserManagement />;
               }
               if (location === "/personalization") {
                 return <PersonalizationSettings />;
               }
-              if (location.startsWith("/group-chat/")) {
+              if (location.startsWith("/group-chat/") && !location.includes("/agents") && !location.includes("/settings") && !location.includes("/members")) {
                 return <GroupChat />;
               }
               if (location === "/create-group-chat") {
