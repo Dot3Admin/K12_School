@@ -5452,6 +5452,16 @@ export async function setupDocumentFix(app: Express) {
         replyOrder: undefined
       });
 
+      // 모든 멤버에게 제목 변경 알림 브로드캐스트
+      const { broadcastWithEventId } = await import('./index.js');
+      
+      // chat_list_update 이벤트 전송 (채팅 목록 갱신)
+      broadcastWithEventId('chat_list_update', {
+        groupChatId,
+        title: title.trim(),
+        action: 'title_changed'
+      }, `chat_list_${groupChatId}_title`);
+
       res.json({ 
         success: true, 
         title: title.trim(),
