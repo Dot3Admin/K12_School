@@ -25,11 +25,11 @@ import NotFound from "@/pages/not-found";
 import StyleDemo from "@/components/StyleDemo";
 
 function Router() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, user } = useAuth();
   const isTablet = useIsTablet();
   
   // Setup SSE for real-time updates - always call hook but only connect when authenticated
-  useSSE(isAuthenticated);
+  useSSE(isAuthenticated, user?.id);
 
   // 글로벌 프리로딩 - 인증된 사용자만
   const { data: preloadedChats, isLoading: preloadingLoading, isSuccess: preloadingSuccess } = useQuery<any>({

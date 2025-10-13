@@ -49,7 +49,7 @@ function messageReducer(state: MessageState, action: MessageAction): MessageStat
   }
 }
 
-export function useSSE(isAuthenticated: boolean) {
+export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
   const queryClient = useQueryClient();
   const eventSourceRef = useRef<EventSource | null>(null);
   const sequenceCounterRef = useRef<number>(0);
@@ -95,10 +95,15 @@ export function useSSE(isAuthenticated: boolean) {
         } else if (data.type === 'group_chat_message') {
           const { groupChatId, message } = data;
           
-          // 🚫 내가 보낸 사용자 메시지는 SSE 무시 (낙관적 업데이트 이미 처리됨)
-          if (message.isBot === false) {
+          // 🚫 내가 보낸 사용자 메시지만 SSE 무시 (낙관적 업데이트 이미 처리됨)
+          if (message.isBot === false && message.senderId === currentUserId) {
             console.log(`[🚫 SSE SKIP] 내가 보낸 사용자 메시지는 낙관적 업데이트로 이미 처리됨 - 메시지 ID: ${message.id}`);
             return;
+          }
+          
+          // ✅ 다른 사람이 보낸 사용자 메시지는 표시
+          if (message.isBot === false && message.senderId !== currentUserId) {
+            console.log(`[📨 SSE 다른 사용자 메시지] 사용자 ${message.senderId}의 메시지 수신 - 메시지 ID: ${message.id}`);
           }
           
           if (!message.messageKey && message.agentId && message.userTurnId) {
@@ -177,7 +182,7 @@ export function useSSE(isAuthenticated: boolean) {
       }
       dispatch({ type: 'CLEAR_ALL' });
     };
-  }, [isAuthenticated, queryClient]);
+  }, [isAuthenticated, currentUserId, queryClient]);
 
   useEffect(() => {
     const sortedMessages = Array.from(messageState.pendingMessages.values())
