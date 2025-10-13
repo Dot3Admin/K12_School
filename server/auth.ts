@@ -224,7 +224,8 @@ export function setupAuth(app: Express) {
         gender: user.gender,
         country: user.country,
         religion: user.religion,
-        occupation: user.occupation
+        occupation: user.occupation,
+        lifeStage: user.lifeStage
       });
     } catch (error) {
       console.error("Error fetching user:", error);
@@ -238,11 +239,19 @@ export function setupAuth(app: Express) {
     
     try {
       const userId = (req.user as SelectUser).id;
-      const { name, email, position, userMemo, nickname, age, gender, country, religion, occupation, preferredLanguage } = req.body;
+      const { name, email, position, userMemo, nickname, age, gender, country, religion, occupation, preferredLanguage, lifeStage } = req.body;
+
+      console.log('[AUTH.TS PROFILE UPDATE] 받은 데이터:', { userId, lifeStage, nickname });
 
       const user = await storage.getUser(userId);
       if (!user) {
         return res.status(404).json({ message: "User not found" });
+      }
+
+      // 🔒 LifeStage 값 검증
+      const VALID_LIFE_STAGES = ["EC", "LC", "EA", "AD", "YA1", "YA2", "MA1", "MA2", "FS"];
+      if (lifeStage !== undefined && lifeStage !== "" && lifeStage !== null && !VALID_LIFE_STAGES.includes(lifeStage)) {
+        return res.status(400).json({ message: "Invalid lifeStage value" });
       }
 
       // Build updates object with only defined fields
@@ -258,6 +267,9 @@ export function setupAuth(app: Express) {
       if (religion !== undefined) updates.religion = religion;
       if (occupation !== undefined) updates.occupation = occupation;
       if (preferredLanguage !== undefined) updates.preferredLanguage = preferredLanguage;
+      if (lifeStage !== undefined) updates.lifeStage = lifeStage;
+
+      console.log('[AUTH.TS PROFILE UPDATE] updates 객체:', updates);
 
       // Update user profile
       const updatedUser = await storage.updateUser(userId, updates);
@@ -284,7 +296,8 @@ export function setupAuth(app: Express) {
           gender: updatedUser.gender,
           country: updatedUser.country,
           religion: updatedUser.religion,
-          occupation: updatedUser.occupation
+          occupation: updatedUser.occupation,
+          lifeStage: updatedUser.lifeStage
         }
       });
     } catch (error) {
