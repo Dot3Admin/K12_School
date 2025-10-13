@@ -144,6 +144,9 @@ export default function PersonalizationSettings() {
       lifeStage: editLifeStage || undefined,
     };
     
+    console.log('[프론트엔드] 저장할 프로필 데이터:', updatedProfile);
+    console.log('[프론트엔드] editLifeStage 값:', editLifeStage);
+    
     updateProfileMutation.mutate(updatedProfile);
   };
 
