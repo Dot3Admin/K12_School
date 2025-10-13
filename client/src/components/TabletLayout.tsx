@@ -505,7 +505,9 @@ function TabletLayout() {
               }
               // Main group chat route
               if (location.match(/\/group-chat\/\d+$/)) {
-                return <GroupChat />;
+                const match = location.match(/\/group-chat\/(\d+)$/);
+                const groupChatId = match ? match[1] : undefined;
+                return <GroupChat groupChatId={groupChatId} />;
               }
               if (selectedAgent) {
                 return activeTab === "chat" ? (
