@@ -1125,6 +1125,13 @@ export class DatabaseStorage implements IStorage {
           .set({ lastMessageAt: messageCreatedAt })
           .where(eq(groupChats.id, data.groupChatId));
         
+        // 5. 🚀 SSE 브로드캐스트 - 새 메시지 실시간 업데이트
+        const { broadcastWithEventId } = await import('./index.js');
+        broadcastWithEventId('group_chat_message', {
+          groupChatId: data.groupChatId,
+          message: result
+        }, `group_msg_${result.id}`);
+        
         // Lock은 트랜잭션 종료 시 자동 해제됨
         return result;
       });
