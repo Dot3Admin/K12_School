@@ -2558,6 +2558,22 @@ export default function GroupChat() {
     return result;
   };
 
+  // 🤖 에이전트 메시지 감지 헬퍼 함수
+  const isAgentMessage = (msg: GroupChatMessage): boolean => {
+    const hasAgentId = msg.agentId != null && msg.agentId !== undefined;
+    const hasAgent = msg.agent != null && msg.agent !== undefined;
+    const hasAgentName = (msg as any).agentName != null && (msg as any).agentName !== undefined;
+    
+    const result = hasAgentId || hasAgent || hasAgentName;
+    
+    // 🔍 디버그: 재접속 시 메시지 구조 확인
+    if (!result && !msg.senderId) {
+      console.log(`[🔍 AGENT CHECK FAILED] msg.id=${msg.id}, agentId=${msg.agentId}, agent=${!!msg.agent}, agentName=${(msg as any).agentName}`);
+    }
+    
+    return result;
+  };
+
   // 🚫 Phase 3: agentId로 에이전트 이름 찾기 (강건한 fallback 시스템)
   const findAgentNameById = (agentId: number): string => {
     const agent = groupChat?.agents.find(a => a.agent?.id === agentId || (a as any).agentId === agentId);
@@ -3150,7 +3166,7 @@ export default function GroupChat() {
             >
               <div className={`max-w-[95%] md:max-w-[60ch] ${isMyMessage(msg) ? 'order-2' : 'order-1'}`}>
                 {/* 발신자 이름과 시간 (챗봇 메시지인 경우) */}
-                {!isMyMessage(msg) && (msg.agentId || msg.agent) && (
+                {!isMyMessage(msg) && isAgentMessage(msg) && (
                   <div className="flex items-center gap-2 mb-1 px-2">
                     <span className="text-xs font-medium text-muted-foreground korean-text">
                       {/* 🚫 Phase 3: 강건한 agentName fallback 시스템 */}
@@ -3168,7 +3184,7 @@ export default function GroupChat() {
                 )}
 
                 {/* 발신자 이름 (일반 사용자 메시지인 경우) */}
-                {!isMyMessage(msg) && !(msg.agentId || msg.agent) && (
+                {!isMyMessage(msg) && !isAgentMessage(msg) && (
                   <div className="text-xs mb-1 px-2">
                     <span className="text-gray-500">
                       {msg.sender?.name || msg.sender?.username}
@@ -3181,7 +3197,7 @@ export default function GroupChat() {
                   className={`${
                     isMyMessage(msg)
                       ? 'minimal-message user'
-                      : msg.agentId || msg.agent
+                      : isAgentMessage(msg)
                       ? 'minimal-message assistant'
                       : 'minimal-message other-user'
                   }`}
@@ -3190,7 +3206,7 @@ export default function GroupChat() {
                     {typeof msg.content === 'string' ? formatMessageContent(msg.content) : JSON.stringify(msg.content)}
                   </p>
                   {/* 시간 표시 - 내 메시지이거나 일반 사용자 메시지인 경우만 */}
-                  {(isMyMessage(msg) || !(msg.agentId || msg.agent)) && (
+                  {(isMyMessage(msg) || !isAgentMessage(msg)) && (
                     <div
                       className={`text-xs mt-1 ${
                         isMyMessage(msg) ? 'text-white/80' : 'text-gray-500'
