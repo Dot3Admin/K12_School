@@ -71,6 +71,21 @@ export const DEBATER_STYLES = [
 
 export type DebaterStyle = typeof DEBATER_STYLES[number];
 
+// 연령 단계 (LifeStage) 상수 정의
+export const LIFE_STAGES = [
+  "EC",   // 아동 전기 (Early Childhood) 7-9세
+  "LC",   // 아동 후기 (Late Childhood) 10-12세
+  "EA",   // 초기 청소년기 (Early Adolescence) 13-15세
+  "AD",   // 청소년기 (Adolescence) 16-18세
+  "YA1",  // 청년 전기 (Emerging Adulthood) 19-25세
+  "YA2",  // 청년 후기 (Early Adulthood) 26-35세
+  "MA1",  // 중년 전기 (Midlife Transition) 36-50세
+  "MA2",  // 중년 후기 (Mature Adulthood) 51-65세
+  "FS"    // 원숙기 (Fulfillment Stage) 66세 이상
+] as const;
+
+export type LifeStage = typeof LIFE_STAGES[number];
+
 // 언어 설정 상수 정의
 export const LANGUAGE_OPTIONS = [
   "question_language", // 질문 언어 (기본값)
@@ -234,6 +249,7 @@ export const users = pgTable("users", {
   country: varchar("country", { length: 100 }), // 국가 (역사·인물 평가, 가치관 반영)
   religion: varchar("religion", { length: 100 }), // 종교 (세계관 반영)
   occupation: varchar("occupation", { length: 200 }), // 직업/하는일/역할 (맥락 적합성)
+  lifeStage: varchar("life_stage", { length: 10 }), // 연령 단계 (EC, LC, EA, AD, YA1, YA2, MA1, MA2, FS)
   
   // AI 응답 톤 개인화를 위한 성향 정보
   personalityTraits: jsonb("personality_traits").default(JSON.stringify([])), // 성향 (예: ["introvert", "analytical", "creative"])

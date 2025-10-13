@@ -6120,12 +6120,18 @@ STYLE:
     }
   });
 
-  // 사용자 프로필 업데이트 (이름, 이메일, 호칭, 연령, 성별, 국가, 종교, 직업, 언어 설정)
+  // 사용자 프로필 업데이트 (이름, 이메일, 호칭, 연령, 성별, 국가, 종교, 직업, 언어 설정, 연령 단계)
   // Note: This endpoint is duplicated in server/auth.ts and should be consolidated
   app.patch('/api/user/profile', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.id;
-      const { name, email, nickname, age, gender, country, religion, occupation, preferredLanguage } = req.body;
+      const { name, email, nickname, age, gender, country, religion, occupation, preferredLanguage, lifeStage } = req.body;
+      
+      // 🔒 LifeStage 값 검증
+      const VALID_LIFE_STAGES = ["EC", "LC", "EA", "AD", "YA1", "YA2", "MA1", "MA2", "FS"];
+      if (lifeStage !== undefined && lifeStage !== "" && lifeStage !== null && !VALID_LIFE_STAGES.includes(lifeStage)) {
+        return res.status(400).json({ message: "Invalid lifeStage value" });
+      }
       
       const updates: any = {};
       if (name !== undefined) updates.name = name;
@@ -6137,6 +6143,7 @@ STYLE:
       if (religion !== undefined) updates.religion = religion;
       if (occupation !== undefined) updates.occupation = occupation;
       if (preferredLanguage !== undefined) updates.preferredLanguage = preferredLanguage;
+      if (lifeStage !== undefined) updates.lifeStage = lifeStage;
       
       if (Object.keys(updates).length === 0) {
         return res.status(400).json({ message: "No fields to update" });

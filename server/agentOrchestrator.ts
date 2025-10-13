@@ -1596,6 +1596,18 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
     groupChatId?: number,
     userId?: string
   ): Promise<string> {
+    // 🎯 사용자 LifeStage 정보 가져오기
+    let lifeStagePrompt = '';
+    if (userId) {
+      const user = await storage.getUser(userId);
+      if (user?.lifeStage) {
+        const { getLifeStagePromptText } = await import('./lifeStageConfig');
+        const { LifeStage } = await import('@shared/schema');
+        lifeStagePrompt = `\n${getLifeStagePromptText(user.lifeStage as any)}\n`;
+        console.log(`[👤 LifeStage] 사용자 연령 단계: ${user.lifeStage}`);
+      }
+    }
+
     // 🔑 대화방 설정 및 커스텀 프롬프트 가져오기
     let metaPromptSection = '';
     if (groupChatId) {
@@ -1841,7 +1853,7 @@ ${characterStatesText}
     const languageLevelConstraint = generateLanguageLevelPrompt(languageLevel);
 
     return `${languageLevelConstraint}
-
+${lifeStagePrompt}
 ${metaPromptSection}🌟 자연스러운 멀티 캐릭터 대화 생성 엔진
 
 ROLE:
@@ -4448,7 +4460,20 @@ ${characterBriefs}
       );
 
       // 전문성 강화 프롬프트 생성
-      const professionalPrompt = generateProfessionalPrompt(enhancedPersona);
+      let professionalPrompt = generateProfessionalPrompt(enhancedPersona);
+
+      // 🎯 사용자 LifeStage 정보 추가
+      try {
+        const user = await storage.getUser(userId);
+        if (user?.lifeStage) {
+          const { getLifeStagePromptText } = await import('./lifeStageConfig');
+          const lifeStageText = getLifeStagePromptText(user.lifeStage as any);
+          professionalPrompt = `${lifeStageText}\n\n${professionalPrompt}`;
+          console.log(`[👤 LifeStage] ${agent.name} 대화에 연령 단계 적용: ${user.lifeStage}`);
+        }
+      } catch (error) {
+        console.error('[LifeStage 조회 실패]:', error);
+      }
 
       // 🌍 사용자-에이전트 관계 조회
       let relationship = '친구'; // 기본값

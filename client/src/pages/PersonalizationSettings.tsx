@@ -4,6 +4,13 @@ import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { 
   Save,
   X,
@@ -13,6 +20,18 @@ import {
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+
+const LIFE_STAGE_OPTIONS = [
+  { value: "EC", label: "아동 전기 (7-9세)", labelEn: "Early Childhood (7-9)" },
+  { value: "LC", label: "아동 후기 (10-12세)", labelEn: "Late Childhood (10-12)" },
+  { value: "EA", label: "초기 청소년기 (13-15세)", labelEn: "Early Adolescence (13-15)" },
+  { value: "AD", label: "청소년기 (16-18세)", labelEn: "Adolescence (16-18)" },
+  { value: "YA1", label: "청년 전기 (19-25세)", labelEn: "Emerging Adulthood (19-25)" },
+  { value: "YA2", label: "청년 후기 (26-35세)", labelEn: "Early Adulthood (26-35)" },
+  { value: "MA1", label: "중년 전기 (36-50세)", labelEn: "Midlife Transition (36-50)" },
+  { value: "MA2", label: "중년 후기 (51-65세)", labelEn: "Mature Adulthood (51-65)" },
+  { value: "FS", label: "원숙기 (66세 이상)", labelEn: "Fulfillment Stage (66+)" },
+];
 
 interface UserData {
   id: string;
@@ -27,6 +46,7 @@ interface UserData {
   country?: string;
   religion?: string;
   occupation?: string;
+  lifeStage?: string;
 }
 
 export default function PersonalizationSettings() {
@@ -41,6 +61,7 @@ export default function PersonalizationSettings() {
   const [editCountry, setEditCountry] = useState("");
   const [editReligion, setEditReligion] = useState("");
   const [editOccupation, setEditOccupation] = useState("");
+  const [editLifeStage, setEditLifeStage] = useState("");
   const [hasChanges, setHasChanges] = useState(false);
 
   const { data: user, isLoading } = useQuery<UserData>({
@@ -56,6 +77,7 @@ export default function PersonalizationSettings() {
       setEditCountry(user.country || "");
       setEditReligion(user.religion || "");
       setEditOccupation(user.occupation || "");
+      setEditLifeStage(user.lifeStage || "");
       setHasChanges(false);
     }
   }, [user]);
@@ -91,6 +113,11 @@ export default function PersonalizationSettings() {
     setHasChanges(true);
   };
 
+  const handleLifeStageChange = (value: string) => {
+    setEditLifeStage(value);
+    setHasChanges(true);
+  };
+
   const updateProfileMutation = useMutation({
     mutationFn: async (data: Partial<UserData>) => {
       return await apiRequest("PATCH", "/api/user/profile", data);
@@ -122,6 +149,7 @@ export default function PersonalizationSettings() {
       country: editCountry,
       religion: editReligion,
       occupation: editOccupation,
+      lifeStage: editLifeStage || undefined,
     };
     
     updateProfileMutation.mutate(updatedProfile);
@@ -135,6 +163,7 @@ export default function PersonalizationSettings() {
       setEditCountry(user.country || "");
       setEditReligion(user.religion || "");
       setEditOccupation(user.occupation || "");
+      setEditLifeStage(user.lifeStage || "");
       setHasChanges(false);
     }
   };
@@ -297,6 +326,30 @@ export default function PersonalizationSettings() {
                 className="korean-text"
                 placeholder={language === 'ko' ? '예: 교수, 학생, CEO' : 'e.g., Professor, Student, CEO'}
               />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="editLifeStage" className="text-sm text-gray-600 dark:text-gray-400">
+                {language === 'ko' ? '연령 단계' : 'Life Stage'}
+                <span className="text-xs text-gray-500 ml-2">
+                  {language === 'ko' ? '(연령대에 맞는 말투 및 주제 조정)' : '(Age-appropriate tone and topics)'}
+                </span>
+              </Label>
+              <Select
+                value={editLifeStage}
+                onValueChange={handleLifeStageChange}
+              >
+                <SelectTrigger id="editLifeStage" data-testid="select-life-stage" className="korean-text">
+                  <SelectValue placeholder={language === 'ko' ? '연령 단계를 선택하세요' : 'Select your life stage'} />
+                </SelectTrigger>
+                <SelectContent>
+                  {LIFE_STAGE_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value} className="korean-text">
+                      {language === 'ko' ? option.label : option.labelEn}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             {/* Save/Reset buttons when changes detected */}
