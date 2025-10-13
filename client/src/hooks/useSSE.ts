@@ -60,10 +60,7 @@ export function useSSE(isAuthenticated: boolean) {
   });
 
   useEffect(() => {
-    console.log('[🔍 SSE DEBUG] useSSE 실행됨, isAuthenticated:', isAuthenticated);
-    
     if (!isAuthenticated) {
-      console.log('[❌ SSE DEBUG] 인증 안 됨 - SSE 연결 생성 안 함');
       if (eventSourceRef.current) {
         eventSourceRef.current.close();
         eventSourceRef.current = null;
@@ -73,11 +70,9 @@ export function useSSE(isAuthenticated: boolean) {
     }
 
     if (eventSourceRef.current) {
-      console.log('[ℹ️ SSE DEBUG] SSE 이미 연결됨 - 스킵');
       return;
     }
 
-    console.log('[🚀 SSE DEBUG] EventSource 생성 중: /events');
     const eventSource = new EventSource('/events');
     eventSourceRef.current = eventSource;
 
