@@ -3127,8 +3127,8 @@ export default function GroupChat() {
         {uniqueMessages.map((msg, index) => {
           // 🔑 React Key 안정화: 에이전트 메시지는 messageKey, 사용자 메시지는 ID 사용
           const messageKey = makeMessageKey(msg);
-          const isAgentMessage = !!msg.agentId;
-          const uniqueKey = isAgentMessage ? messageKey : String(msg.id);
+          const isFromAgent = !!msg.agentId;
+          const uniqueKey = isFromAgent ? messageKey : String(msg.id);
           
           // 🔍 사용자 메시지 렌더링 추적
           const isUser = msg.senderId && !msg.agentId;
