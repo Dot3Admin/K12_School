@@ -2831,7 +2831,8 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
       // 즉시 저장
       const savedMessage = await storage.createGroupChatMessage({
         groupChatId: groupChatId,
-        senderId: messageData.agentId.toString(),
+        senderId: null,
+        agentId: messageData.agentId,
         content: finalContent,
         messageKey: messageKey,
         userTurnId: userTurnId,
@@ -2885,7 +2886,8 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
       // 즉시 저장
       await storage.createGroupChatMessage({
         groupChatId: groupChatId,
-        senderId: messageData.agentId.toString(),
+        senderId: null,
+        agentId: messageData.agentId,
         content: messageData.content,
         messageKey: messageKey,
         userTurnId: userTurnId,
@@ -4019,7 +4021,7 @@ ${characterBriefs}
             const savedMessage = await storage.createGroupChatMessage({
               groupChatId,
               content: resp.content,
-              senderId: `agent_${resp.agentId}`,
+              senderId: null,
               agentName: resp.agentName,
               agentId: resp.agentId,
               userTurnId: userTurnId || 'unknown',
@@ -4032,7 +4034,7 @@ ${characterBriefs}
               broadcastWithEventId('chat_list_update', { 
                 groupChatId, 
                 timestamp: new Date().toISOString(),
-                lastMessage: { content: resp.content, senderId: `agent_${resp.agentId}` }
+                lastMessage: { content: resp.content, agentId: resp.agentId }
               }, `chat_list_${groupChatId}_part_${savedMessage.id}`);
             } catch (broadcastError) {
               console.error('📡 채팅 목록 업데이트 이벤트 발송 실패:', broadcastError);

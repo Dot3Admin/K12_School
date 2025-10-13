@@ -2564,15 +2564,7 @@ export default function GroupChat() {
     const hasAgent = msg.agent != null && msg.agent !== undefined;
     const hasAgentName = (msg as any).agentName != null && (msg as any).agentName !== undefined;
     
-    const result = hasAgentId || hasAgent || hasAgentName;
-    
-    // 🔍 디버그: 모든 메시지의 구조 확인
-    console.log(`[🔍 MSG STRUCTURE] id=${msg.id}, senderId=${msg.senderId}, agentId=${msg.agentId}, hasAgent=${hasAgent}, result=${result}`);
-    if (msg.agent) {
-      console.log(`[🔍 AGENT OBJECT]`, msg.agent);
-    }
-    
-    return result;
+    return hasAgentId || hasAgent || hasAgentName;
   };
 
   // 🚫 Phase 3: agentId로 에이전트 이름 찾기 (강건한 fallback 시스템)
