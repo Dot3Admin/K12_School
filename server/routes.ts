@@ -6127,6 +6127,8 @@ STYLE:
       const userId = req.user.id;
       const { name, email, nickname, age, gender, country, religion, occupation, preferredLanguage, lifeStage } = req.body;
       
+      console.log('[PROFILE UPDATE] 받은 데이터:', { userId, lifeStage, age, nickname });
+      
       // 🔒 LifeStage 값 검증
       const VALID_LIFE_STAGES = ["EC", "LC", "EA", "AD", "YA1", "YA2", "MA1", "MA2", "FS"];
       if (lifeStage !== undefined && lifeStage !== "" && lifeStage !== null && !VALID_LIFE_STAGES.includes(lifeStage)) {
@@ -6144,6 +6146,8 @@ STYLE:
       if (occupation !== undefined) updates.occupation = occupation;
       if (preferredLanguage !== undefined) updates.preferredLanguage = preferredLanguage;
       if (lifeStage !== undefined) updates.lifeStage = lifeStage;
+      
+      console.log('[PROFILE UPDATE] updates 객체:', updates);
       
       if (Object.keys(updates).length === 0) {
         return res.status(400).json({ message: "No fields to update" });
