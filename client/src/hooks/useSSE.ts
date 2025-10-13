@@ -60,8 +60,11 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
   });
 
   useEffect(() => {
+    console.log('[🔄 SSE EFFECT] useEffect 실행 - isAuthenticated:', isAuthenticated, 'currentUserId:', currentUserId);
+    
     if (!isAuthenticated) {
       if (eventSourceRef.current) {
+        console.log('[🔒 SSE] 인증 안됨 - 기존 연결 종료');
         eventSourceRef.current.close();
         eventSourceRef.current = null;
       }
@@ -70,9 +73,11 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
     }
 
     if (eventSourceRef.current) {
+      console.log('[✅ SSE] 이미 연결되어 있음 - 스킵');
       return;
     }
 
+    console.log('[🚀 SSE] 새 EventSource 연결 시작...');
     const eventSource = new EventSource('/events');
     eventSourceRef.current = eventSource;
 
@@ -175,14 +180,25 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
     };
 
     eventSource.onerror = (error) => {
-      console.error('SSE 연결 오류:', error);
+      console.error('[❌ SSE ERROR] 연결 오류:', error);
+      console.error('[❌ SSE ERROR] ReadyState:', eventSource.readyState);
+      console.error('[❌ SSE ERROR] URL:', eventSource.url);
+      
+      // ReadyState: 0 = CONNECTING, 1 = OPEN, 2 = CLOSED
+      if (eventSource.readyState === EventSource.CLOSED) {
+        console.error('[❌ SSE ERROR] 연결이 서버에 의해 닫혔습니다');
+      } else if (eventSource.readyState === EventSource.CONNECTING) {
+        console.error('[❌ SSE ERROR] 재연결 시도 중...');
+      }
     };
 
     return () => {
+      console.log('[🧹 SSE CLEANUP] useEffect 정리 함수 실행');
       if (eventSourceRef.current) {
+        console.log('[🛑 SSE] EventSource 연결 종료 중...');
         eventSourceRef.current.close();
         eventSourceRef.current = null;
-        console.log('SSE 연결 종료됨');
+        console.log('[✅ SSE] 연결 종료 완료');
       }
       dispatch({ type: 'CLEAR_ALL' });
     };
