@@ -1054,7 +1054,7 @@ export class DatabaseStorage implements IStorage {
       }
       
       // 🔐 Advisory Lock을 사용한 동시성 안전 upsert (TOCTOU 완전 방지)
-      return await db.transaction(async (tx) => {
+      const result = await db.transaction(async (tx) => {
         // 1. 메시지 내용 기반 고유 lock key 생성 (동일한 메시지는 동일한 lock)
         const senderKey = data.senderId || `agent_${data.agentId}` || 'unknown';
         const lockKey = createHash('sha1')
@@ -1125,16 +1125,18 @@ export class DatabaseStorage implements IStorage {
           .set({ lastMessageAt: messageCreatedAt })
           .where(eq(groupChats.id, data.groupChatId));
         
-        // 5. 🚀 SSE 브로드캐스트 - 새 메시지 실시간 업데이트
-        const { broadcastWithEventId } = await import('./index.js');
-        broadcastWithEventId('group_chat_message', {
-          groupChatId: data.groupChatId,
-          message: result
-        }, `group_msg_${result.id}`);
-        
         // Lock은 트랜잭션 종료 시 자동 해제됨
         return result;
       });
+      
+      // 5. 🚀 트랜잭션 완료 후 SSE 브로드캐스트 - 새 메시지 실시간 업데이트
+      const { broadcastWithEventId } = await import('./index.js');
+      broadcastWithEventId('group_chat_message', {
+        groupChatId: data.groupChatId,
+        message: result
+      }, `group_msg_${result.id}`);
+      
+      return result;
       
     } catch (error) {
       console.error('Error creating group chat message:', error);
