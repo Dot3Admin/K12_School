@@ -115,6 +115,15 @@ export function buildLoBoPrompt(
   if (user.occupation) userContext += `User occupation: ${user.occupation}. `;
   if (user.country) userContext += `User country: ${user.country}. `;
   
+  // LifeStage 기반 응답 개인화 추가
+  if (user.lifeStage) {
+    const { getLifeStagePromptText } = require('./lifeStageConfig');
+    const lifeStageInstruction = getLifeStagePromptText(user.lifeStage);
+    if (lifeStageInstruction) {
+      userContext += `${lifeStageInstruction} `;
+    }
+  }
+  
   // 최종 시스템 프롬프트 조립
   const systemPrompt = `
 [LoBo System Prompt]
