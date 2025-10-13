@@ -1600,12 +1600,17 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
     let lifeStagePrompt = '';
     if (userId) {
       const user = await storage.getUser(userId);
+      console.log(`[👤 DEBUG] userId: ${userId}, user: ${JSON.stringify(user)}`);
       if (user?.lifeStage) {
         const { getLifeStagePromptText } = await import('./lifeStageConfig');
         const { LifeStage } = await import('@shared/schema');
         lifeStagePrompt = `\n${getLifeStagePromptText(user.lifeStage as any)}\n`;
         console.log(`[👤 LifeStage] 사용자 연령 단계: ${user.lifeStage}`);
+      } else {
+        console.log(`[👤 DEBUG] lifeStage 없음 - user 객체:`, user);
       }
+    } else {
+      console.log(`[👤 DEBUG] userId가 없습니다`);
     }
 
     // 🔑 대화방 설정 및 커스텀 프롬프트 가져오기
