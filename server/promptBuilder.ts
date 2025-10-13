@@ -1,4 +1,5 @@
 import type { User, Agent, RelationshipTone } from "@shared/schema";
+import { getLifeStagePromptText } from "./lifeStageConfig";
 
 /**
  * 사용자 성향 기반 톤 수정자 생성
@@ -117,7 +118,6 @@ export function buildLoBoPrompt(
   
   // LifeStage 기반 응답 개인화 추가
   if (user.lifeStage) {
-    const { getLifeStagePromptText } = require('./lifeStageConfig');
     const lifeStageInstruction = getLifeStagePromptText(user.lifeStage);
     if (lifeStageInstruction) {
       userContext += `${lifeStageInstruction} `;
