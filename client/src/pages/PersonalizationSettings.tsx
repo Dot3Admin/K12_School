@@ -56,7 +56,6 @@ export default function PersonalizationSettings() {
   
   // Form states for inline editing
   const [editNickname, setEditNickname] = useState("");
-  const [editAge, setEditAge] = useState<string>("");
   const [editGender, setEditGender] = useState("");
   const [editCountry, setEditCountry] = useState("");
   const [editReligion, setEditReligion] = useState("");
@@ -72,7 +71,6 @@ export default function PersonalizationSettings() {
   useEffect(() => {
     if (user) {
       setEditNickname(user.nickname || "");
-      setEditAge(user.age?.toString() || "");
       setEditGender(user.gender || "");
       setEditCountry(user.country || "");
       setEditReligion(user.religion || "");
@@ -85,11 +83,6 @@ export default function PersonalizationSettings() {
   // Track changes
   const handleNicknameChange = (value: string) => {
     setEditNickname(value);
-    setHasChanges(true);
-  };
-
-  const handleAgeChange = (value: string) => {
-    setEditAge(value);
     setHasChanges(true);
   };
 
@@ -144,7 +137,6 @@ export default function PersonalizationSettings() {
   const handleSaveProfile = async () => {
     const updatedProfile: Partial<UserData> = {
       nickname: editNickname,
-      age: editAge ? parseInt(editAge, 10) : undefined,
       gender: editGender,
       country: editCountry,
       religion: editReligion,
@@ -158,7 +150,6 @@ export default function PersonalizationSettings() {
   const handleResetChanges = () => {
     if (user) {
       setEditNickname(user.nickname || "");
-      setEditAge(user.age?.toString() || "");
       setEditGender(user.gender || "");
       setEditCountry(user.country || "");
       setEditReligion(user.religion || "");
@@ -247,20 +238,27 @@ export default function PersonalizationSettings() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="editAge" className="text-sm text-gray-600 dark:text-gray-400">
-                {language === 'ko' ? '연령' : 'Age'}
+              <Label htmlFor="editLifeStage" className="text-sm text-gray-600 dark:text-gray-400">
+                {language === 'ko' ? '연령 단계' : 'Life Stage'}
                 <span className="text-xs text-gray-500 ml-2">
-                  {language === 'ko' ? '(설명 수준 조정용)' : '(For explanation level adjustment)'}
+                  {language === 'ko' ? '(연령대에 맞는 말투 및 주제 조정)' : '(Age-appropriate tone and topics)'}
                 </span>
               </Label>
-              <Input
-                id="editAge"
-                data-testid="input-age"
-                type="number"
-                value={editAge}
-                onChange={(e) => handleAgeChange(e.target.value)}
-                placeholder={language === 'ko' ? '예: 25' : 'e.g., 25'}
-              />
+              <Select
+                value={editLifeStage}
+                onValueChange={handleLifeStageChange}
+              >
+                <SelectTrigger id="editLifeStage" data-testid="select-life-stage" className="korean-text">
+                  <SelectValue placeholder={language === 'ko' ? '연령 단계를 선택하세요' : 'Select your life stage'} />
+                </SelectTrigger>
+                <SelectContent>
+                  {LIFE_STAGE_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value} className="korean-text">
+                      {language === 'ko' ? option.label : option.labelEn}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="space-y-2">
@@ -326,30 +324,6 @@ export default function PersonalizationSettings() {
                 className="korean-text"
                 placeholder={language === 'ko' ? '예: 교수, 학생, CEO' : 'e.g., Professor, Student, CEO'}
               />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="editLifeStage" className="text-sm text-gray-600 dark:text-gray-400">
-                {language === 'ko' ? '연령 단계' : 'Life Stage'}
-                <span className="text-xs text-gray-500 ml-2">
-                  {language === 'ko' ? '(연령대에 맞는 말투 및 주제 조정)' : '(Age-appropriate tone and topics)'}
-                </span>
-              </Label>
-              <Select
-                value={editLifeStage}
-                onValueChange={handleLifeStageChange}
-              >
-                <SelectTrigger id="editLifeStage" data-testid="select-life-stage" className="korean-text">
-                  <SelectValue placeholder={language === 'ko' ? '연령 단계를 선택하세요' : 'Select your life stage'} />
-                </SelectTrigger>
-                <SelectContent>
-                  {LIFE_STAGE_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value} className="korean-text">
-                      {language === 'ko' ? option.label : option.labelEn}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
             </div>
 
             {/* Save/Reset buttons when changes detected */}
