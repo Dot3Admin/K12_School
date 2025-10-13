@@ -249,8 +249,13 @@ interface CharacterSuggestion {
   recommendedAt?: number; // 추천된 시각 (타임스탬프)
 }
 
-export default function GroupChat() {
-  const { groupChatId } = useParams<{ groupChatId: string }>();
+interface GroupChatProps {
+  groupChatId?: string;
+}
+
+export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatProps = {}) {
+  const paramsResult = useParams<{ groupChatId: string }>();
+  const groupChatId = propsGroupChatId || paramsResult.groupChatId;
   const { user } = useAuth();
   const { t, language } = useLanguage();
   const { toast } = useToast();
