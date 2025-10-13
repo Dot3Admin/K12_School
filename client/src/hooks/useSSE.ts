@@ -95,6 +95,12 @@ export function useSSE(isAuthenticated: boolean) {
         } else if (data.type === 'group_chat_message') {
           const { groupChatId, message } = data;
           
+          // 🚫 내가 보낸 사용자 메시지는 SSE 무시 (낙관적 업데이트 이미 처리됨)
+          if (message.isBot === false) {
+            console.log(`[🚫 SSE SKIP] 내가 보낸 사용자 메시지는 낙관적 업데이트로 이미 처리됨 - 메시지 ID: ${message.id}`);
+            return;
+          }
+          
           if (!message.messageKey && message.agentId && message.userTurnId) {
             const turnIndex = message.replyOrder || 0;
             message.messageKey = `${groupChatId}:${message.userTurnId}:${message.agentId}:${turnIndex}`;
