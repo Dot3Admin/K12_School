@@ -3404,12 +3404,18 @@ export async function setupDocumentFix(app: Express) {
         lastMessage: { content, senderId: userId }
       }, `chat_list_${groupChatId}_${userMessage.id}`);
 
+      // ⚡ 즉시 응답 반환 (브라우저 HTTP 연결 블락 방지)
+      res.json({ 
+        userMessage, 
+        success: true
+      });
+
       // "@"으로 시작하는 메시지만 챗봇 응답 처리 (협업형 다중 에이전트 시스템)
       if (!content.trim().startsWith('@')) {
         // 챗봇 응답 종료 알림 (전송 버튼 활성화)
         await safeTypingEnd();
         cleanupOldTurnIds(); // 메모리 정리
-        return res.json({ userMessage, scenarioTurns: [] });
+        return;
       }
 
       console.log('[다중 에이전트 시스템] @질문 처리 시작');
@@ -3418,11 +3424,9 @@ export async function setupDocumentFix(app: Express) {
       // RACE CONDITION FIX: Use atomic locking instead of separate check+set
       const lockResult = await storage.lockGroupChatForResponse(groupChatId);
       if (!lockResult.success) {
-        return res.status(423).json({ 
-          message: "Cannot send messages while agent is responding",
-          isBlocked: true,
-          respondingAgent: lockResult.currentRespondingAgent
-        });
+        // 이미 응답 반환했으므로 로그만 출력
+        console.log(`[🔒 LOCK FAILED] 다른 에이전트가 응답 중: ${lockResult.currentRespondingAgent}`);
+        return;
       }
       isLocked = true; // Track that we successfully locked
 
@@ -3716,10 +3720,8 @@ export async function setupDocumentFix(app: Express) {
           sentTypingEnd = true;
           console.log('[🚫 @모두 처리] typing_end는 큐 워커 완료 시 발송 - finally 블록 차단');
           
-          // ✅ 즉시 응답 반환 (큐 워커가 백그라운드에서 AI 응답 생성)
-          return res.json({
-            ...userMessage
-          });
+          // ✅ 응답은 이미 반환됨 (line 3411) - 큐 워커가 백그라운드에서 AI 응답 생성
+          return;
         }
         
         // 특정 에이전트들만 선택된 경우
@@ -4564,7 +4566,7 @@ export async function setupDocumentFix(app: Express) {
         }
       }
 
-      res.json(userMessage);
+      // ✅ 응답은 이미 반환됨 (line 3411) - 모든 처리 완료
     } catch (error) {
       console.error("🚨 [CRITICAL ERROR] Group chat message processing failed:", error);
       console.error("🚨 [ERROR STACK]", (error as Error)?.stack);
@@ -4579,10 +4581,7 @@ export async function setupDocumentFix(app: Express) {
         console.error("🚨 [EMERGENCY SSE FAILED]", sseError);
       }
       
-      res.status(500).json({ 
-        message: "Failed to send message",
-        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
-      });
+      // ⚠️ 응답은 이미 반환됨 (line 3411) - 에러 로그만 기록
     } finally {
       // CENTRALIZED CLEANUP: Ensure unlock and typing_end broadcast on all code paths
       if (isLocked) {
