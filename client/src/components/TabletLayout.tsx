@@ -135,18 +135,16 @@ function TabletLayout() {
       groupChat?: any;
     }> = [];
 
-    // Add group chats only in chat tab
-    if (activeTab === "chat") {
-      groupChats.forEach((groupChat: any) => {
-        allChats.push({
-          type: 'group',
-          id: groupChat.id,
-          title: groupChat.title,
-          lastMessageAt: groupChat.lastMessageAt,
-          groupChat
-        });
+    // Add group chats (always show regardless of tab)
+    groupChats.forEach((groupChat: any) => {
+      allChats.push({
+        type: 'group',
+        id: groupChat.id,
+        title: groupChat.title,
+        lastMessageAt: groupChat.lastMessageAt,
+        groupChat
       });
-    }
+    });
 
     // Add individual agent conversations
     filteredAgents.forEach(agent => {
@@ -362,6 +360,7 @@ function TabletLayout() {
                       const match = location.match(/^\/group-chat\/(\d+)/);
                       const currentGroupChatId = match ? parseInt(match[1]) : null;
                       const isSelectedGroup = currentGroupChatId === chat.id;
+                      
                       return (
                         <Link key={`group-${chat.id}`} href={`/group-chat/${chat.id}`} className="block w-full">
                           <div className={`relative bg-card rounded-2xl p-2.5 transition-all cursor-pointer  min-h-[60px] ${
