@@ -1130,11 +1130,13 @@ export class DatabaseStorage implements IStorage {
       });
       
       // 5. 🚀 트랜잭션 완료 후 SSE 브로드캐스트 - 새 메시지 실시간 업데이트
+      console.log(`[📡 BROADCAST START] 메시지 브로드캐스트 시작 - ID: ${result.id}, groupChatId: ${data.groupChatId}`);
       const { broadcastWithEventId } = await import('./index.js');
       broadcastWithEventId('group_chat_message', {
         groupChatId: data.groupChatId,
         message: result
       }, `group_msg_${result.id}`);
+      console.log(`[📡 BROADCAST END] 메시지 브로드캐스트 완료 - ID: ${result.id}`);
       
       return result;
       

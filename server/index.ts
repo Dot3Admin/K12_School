@@ -48,6 +48,8 @@ export function getNextEventId(): number {
 
 // 🚀 강화된 브로드캐스트 함수: Event ID + 중복 방지
 export function broadcastWithEventId(eventType: string, eventData: any, uniqueKey?: string): number {
+  console.log(`[📡 BROADCAST CALLED] 타입: ${eventType}, uniqueKey: ${uniqueKey}, 현재 클라이언트: ${sseClients.size}개`);
+  
   // 🚫 중복 방지: uniqueKey가 있다면 이미 브로드캐스트된 것인지 확인
   if (uniqueKey && broadcastedEventIds.has(uniqueKey)) {
     console.log(`[🚫 BROADCAST DUPLICATE] ${uniqueKey} already sent - skipping`);
