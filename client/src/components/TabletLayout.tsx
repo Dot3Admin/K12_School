@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocation, Link } from "wouter";
+import { useLocation, Link, useParams } from "wouter";
 import { formatDistanceToNow } from "date-fns";
 import { ko } from "date-fns/locale";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
@@ -92,6 +92,7 @@ function getCategoryBadgeStyle(category: string) {
 
 function TabletLayout() {
   const [location, navigate] = useLocation();
+  const params = useParams<{ agentId?: string; groupChatId?: string }>();
   const [activeTab, setActiveTab] = useState<"chat" | "management">("chat");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("전체");
@@ -357,7 +358,10 @@ function TabletLayout() {
                 {sortedCombinedChats.map((chat) => {
                     if (chat.type === 'group') {
                       // Group chat rendering
-                      const isSelectedGroup = location === `/group-chat/${chat.id}`;
+                      // Extract groupChatId from location
+                      const match = location.match(/^\/group-chat\/(\d+)/);
+                      const currentGroupChatId = match ? parseInt(match[1]) : null;
+                      const isSelectedGroup = currentGroupChatId === chat.id;
                       return (
                         <Link key={`group-${chat.id}`} href={`/group-chat/${chat.id}`} className="block w-full">
                           <div className={`relative bg-card rounded-2xl p-2.5 transition-all cursor-pointer  min-h-[60px] ${
