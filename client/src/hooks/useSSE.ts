@@ -96,13 +96,17 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
           const { groupChatId, message } = data;
           
           // 🚫 내가 보낸 사용자 메시지만 SSE 무시 (낙관적 업데이트 이미 처리됨)
-          if (message.isBot === false && message.senderId === currentUserId) {
-            console.log(`[🚫 SSE SKIP] 내가 보낸 사용자 메시지는 낙관적 업데이트로 이미 처리됨 - 메시지 ID: ${message.id}`);
+          // senderId가 있으면 사용자 메시지, agentId가 있으면 AI 메시지
+          const isUserMessage = !!message.senderId;
+          const isMyMessage = message.senderId === currentUserId;
+          
+          if (isUserMessage && isMyMessage) {
+            console.log(`[🚫 SSE SKIP] 내가 보낸 사용자 메시지는 낙관적 업데이트로 이미 처리됨 - 메시지 ID: ${message.id}, senderId: ${message.senderId}`);
             return;
           }
           
           // ✅ 다른 사람이 보낸 사용자 메시지는 표시
-          if (message.isBot === false && message.senderId !== currentUserId) {
+          if (isUserMessage && !isMyMessage) {
             console.log(`[📨 SSE 다른 사용자 메시지] 사용자 ${message.senderId}의 메시지 수신 - 메시지 ID: ${message.id}`);
           }
           
