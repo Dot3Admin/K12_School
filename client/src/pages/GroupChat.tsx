@@ -143,7 +143,6 @@ const mergeMessages = (existing: Msg[], newMessages: Msg[]): Msg[] => {
     if (msg) mergedMessages.push(msg);
   }
   
-  console.log(`[🔄 MERGE] 기존 ${existing?.length || 0}개 + 신규 ${newMessages?.length || 0}개 → 최종 ${mergedMessages.length}개`);
   return mergedMessages;
 };
 
@@ -161,11 +160,8 @@ const isUserMessage = (msg: GroupChatMessage) =>
  */
 const normalizeMessages = (raw: Msg[]): Msg[] => {
   if (!raw?.length) {
-    console.log(`[🎯 정규화] 빈 배열 입력`);
     return [];
   }
-  
-  console.log(`[🎯 정규화 시작] 원본 ${raw.length}개 메시지 처리 중...`);
   
   // 🚀 강력한 중복 제거: ID 기반 단순화
   const seenIds = new Set<string>();
@@ -178,7 +174,6 @@ const normalizeMessages = (raw: Msg[]): Msg[] => {
     
     // ID나 키가 이미 존재하는지 확인
     if (seenIds.has(idKey) || seenKeys.has(messageKey)) {
-      console.log(`[🚫 SKIP] 중복 메시지 건너뜀: ID=${m.id}, key=${messageKey}`);
       continue;
     }
     
@@ -186,11 +181,8 @@ const normalizeMessages = (raw: Msg[]): Msg[] => {
     seenIds.add(idKey);
     seenKeys.add(messageKey);
     uniqueMessages.push(m);
-    
-    console.log(`[✅ ADD] 메시지 추가: ID=${m.id}, agent=${(m as any).agentId || 'user'}, content="${(m.content || '').substring(0, 30)}..."`);
   }
   
-  console.log(`[🎯 정규화 완료] 원본 ${raw.length}개 → 최종 ${uniqueMessages.length}개 (강력한 중복 제거)`);
   return uniqueMessages;
 };
 
@@ -375,28 +367,8 @@ export default function GroupChat() {
   // ✅ 순수 계산 기반 메시지 정규화 (normalizeMessages 사용)
   
   const messages = useMemo(() => {
-    // 🚨🚨🚨 강제 로그 - 반드시 실행되어야 함
-    console.log(`[🔥 USEMEMO FORCED] rawMessages=${rawMessages?.length}개, 현재시각=${new Date().toLocaleTimeString()}`);
-    console.log(`[🔥 DEBUGGING] 이 로그가 안 보이면 프론트엔드 업데이트 안됨!`);
-    
-    // 🚨 강제 실행을 위한 타임스탬프 추가
-    const timestamp = Date.now();
-    console.log(`[🚨 TIMESTAMP] ${timestamp} - mergeMessages 호출 전`);
-    
     // 🔑 messageKey 기반 upsert로 중복/누락 완벽 방지
     const list = mergeMessages([], rawMessages || []);
-    
-    console.log(`[🚨 TIMESTAMP] ${timestamp} - mergeMessages 완료: ${list.length}개`);
-    console.log(`[🚨 RESULT SAMPLE]`, list.slice(-5)?.map(m => ({ id: m.id, content: (m.content || '').substring(0, 30) + '...' })));
-    
-    // 사용자 메시지 확인
-    const userMsgs = list.filter(msg => (msg as any).senderId && !(msg as any).agentId);
-    const botMsgs = list.filter(msg => (msg as any).agentId);
-    console.log(`[🔍 DEBUG] user=${userMsgs.length}, bot=${botMsgs.length}`);
-    
-    if (userMsgs.length > 0) {
-      console.log(`[🔍 DEBUG] 사용자 메시지 마지막 3개:`, userMsgs.slice(-3).map(m => ({content: m.content, id: m.id, senderId: (m as any).senderId})));
-    }
     
     return list;
   }, [rawMessages, groupChatId]); // 함수 참조 제거!
@@ -2551,10 +2523,6 @@ export default function GroupChat() {
 
   const isMyMessage = (msg: GroupChatMessage) => {
     const result = msg.senderId === user?.id;
-    // 🔍 사용자 메시지 디버깅
-    if (msg.senderId && !msg.agentId) {
-      console.log(`[🔍 USER CHECK] senderId=${msg.senderId}, user.id=${user?.id}, isMyMessage=${result}`);
-    }
     return result;
   };
 

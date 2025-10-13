@@ -1411,7 +1411,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
                     const savedMessage = await storage.createGroupChatMessage({
                       groupChatId,
                       content: transformedContent,
-                      senderId: `agent_${agent.id}`,
+                      senderId: null,
                       agentName: agent.name,
                       agentId: agent.id,
                       userTurnId: userTurnId,
@@ -3474,7 +3474,7 @@ JSON 배열 형식으로 대화 생성:
               const savedMessage = await storage.createGroupChatMessage({
                 groupChatId,
                 content: firstTurn[0].text,
-                senderId: `agent_${matchingAgent.id}`,
+                senderId: null,
                 agentName: matchingAgent.name,
                 agentId: matchingAgent.id,
                 userTurnId: userTurnId || 'unknown',
