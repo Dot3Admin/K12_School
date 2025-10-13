@@ -2566,9 +2566,10 @@ export default function GroupChat() {
     
     const result = hasAgentId || hasAgent || hasAgentName;
     
-    // 🔍 디버그: 재접속 시 메시지 구조 확인
-    if (!result && !msg.senderId) {
-      console.log(`[🔍 AGENT CHECK FAILED] msg.id=${msg.id}, agentId=${msg.agentId}, agent=${!!msg.agent}, agentName=${(msg as any).agentName}`);
+    // 🔍 디버그: 모든 메시지의 구조 확인
+    console.log(`[🔍 MSG STRUCTURE] id=${msg.id}, senderId=${msg.senderId}, agentId=${msg.agentId}, hasAgent=${hasAgent}, result=${result}`);
+    if (msg.agent) {
+      console.log(`[🔍 AGENT OBJECT]`, msg.agent);
     }
     
     return result;
