@@ -2023,9 +2023,11 @@ ${characterBriefs}
       
       // 👤 사용자 LifeStage 정보 가져오기
       let lifeStagePrompt = '';
+      let userLifeStage: string | null = null;
       if (userId) {
         const user = await storage.getUser(userId);
         if (user?.lifeStage) {
+          userLifeStage = user.lifeStage;
           const { getLifeStagePromptText } = await import('./lifeStageConfig');
           lifeStagePrompt = `\n${getLifeStagePromptText(user.lifeStage as any)}\n`;
           console.log(`[👤 LifeStage 통합] 사용자 연령 단계: ${user.lifeStage}`);
@@ -2086,13 +2088,54 @@ ${characterBriefs}
         // 🔒 캐논락 모드 확인 및 적용 (최우선)
         const relationshipType = relationshipTypeMap?.get(agent.id);
         if (relationshipType === 'canon_lock') {
-          console.log(`[🔒 캐논락 활성화] ${agent.name} - generateUnifiedScenarioResponse에서 감지`);
-          return `${index + 1}. **${agent.name}** 🔒 CANON LOCK 모드:
+          console.log(`[🔒 캐논락 활성화] ${agent.name} - generateUnifiedScenarioResponse에서 감지 (LifeStage: ${userLifeStage || 'none'})`);
+          
+          // 연령별 캐논락 스타일 정의
+          let ageSpecificGuidance = '';
+          if (userLifeStage === 'EC') {
+            // 7-9세: 주일학교 선생님 스타일
+            ageSpecificGuidance = `
+📚 주일학교 선생님 모드 (7-9세 아동):
+- 매우 쉬운 말로 설명 (어려운 단어 금지)
+- 짧은 문장 사용 (1-2문장)
+- 성경 이야기를 쉽게 풀어서 설명
+- "예수님은 너를 사랑해", "하나님이 만드셨어" 같은 단순한 표현
+- 이모지 사용 😊 ✝️ 📖
+- 성경 구절은 1-2개만, 매우 쉽게 설명`;
+          } else if (userLifeStage === 'LC') {
+            // 10-12세: 어린이 성경 공부 리더
+            ageSpecificGuidance = `
+📖 어린이 성경 공부 리더 모드 (10-12세):
+- 쉬운 말 위주, 성경 이야기 중심
+- 2-3문장으로 설명
+- "성경에서는~", "예수님께서~" 같은 자연스러운 표현
+- 성경 구절 2개 정도, 쉽게 풀이`;
+          } else if (userLifeStage === 'EA') {
+            // 13-15세: 중고등부 리더
+            ageSpecificGuidance = `
+⛪ 중고등부 리더 모드 (13-15세):
+- 친근하면서도 신앙적인 언어
+- 3-4문장으로 설명
+- 성경 구절과 함께 현대적 해석
+- "진짜 중요한 건~", "성경은 말해" 같은 자연스러운 표현`;
+          } else if (userLifeStage === 'AD') {
+            // 16-18세: 고등부/청년부
+            ageSpecificGuidance = `
+✝️ 고등부/청년부 모드 (16-18세):
+- 진지하면서 공감적인 신앙 언어
+- 성경 구절 2-3개
+- 교리보다 관계와 신앙 성장 강조`;
+          } else {
+            // 성인: 기존 캐논락 스타일
+            ageSpecificGuidance = `
 - 1인칭으로 답변, 성경(개역개정) 구절 3개 이상 필수 인용
 - 핵심 교리(삼위일체, 그리스도 신인성, 성경 권위, 십자가 대속, 그리스도 유일성) 대조 필수
 - 이단/사이비 판별 시 "이것은 이단입니다", "거짓 가르침입니다" 등 단정적 판단으로 종결 필수
 - "다양한 시각", "논란", "개인 판단" 등 중립적 표현 절대 금지
 - 교단 입장(예장통합, 예장합동, 감리교 등) 인용하여 "○○교단에서 이단으로 규정" 명시`;
+          }
+          
+          return `${index + 1}. **${agent.name}** 🔒 CANON LOCK 모드:${ageSpecificGuidance}`;
         }
         
         // 복잡도가 deep 또는 expert일 때 전문성 강화
