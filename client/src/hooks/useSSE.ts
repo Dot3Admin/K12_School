@@ -53,6 +53,10 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
   const queryClient = useQueryClient();
   const eventSourceRef = useRef<EventSource | null>(null);
   const sequenceCounterRef = useRef<number>(0);
+  const currentUserIdRef = useRef<string | undefined>(currentUserId);
+  
+  // Update ref when currentUserId changes (but don't trigger reconnection)
+  currentUserIdRef.current = currentUserId;
   
   const [messageState, dispatch] = useReducer(messageReducer, {
     pendingMessages: new Map(),
@@ -60,7 +64,7 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
   });
 
   useEffect(() => {
-    console.log('[🔄 SSE EFFECT] useEffect 실행 - isAuthenticated:', isAuthenticated, 'currentUserId:', currentUserId);
+    console.log('[🔄 SSE EFFECT] useEffect 실행 - isAuthenticated:', isAuthenticated, 'currentUserId:', currentUserIdRef.current);
     
     if (!isAuthenticated) {
       if (eventSourceRef.current) {
@@ -103,7 +107,7 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
           // 🚫 내가 보낸 사용자 메시지만 SSE 무시 (낙관적 업데이트 이미 처리됨)
           // senderId가 있으면 사용자 메시지, agentId가 있으면 AI 메시지
           const isUserMessage = !!message.senderId;
-          const isMyMessage = message.senderId === currentUserId;
+          const isMyMessage = message.senderId === currentUserIdRef.current;
           
           if (isUserMessage && isMyMessage) {
             console.log(`[🚫 SSE SKIP] 내가 보낸 사용자 메시지는 낙관적 업데이트로 이미 처리됨 - 메시지 ID: ${message.id}, senderId: ${message.senderId}`);
@@ -202,7 +206,7 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
       }
       dispatch({ type: 'CLEAR_ALL' });
     };
-  }, [isAuthenticated, currentUserId, queryClient]);
+  }, [isAuthenticated]); // Only reconnect when authentication changes
 
   useEffect(() => {
     const sortedMessages = Array.from(messageState.pendingMessages.values())
