@@ -3180,18 +3180,33 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                 )}
                 
                 {/* 메시지 내용 */}
-                <div
-                  className={`${
-                    isMyMessage(msg)
-                      ? 'minimal-message user'
-                      : isAgentMessage(msg)
-                      ? 'minimal-message assistant'
-                      : 'minimal-message other-user'
-                  }`}
-                >
-                  <p className="whitespace-pre-wrap">
-                    {typeof msg.content === 'string' ? formatMessageContent(msg.content) : JSON.stringify(msg.content)}
-                  </p>
+                <div className="relative">
+                  <div
+                    className={`${
+                      isMyMessage(msg)
+                        ? 'minimal-message user'
+                        : isAgentMessage(msg)
+                        ? 'minimal-message assistant'
+                        : 'minimal-message other-user'
+                    }`}
+                  >
+                    <p className="whitespace-pre-wrap">
+                      {typeof msg.content === 'string' ? formatMessageContent(msg.content) : JSON.stringify(msg.content)}
+                    </p>
+                  </div>
+                  
+                  {/* SVG 꼬리 - 사용자 메시지용 */}
+                  {isMyMessage(msg) && (
+                    <svg 
+                      className="absolute bottom-0 right-[-9px]" 
+                      width="20" 
+                      height="20" 
+                      viewBox="0 0 20 20"
+                      style={{ fill: '#1787F9' }}
+                    >
+                      <path d="M 0 0 Q 20 0, 20 10 Q 20 20, 7 20 Q 0 17, 0 10 Z" />
+                    </svg>
+                  )}
                 </div>
               </div>
             </div>

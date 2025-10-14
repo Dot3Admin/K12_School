@@ -366,40 +366,13 @@
   background: #1787F9 !important;
   color: #ffffff !important;
   margin-left: auto;
-  margin-right: 6px;
+  margin-right: 0;
   border-radius: 24px;
   position: relative;
   /* float과 clear 제거 - flexbox와 충돌 방지 */
 }
 
-/* 꼬리 부분 - 곡선 처리 */
-.minimal-message.user::before {
-  content: '';
-  position: absolute;
-  bottom: 3px;
-  right: -5px;
-  width: 12px;
-  height: 18px;
-  background: #1787F9 !important;
-  border-radius: 0 0 0 100%;
-  z-index: -1;
-}
-
-.minimal-message.user::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  right: -6px;
-  width: 20px;
-  height: 20px;
-  background: white;
-  border-radius: 0 0 0 20px;
-}
-
-/* 다크모드용 배경 마스크 */
-.dark .minimal-message.user::after {
-  background: #1f2937;
-}
+/* SVG 꼬리는 컴포넌트에서 직접 렌더링 */
 
 /* AI 메시지 - 미니멀 플랫 스타일 with 말풍선 tail */
 .minimal-message.assistant {
