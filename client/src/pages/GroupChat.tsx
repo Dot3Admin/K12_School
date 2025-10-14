@@ -3180,7 +3180,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                 )}
                 
                 {/* 메시지 내용 */}
-                <div className="relative">
+                <div className="relative inline-block">
                   <div
                     className={`${
                       isMyMessage(msg)
@@ -3195,16 +3195,29 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                     </p>
                   </div>
                   
-                  {/* SVG 꼬리 - 사용자 메시지용 */}
+                  {/* SVG 꼬리 - 사용자 메시지용 (오른쪽 하단) */}
                   {isMyMessage(msg) && (
                     <svg 
-                      className="absolute bottom-0 right-[-9px]" 
-                      width="20" 
-                      height="20" 
-                      viewBox="0 0 20 20"
+                      className="absolute bottom-0 right-[-8px]" 
+                      width="12" 
+                      height="19" 
+                      viewBox="0 0 12 19"
                       style={{ fill: '#1787F9' }}
                     >
-                      <path d="M 0 0 Q 20 0, 20 10 Q 20 20, 7 20 Q 0 17, 0 10 Z" />
+                      <path d="M 0,0 C 0,0 12,0 12,7.5 C 12,19 3,19 3,19 C 3,19 0,15 0,7.5 Z" />
+                    </svg>
+                  )}
+                  
+                  {/* SVG 꼬리 - AI/봇 메시지용 (왼쪽 하단) */}
+                  {isAgentMessage(msg) && (
+                    <svg 
+                      className="absolute bottom-0 left-[-8px]" 
+                      width="12" 
+                      height="19" 
+                      viewBox="0 0 12 19"
+                      style={{ fill: '#e6e7e8' }}
+                    >
+                      <path d="M 12,0 C 12,0 0,0 0,7.5 C 0,19 9,19 9,19 C 9,19 12,15 12,7.5 Z" />
                     </svg>
                   )}
                 </div>
