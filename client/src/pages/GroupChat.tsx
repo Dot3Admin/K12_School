@@ -1145,15 +1145,14 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
         id: Date.now(), // 임시 ID
         groupChatId: Number(groupChatId),
         content: variables.content,
-        senderId: user?.id || '',
+        senderId: user?.id || '', // 사용자 메시지는 senderId 있음
         senderName: user?.firstName || '사용자',
         createdAt: new Date().toISOString(),
-        isBot: false,
-        targetAgentIds: variables.targetAgentIds || undefined, // TypeScript 호환성 수정
-        replyOrder: variables.replyOrder || undefined, // TypeScript 호환성 수정
-        agentId: undefined as number | undefined, // 누락된 필드 추가
-        userTurnId: undefined as string | undefined, // 누락된 필드 추가
-        reactions: [] as any[] // 누락된 필드 추가
+        targetAgentIds: variables.targetAgentIds || undefined,
+        replyOrder: variables.replyOrder || undefined,
+        agentId: undefined as number | undefined, // AI 메시지가 아니므로 undefined
+        userTurnId: undefined as string | undefined,
+        reactions: [] as any[]
       };
 
       // 🔄 Step 2: merge 방식으로 사용자 메시지 낙관적 업데이트
