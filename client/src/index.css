@@ -372,7 +372,23 @@
   /* float과 clear 제거 - flexbox와 충돌 방지 */
 }
 
-/* SVG 꼬리는 컴포넌트에서 직접 렌더링 */
+/* SVG 꼬리 스타일 */
+.bubble-tail-user {
+  fill: #1787F9;
+}
+
+.bubble-tail-assistant {
+  fill: #e6e7e8;
+}
+
+/* 다크모드 SVG 꼬리 */
+.dark .bubble-tail-user {
+  fill: #3b82f6;
+}
+
+.dark .bubble-tail-assistant {
+  fill: #334155;
+}
 
 /* AI 메시지 - 미니멀 플랫 스타일 with 말풍선 tail */
 .minimal-message.assistant {
