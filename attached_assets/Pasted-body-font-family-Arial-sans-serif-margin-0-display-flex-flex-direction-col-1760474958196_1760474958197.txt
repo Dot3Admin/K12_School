@@ -1,0 +1,97 @@
+body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    background-color: #f0f2f5; /* 전체 배경색 */
+}
+
+.chat-container {
+    flex-grow: 1; /* 남은 공간을 채움 */
+    padding: 10px;
+    overflow-y: auto; /* 내용이 넘치면 스크롤 */
+    display: flex;
+    flex-direction: column; /* 메시지가 아래로 쌓이도록 */
+}
+
+.message {
+    max-width: 70%; /* 말풍선의 최대 너비 */
+    padding: 10px 15px;
+    margin-bottom: 10px;
+    border-radius: 20px; /* 둥근 모서리 */
+    position: relative; /* 꼬리 위치 지정을 위함 */
+    word-wrap: break-word; /* 긴 단어 줄바꿈 */
+    box-shadow: 0 1px 0.5px rgba(0, 0, 0, 0.13); /* 그림자 */
+}
+
+/* 내가 보낸 메시지 (파란색) */
+.message.sender {
+    background-color: #007bff; /* 파란색 */
+    color: white;
+    align-self: flex-end; /* 오른쪽 정렬 */
+    margin-right: 15px; /* 꼬리 공간 확보 */
+}
+
+.message.sender::after {
+    content: '';
+    position: absolute;
+    right: -10px; /* 말풍선 꼬리 위치 */
+    bottom: 0;
+    width: 0;
+    height: 0;
+    border: 10px solid transparent;
+    border-left-color: #007bff; /* 꼬리 색상 */
+    border-bottom-color: #007bff;
+    border-bottom-left-radius: 10px; /* 꼬리 모양 조절 */
+}
+
+/* 챗봇(상대방)이 보낸 메시지 (회색) */
+.message.receiver {
+    background-color: #e0e0e0; /* 회색 */
+    color: #333;
+    align-self: flex-start; /* 왼쪽 정렬 */
+    margin-left: 15px; /* 꼬리 공간 확보 */
+}
+
+.message.receiver::after {
+    content: '';
+    position: absolute;
+    left: -10px; /* 말풍선 꼬리 위치 */
+    bottom: 0;
+    width: 0;
+    height: 0;
+    border: 10px solid transparent;
+    border-right-color: #e0e0e0; /* 꼬리 색상 */
+    border-bottom-color: #e0e0e0;
+    border-bottom-right-radius: 10px; /* 꼬리 모양 조절 */
+}
+
+/* 입력창 스타일 (필요시 추가 또는 수정) */
+.input-area {
+    display: flex;
+    padding: 10px;
+    border-top: 1px solid #ccc;
+    background-color: #fff;
+}
+
+.input-area input {
+    flex-grow: 1;
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    margin-right: 5px;
+}
+
+.input-area button {
+    padding: 8px 15px;
+    background-color: #007bff;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+.input-area button:hover {
+    background-color: #0056b3;
+}
