@@ -97,8 +97,14 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
         
         console.log('[✅ SSE] 인증 확인됨:', user.id, '- EventSource 연결 시작...');
         
+        // 🔄 이미 연결 중이거나 연결되어 있다면 스킵 (중복 연결 방지)
+        if (eventSourceRef.current) {
+          console.log('[⚠️ SSE] 이미 연결되어 있음, 새 연결 시도 취소');
+          return;
+        }
+        
         // 인증 확인 완료 - 이제 SSE 연결
-        const eventSource = new EventSource('/events');
+        const eventSource = new EventSource('/events', { withCredentials: true });
         eventSourceRef.current = eventSource;
 
         eventSource.onopen = () => {
