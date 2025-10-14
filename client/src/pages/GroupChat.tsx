@@ -3160,9 +3160,19 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                   </div>
                 )}
 
-                {/* 시간 표시 - 말풍선 위에 표시 (내 메시지인 경우) */}
+                {/* 멘션과 시간 표시 - 말풍선 위에 표시 (내 메시지인 경우) */}
                 {isMyMessage(msg) && (
-                  <div className="flex justify-end mb-1 px-2">
+                  <div className="flex justify-between items-center mb-1 px-2">
+                    <span className="text-xs text-gray-500">
+                      {(() => {
+                        const content = typeof msg.content === 'string' ? msg.content : '';
+                        const mentionMatch = content.match(/@(\S+)/);
+                        if (mentionMatch) {
+                          return `@${mentionMatch[1]}에게`;
+                        }
+                        return '';
+                      })()}
+                    </span>
                     <span className="text-xs text-gray-400">
                       {formatMessageTime(msg.createdAt)}
                     </span>
