@@ -367,7 +367,7 @@
   color: #ffffff !important;
   margin-left: auto;
   margin-right: 4px;
-  border-radius: 22px 22px 6px 22px;
+  border-radius: 20px;
   /* float과 clear 제거 - flexbox와 충돌 방지 */
 }
 
@@ -375,14 +375,14 @@
 .minimal-message.user::after {
   content: '';
   position: absolute;
-  bottom: 0;
-  right: -8px;
+  bottom: 2px;
+  right: -6px;
   width: 0;
   height: 0;
-  border: 8px solid transparent;
+  border: 10px solid transparent;
   border-left-color: #3b82f6 !important;
-  border-bottom: none;
-  transform: rotate(45deg);
+  border-right: 0;
+  border-bottom: 0;
 }
 
 /* AI 메시지 - 미니멀 플랫 스타일 with 말풍선 tail */
