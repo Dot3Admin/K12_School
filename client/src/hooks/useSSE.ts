@@ -81,121 +81,141 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
       return;
     }
 
-    console.log('[🚀 SSE] 새 EventSource 연결 시작...');
-    const eventSource = new EventSource('/events');
-    eventSourceRef.current = eventSource;
-
-    eventSource.onopen = () => {
-      console.log('[🔗 SSE OPENED] Connection established for real-time updates');
-    };
-
-    eventSource.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        console.log(`[📨 SSE RECEIVED] Type: ${data.type}, Event ID: ${data.eventId}`);
-        
-        if (data.type === 'agent_update') {
-          queryClient.invalidateQueries({ queryKey: ['/api/agents'] });
-          queryClient.invalidateQueries({ queryKey: ['/api/admin/agents'] });
-          queryClient.invalidateQueries({ queryKey: ['/api/agents/managed'] });
-          queryClient.invalidateQueries({ queryKey: ['/api/conversations'] });
-          
-          console.log(`실시간 에이전트 아이콘 업데이트 수신됨 (에이전트 ID: ${data.agentId})`);
-        } else if (data.type === 'group_chat_message') {
-          const { groupChatId, message } = data;
-          
-          // 🚫 내가 보낸 사용자 메시지만 SSE 무시 (낙관적 업데이트 이미 처리됨)
-          // senderId가 있으면 사용자 메시지, agentId가 있으면 AI 메시지
-          const isUserMessage = !!message.senderId;
-          const isMyMessage = message.senderId === currentUserIdRef.current;
-          
-          if (isUserMessage && isMyMessage) {
-            console.log(`[🚫 SSE SKIP] 내가 보낸 사용자 메시지는 낙관적 업데이트로 이미 처리됨 - 메시지 ID: ${message.id}, senderId: ${message.senderId}`);
-            return;
-          }
-          
-          // ✅ 다른 사람이 보낸 사용자 메시지는 표시
-          if (isUserMessage && !isMyMessage) {
-            console.log(`[📨 SSE 다른 사용자 메시지] 사용자 ${message.senderId}의 메시지 수신 - 메시지 ID: ${message.id}`);
-          }
-          
-          if (!message.messageKey && message.agentId && message.userTurnId) {
-            const turnIndex = message.replyOrder || 0;
-            message.messageKey = `${groupChatId}:${message.userTurnId}:${message.agentId}:${turnIndex}`;
-          }
-          
-          const sequence = sequenceCounterRef.current++;
-          const eventId = data.eventId || `${groupChatId}_${message.id}_${sequence}`;
-          
-          console.log(`[🚀 SSE MESSAGE] 그룹채팅 ${groupChatId} - 메시지 ${message.id} 수신 (seq: ${sequence}, key: ${message.messageKey})`);
-          
-          dispatch({
-            type: 'ADD_MESSAGE',
-            payload: { groupChatId, message, sequence, eventId }
-          });
-        } else if (data.type === 'group_chat_deleted') {
-          // 그룹 채팅 삭제 이벤트 처리
-          console.log(`[🗑️ SSE DELETE] 그룹채팅 ${data.groupChatId} 삭제됨`);
-          
-          // 그룹 채팅 목록에서 삭제된 채팅 제거 (부드러운 UI 업데이트)
-          queryClient.setQueryData(["/api/group-chats"], (oldData: any) => {
-            if (!oldData) return [];
-            return oldData.filter((chat: any) => chat.id !== data.groupChatId);
-          });
-          
-          // 그룹 채팅 목록 쿼리 무효화
-          queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
-          
-          // 커스텀 이벤트로 컴포넌트에 전달
-          const customEvent = new CustomEvent('groupChatDeleted', {
-            detail: {
-              groupChatId: data.groupChatId,
-              memberIds: data.memberIds,
-              timestamp: data.timestamp
-            }
-          });
-          window.dispatchEvent(customEvent);
-        } else if (data.type === 'chat_list_update') {
-          // 📡 채팅 목록 업데이트 이벤트 처리
-          console.log(`[📡 SSE CHAT LIST] 채팅방 ${data.groupChatId} 목록 업데이트 수신`);
-          
-          // 채팅 목록 쿼리들 무효화하여 실시간 업데이트
-          queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
-          queryClient.invalidateQueries({ queryKey: ['/api/conversations'] });
-          
-          // ⚠️ 메시지 목록은 절대 invalidate하지 않음
-          // - 사용자/챗봇 메시지는 이미 group_chat_message SSE 이벤트로 실시간 추가됨
-          // - 시스템 메시지도 group_chat_message 이벤트로 전송됨
-          // - Invalidate하면 optimistic update가 깜빡이고 스크롤이 점프함
-          
-          console.log(`[✅ CHAT LIST ONLY] 메시지 목록은 SSE로만 업데이트 - 깜빡임 방지`);
-        } else if (data.type === 'group_chat_status') {
-          // 🎯 타이핑 상태 이벤트를 커스텀 이벤트로 전달하여 GroupChat 컴포넌트에서 처리
-          console.log(`[🎯 SSE STATUS] 그룹채팅 ${data.groupChatId} 상태: ${data.status}`);
-          
-          const customEvent = new CustomEvent('groupChatStatus', {
-            detail: data
-          });
-          window.dispatchEvent(customEvent);
+    // ✅ 먼저 실제 인증 상태 확인 후 SSE 연결 (타이밍 보장)
+    console.log('[🔐 SSE] 인증 확인 중...');
+    fetch('/api/user', { credentials: 'include' })
+      .then(res => {
+        if (!res.ok) {
+          throw new Error(`인증 실패: ${res.status}`);
         }
-      } catch (error) {
-        console.error('SSE 메시지 파싱 오류:', error);
-      }
-    };
+        return res.json();
+      })
+      .then(user => {
+        if (!user?.id) {
+          throw new Error('사용자 정보 없음');
+        }
+        
+        console.log('[✅ SSE] 인증 확인됨:', user.id, '- EventSource 연결 시작...');
+        
+        // 인증 확인 완료 - 이제 SSE 연결
+        const eventSource = new EventSource('/events');
+        eventSourceRef.current = eventSource;
 
-    eventSource.onerror = (error) => {
-      console.error('[❌ SSE ERROR] 연결 오류:', error);
-      console.error('[❌ SSE ERROR] ReadyState:', eventSource.readyState);
-      console.error('[❌ SSE ERROR] URL:', eventSource.url);
-      
-      // ReadyState: 0 = CONNECTING, 1 = OPEN, 2 = CLOSED
-      if (eventSource.readyState === EventSource.CLOSED) {
-        console.error('[❌ SSE ERROR] 연결이 서버에 의해 닫혔습니다');
-      } else if (eventSource.readyState === EventSource.CONNECTING) {
-        console.error('[❌ SSE ERROR] 재연결 시도 중...');
-      }
-    };
+        eventSource.onopen = () => {
+          console.log('[🔗 SSE OPENED] Connection established for real-time updates');
+        };
 
+        eventSource.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            console.log(`[📨 SSE RECEIVED] Type: ${data.type}, Event ID: ${data.eventId}`);
+            
+            if (data.type === 'agent_update') {
+              queryClient.invalidateQueries({ queryKey: ['/api/agents'] });
+              queryClient.invalidateQueries({ queryKey: ['/api/admin/agents'] });
+              queryClient.invalidateQueries({ queryKey: ['/api/agents/managed'] });
+              queryClient.invalidateQueries({ queryKey: ['/api/conversations'] });
+              
+              console.log(`실시간 에이전트 아이콘 업데이트 수신됨 (에이전트 ID: ${data.agentId})`);
+            } else if (data.type === 'group_chat_message') {
+              const { groupChatId, message } = data;
+              
+              // 🚫 내가 보낸 사용자 메시지만 SSE 무시 (낙관적 업데이트 이미 처리됨)
+              // senderId가 있으면 사용자 메시지, agentId가 있으면 AI 메시지
+              const isUserMessage = !!message.senderId;
+              const isMyMessage = message.senderId === currentUserIdRef.current;
+              
+              if (isUserMessage && isMyMessage) {
+                console.log(`[🚫 SSE SKIP] 내가 보낸 사용자 메시지는 낙관적 업데이트로 이미 처리됨 - 메시지 ID: ${message.id}, senderId: ${message.senderId}`);
+                return;
+              }
+              
+              // ✅ 다른 사람이 보낸 사용자 메시지는 표시
+              if (isUserMessage && !isMyMessage) {
+                console.log(`[📨 SSE 다른 사용자 메시지] 사용자 ${message.senderId}의 메시지 수신 - 메시지 ID: ${message.id}`);
+              }
+              
+              if (!message.messageKey && message.agentId && message.userTurnId) {
+                const turnIndex = message.replyOrder || 0;
+                message.messageKey = `${groupChatId}:${message.userTurnId}:${message.agentId}:${turnIndex}`;
+              }
+              
+              const sequence = sequenceCounterRef.current++;
+              const eventId = data.eventId || `${groupChatId}_${message.id}_${sequence}`;
+              
+              console.log(`[🚀 SSE MESSAGE] 그룹채팅 ${groupChatId} - 메시지 ${message.id} 수신 (seq: ${sequence}, key: ${message.messageKey})`);
+              
+              dispatch({
+                type: 'ADD_MESSAGE',
+                payload: { groupChatId, message, sequence, eventId }
+              });
+            } else if (data.type === 'group_chat_deleted') {
+              // 그룹 채팅 삭제 이벤트 처리
+              console.log(`[🗑️ SSE DELETE] 그룹채팅 ${data.groupChatId} 삭제됨`);
+              
+              // 그룹 채팅 목록에서 삭제된 채팅 제거 (부드러운 UI 업데이트)
+              queryClient.setQueryData(["/api/group-chats"], (oldData: any) => {
+                if (!oldData) return [];
+                return oldData.filter((chat: any) => chat.id !== data.groupChatId);
+              });
+              
+              // 그룹 채팅 목록 쿼리 무효화
+              queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
+              
+              // 커스텀 이벤트로 컴포넌트에 전달
+              const customEvent = new CustomEvent('groupChatDeleted', {
+                detail: {
+                  groupChatId: data.groupChatId,
+                  memberIds: data.memberIds,
+                  timestamp: data.timestamp
+                }
+              });
+              window.dispatchEvent(customEvent);
+            } else if (data.type === 'chat_list_update') {
+              // 📡 채팅 목록 업데이트 이벤트 처리
+              console.log(`[📡 SSE CHAT LIST] 채팅방 ${data.groupChatId} 목록 업데이트 수신`);
+              
+              // 채팅 목록 쿼리들 무효화하여 실시간 업데이트
+              queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
+              queryClient.invalidateQueries({ queryKey: ['/api/conversations'] });
+              
+              // ⚠️ 메시지 목록은 절대 invalidate하지 않음
+              // - 사용자/챗봇 메시지는 이미 group_chat_message SSE 이벤트로 실시간 추가됨
+              // - 시스템 메시지도 group_chat_message 이벤트로 전송됨
+              // - Invalidate하면 optimistic update가 깜빡이고 스크롤이 점프함
+              
+              console.log(`[✅ CHAT LIST ONLY] 메시지 목록은 SSE로만 업데이트 - 깜빡임 방지`);
+            } else if (data.type === 'group_chat_status') {
+              // 🎯 타이핑 상태 이벤트를 커스텀 이벤트로 전달하여 GroupChat 컴포넌트에서 처리
+              console.log(`[🎯 SSE STATUS] 그룹채팅 ${data.groupChatId} 상태: ${data.status}`);
+              
+              const customEvent = new CustomEvent('groupChatStatus', {
+                detail: data
+              });
+              window.dispatchEvent(customEvent);
+            }
+          } catch (error) {
+            console.error('SSE 메시지 파싱 오류:', error);
+          }
+        };
+
+        eventSource.onerror = (error) => {
+          console.error('[❌ SSE ERROR] 연결 오류:', error);
+          console.error('[❌ SSE ERROR] ReadyState:', eventSource.readyState);
+          console.error('[❌ SSE ERROR] URL:', eventSource.url);
+          
+          // ReadyState: 0 = CONNECTING, 1 = OPEN, 2 = CLOSED
+          if (eventSource.readyState === EventSource.CLOSED) {
+            console.error('[❌ SSE ERROR] 연결이 서버에 의해 닫혔습니다');
+          } else if (eventSource.readyState === EventSource.CONNECTING) {
+            console.error('[❌ SSE ERROR] 재연결 시도 중...');
+          }
+        };
+      })
+      .catch(err => {
+        console.error('[❌ SSE] 인증 확인 실패, SSE 연결 중단:', err);
+      });
+    
     return () => {
       console.log('[🧹 SSE CLEANUP] useEffect 정리 함수 실행');
       if (eventSourceRef.current) {
@@ -206,7 +226,7 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
       }
       dispatch({ type: 'CLEAR_ALL' });
     };
-  }, [isAuthenticated]); // Only reconnect when authentication changes
+  }, [isAuthenticated, queryClient]);
 
   useEffect(() => {
     const sortedMessages = Array.from(messageState.pendingMessages.values())
