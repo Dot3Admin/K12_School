@@ -7507,13 +7507,10 @@ STYLE:
 
   // 🔒 SSE endpoint for real-time updates with authentication (moved from index.ts)
   app.get('/events', isAuthenticated, (req, res) => {
-    const origin = req.headers.origin || req.headers.referer;
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
       'Connection': 'keep-alive',
-      'Access-Control-Allow-Origin': origin || '*',
-      'Access-Control-Allow-Credentials': 'true',
       'Access-Control-Allow-Headers': 'Cache-Control, Last-Event-ID'
     });
 
