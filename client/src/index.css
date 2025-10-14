@@ -368,21 +368,31 @@
   margin-left: auto;
   margin-right: 4px;
   border-radius: 20px;
+  position: relative;
   /* float과 clear 제거 - flexbox와 충돌 방지 */
+}
+
+.minimal-message.user::before {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  right: -8px;
+  width: 20px;
+  height: 20px;
+  background: white;
+  border-bottom-left-radius: 16px;
 }
 
 /* 사용자 메시지 말풍선 tail - 오른쪽 하단 */
 .minimal-message.user::after {
   content: '';
   position: absolute;
-  bottom: 2px;
-  right: -6px;
-  width: 0;
-  height: 0;
-  border: 10px solid transparent;
-  border-left-color: #3b82f6 !important;
-  border-right: 0;
-  border-bottom: 0;
+  bottom: 0;
+  right: -8px;
+  width: 20px;
+  height: 20px;
+  background: #3b82f6 !important;
+  border-bottom-left-radius: 16px;
 }
 
 /* AI 메시지 - 미니멀 플랫 스타일 with 말풍선 tail */
