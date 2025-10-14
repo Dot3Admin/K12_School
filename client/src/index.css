@@ -363,24 +363,30 @@
 
 /* 사용자 메시지 - 미니멀 플랫 스타일 with 말풍선 tail */
 .minimal-message.user {
-  background: #3b82f6 !important;
+  background: #1787F9 !important;
   color: #ffffff !important;
   margin-left: auto;
-  margin-right: 4px;
-  border-radius: 20px;
+  margin-right: 0;
+  border-radius: 24px;
   position: relative;
   /* float과 clear 제거 - flexbox와 충돌 방지 */
 }
 
+/* 배경 마스크 - 꼬리 아래 공간을 배경색으로 채움 */
 .minimal-message.user::before {
   content: '';
   position: absolute;
   bottom: 0;
-  right: -8px;
+  right: -14px;
   width: 20px;
-  height: 20px;
+  height: 25px;
   background: white;
-  border-bottom-left-radius: 16px;
+  border-bottom-left-radius: 18px;
+}
+
+/* 다크모드용 배경 마스크 */
+.dark .minimal-message.user::before {
+  background: #1f2937;
 }
 
 /* 사용자 메시지 말풍선 tail - 오른쪽 하단 */
@@ -388,11 +394,11 @@
   content: '';
   position: absolute;
   bottom: 0;
-  right: -8px;
+  right: -14px;
   width: 20px;
-  height: 20px;
-  background: #3b82f6 !important;
-  border-bottom-left-radius: 16px;
+  height: 25px;
+  background: #1787F9 !important;
+  border-bottom-left-radius: 20px;
 }
 
 /* AI 메시지 - 미니멀 플랫 스타일 with 말풍선 tail */
