@@ -367,7 +367,7 @@
   color: #ffffff !important;
   margin-left: auto;
   margin-right: 0;
-  border-radius: 24px;
+  border-radius: 24px 24px 0 24px;
   position: relative;
   /* float과 clear 제거 - flexbox와 충돌 방지 */
 }
@@ -398,7 +398,7 @@
   margin-left: 0;
   float: left;
   clear: both;
-  border-radius: 20px 20px 20px 4px;
+  border-radius: 24px 24px 24px 0;
 }
 
 /* AI 메시지 말풍선 tail - 왼쪽 하단 */
