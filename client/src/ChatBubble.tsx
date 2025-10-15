@@ -1,5 +1,3 @@
-import userBubbleImg from "@assets/Union (1)_1760508034597.png";
-
 interface ChatBubbleProps {
   text: string;
   isUser?: boolean;
@@ -10,26 +8,39 @@ export default function ChatBubble({ text, isUser = true }: ChatBubbleProps) {
     // 사용자 메시지 - 파란색, 오른쪽 정렬
     return (
       <div className="flex justify-end mb-2">
-        <div 
-          className="relative max-w-[80%]"
-          style={{
-            backgroundImage: `url(${userBubbleImg})`,
-            backgroundSize: '100% 100%',
-            backgroundRepeat: 'no-repeat',
-            minHeight: '91px',
-            minWidth: '100px',
-            padding: '20px 24px',
-          }}
-        >
-          <span
-            className="text-white text-[14px] leading-[1.5]"
+        <div className="relative">
+          <div
+            className="relative max-w-[80%] px-6 py-3"
             style={{
-              fontFamily: "Pretendard, Noto Sans KR, sans-serif",
-              wordBreak: "break-word",
+              backgroundColor: '#1787F9',
+              borderRadius: '24px',
+              borderBottomRightRadius: '4px',
             }}
           >
-            {text}
-          </span>
+            <span
+              className="text-white text-[14px] leading-[1.5]"
+              style={{
+                fontFamily: "Pretendard, Noto Sans KR, sans-serif",
+                wordBreak: "break-word",
+              }}
+            >
+              {text}
+            </span>
+          </div>
+          {/* 말풍선 꼬리 */}
+          <div
+            className="absolute"
+            style={{
+              bottom: '0',
+              right: '-6px',
+              width: '12px',
+              height: '12px',
+              backgroundColor: '#1787F9',
+              borderRadius: '0 0 12px 0',
+              transform: 'rotate(45deg)',
+              transformOrigin: 'bottom right',
+            }}
+          />
         </div>
       </div>
     );
@@ -38,30 +49,39 @@ export default function ChatBubble({ text, isUser = true }: ChatBubbleProps) {
   // AI 메시지 - 회색, 왼쪽 정렬
   return (
     <div className="flex justify-start mb-2">
-      <div 
-        className="relative max-w-[80%]"
-        style={{
-          backgroundImage: `url(${userBubbleImg})`,
-          backgroundSize: '100% 100%',
-          backgroundRepeat: 'no-repeat',
-          minHeight: '91px',
-          minWidth: '100px',
-          padding: '20px 24px',
-          transform: 'scaleX(-1)',
-          filter: 'grayscale(100%) brightness(0.95)',
-        }}
-      >
-        <span
-          className="text-gray-900 dark:text-gray-900 text-[14px] leading-[1.5]"
+      <div className="relative">
+        <div
+          className="relative max-w-[80%] px-6 py-3"
           style={{
-            fontFamily: "Pretendard, Noto Sans KR, sans-serif",
-            wordBreak: "break-word",
-            transform: 'scaleX(-1)',
-            display: 'inline-block',
+            backgroundColor: '#e6e7e8',
+            borderRadius: '24px',
+            borderBottomLeftRadius: '4px',
           }}
         >
-          {text}
-        </span>
+          <span
+            className="text-gray-900 text-[14px] leading-[1.5]"
+            style={{
+              fontFamily: "Pretendard, Noto Sans KR, sans-serif",
+              wordBreak: "break-word",
+            }}
+          >
+            {text}
+          </span>
+        </div>
+        {/* 말풍선 꼬리 */}
+        <div
+          className="absolute"
+          style={{
+            bottom: '0',
+            left: '-6px',
+            width: '12px',
+            height: '12px',
+            backgroundColor: '#e6e7e8',
+            borderRadius: '0 0 0 12px',
+            transform: 'rotate(-45deg)',
+            transformOrigin: 'bottom left',
+          }}
+        />
       </div>
     </div>
   );
