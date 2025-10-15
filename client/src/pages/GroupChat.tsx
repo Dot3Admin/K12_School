@@ -3081,7 +3081,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       {/* 메시지 영역 - 입력 영역 위까지만 스크롤 */}
       <div 
         ref={setContainerRef} 
-        className="flex-1 overflow-y-auto p-4 max-w-4xl mx-auto w-full" 
+        className="flex-1 overflow-y-auto p-4 space-y-2 max-w-4xl mx-auto w-full" 
         style={{ 
           minHeight: 0,
           paddingTop: !isTablet ? '80px' : '16px',
@@ -3127,13 +3127,13 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
           return (
             <div
               key={uniqueKey}
-              className={`flex ${isMyMessage(msg) ? 'justify-end' : 'justify-start'} mb-3`}
+              className={`flex ${isMyMessage(msg) ? 'justify-end' : 'justify-start'}`}
             >
               <div className={`max-w-[95%] md:max-w-[60ch] ${isMyMessage(msg) ? 'order-2' : 'order-1'}`}>
-                {/* 발신자 이름과 시간 - 말풍선 위에 표시 (챗봇 메시지인 경우) */}
+                {/* 발신자 이름과 시간 (챗봇 메시지인 경우) */}
                 {!isMyMessage(msg) && isAgentMessage(msg) && (
                   <div className="flex items-center gap-2 mb-1 px-2">
-                    <span className="text-xs text-gray-500 korean-text">
+                    <span className="text-xs font-medium text-muted-foreground korean-text">
                       {/* 🚫 Phase 3: 강건한 agentName fallback 시스템 */}
                       {msg.agent?.name || 
                        (msg as any).agentName || 
@@ -3142,58 +3142,44 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                        msg.sender?.username ||
                        "알 수 없는 챗봇"}
                     </span>
-                    <span className="text-xs text-gray-400">
+                    <span className="text-xs text-muted-foreground">
                       {formatMessageTime(msg.createdAt)}
                     </span>
                   </div>
                 )}
 
-                {/* 발신자 이름 - 말풍선 위에 표시 (일반 사용자 메시지인 경우) */}
+                {/* 발신자 이름 (일반 사용자 메시지인 경우) */}
                 {!isMyMessage(msg) && !isAgentMessage(msg) && (
-                  <div className="flex items-center gap-2 mb-1 px-2">
-                    <span className="text-xs text-gray-500">
+                  <div className="text-xs mb-1 px-2">
+                    <span className="text-gray-500">
                       {msg.sender?.name || msg.sender?.username}
-                    </span>
-                    <span className="text-xs text-gray-400">
-                      {formatMessageTime(msg.createdAt)}
-                    </span>
-                  </div>
-                )}
-
-                {/* 멘션과 시간 표시 - 말풍선 위에 표시 (내 메시지인 경우) */}
-                {isMyMessage(msg) && (
-                  <div className="flex justify-between items-center mb-1 px-2">
-                    <span className="text-xs text-gray-500">
-                      {(() => {
-                        const content = typeof msg.content === 'string' ? msg.content : '';
-                        const mentionMatch = content.match(/@(\S+)/);
-                        if (mentionMatch) {
-                          return `@${mentionMatch[1]}에게`;
-                        }
-                        return '';
-                      })()}
-                    </span>
-                    <span className="text-xs text-gray-400">
-                      {formatMessageTime(msg.createdAt)}
                     </span>
                   </div>
                 )}
                 
                 {/* 메시지 내용 */}
-                <div className="relative inline-block">
-                  <div
-                    className={`${
-                      isMyMessage(msg)
-                        ? 'minimal-message user'
-                        : isAgentMessage(msg)
-                        ? 'minimal-message assistant'
-                        : 'minimal-message other-user'
-                    }`}
-                  >
-                    <p className="whitespace-pre-wrap">
-                      {typeof msg.content === 'string' ? formatMessageContent(msg.content) : JSON.stringify(msg.content)}
-                    </p>
-                  </div>
+                <div
+                  className={`${
+                    isMyMessage(msg)
+                      ? 'minimal-message user'
+                      : isAgentMessage(msg)
+                      ? 'minimal-message assistant'
+                      : 'minimal-message other-user'
+                  }`}
+                >
+                  <p className="whitespace-pre-wrap">
+                    {typeof msg.content === 'string' ? formatMessageContent(msg.content) : JSON.stringify(msg.content)}
+                  </p>
+                  {/* 시간 표시 - 내 메시지이거나 일반 사용자 메시지인 경우만 */}
+                  {(isMyMessage(msg) || !isAgentMessage(msg)) && (
+                    <div
+                      className={`text-xs mt-1 ${
+                        isMyMessage(msg) ? 'text-white/80' : 'text-gray-500'
+                      }`}
+                    >
+                      {formatMessageTime(msg.createdAt)}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

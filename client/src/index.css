@@ -341,16 +341,16 @@
 
 /* 메시지 스타일링 - Minimal Flat UI with Bubble Shapes */
 .minimal-message {
-  @apply px-4 py-2.5;
+  @apply px-4 py-3;
   max-width: 95%; /* 모바일에서 더 넓게 사용 (5% 마진) */
   width: auto;
   word-wrap: break-word;
   overflow-wrap: anywhere;
   position: relative;
   display: inline-block;
-  border-radius: 18px;
+  border-radius: 20px;
   box-shadow: none;
-  margin: 0;
+  margin: 2px 0;
   hyphens: auto;
 }
 
@@ -363,31 +363,26 @@
 
 /* 사용자 메시지 - 미니멀 플랫 스타일 with 말풍선 tail */
 .minimal-message.user {
-  background: #1787F9 !important;
+  background: #3b82f6 !important;
   color: #ffffff !important;
   margin-left: auto;
-  margin-right: 0;
-  border-radius: 24px 24px 0 24px;
-  position: relative;
+  margin-right: 8px;
+  border-radius: 20px 20px 4px 20px;
   /* float과 clear 제거 - flexbox와 충돌 방지 */
 }
 
-/* 사용자 메시지 말풍선 꼬리 - 오른쪽 하단 */
+/* 사용자 메시지 말풍선 tail - 오른쪽 하단 */
 .minimal-message.user::after {
   content: '';
   position: absolute;
-  right: -6px;
   bottom: 0;
-  width: 12px;
-  height: 12px;
-  background-color: #1787F9;
-  border-bottom-right-radius: 10px;
+  right: -8px;
+  width: 0;
+  height: 0;
+  border: 8px solid transparent;
+  border-left-color: #3b82f6 !important;
+  border-bottom: none;
   transform: rotate(45deg);
-}
-
-/* 다크모드 사용자 메시지 꼬리 */
-.dark .minimal-message.user::after {
-  background-color: #3b82f6;
 }
 
 /* AI 메시지 - 미니멀 플랫 스타일 with 말풍선 tail */
@@ -398,20 +393,21 @@
   margin-left: 0;
   float: left;
   clear: both;
-  border-radius: 24px 24px 24px 0;
+  border-radius: 20px 20px 20px 4px;
 }
 
-/* AI 메시지 말풍선 꼬리 - 왼쪽 하단 */
+/* AI 메시지 말풍선 tail - 왼쪽 하단 */
 .minimal-message.assistant::after {
   content: '';
   position: absolute;
-  left: -6px;
   bottom: 0;
-  width: 12px;
-  height: 12px;
-  background-color: #e6e7e8;
-  border-bottom-left-radius: 10px;
-  transform: rotate(45deg);
+  left: -8px;
+  width: 0;
+  height: 0;
+  border: 8px solid transparent;
+  border-right-color: #f3f4f6;
+  border-bottom: none;
+  transform: rotate(-45deg);
 }
 
 /* 다크모드에서 AI 메시지 */
@@ -420,9 +416,9 @@
   color: #f1f5f9;
 }
 
-/* 다크모드 AI 메시지 꼬리 */
+/* 다크모드 AI 메시지 tail 색상 */
 .dark .minimal-message.assistant::after {
-  background-color: #334155;
+  border-right-color: #334155;
 }
 
 /* 다크모드에서 사용자 메시지 */

@@ -23,7 +23,6 @@ import PersonalizationSettings from "@/pages/PersonalizationSettings";
 import TabletLayout from "@/components/TabletLayout";
 import NotFound from "@/pages/not-found";
 import StyleDemo from "@/components/StyleDemo";
-import ChatBubbleTest from "@/pages/ChatBubbleTest";
 
 function Router() {
   const { isAuthenticated, isLoading, user } = useAuth();
@@ -103,7 +102,6 @@ function Router() {
         <>
           <Route path="/master-admin" component={MasterAdmin} />
           <Route path="/style-demo" component={StyleDemo} />
-          <Route path="/chat-bubble-test" component={ChatBubbleTest} />
           
           {isTablet ? (
             <>
