@@ -3203,7 +3203,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                       height="17" 
                       viewBox="0 0 10 17"
                     >
-                      <path d="M0 0C0 0 10 0 10 7.5C10 17 2.5 17 2.5 17C2.5 17 0 13.5 0 7.5Z" fill="currentColor" />
+                      <path d="M0 0C0 0 10 0 10 7.5C10 17 2.5 17 2.5 17C2.5 17 0 13.5 0 7.5Z" fill="currentColor" stroke="none" />
                     </svg>
                   )}
                   
@@ -3215,7 +3215,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                       height="17" 
                       viewBox="0 0 10 17"
                     >
-                      <path d="M10 0C10 0 0 0 0 7.5C0 17 7.5 17 7.5 17C7.5 17 10 13.5 10 7.5Z" fill="currentColor" />
+                      <path d="M10 0C10 0 0 0 0 7.5C0 17 7.5 17 7.5 17C7.5 17 10 13.5 10 7.5Z" fill="currentColor" stroke="none" />
                     </svg>
                   )}
                 </div>
