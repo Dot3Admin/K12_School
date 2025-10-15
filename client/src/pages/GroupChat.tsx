@@ -3198,24 +3198,24 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                   {/* SVG 꼬리 - 사용자 메시지용 (오른쪽 하단) */}
                   {isMyMessage(msg) && (
                     <svg 
-                      className="absolute bottom-0 right-[-8px] bubble-tail-user" 
-                      width="12" 
-                      height="19" 
-                      viewBox="0 0 12 19"
+                      className="absolute bottom-0 right-[-9px] bubble-tail-user" 
+                      width="10" 
+                      height="17" 
+                      viewBox="0 0 10 17"
                     >
-                      <path d="M 0,0 C 0,0 12,0 12,7.5 C 12,19 3,19 3,19 C 3,19 0,15 0,7.5 Z" />
+                      <path d="M0 0C0 0 10 0 10 7.5C10 17 2.5 17 2.5 17C2.5 17 0 13.5 0 7.5Z" />
                     </svg>
                   )}
                   
                   {/* SVG 꼬리 - AI/봇 메시지용 (왼쪽 하단) */}
                   {isAgentMessage(msg) && (
                     <svg 
-                      className="absolute bottom-0 left-[-8px] bubble-tail-assistant" 
-                      width="12" 
-                      height="19" 
-                      viewBox="0 0 12 19"
+                      className="absolute bottom-0 left-[-9px] bubble-tail-assistant" 
+                      width="10" 
+                      height="17" 
+                      viewBox="0 0 10 17"
                     >
-                      <path d="M 12,0 C 12,0 0,0 0,7.5 C 0,19 9,19 9,19 C 9,19 12,15 12,7.5 Z" />
+                      <path d="M10 0C10 0 0 0 0 7.5C0 17 7.5 17 7.5 17C7.5 17 10 13.5 10 7.5Z" />
                     </svg>
                   )}
                 </div>
