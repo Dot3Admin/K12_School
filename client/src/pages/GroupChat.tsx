@@ -3194,30 +3194,6 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                       {typeof msg.content === 'string' ? formatMessageContent(msg.content) : JSON.stringify(msg.content)}
                     </p>
                   </div>
-                  
-                  {/* SVG 꼬리 - 사용자 메시지용 (오른쪽 하단) */}
-                  {isMyMessage(msg) && (
-                    <svg 
-                      className="absolute bottom-0 right-[-9px] z-10 text-[#1787F9] dark:text-[#3b82f6]" 
-                      width="10" 
-                      height="17" 
-                      viewBox="0 0 10 17"
-                    >
-                      <path d="M0 0C0 0 10 0 10 7.5C10 17 2.5 17 2.5 17C2.5 17 0 13.5 0 7.5Z" fill="currentColor" stroke="none" />
-                    </svg>
-                  )}
-                  
-                  {/* SVG 꼬리 - AI/봇 메시지용 (왼쪽 하단) */}
-                  {isAgentMessage(msg) && (
-                    <svg 
-                      className="absolute bottom-0 left-[-9px] z-10 text-[#e6e7e8] dark:text-[#334155]" 
-                      width="10" 
-                      height="17" 
-                      viewBox="0 0 10 17"
-                    >
-                      <path d="M10 0C10 0 0 0 0 7.5C0 17 7.5 17 7.5 17C7.5 17 10 13.5 10 7.5Z" fill="currentColor" stroke="none" />
-                    </svg>
-                  )}
                 </div>
               </div>
             </div>

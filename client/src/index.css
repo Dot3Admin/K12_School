@@ -372,22 +372,22 @@
   /* float과 clear 제거 - flexbox와 충돌 방지 */
 }
 
-/* SVG 꼬리 스타일 */
-.bubble-tail-user {
-  fill: #1787F9;
+/* 사용자 메시지 말풍선 꼬리 - 오른쪽 하단 */
+.minimal-message.user::after {
+  content: '';
+  position: absolute;
+  right: -6px;
+  bottom: 0;
+  width: 12px;
+  height: 12px;
+  background-color: #1787F9;
+  border-bottom-right-radius: 10px;
+  transform: rotate(45deg);
 }
 
-.bubble-tail-assistant {
-  fill: #e6e7e8;
-}
-
-/* 다크모드 SVG 꼬리 */
-.dark .bubble-tail-user {
-  fill: #3b82f6;
-}
-
-.dark .bubble-tail-assistant {
-  fill: #334155;
+/* 다크모드 사용자 메시지 꼬리 */
+.dark .minimal-message.user::after {
+  background-color: #3b82f6;
 }
 
 /* AI 메시지 - 미니멀 플랫 스타일 with 말풍선 tail */
@@ -401,18 +401,17 @@
   border-radius: 24px 24px 24px 0;
 }
 
-/* AI 메시지 말풍선 tail - 왼쪽 하단 */
+/* AI 메시지 말풍선 꼬리 - 왼쪽 하단 */
 .minimal-message.assistant::after {
   content: '';
   position: absolute;
+  left: -6px;
   bottom: 0;
-  left: -8px;
-  width: 0;
-  height: 0;
-  border: 8px solid transparent;
-  border-right-color: #e6e7e8;
-  border-bottom: none;
-  transform: rotate(-45deg);
+  width: 12px;
+  height: 12px;
+  background-color: #e6e7e8;
+  border-bottom-left-radius: 10px;
+  transform: rotate(45deg);
 }
 
 /* 다크모드에서 AI 메시지 */
@@ -421,9 +420,9 @@
   color: #f1f5f9;
 }
 
-/* 다크모드 AI 메시지 tail 색상 */
+/* 다크모드 AI 메시지 꼬리 */
 .dark .minimal-message.assistant::after {
-  border-right-color: #334155;
+  background-color: #334155;
 }
 
 /* 다크모드에서 사용자 메시지 */
