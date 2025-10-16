@@ -2491,11 +2491,11 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       }
       
       if (replacement.type === 'mention') {
-        // @에이전트이름 또는 @모두 추가 (기본 볼드 처리)
+        // @에이전트이름 또는 @모두 추가 (Regular 굵기, 75% 불투명도)
         parts.push(
-          <strong key={`mention-${index}`}>
+          <span key={`mention-${index}`} style={{ fontWeight: 'normal', opacity: 0.75 }}>
             {replacement.text || `@${replacement.agentName}`}
-          </strong>
+          </span>
         );
       } else if (replacement.type === 'bold') {
         // 볼드 텍스트 추가
@@ -3155,33 +3155,9 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                       : 'minimal-message other-user'
                   }`}
                 >
-                  {(() => {
-                    const content = typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content);
-                    // @멘션을 첫 줄에 분리 표시
-                    const mentionMatch = content.match(/^(@[^\s]+(?:\s+@[^\s]+)*)\s+/);
-                    
-                    if (mentionMatch) {
-                      const mentions = mentionMatch[1];
-                      const restContent = content.slice(mentionMatch[0].length);
-                      
-                      return (
-                        <>
-                          <div className="text-sm opacity-90 mb-1">
-                            {formatMessageContent(mentions)}
-                          </div>
-                          <div className="whitespace-pre-wrap">
-                            {formatMessageContent(restContent)}
-                          </div>
-                        </>
-                      );
-                    }
-                    
-                    return (
-                      <p className="whitespace-pre-wrap">
-                        {formatMessageContent(content)}
-                      </p>
-                    );
-                  })()}
+                  <p className="whitespace-pre-wrap">
+                    {typeof msg.content === 'string' ? formatMessageContent(msg.content) : JSON.stringify(msg.content)}
+                  </p>
                 </div>
                 
                 {/* 시간 표시 - 말풍선 옆에 작게 */}
