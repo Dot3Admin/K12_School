@@ -361,75 +361,76 @@
   }
 }
 
-/* 사용자 메시지 - 미니멀 플랫 스타일 with 말풍선 tail */
+/* 사용자 메시지 - Apple Messages 스타일 */
 .minimal-message.user {
-  background: #3b82f6 !important;
+  background: #007AFF !important;
   color: #ffffff !important;
   margin-left: auto;
-  margin-right: 8px;
-  border-radius: 20px 20px 4px 20px;
-  /* float과 clear 제거 - flexbox와 충돌 방지 */
+  margin-right: 12px;
+  border-radius: 18px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 }
 
-/* 사용자 메시지 말풍선 tail - 오른쪽 하단 */
+/* 사용자 메시지 말풍선 tail - Apple 스타일 부드러운 곡선 꼬리 (오른쪽 하단) */
 .minimal-message.user::after {
   content: '';
   position: absolute;
   bottom: 0;
-  right: -8px;
-  width: 0;
-  height: 0;
-  border: 8px solid transparent;
-  border-left-color: #3b82f6 !important;
-  border-bottom: none;
-  transform: rotate(45deg);
+  right: -2px;
+  width: 20px;
+  height: 25px;
+  background: #007AFF;
+  border-radius: 0 0 20px 20px;
+  transform: rotate(30deg) scaleX(0.4);
+  transform-origin: top right;
 }
 
-/* AI 메시지 - 미니멀 플랫 스타일 with 말풍선 tail */
+/* AI 메시지 - Apple Messages 스타일 */
 .minimal-message.assistant {
-  background: #e6e7e8;
-  color: #1e293b;
+  background: #E9E9EB;
+  color: #000000;
   margin-right: auto;
-  margin-left: 0;
+  margin-left: 12px;
   float: left;
   clear: both;
-  border-radius: 20px 20px 20px 4px;
+  border-radius: 18px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 }
 
-/* AI 메시지 말풍선 tail - 왼쪽 하단 */
+/* AI 메시지 말풍선 tail - Apple 스타일 부드러운 곡선 꼬리 (왼쪽 하단) */
 .minimal-message.assistant::after {
   content: '';
   position: absolute;
   bottom: 0;
-  left: -8px;
-  width: 0;
-  height: 0;
-  border: 8px solid transparent;
-  border-right-color: #f3f4f6;
-  border-bottom: none;
-  transform: rotate(-45deg);
+  left: -2px;
+  width: 20px;
+  height: 25px;
+  background: #E9E9EB;
+  border-radius: 0 0 20px 20px;
+  transform: rotate(-30deg) scaleX(0.4);
+  transform-origin: top left;
 }
 
 /* 다크모드에서 AI 메시지 */
 .dark .minimal-message.assistant {
-  background: #334155;
-  color: #f1f5f9;
+  background: #3A3A3C;
+  color: #ffffff;
 }
 
 /* 다크모드 AI 메시지 tail 색상 */
 .dark .minimal-message.assistant::after {
-  border-right-color: #334155;
+  background: #3A3A3C;
 }
 
 /* 다크모드에서 사용자 메시지 */
 .dark .minimal-message.user {
-  background: #3b82f6 !important;
+  background: #007AFF !important;
   color: #ffffff !important;
 }
 
 /* 다크모드 사용자 메시지 tail 색상 */
 .dark .minimal-message.user::after {
-  border-left-color: #3b82f6 !important;
+  background: #007AFF !important;
 }
 
 /* 🎭 Task 4: Agent-Specific Thinking Styles */
@@ -463,40 +464,41 @@
   50% { opacity: 0.9; transform: scale(1.01); }
 }
 
-/* 다른 사용자 메시지 - 파란색 계열 */
+/* 다른 사용자 메시지 - Apple Messages 스타일 (회색) */
 .minimal-message.other-user {
-  background: #dbeafe !important;
-  color: #1e3a8a !important;
-  margin-left: 0;
+  background: #E9E9EB !important;
+  color: #000000 !important;
+  margin-left: 12px;
   margin-right: auto;
   float: left;
   clear: both;
-  border-radius: 20px 20px 20px 4px;
+  border-radius: 18px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 }
 
-/* 다른 사용자 메시지 말풍선 tail - 왼쪽 하단 */
+/* 다른 사용자 메시지 말풍선 tail - Apple 스타일 부드러운 곡선 꼬리 (왼쪽 하단) */
 .minimal-message.other-user::after {
   content: '';
   position: absolute;
   bottom: 0;
-  left: -8px;
-  width: 0;
-  height: 0;
-  border: 8px solid transparent;
-  border-right-color: #dbeafe !important;
-  border-bottom: none;
-  transform: rotate(-45deg);
+  left: -2px;
+  width: 20px;
+  height: 25px;
+  background: #E9E9EB !important;
+  border-radius: 0 0 20px 20px;
+  transform: rotate(-30deg) scaleX(0.4);
+  transform-origin: top left;
 }
 
 /* 다크모드에서 다른 사용자 메시지 */
 .dark .minimal-message.other-user {
-  background: #dbeafe !important;
-  color: #1e3a8a !important;
+  background: #3A3A3C !important;
+  color: #ffffff !important;
 }
 
 /* 다크모드 다른 사용자 메시지 tail 색상 */
 .dark .minimal-message.other-user::after {
-  border-right-color: #dbeafe !important;
+  background: #3A3A3C !important;
 }
 
 /* 시스템 메시지 - 어두운 회색 배경의 넓은 직사각형 */

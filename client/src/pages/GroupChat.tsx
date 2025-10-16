@@ -3123,40 +3123,28 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
             );
           }
 
-          // 일반 메시지 렌더링
+          // 일반 메시지 렌더링 - Apple Messages 스타일
           return (
             <div
               key={uniqueKey}
-              className={`flex ${isMyMessage(msg) ? 'justify-end' : 'justify-start'}`}
+              className={`flex flex-col ${isMyMessage(msg) ? 'items-end' : 'items-start'} mb-1`}
             >
-              <div className={`max-w-[95%] md:max-w-[60ch] ${isMyMessage(msg) ? 'order-2' : 'order-1'}`}>
-                {/* 발신자 이름과 시간 (챗봇 메시지인 경우) */}
-                {!isMyMessage(msg) && isAgentMessage(msg) && (
-                  <div className="flex items-center gap-2 mb-1 px-2">
-                    <span className="text-xs font-medium text-muted-foreground korean-text">
-                      {/* 🚫 Phase 3: 강건한 agentName fallback 시스템 */}
-                      {msg.agent?.name || 
+              {/* 발신자 이름 (다른 사람의 메시지인 경우만) */}
+              {!isMyMessage(msg) && (
+                <div className="text-[11px] font-medium text-gray-500 dark:text-gray-400 mb-0.5 px-3">
+                  {isAgentMessage(msg) 
+                    ? (msg.agent?.name || 
                        (msg as any).agentName || 
                        (msg.agentId ? findAgentNameById(msg.agentId) : null) ||
                        msg.sender?.name || 
                        msg.sender?.username ||
-                       "알 수 없는 챗봇"}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {formatMessageTime(msg.createdAt)}
-                    </span>
-                  </div>
-                )}
-
-                {/* 발신자 이름 (일반 사용자 메시지인 경우) */}
-                {!isMyMessage(msg) && !isAgentMessage(msg) && (
-                  <div className="text-xs mb-1 px-2">
-                    <span className="text-gray-500">
-                      {msg.sender?.name || msg.sender?.username}
-                    </span>
-                  </div>
-                )}
-                
+                       "알 수 없는 챗봇")
+                    : (msg.sender?.name || msg.sender?.username)}
+                </div>
+              )}
+              
+              {/* 메시지 말풍선과 시간 */}
+              <div className="flex items-end gap-1">
                 {/* 메시지 내용 */}
                 <div
                   className={`${
@@ -3170,42 +3158,33 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                   <p className="whitespace-pre-wrap">
                     {typeof msg.content === 'string' ? formatMessageContent(msg.content) : JSON.stringify(msg.content)}
                   </p>
-                  {/* 시간 표시 - 내 메시지이거나 일반 사용자 메시지인 경우만 */}
-                  {(isMyMessage(msg) || !isAgentMessage(msg)) && (
-                    <div
-                      className={`text-xs mt-1 ${
-                        isMyMessage(msg) ? 'text-white/80' : 'text-gray-500'
-                      }`}
-                    >
-                      {formatMessageTime(msg.createdAt)}
-                    </div>
-                  )}
+                </div>
+                
+                {/* 시간 표시 - 말풍선 옆에 작게 */}
+                <div className="text-[10px] text-gray-400 dark:text-gray-500 pb-1 whitespace-nowrap">
+                  {formatMessageTime(msg.createdAt)}
                 </div>
               </div>
             </div>
           );
         })}
 
-        {/* 타이핑 인디케이터 - 챗봇 응답 중일 때만 표시 */}
+        {/* 타이핑 인디케이터 - Apple Messages 스타일 */}
         {isAnyBotTyping && (
-          <div className="flex justify-start">
-            <div className="max-w-[95%] md:max-w-[60ch]">
-              {/* 봇 이름 표시 (그룹 채팅 전용) */}
-              {typingBotInfo && (
-                <div className="text-xs mb-1 px-2">
-                  <span className="text-black">
-                    {typingBotInfo.name}
-                  </span>
-                </div>
-              )}
-              
-              {/* 타이핑 스피너 */}
-              <div className="minimal-message assistant">
-                <div className="flex items-center gap-1">
-                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse"></div>
-                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style={{ animationDelay: '0.2s' }}></div>
-                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse" style={{ animationDelay: '0.4s' }}></div>
-                </div>
+          <div className="flex flex-col items-start mb-1">
+            {/* 봇 이름 표시 */}
+            {typingBotInfo && (
+              <div className="text-[11px] font-medium text-gray-500 dark:text-gray-400 mb-0.5 px-3">
+                {typingBotInfo.name}
+              </div>
+            )}
+            
+            {/* 타이핑 스피너 */}
+            <div className="minimal-message assistant">
+              <div className="flex items-center gap-1">
+                <div className="w-2 h-2 bg-gray-500 dark:bg-gray-400 rounded-full animate-pulse"></div>
+                <div className="w-2 h-2 bg-gray-500 dark:bg-gray-400 rounded-full animate-pulse" style={{ animationDelay: '0.2s' }}></div>
+                <div className="w-2 h-2 bg-gray-500 dark:bg-gray-400 rounded-full animate-pulse" style={{ animationDelay: '0.4s' }}></div>
               </div>
             </div>
           </div>
