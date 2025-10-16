@@ -3127,7 +3127,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
           return (
             <div
               key={uniqueKey}
-              className={`flex flex-col ${isMyMessage(msg) ? 'items-end' : 'items-start'} mb-1`}
+              className={`flex flex-col ${isMyMessage(msg) ? 'items-end mb-2.5' : 'items-start mb-1'}`}
             >
               {/* 발신자 이름 (다른 사람의 메시지인 경우만) */}
               {!isMyMessage(msg) && (
