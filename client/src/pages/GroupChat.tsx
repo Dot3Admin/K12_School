@@ -3127,7 +3127,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
           return (
             <div
               key={uniqueKey}
-              className={`flex flex-col ${isMyMessage(msg) ? 'items-end' : 'items-start'} mb-1`}
+              className={`flex flex-col ${isMyMessage(msg) ? 'items-end pr-2' : 'items-start'} mb-1`}
             >
               {/* 발신자 이름 (다른 사람의 메시지인 경우만) */}
               {!isMyMessage(msg) && (
@@ -3145,6 +3145,13 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
               
               {/* 메시지 말풍선과 시간 */}
               <div className="flex items-end gap-1">
+                {/* 사용자 메시지: 시간을 왼쪽에 배치 */}
+                {isMyMessage(msg) && (
+                  <div className="text-[10px] text-gray-400 dark:text-gray-500 pb-1 whitespace-nowrap">
+                    {formatMessageTime(msg.createdAt)}
+                  </div>
+                )}
+                
                 {/* 메시지 내용 */}
                 <div
                   className={`${
@@ -3160,10 +3167,12 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                   </p>
                 </div>
                 
-                {/* 시간 표시 - 말풍선 옆에 작게 */}
-                <div className="text-[10px] text-gray-400 dark:text-gray-500 pb-1 whitespace-nowrap">
-                  {formatMessageTime(msg.createdAt)}
-                </div>
+                {/* 다른 사람 메시지: 시간을 오른쪽에 배치 */}
+                {!isMyMessage(msg) && (
+                  <div className="text-[10px] text-gray-400 dark:text-gray-500 pb-1 whitespace-nowrap">
+                    {formatMessageTime(msg.createdAt)}
+                  </div>
+                )}
               </div>
             </div>
           );
