@@ -3166,7 +3166,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                       
                       return (
                         <>
-                          <div className="text-sm opacity-75 mb-1 text-right">
+                          <div className="text-sm opacity-90 mb-1">
                             {formatMessageContent(mentions)}
                           </div>
                           <div className="whitespace-pre-wrap">
