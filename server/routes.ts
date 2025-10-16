@@ -7464,6 +7464,8 @@ STYLE:
               replyOrder: msg.replyOrder,
               groupChatId: chat.type === 'group' ? chat.id : undefined, // 그룹 채팅인 경우만
               conversationId: chat.type === 'conversation' ? chat.id : undefined, // 1:1 채팅인 경우만
+              sender: msg.sender, // 다른 사용자 이름 표시를 위한 sender 정보
+              agent: msg.agent, // 에이전트 정보
               agentName: msg.agentName,
               isBot: msg.isBot || !!msg.agentId // 봇 메시지 여부
             }));
