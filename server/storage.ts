@@ -998,8 +998,15 @@ export class DatabaseStorage implements IStorage {
   async getGroupChatMessages(groupChatId: number, limit?: number, offset?: number): Promise<any[]> {
     try {
       // ✅ 단일 정렬 규칙 고정: createdAt, replyOrder, id ASC
-      const query = db.select()
+      // sender 정보 포함 (다른 사용자 이름 표시를 위해)
+      const query = db.select({
+          message: groupChatMessages,
+          sender: users,
+          agent: agents
+        })
         .from(groupChatMessages)
+        .leftJoin(users, eq(groupChatMessages.senderId, users.id))
+        .leftJoin(agents, eq(groupChatMessages.agentId, agents.id))
         .where(eq(groupChatMessages.groupChatId, groupChatId))
         .orderBy(
           groupChatMessages.createdAt,
@@ -1010,8 +1017,14 @@ export class DatabaseStorage implements IStorage {
         .offset(offset || 0);   // 기본값: 0
       
       const results = await query;
-      console.log(`📊 [DB] 메시지 조회 완료: groupChatId=${groupChatId}, 반환=${results.length}개 (limit=${limit}, offset=${offset}) [정렬: createdAt→replyOrder→id ASC]`);
-      return results;
+      // 메시지 객체 평탄화: message 필드를 최상위로, sender와 agent는 별도 필드로
+      const flattenedResults = results.map(r => ({
+        ...r.message,
+        sender: r.sender,
+        agent: r.agent
+      }));
+      console.log(`📊 [DB] 메시지 조회 완료: groupChatId=${groupChatId}, 반환=${flattenedResults.length}개 (limit=${limit}, offset=${offset}) [정렬: createdAt→replyOrder→id ASC]`);
+      return flattenedResults;
     } catch (error) {
       console.error('Error getting group chat messages:', error);
       return [];
