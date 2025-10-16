@@ -3167,8 +3167,8 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                   </p>
                 </div>
                 
-                {/* 다른 사람 메시지: 시간을 오른쪽에 배치 */}
-                {!isMyMessage(msg) && (
+                {/* 다른 사람 메시지: 시간을 오른쪽에 배치 (챗봇 제외) */}
+                {!isMyMessage(msg) && !isAgentMessage(msg) && (
                   <div className="text-[10px] text-gray-400 dark:text-gray-500 pb-1 whitespace-nowrap">
                     {formatMessageTime(msg.createdAt)}
                   </div>
