@@ -3155,9 +3155,33 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                       : 'minimal-message other-user'
                   }`}
                 >
-                  <p className="whitespace-pre-wrap">
-                    {typeof msg.content === 'string' ? formatMessageContent(msg.content) : JSON.stringify(msg.content)}
-                  </p>
+                  {(() => {
+                    const content = typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content);
+                    // @멘션을 첫 줄에 분리 표시
+                    const mentionMatch = content.match(/^(@[^\s]+(?:\s+@[^\s]+)*)\s+/);
+                    
+                    if (mentionMatch) {
+                      const mentions = mentionMatch[1];
+                      const restContent = content.slice(mentionMatch[0].length);
+                      
+                      return (
+                        <>
+                          <div className="text-sm opacity-90 mb-1">
+                            {formatMessageContent(mentions)}
+                          </div>
+                          <div className="whitespace-pre-wrap">
+                            {formatMessageContent(restContent)}
+                          </div>
+                        </>
+                      );
+                    }
+                    
+                    return (
+                      <p className="whitespace-pre-wrap">
+                        {formatMessageContent(content)}
+                      </p>
+                    );
+                  })()}
                 </div>
                 
                 {/* 시간 표시 - 말풍선 옆에 작게 */}
