@@ -8,7 +8,7 @@ import { storage } from "./storage";
 import { cache } from "./cache";
 import { setupAuth, isAuthenticated } from "./auth";
 import { setupAdminRoutes } from "./admin";
-import { generateChatResponse, analyzeDocument, extractTextFromFile, suggestCharacters, suggestCharacterVariations, getRecommendationHistory, saveRecommendationHistory, clearRecommendationHistory } from "./openai";
+import { generateChatResponse, analyzeDocument, extractTextFromFile, suggestCharacters, suggestCharacterVariations, getRecommendationHistory, saveRecommendationHistory, clearRecommendationHistory, selectAgentsForQuestion } from "./openai";
 import { 
   summarizeText, 
   analyzeSentiment, 
@@ -3410,16 +3410,59 @@ export async function setupDocumentFix(app: Express) {
         success: true
       });
 
-      // "@"으로 시작하는 메시지만 챗봇 응답 처리 (협업형 다중 에이전트 시스템)
+      // 🤖 자동 에이전트 선택 시스템
+      let finalTargetAgentIds = targetAgentIds;
+      
+      // @로 시작하지 않는 메시지: AI가 자동으로 적절한 에이전트 선택
       if (!content.trim().startsWith('@')) {
-        // 챗봇 응답 종료 알림 (전송 버튼 활성화)
-        await safeTypingEnd();
-        cleanupOldTurnIds(); // 메모리 정리
-        return;
+        console.log('[🤖 자동 선택 모드] @멘션이 없는 질문 - AI가 적절한 에이전트 선택');
+        
+        // 그룹 채팅의 에이전트들 조회
+        const groupAgents = await storage.getGroupChatAgents(groupChatId);
+        
+        // 사용 가능한 에이전트 목록 생성
+        const availableAgentsForSelection: Array<{ id: number; name: string; description: string }> = [];
+        for (const groupAgent of groupAgents) {
+          const agent = await storage.getAgent(groupAgent.agentId);
+          if (agent) {
+            availableAgentsForSelection.push({
+              id: agent.id,
+              name: agent.name,
+              description: agent.description || ''
+            });
+          }
+        }
+        
+        if (availableAgentsForSelection.length === 0) {
+          console.log('[🤖 자동 선택] 사용 가능한 에이전트 없음');
+          await safeTypingEnd();
+          cleanupOldTurnIds();
+          return;
+        }
+        
+        try {
+          // AI가 질문을 분석하고 적절한 에이전트 선택
+          const selectionResult = await selectAgentsForQuestion(
+            content,
+            availableAgentsForSelection,
+            1, // 최소 1명
+            3  // 최대 3명
+          );
+          
+          finalTargetAgentIds = selectionResult.selectedAgentIds;
+          console.log(`[🤖 자동 선택 완료] ${finalTargetAgentIds.length}명 선택: ${finalTargetAgentIds.join(', ')}`);
+          console.log(`[🤖 선택 이유] ${selectionResult.reasoning}`);
+          
+        } catch (error) {
+          console.error('[🤖 자동 선택 오류]:', error);
+          // 오류 시 첫 번째 에이전트 선택
+          finalTargetAgentIds = [availableAgentsForSelection[0].id];
+          console.log(`[🤖 폴백] ${availableAgentsForSelection[0].name} (ID: ${availableAgentsForSelection[0].id}) 선택`);
+        }
       }
 
-      console.log('[다중 에이전트 시스템] @질문 처리 시작');
-      console.log(`[DEBUG] targetAgentIds:`, targetAgentIds);
+      console.log('[다중 에이전트 시스템] 질문 처리 시작');
+      console.log(`[DEBUG] finalTargetAgentIds:`, finalTargetAgentIds);
 
       // RACE CONDITION FIX: Use atomic locking instead of separate check+set
       const lockResult = await storage.lockGroupChatForResponse(groupChatId);
@@ -3469,15 +3512,15 @@ export async function setupDocumentFix(app: Express) {
 
       // 🧹 기존 시스템 사용 - 별도 캐시 처리 불필요
 
-      // 🎯 Phase 1: targetAgentIds 우선 처리 - 멘션된 특정 에이전트만 응답
-      if (targetAgentIds && targetAgentIds.length > 0) {
+      // 🎯 Phase 1: finalTargetAgentIds 우선 처리 - 멘션된 또는 자동 선택된 에이전트만 응답
+      if (finalTargetAgentIds && finalTargetAgentIds.length > 0) {
         // @모두가 아닌 특정 에이전트 멘션 처리
-        if (!targetAgentIds.some((id: any) => Number(id) === -1)) {
-          console.log(`[🎯 MENTION MODE] 타겟 에이전트: ${targetAgentIds.join(',')}`);
+        if (!finalTargetAgentIds.some((id: any) => Number(id) === -1)) {
+          console.log(`[🎯 TARGET MODE] 타겟 에이전트: ${finalTargetAgentIds.join(',')}`);
           
-          // 멘션된 에이전트만 필터링
+          // 멘션된 또는 자동 선택된 에이전트만 필터링
           const mentionedAgents = availableAgents.filter(agent =>
-            targetAgentIds.includes(agent.id)
+            finalTargetAgentIds.includes(agent.id)
           );
 
           if (mentionedAgents.length > 0) {
@@ -3673,10 +3716,10 @@ export async function setupDocumentFix(app: Express) {
         }
       }
 
-      // 0단계: targetAgentIds 처리 - @모두(-1) 또는 특정 에이전트 선택 (기존 로직)
-      if (targetAgentIds && targetAgentIds.length > 0) {
+      // 0단계: finalTargetAgentIds 처리 - @모두(-1) 또는 특정 에이전트 선택 (기존 로직)
+      if (finalTargetAgentIds && finalTargetAgentIds.length > 0) {
         // @모두 선택된 경우 (-1이 포함된 경우) - 문자열과 숫자 모두 처리
-        if (targetAgentIds.some((id: any) => Number(id) === -1)) {
+        if (finalTargetAgentIds.some((id: any) => Number(id) === -1)) {
           console.log('[모든 에이전트 응답] @모두가 선택됨 - AI 응답 큐에 추가');
           
           try {
@@ -3725,9 +3768,9 @@ export async function setupDocumentFix(app: Express) {
         }
         
         // 특정 에이전트들만 선택된 경우
-        console.log(`[사용자 지정 에이전트] ${targetAgentIds.length}개 에이전트 선택됨`);
+        console.log(`[사용자 지정 에이전트] ${finalTargetAgentIds.length}개 에이전트 선택됨`);
         
-        const selectedAgents = availableAgents.filter(agent => targetAgentIds.includes(agent.id));
+        const selectedAgents = availableAgents.filter(agent => finalTargetAgentIds.includes(agent.id));
         
         if (selectedAgents.length > 0) {
           // 여러 에이전트 선택된 경우 다중 에이전트 대화 사용
@@ -4331,11 +4374,11 @@ export async function setupDocumentFix(app: Express) {
           let shouldSkip = false;
           
           // 1. 사용자가 특정 에이전트를 지정한 경우 → 무조건 응답 (확률적 제외 안함)
-          if (targetAgentIds && targetAgentIds.length > 0) {
+          if (finalTargetAgentIds && finalTargetAgentIds.length > 0) {
             console.log(`[사용자 지정 모드] ${agent.name} - 특정 에이전트 지정됨, 확률적 제외 건너뛰기`);
           }
           // 2. "@모두" 지정된 경우 → 무조건 응답 (이미 위에서 처리되지만 안전장치)
-          else if (targetAgentIds && targetAgentIds.some((id: any) => Number(id) === -1)) {
+          else if (finalTargetAgentIds && finalTargetAgentIds.some((id: any) => Number(id) === -1)) {
             console.log(`[모든 에이전트 모드] ${agent.name} - @모두 지정, 확률적 제외 건너뛰기`);
           }
           // 3. 전공 선택 질문과 인사말 → 100% 응답
