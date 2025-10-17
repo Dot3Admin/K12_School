@@ -48,6 +48,7 @@ export function getBubbleColorForUser(chatRoomId: string, userId: string): strin
 
   // 이미 지정된 색이 있다면 그대로 사용
   if (chatRoomColorMaps[chatRoomId][userId]) {
+    console.log(`[🎨 색상 재사용] 채팅방: ${chatRoomId}, 사용자: ${userId}, 색상: ${chatRoomColorMaps[chatRoomId][userId]}`);
     return chatRoomColorMaps[chatRoomId][userId];
   }
 
@@ -61,6 +62,7 @@ export function getBubbleColorForUser(chatRoomId: string, userId: string): strin
       : bubbleColors[Math.floor(Math.random() * bubbleColors.length)];
 
   chatRoomColorMaps[chatRoomId][userId] = assignedColor;
+  console.log(`[🎨 새 색상 할당] 채팅방: ${chatRoomId}, 사용자: ${userId}, 색상: ${assignedColor}`);
   return assignedColor;
 }
 
