@@ -2055,6 +2055,16 @@ export async function generateChatResponse(
     assistantMessage = assistantMessage.replace(/\\n/g, '\n');
     
     // 📋 마크다운 표 앞에 빈 줄 추가 (표가 제대로 렌더링되도록)
+    // 패턴 1: 같은 줄에서 "텍스트 | 헤더 | 헤더 |" 형식 감지 (최소 3개 파이프)
+    assistantMessage = assistantMessage.replace(/([^\n|])\s*(\|[^|\n]+\|[^|\n]+\|)/g, (match, before, table) => {
+      // 파이프가 3개 이상 있는지 확인 (표 헤더 패턴)
+      if ((table.match(/\|/g) || []).length >= 3) {
+        return before + '\n\n' + table;
+      }
+      return match; // 파이프가 적으면 그대로 유지
+    });
+    
+    // 패턴 2: 줄 시작이 |인 경우 (이미 분리된 표)
     const lines = assistantMessage.split('\n');
     const result: string[] = [];
     let prevLineEmpty = false;
@@ -2308,6 +2318,16 @@ export async function generateStreamingChatResponse(
     assistantMessage = assistantMessage.replace(/\\n/g, '\n');
     
     // 📋 마크다운 표 앞에 빈 줄 추가 (표가 제대로 렌더링되도록)
+    // 패턴 1: 같은 줄에서 "텍스트 | 헤더 | 헤더 |" 형식 감지 (최소 3개 파이프)
+    assistantMessage = assistantMessage.replace(/([^\n|])\s*(\|[^|\n]+\|[^|\n]+\|)/g, (match, before, table) => {
+      // 파이프가 3개 이상 있는지 확인 (표 헤더 패턴)
+      if ((table.match(/\|/g) || []).length >= 3) {
+        return before + '\n\n' + table;
+      }
+      return match; // 파이프가 적으면 그대로 유지
+    });
+    
+    // 패턴 2: 줄 시작이 |인 경우 (이미 분리된 표)
     const lines = assistantMessage.split('\n');
     const result: string[] = [];
     let prevLineEmpty = false;
