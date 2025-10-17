@@ -2414,21 +2414,34 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   // 📊 마크다운 표 전처리 (표를 인식하고 줄바꿈 추가)
   const preprocessTableMarkdown = (content: string): string => {
     // 빠른 체크: 표가 없으면 즉시 반환
-    if (!content || !content.includes('|')) return content;
+    if (!content || !content.includes('|')) {
+      return content;
+    }
+    
+    console.log('🔍 [TABLE] 전처리 시작');
+    console.log('📝 [TABLE] 원본 (처음 200자):', content.substring(0, 200));
     
     let processed = content;
     
     // Step 1: 구분선 처리 (|---|---|)
     // DB 패턴: | ... | |---| | ... | → | ... |\n|---|\n| ... |
-    processed = processed.replace(/\|[\s-]+\|/g, (match) => `\n${match.trim()}\n`);
+    processed = processed.replace(/\|[\s-]+\|/g, (match) => {
+      console.log('✂️ [TABLE] 구분선 발견:', match);
+      return `\n${match.trim()}\n`;
+    });
     
     // Step 2: 표 행 분리 (반복 적용으로 모든 행 분리)
     // | 내용1 | 내용2 | | 내용3 | → | 내용1 | 내용2 |\n| 내용3 |
     let maxIterations = 10;
+    let iterations = 0;
     while (maxIterations-- > 0) {
       const before = processed;
       processed = processed.replace(/(\|[^|\n]+\|)\s+(\|[^-\n])/g, '$1\n$2');
-      if (before === processed) break; // 변경 없으면 즉시 중단
+      iterations++;
+      if (before === processed) {
+        console.log(`🔄 [TABLE] ${iterations}회 반복 후 완료`);
+        break;
+      }
     }
     
     // Step 3: 텍스트와 표 사이 여백
@@ -2437,6 +2450,8 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     
     // Step 4: 과도한 빈 줄 제거
     processed = processed.replace(/\n{3,}/g, '\n\n');
+    
+    console.log('✅ [TABLE] 처리 완료 (처음 200자):', processed.substring(0, 200));
     
     return processed;
   };
