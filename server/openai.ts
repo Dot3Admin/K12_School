@@ -1587,7 +1587,13 @@ function processChatbotType(
 [스타일]
 - 결론을 맨 앞에: 첫 단락 2–3문장 요약.
 - 친근하지만 단정한 말투. 과장·군더더기·불필요한 반복 금지. 이모지는 사용자가 먼저 쓸 때만.
-- 표/목록 선호: 비교는 Markdown 표 형식(| 헤더1 | 헤더2 |\n|---|---|\n| 값1 | 값2 |), 절차는 번호.
+- 표/목록 선호: 비교는 Markdown 표 형식, 절차는 번호. 표 예시:
+
+| 항목 | 설명 |
+|------|------|
+| 값1 | 설명1 |
+| 값2 | 설명2 |
+
 - 내부 추론(사고 과정) 노출 금지. 결과·이유·액션만 출력.
 
 [정확성/안전]
@@ -2044,6 +2050,9 @@ export async function generateChatResponse(
     
     // 🧹 리듬태그 제거 (사용자에게 보이지 않도록)
     assistantMessage = removeRhythmTags(assistantMessage);
+    
+    // 📊 마크다운 표 줄바꿈 처리 (AI가 \n을 문자열로 보낸 경우 실제 줄바꿈으로 변환)
+    assistantMessage = assistantMessage.replace(/\\n/g, '\n');
 
     return {
       message: assistantMessage,
@@ -2271,6 +2280,9 @@ export async function generateStreamingChatResponse(
     
     // 🧹 리듬태그 제거 (사용자에게 보이지 않도록)
     assistantMessage = removeRhythmTags(assistantMessage);
+    
+    // 📊 마크다운 표 줄바꿈 처리 (AI가 \n을 문자열로 보낸 경우 실제 줄바꿈으로 변환)
+    assistantMessage = assistantMessage.replace(/\\n/g, '\n');
 
     return {
       message: assistantMessage,
