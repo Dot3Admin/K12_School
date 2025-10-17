@@ -31,7 +31,7 @@
   }
   
   .text-caption {
-    @apply text-[12px] font-light text-gray-500 dark:text-gray-400 leading-relaxed;
+    @apply text-[11px] font-light text-gray-500 dark:text-gray-400 leading-relaxed;
   }
   
   .text-button {
