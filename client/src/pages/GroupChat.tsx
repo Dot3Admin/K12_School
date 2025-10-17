@@ -2411,6 +2411,38 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     agent.agent?.name.toLowerCase().includes(mentionQuery.toLowerCase())
   );
 
+  // 📊 마크다운 표 전처리 (표 앞에 줄바꿈 추가)
+  const preprocessTableMarkdown = (content: string): string => {
+    if (!content) return content;
+    
+    // 패턴 1: "텍스트 | 표" 형식 → "텍스트\n\n| 표"
+    // 한글/영문/숫자/괄호 + 공백 + "|" 패턴 감지
+    let processed = content.replace(/([가-힣a-zA-Z0-9\)）])\s+(\|)/g, '$1\n\n$2');
+    
+    // 패턴 2: 줄 시작이 |인 경우 (이미 분리된 표지만 앞에 빈 줄이 없는 경우)
+    const lines = processed.split('\n');
+    const result: string[] = [];
+    let prevLineEmpty = false;
+    let prevLineIsTable = false;
+
+    for (let i = 0; i < lines.length; i++) {
+      const currentLine = lines[i];
+      const trimmed = currentLine.trim();
+      const isTableLine = trimmed.startsWith('|');
+      
+      // 표 시작 감지: 비표 → 표 전환 시점 (이전 줄이 비어있지 않을 때만)
+      if (isTableLine && i > 0 && !prevLineIsTable && !prevLineEmpty) {
+        result.push(''); // 빈 줄 추가
+      }
+      
+      result.push(currentLine);
+      prevLineEmpty = trimmed === '';
+      prevLineIsTable = isTableLine;
+    }
+
+    return result.join('\n');
+  };
+
   // 메시지 내용 포맷팅 (@ 멘션과 **볼드** 처리)
   const formatMessageContent = (content: string) => {
     // 실제 에이전트 이름들 가져오기
@@ -3161,7 +3193,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                         )
                       }}
                     >
-                      {String(typeof msg.content === 'string' ? formatMessageContent(msg.content) : msg.content)}
+                      {preprocessTableMarkdown(String(msg.content))}
                     </ReactMarkdown>
                     <div className="text-xs opacity-70 mt-2">
                       {formatMessageTime(msg.createdAt)}
@@ -3246,7 +3278,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                       )
                     }}
                   >
-                    {String(typeof msg.content === 'string' ? formatMessageContent(msg.content) : JSON.stringify(msg.content))}
+                    {preprocessTableMarkdown(String(msg.content))}
                   </ReactMarkdown>
                 </div>
                 
