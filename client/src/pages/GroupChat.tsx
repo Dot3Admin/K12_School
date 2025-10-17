@@ -2519,11 +2519,45 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   };
 
   const formatMessageTime = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleTimeString('ko-KR', { 
+    const messageDate = new Date(dateString);
+    const now = new Date();
+    
+    // 시간 표시 (오전/오후 형식)
+    const timeStr = messageDate.toLocaleTimeString('ko-KR', { 
       hour: '2-digit', 
       minute: '2-digit' 
     });
+    
+    // 같은 날인지 확인
+    const isSameDay = messageDate.toDateString() === now.toDateString();
+    if (isSameDay) {
+      return timeStr; // 같은 날: "오후 11:20"
+    }
+    
+    // 같은 달인지 확인
+    const isSameMonth = messageDate.getMonth() === now.getMonth() && 
+                        messageDate.getFullYear() === now.getFullYear();
+    if (isSameMonth) {
+      const day = messageDate.getDate();
+      const weekday = ['일', '월', '화', '수', '목', '금', '토'][messageDate.getDay()];
+      return `${day}일 (${weekday}) ${timeStr}`; // 같은 달: "15일 (월) 오후 11:20"
+    }
+    
+    // 같은 년도인지 확인
+    const isSameYear = messageDate.getFullYear() === now.getFullYear();
+    if (isSameYear) {
+      const month = messageDate.getMonth() + 1;
+      const day = messageDate.getDate();
+      const weekday = ['일', '월', '화', '수', '목', '금', '토'][messageDate.getDay()];
+      return `${month}월 ${day}일 (${weekday}) ${timeStr}`; // 같은 년도: "12월 31일 (일) 오후 11:20"
+    }
+    
+    // 다른 년도
+    const year = messageDate.getFullYear();
+    const month = messageDate.getMonth() + 1;
+    const day = messageDate.getDate();
+    const weekday = ['일', '월', '화', '수', '목', '금', '토'][messageDate.getDay()];
+    return `${year}년 ${month}월 ${day}일 (${weekday}) ${timeStr}`; // 이전 년도: "2024년 12월 31일 (일) 오후 11:20"
   };
 
   const isMyMessage = (msg: GroupChatMessage) => {
@@ -3148,7 +3182,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
               <div className={`flex items-end ${isMyMessage(msg) ? 'gap-2.5' : 'gap-1'}`}>
                 {/* 사용자 메시지: 시간을 왼쪽에 배치 */}
                 {isMyMessage(msg) && (
-                  <div className="text-[10px] text-gray-400 dark:text-gray-500 pb-1 whitespace-nowrap">
+                  <div className="text-[10px] text-gray-400 dark:text-gray-500 whitespace-nowrap mb-[2px]">
                     {formatMessageTime(msg.createdAt)}
                   </div>
                 )}
@@ -3178,7 +3212,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                 
                 {/* 다른 사람 메시지: 시간을 오른쪽에 배치 (챗봇 제외) */}
                 {!isMyMessage(msg) && !isAgentMessage(msg) && (
-                  <div className="text-[10px] text-gray-400 dark:text-gray-500 pb-1 whitespace-nowrap">
+                  <div className="text-[10px] text-gray-400 dark:text-gray-500 whitespace-nowrap mb-[2px]">
                     {formatMessageTime(msg.createdAt)}
                   </div>
                 )}
