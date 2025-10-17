@@ -1137,3 +1137,95 @@
     min-height: 44px;
   }
 }
+
+/* 📊 Markdown 표 스타일링 */
+.markdown-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0;
+  font-size: 14px;
+  background: white;
+  display: block;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.dark .markdown-table {
+  background: #1e293b;
+}
+
+.markdown-table th,
+.markdown-table td,
+.markdown-table-header,
+.markdown-table-cell {
+  border: 1px solid #e5e7eb;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.dark .markdown-table th,
+.dark .markdown-table td,
+.dark .markdown-table-header,
+.dark .markdown-table-cell {
+  border: 1px solid #334155;
+}
+
+.markdown-table th,
+.markdown-table-header {
+  background-color: #f9fafb;
+  font-weight: 600;
+  color: #374151;
+}
+
+.dark .markdown-table th,
+.dark .markdown-table-header {
+  background-color: #334155;
+  color: #e2e8f0;
+}
+
+.markdown-table tr:hover {
+  background-color: #f3f4f6;
+}
+
+.dark .markdown-table tr:hover {
+  background-color: #475569;
+}
+
+/* 메시지 말풍선 안의 표는 배경색 투명 */
+.minimal-message .markdown-table {
+  background: transparent;
+}
+
+.minimal-message.user .markdown-table th,
+.minimal-message.user .markdown-table-header {
+  background-color: rgba(255, 255, 255, 0.2);
+  color: white;
+}
+
+.minimal-message.user .markdown-table td,
+.minimal-message.user .markdown-table-cell {
+  border-color: rgba(255, 255, 255, 0.3);
+  color: white;
+}
+
+.minimal-message.assistant .markdown-table th,
+.minimal-message.assistant .markdown-table-header {
+  background-color: rgba(0, 0, 0, 0.05);
+  color: #1e293b;
+}
+
+.minimal-message.assistant .markdown-table td,
+.minimal-message.assistant .markdown-table-cell {
+  border-color: rgba(0, 0, 0, 0.1);
+}
+
+.dark .minimal-message.assistant .markdown-table th,
+.dark .minimal-message.assistant .markdown-table-header {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
+}
+
+.dark .minimal-message.assistant .markdown-table td,
+.dark .minimal-message.assistant .markdown-table-cell {
+  border-color: rgba(255, 255, 255, 0.2);
+}

@@ -3156,7 +3156,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                         )
                       }}
                     >
-                      {typeof msg.content === 'string' ? formatMessageContent(msg.content) : msg.content}
+                      {String(typeof msg.content === 'string' ? formatMessageContent(msg.content) : msg.content)}
                     </ReactMarkdown>
                     <div className="text-xs opacity-70 mt-2">
                       {formatMessageTime(msg.createdAt)}
@@ -3239,7 +3239,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                       )
                     }}
                   >
-                    {typeof msg.content === 'string' ? formatMessageContent(msg.content) : JSON.stringify(msg.content)}
+                    {String(typeof msg.content === 'string' ? formatMessageContent(msg.content) : JSON.stringify(msg.content))}
                   </ReactMarkdown>
                 </div>
                 
