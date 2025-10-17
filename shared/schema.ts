@@ -10,7 +10,6 @@ import {
   integer,
   boolean,
   numeric,
-  sql,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -537,6 +536,7 @@ export const groupChatMessages = pgTable("group_chat_messages", {
   targetAgentIds: jsonb("target_agent_ids").default("[]"), // 특정 챗봇들을 대상으로 한 메시지인 경우
   replyOrder: integer("reply_order"), // 여러 챗봇이 순서대로 답할 때의 순서
   userTurnId: varchar("user_turn_id"), // 사용자 질문 턴 ID (중복 방지용)
+  isContinuation: boolean("is_continuation").default(false), // 연속 메시지 여부 (긴 메시지 분할 시)
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -550,6 +550,7 @@ export const messages = pgTable("messages", {
   isSynthesized: boolean("is_synthesized").default(false), // 종합 의견 여부
   responseQuality: varchar("response_quality"), // low, medium, high
   similarityScore: numeric("similarity_score"), // 유사도 점수
+  isContinuation: boolean("is_continuation").default(false), // 연속 메시지 여부 (긴 메시지 분할 시)
   createdAt: timestamp("created_at").defaultNow(),
 });
 

@@ -28,6 +28,7 @@ import { createAssistantForRoom, appendMessageToThread } from "./assistantManage
 import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
+import { smartSplit, shouldSplit } from "./utils/textSplitter";
 
 // 🚫 Phase 1: 서버 중복 방지 시스템 (Critical)
 const processedTurnIds = new Set<string>();
@@ -3575,13 +3576,30 @@ export async function setupDocumentFix(app: Express) {
                 
                 console.log(`[🔒 변환 결과] ${firstResponse.agentName}: 원본길이=${firstResponse.content.length}, 변환길이=${transformedContent.length}`);
                 
-                await storage.createGroupChatMessage({
-                  groupChatId,
-                  content: transformedContent,
-                  senderId: `agent_${firstResponse.agentId}`,
-                  agentName: firstResponse.agentName,
-                  agentId: firstResponse.agentId
-                });
+                // 📝 긴 메시지 분할 처리
+                if (shouldSplit(transformedContent)) {
+                  const splitMessages = smartSplit(transformedContent);
+                  console.log(`[✂️ 메시지 분할] ${firstResponse.agentName}: ${splitMessages.length}개로 분할`);
+                  
+                  for (let i = 0; i < splitMessages.length; i++) {
+                    await storage.createGroupChatMessage({
+                      groupChatId,
+                      content: splitMessages[i],
+                      senderId: `agent_${firstResponse.agentId}`,
+                      agentName: firstResponse.agentName,
+                      agentId: firstResponse.agentId,
+                      isContinuation: i > 0 // 첫 번째 메시지는 false, 나머지는 true
+                    });
+                  }
+                } else {
+                  await storage.createGroupChatMessage({
+                    groupChatId,
+                    content: transformedContent,
+                    senderId: `agent_${firstResponse.agentId}`,
+                    agentName: firstResponse.agentName,
+                    agentId: firstResponse.agentId
+                  });
+                }
                 
                 // 📝 Thread에 봇 메시지 추가
                 try {
@@ -3638,14 +3656,32 @@ export async function setupDocumentFix(app: Express) {
                       
                       console.log(`[🔒 백그라운드 변환 결과] ${response.agentName}: 원본길이=${response.content.length}, 변환길이=${transformedBgContent.length}`);
                       
-                      await storage.createGroupChatMessage({
-                        groupChatId,
-                        content: transformedBgContent,
-                        senderId: `agent_${response.agentId}`,
-                        agentName: response.agentName,
-                        agentId: response.agentId,
-                        userTurnId: userTurnId
-                      });
+                      // 📝 긴 메시지 분할 처리 (백그라운드)
+                      if (shouldSplit(transformedBgContent)) {
+                        const splitMessages = smartSplit(transformedBgContent);
+                        console.log(`[✂️ 백그라운드 메시지 분할] ${response.agentName}: ${splitMessages.length}개로 분할`);
+                        
+                        for (let j = 0; j < splitMessages.length; j++) {
+                          await storage.createGroupChatMessage({
+                            groupChatId,
+                            content: splitMessages[j],
+                            senderId: `agent_${response.agentId}`,
+                            agentName: response.agentName,
+                            agentId: response.agentId,
+                            userTurnId: userTurnId,
+                            isContinuation: j > 0 // 첫 번째 메시지는 false, 나머지는 true
+                          });
+                        }
+                      } else {
+                        await storage.createGroupChatMessage({
+                          groupChatId,
+                          content: transformedBgContent,
+                          senderId: `agent_${response.agentId}`,
+                          agentName: response.agentName,
+                          agentId: response.agentId,
+                          userTurnId: userTurnId
+                        });
+                      }
                       
                       // 📝 Thread에 봇 메시지 추가
                       try {

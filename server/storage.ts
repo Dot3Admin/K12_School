@@ -1127,6 +1127,7 @@ export class DatabaseStorage implements IStorage {
           targetAgentIds: data.targetAgentIds || null,
           replyOrder: data.replyOrder || null,
           userTurnId: userTurnId || null,
+          isContinuation: data.isContinuation || false, // 연속 메시지 플래그
           createdAt: messageCreatedAt
         }).returning();
 

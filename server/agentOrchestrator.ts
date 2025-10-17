@@ -19,6 +19,7 @@ import { logToneApplication } from './toneAuditLogger';
 import { transformPromptForCanonLock, transformResponseForCanonLock } from './canonLockTransformer';
 import { generateToneProfiles, generateToneGuidelinesPrompt } from './characterToneProfile';
 import { generateTurnBasedScenario, type TurnResponse } from './turnBasedScenario';
+import { smartSplit, shouldSplit } from './utils/textSplitter';
 
 export interface OrchestrationRequest {
   question: string;
@@ -1408,18 +1409,40 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
                       agent.name // speakerName
                     );
                     
-                    const savedMessage = await storage.createGroupChatMessage({
-                      groupChatId,
-                      content: transformedContent,
-                      senderId: null,
-                      agentName: agent.name,
-                      agentId: agent.id,
-                      userTurnId: userTurnId,
-                      replyOrder: undefined
-                    });
+                    // 📝 긴 메시지 분할 처리
+                    let lastSavedMessage;
+                    if (shouldSplit(transformedContent)) {
+                      const splitMessages = smartSplit(transformedContent);
+                      console.log(`[✂️ 오케스트레이터 메시지 분할] ${agent.name}: ${splitMessages.length}개로 분할`);
+                      
+                      for (let j = 0; j < splitMessages.length; j++) {
+                        lastSavedMessage = await storage.createGroupChatMessage({
+                          groupChatId,
+                          content: splitMessages[j],
+                          senderId: null,
+                          agentName: agent.name,
+                          agentId: agent.id,
+                          userTurnId: userTurnId,
+                          replyOrder: undefined,
+                          isContinuation: j > 0 // 첫 번째 메시지는 false, 나머지는 true
+                        });
+                      }
+                    } else {
+                      lastSavedMessage = await storage.createGroupChatMessage({
+                        groupChatId,
+                        content: transformedContent,
+                        senderId: null,
+                        agentName: agent.name,
+                        agentId: agent.id,
+                        userTurnId: userTurnId,
+                        replyOrder: undefined
+                      });
+                    }
                     
-                    // 🚀 SSE 브로드캐스트
-                    broadcastGroupChatMessage(groupChatId, savedMessage);
+                    // 🚀 SSE 브로드캐스트 (마지막 메시지만)
+                    if (lastSavedMessage) {
+                      broadcastGroupChatMessage(groupChatId, lastSavedMessage);
+                    }
                     
                     localOrder++;
                     

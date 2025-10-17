@@ -3159,13 +3159,21 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
           }
 
           // 일반 메시지 렌더링 - Apple Messages 스타일
+          const isContinuation = (msg as any).isContinuation || false;
+          
           return (
             <div
               key={uniqueKey}
-              className={`flex flex-col ${isAgentMessage(msg) ? 'mb-[24px]' : 'mb-[30px]'} ${isMyMessage(msg) ? 'items-end' : 'items-start'}`}
+              className={`flex flex-col ${
+                isContinuation 
+                  ? 'mb-[4px]' // 연속 메시지는 4px 간격
+                  : isAgentMessage(msg) 
+                    ? 'mb-[24px]' 
+                    : 'mb-[30px]'
+              } ${isMyMessage(msg) ? 'items-end' : 'items-start'}`}
             >
-              {/* 발신자 이름 (다른 사람의 메시지인 경우만) */}
-              {!isMyMessage(msg) && (
+              {/* 발신자 이름 (다른 사람의 메시지인 경우만, 연속 메시지가 아닐 때만) */}
+              {!isMyMessage(msg) && !isContinuation && (
                 <div className={`text-[11px] font-medium text-gray-500 dark:text-gray-400 px-3 ${isAgentMessage(msg) ? 'mb-[6px]' : 'mb-0.5'}`}>
                   {isAgentMessage(msg) 
                     ? (msg.agent?.name || 
