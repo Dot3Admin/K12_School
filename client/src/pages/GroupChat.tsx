@@ -3151,6 +3151,11 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                     <ReactMarkdown
                       remarkPlugins={[remarkGfm]}
                       components={{
+                        table: ({node, ...props}) => (
+                          <div className="table-scroll-container">
+                            <table className="markdown-table" {...props} />
+                          </div>
+                        ),
                         p: ({node, ...props}) => (
                           <p className="whitespace-pre-wrap" {...props} />
                         )
@@ -3226,7 +3231,9 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                     remarkPlugins={[remarkGfm]}
                     components={{
                       table: ({node, ...props}) => (
-                        <table className="markdown-table" {...props} />
+                        <div className="table-scroll-container">
+                          <table className="markdown-table" {...props} />
+                        </div>
                       ),
                       th: ({node, ...props}) => (
                         <th className="markdown-table-header" {...props} />
