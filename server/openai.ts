@@ -2149,13 +2149,43 @@ export async function generateStreamingChatResponse(
     );
 
     let fullResponse = "";
+    let buffer = ""; // 괄호 태그를 추적하기 위한 버퍼
+    let inParentheses = false; // 괄호 안에 있는지 추적
     
     for await (const chunk of stream) {
       const content = chunk.choices[0]?.delta?.content || "";
       if (content) {
         fullResponse += content;
-        onChunk(content);
+        
+        // 🧹 리듬태그 스트리밍 필터링 (괄호 추적)
+        for (const char of content) {
+          if (char === '(' && !inParentheses) {
+            inParentheses = true;
+            buffer = char;
+          } else if (inParentheses) {
+            buffer += char;
+            if (char === ')') {
+              // 괄호가 닫힘: 리듬태그인지 확인
+              const rhythmTagPattern = /^\([^)]+\)$/;
+              if (!rhythmTagPattern.test(buffer) || buffer.length > 20) {
+                // 리듬태그가 아니거나 너무 길면 (일반 괄호) 전송
+                onChunk(buffer);
+              }
+              // 리듬태그이면 제거 (전송하지 않음)
+              buffer = "";
+              inParentheses = false;
+            }
+          } else {
+            // 괄호 밖의 내용은 즉시 전송
+            onChunk(char);
+          }
+        }
       }
+    }
+    
+    // 버퍼에 남은 내용이 있으면 전송 (괄호가 닫히지 않은 경우)
+    if (buffer) {
+      onChunk(buffer);
     }
 
     const errorMessages = {

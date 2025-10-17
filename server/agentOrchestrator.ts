@@ -6,7 +6,7 @@ import PQueue from 'p-queue';
 import { routeQuestion, type Agent, type RouteAnalysis } from './chatbotRouter';
 import { messageQueue } from './messageQueue';
 import { storage } from './storage';
-import { generateChatResponse, generateSmartFallbackResponse, checkKnowledgeBoundary, generateCuriosityResponse, checkKnowledgeBoundaryBatch, BatchKnowledgeBoundaryCheck, generateLanguageLevelPrompt } from './openai';
+import { generateChatResponse, generateSmartFallbackResponse, checkKnowledgeBoundary, generateCuriosityResponse, checkKnowledgeBoundaryBatch, BatchKnowledgeBoundaryCheck, generateLanguageLevelPrompt, removeRhythmTags } from './openai';
 import { enhanceAgentPersona, generateProfessionalPrompt } from './personaEnhancer';
 import { analyzeAgentLanguage, generateLanguageInstruction, isForeignLanguageRelationship, getLangCode, getLanguageName } from './languageDetector';
 import { broadcastGroupChatStatus } from './index';
@@ -2887,6 +2887,9 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
         );
         finalContent = transformed;
         console.log(`[🔒 Canon Lock] 점진적 파싱 중 변환 완료: ${messageData.agentName}`);
+      } else {
+        // 🧹 Canon Lock이 아닌 경우에도 리듬태그 제거
+        finalContent = removeRhythmTags(finalContent);
       }
 
       // 메시지 키 생성
@@ -2948,12 +2951,15 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
 
       console.log(`[🔍 IMMEDIATE SAVE DEBUG] userTurnId=${userTurnId}, agentId=${messageData.agentId}`);
 
+      // 🧹 리듬태그 제거
+      const cleanedContent = removeRhythmTags(messageData.content);
+
       // 즉시 저장
       await storage.createGroupChatMessage({
         groupChatId: groupChatId,
         senderId: null,
         agentId: messageData.agentId,
-        content: messageData.content,
+        content: cleanedContent,
         messageKey: messageKey,
         userTurnId: userTurnId,
         replyOrder: messageData.order,
@@ -3536,9 +3542,13 @@ JSON 배열 형식으로 대화 생성:
               };
 
               console.log(`[🔍 IMMEDIATE SAVE DEBUG] userTurnId=${userTurnId}, agentId=${matchingAgent.id}`);
+              
+              // 🧹 리듬태그 제거
+              const cleanedText = removeRhythmTags(firstTurn[0].text);
+              
               const savedMessage = await storage.createGroupChatMessage({
                 groupChatId,
-                content: firstTurn[0].text,
+                content: cleanedText,
                 senderId: null,
                 agentName: matchingAgent.name,
                 agentId: matchingAgent.id,
@@ -4083,9 +4093,12 @@ ${characterBriefs}
           if (individualResponse.length > 0) {
             const resp = individualResponse[0];
             
+            // 🧹 리듬태그 제거
+            const cleanedContent = removeRhythmTags(resp.content);
+            
             const savedMessage = await storage.createGroupChatMessage({
               groupChatId,
-              content: resp.content,
+              content: cleanedContent,
               senderId: null,
               agentName: resp.agentName,
               agentId: resp.agentId,

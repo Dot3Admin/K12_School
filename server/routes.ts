@@ -8,7 +8,7 @@ import { storage } from "./storage";
 import { cache } from "./cache";
 import { setupAuth, isAuthenticated } from "./auth";
 import { setupAdminRoutes } from "./admin";
-import { generateChatResponse, analyzeDocument, extractTextFromFile, suggestCharacters, suggestCharacterVariations, getRecommendationHistory, saveRecommendationHistory, clearRecommendationHistory, selectAgentsForQuestion } from "./openai";
+import { generateChatResponse, analyzeDocument, extractTextFromFile, suggestCharacters, suggestCharacterVariations, getRecommendationHistory, saveRecommendationHistory, clearRecommendationHistory, selectAgentsForQuestion, removeRhythmTags } from "./openai";
 import { 
   summarizeText, 
   analyzeSentiment, 
@@ -3935,9 +3935,12 @@ export async function setupDocumentFix(app: Express) {
                 userProfile             // 🎯 사용자 프로필 정보 전달
               );
 
+              // 🧹 리듬태그 제거 ((회상), (강조) 등)
+              const cleanedMessage = removeRhythmTags(response.message);
+              
               const agentMessage = await storage.createGroupChatMessage({
                 groupChatId,
-                content: response.message,
+                content: cleanedMessage,
                 senderId: `agent_${agent.id}`,
                 agentName: agent.name,
                 agentId: agent.id,
@@ -3947,12 +3950,12 @@ export async function setupDocumentFix(app: Express) {
               
               // 📝 Thread에 봇 메시지 추가
               try {
-                await appendMessageToThread(groupChatId, `Bot: ${agent.name}`, response.message);
+                await appendMessageToThread(groupChatId, `Bot: ${agent.name}`, cleanedMessage);
               } catch (threadError) {
                 console.error('[ThreadManager] Failed to append bot message to thread:', threadError);
               }
               
-              console.log(`[단일 에이전트 응답 ${i+1}/${selectedAgents.length}] ${agent.name}: ${response.message.slice(0, 100)}...`);
+              console.log(`[단일 에이전트 응답 ${i+1}/${selectedAgents.length}] ${agent.name}: ${cleanedMessage.slice(0, 100)}...`);
               
             } catch (error) {
               console.error(`[사용자 지정 응답 오류] ${agent.name}:`, error);
