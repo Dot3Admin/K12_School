@@ -66,6 +66,8 @@ import {
 } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { RELATIONSHIP_TYPES, RelationshipType, LANGUAGE_OPTIONS, type LanguageOption, LANGUAGE_LABELS } from "@shared/schema";
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 
 // ---- stable helpers (컴포넌트 밖) ----
 type Msg = GroupChatMessage;
@@ -3146,9 +3148,16 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
               <div key={msg.id} className="flex justify-center">
                 <div className="max-w-[95%] md:max-w-[60ch] text-center">
                   <div className="minimal-message system-message">
-                    <p className="whitespace-pre-wrap">
+                    <ReactMarkdown
+                      remarkPlugins={[remarkGfm]}
+                      components={{
+                        p: ({node, ...props}) => (
+                          <p className="whitespace-pre-wrap" {...props} />
+                        )
+                      }}
+                    >
                       {typeof msg.content === 'string' ? formatMessageContent(msg.content) : msg.content}
-                    </p>
+                    </ReactMarkdown>
                     <div className="text-xs opacity-70 mt-2">
                       {formatMessageTime(msg.createdAt)}
                     </div>
@@ -3213,9 +3222,25 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                       : undefined
                   }
                 >
-                  <p className="whitespace-pre-wrap">
+                  <ReactMarkdown
+                    remarkPlugins={[remarkGfm]}
+                    components={{
+                      table: ({node, ...props}) => (
+                        <table className="markdown-table" {...props} />
+                      ),
+                      th: ({node, ...props}) => (
+                        <th className="markdown-table-header" {...props} />
+                      ),
+                      td: ({node, ...props}) => (
+                        <td className="markdown-table-cell" {...props} />
+                      ),
+                      p: ({node, ...props}) => (
+                        <p className="whitespace-pre-wrap" {...props} />
+                      )
+                    }}
+                  >
                     {typeof msg.content === 'string' ? formatMessageContent(msg.content) : JSON.stringify(msg.content)}
-                  </p>
+                  </ReactMarkdown>
                 </div>
                 
                 {/* 다른 사람 메시지: 시간을 오른쪽에 배치 (챗봇 제외) */}
