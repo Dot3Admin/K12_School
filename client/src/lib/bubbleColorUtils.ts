@@ -1,39 +1,39 @@
 const bubbleColors = [
-  // 💙 차분한 블루 계열
-  "hsl(210, 80%, 62%)",
-  "hsl(200, 75%, 60%)",
-  "hsl(195, 70%, 63%)",
-  "hsl(185, 65%, 60%)",
+  // 💙 Blue family — 신뢰·안정감
+  "#3C91FF", // Soft Sky Blue (기준)
+  "#5AA9FF", // Baby Blue
+  "#2D89E5", // Calm Blue
+  "#4BA3FF", // Bright Blue
+  
+  // 💚 Green family — 평화·균형·치유
+  "#3CC6A8", // Soft Mint
+  "#5FD4B5", // Aqua Green
+  "#47B39C", // Sage Mint
+  "#36B8A2", // Teal Breeze
 
-  // 💚 편안한 그린 계열
-  "hsl(150, 55%, 60%)",
-  "hsl(155, 50%, 63%)",
-  "hsl(165, 60%, 65%)",
-  "hsl(140, 50%, 58%)",
+  // 💜 Purple family — 사려·창의·고요
+  "#9E7BFF", // Lavender
+  "#B085FF", // Lilac
+  "#A069FF", // Light Violet
+  "#8D63E8", // Soft Purple
 
-  // 💜 부드러운 퍼플 계열
-  "hsl(275, 45%, 63%)",
-  "hsl(285, 50%, 62%)",
-  "hsl(300, 55%, 63%)",
-  "hsl(315, 55%, 62%)",
+  // ❤️ Red/Pink family — 생동·친근·따뜻함
+  "#FF6B7A", // Coral Rose
+  "#FF708C", // Bright Pink
+  "#F45B69", // Soft Red
+  "#E95E85", // Warm Magenta
 
-  // ❤️ 따뜻한 핑크·레드 계열
-  "hsl(345, 70%, 63%)",
-  "hsl(355, 75%, 62%)",
-  "hsl(10, 75%, 63%)",
-  "hsl(20, 70%, 63%)",
+  // 🧡 Orange/Yellow family — 활력·긍정·낙천
+  "#FFB357", // Honey Orange
+  "#FFAD5E", // Apricot
+  "#FBAA3C", // Amber
+  "#F5A742", // Soft Gold
 
-  // 🧡 활기찬 오렌지·옐로 계열
-  "hsl(30, 80%, 64%)",
-  "hsl(40, 80%, 63%)",
-  "hsl(45, 85%, 65%)",
-  "hsl(55, 75%, 64%)",
-
-  // 🩵 파스텔 민트·아쿠아 계열
-  "hsl(170, 60%, 63%)",
-  "hsl(180, 60%, 64%)",
-  "hsl(190, 65%, 62%)",
-  "hsl(160, 55%, 63%)",
+  // 🩵 Aqua/Pastel family — 산뜻·밝음·깨끗함
+  "#55CFFF", // Aqua Blue
+  "#4ED4E1", // Seafoam Cyan
+  "#60C3F1", // Ocean Mint
+  "#47C1E8", // Turquoise Calm
 ];
 
 // 채팅방별 사용자 색상 매핑 테이블
