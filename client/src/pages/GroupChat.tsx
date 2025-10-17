@@ -3160,7 +3160,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                       ? 'minimal-message user'
                       : isAgentMessage(msg)
                       ? 'minimal-message assistant'
-                      : 'minimal-message other-user'
+                      : 'minimal-message other-user-colored'
                   }`}
                   style={
                     !isMyMessage(msg) && !isAgentMessage(msg) && msg.senderId

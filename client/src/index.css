@@ -543,6 +543,46 @@
   background: #1a1a1a !important;
 }
 
+/* 다른 사용자 메시지 (컬러) - Apple Messages 스타일 */
+.minimal-message.other-user-colored {
+  margin-left: 12px;
+  margin-right: auto;
+  float: left;
+  clear: both;
+  border-radius: 18px;
+  border-bottom-left-radius: 4px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  position: relative;
+}
+
+/* 다른 사용자 메시지 말풍선 tail - Apple 스타일 (왼쪽 하단) */
+.minimal-message.other-user-colored::before {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: -8px;
+  width: 20px;
+  height: 20px;
+  background: inherit;
+  border-bottom-right-radius: 16px;
+}
+
+.minimal-message.other-user-colored::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: -10px;
+  width: 10px;
+  height: 20px;
+  background: #ffffff;
+  border-bottom-right-radius: 10px;
+}
+
+/* 다크모드에서 다른 사용자 메시지 tail 배경 */
+.dark .minimal-message.other-user-colored::after {
+  background: #1a1a1a;
+}
+
 /* 시스템 메시지 - 어두운 회색 배경의 넓은 직사각형 */
 .minimal-message.system-message {
   background: #374151;
