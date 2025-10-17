@@ -723,5 +723,14 @@ export function transformResponseForCanonLock(
     console.log(`[🔒 변환 후] ${transformed.substring(0, 150)}...`);
   }
   
+  // Step 6: 리듬태그 제거 (회상), (강조) 등
+  transformed = removeRhythmTags(transformed);
+  
   return transformed;
+}
+
+// 🧹 리듬태그 제거 함수 (사용자에게 보이지 않도록)
+function removeRhythmTags(text: string): string {
+  // (회상), (강조), (머뭇거리며), (인용), (결의) 등 모든 괄호 태그 제거
+  return text.replace(/\([^)]+\)\s*/g, '').trim();
 }

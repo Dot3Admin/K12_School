@@ -108,6 +108,12 @@ export async function generateStructuredResponse<T>(
   }
 }
 
+// 🧹 리듬태그 제거 함수 (사용자에게 보이지 않도록)
+export function removeRhythmTags(text: string): string {
+  // (회상), (강조), (머뭇거리며), (인용), (결의) 등 모든 괄호 태그 제거
+  return text.replace(/\([^)]+\)\s*/g, '').trim();
+}
+
 export interface ChatResponse {
   message: string;
   usedDocuments: Array<{ filename: string; content: string }>;
@@ -2018,6 +2024,9 @@ export async function generateChatResponse(
     
     // 기관명 자동 교정 적용 (최종 후처리)
     assistantMessage = correctInstitutionNames(assistantMessage);
+    
+    // 🧹 리듬태그 제거 (사용자에게 보이지 않도록)
+    assistantMessage = removeRhythmTags(assistantMessage);
 
     return {
       message: assistantMessage,
@@ -2199,6 +2208,9 @@ export async function generateStreamingChatResponse(
     
     // 기관명 자동 교정 적용 (최종 후처리)
     assistantMessage = correctInstitutionNames(assistantMessage);
+    
+    // 🧹 리듬태그 제거 (사용자에게 보이지 않도록)
+    assistantMessage = removeRhythmTags(assistantMessage);
 
     return {
       message: assistantMessage,
