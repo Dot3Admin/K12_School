@@ -65,7 +65,7 @@ export default function Chat() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen" style={{ background: 'var(--neu-bg)' }}>
+      <div className="min-h-screen bg-gray-50">
         <div className="flex items-center justify-center min-h-[50vh]">
           <div className="text-center korean-text">
             <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
@@ -78,7 +78,7 @@ export default function Chat() {
 
   if (!agent) {
     return (
-      <div className="min-h-screen bg-white">
+      <div className="min-h-screen bg-gray-50">
         <div className="flex items-center justify-center min-h-[50vh]">
           <div className="text-center korean-text">
             <p className="text-muted-foreground">에이전트를 찾을 수 없습니다.</p>
@@ -89,7 +89,7 @@ export default function Chat() {
   }
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-gray-50">
       {/* ChatInterface will handle its own header - remove Chat.tsx header to prevent duplication */}
       <ChatInterface agent={agent} isManagementMode={isManagementMode || false} />
 

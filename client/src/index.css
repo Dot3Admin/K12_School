@@ -1003,14 +1003,14 @@
 /* 채팅 인터페이스 컨테이너 - 그룹 대화방과 동일한 스타일 */
 .chat-interface-container {
   height: 100%;
-  background: white;
+  background: #f9fafb;
   display: flex;
   flex-direction: column;
 }
 
 .chat-page-container {
   height: 100%;
-  background: white;
+  background: #f9fafb;
   display: flex;
   flex-direction: column;
 }
