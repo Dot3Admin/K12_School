@@ -110,8 +110,25 @@ export async function generateStructuredResponse<T>(
 
 // 🧹 리듬태그 제거 함수 (사용자에게 보이지 않도록)
 export function removeRhythmTags(text: string): string {
-  // (회상), (강조), (머뭇거리며), (인용), (결의) 등 모든 괄호 태그 제거
-  return text.replace(/\([^)]+\)\s*/g, '').trim();
+  // 알려진 리듬태그 목록 (characterPatternGenerator.ts에서 사용되는 태그들)
+  const rhythmTags = [
+    '회상', '강조', '머뭇거리며', '인용', '결의', '정정', '경고',
+    '다짐', '원칙', '반복', '호기심', '정적', '비유', '긴장',
+    '안도', '격분', '차분', '당황', '미소', '한숨', '웃음',
+    '눈물', '떨림', '침묵', '속삭임', '외침', '탄식', '감탄',
+    '의문', '확신', '주저', '망설임', '결단', '각오', '분노',
+    '슬픔', '기쁨', '놀람', '두려움', '희망', '절망', '후회',
+    '그리움', '미안', '감사', '존경', '경멸', '동정', '연민'
+  ];
+  
+  // 각 리듬태그에 대해 제거
+  let result = text;
+  for (const tag of rhythmTags) {
+    const pattern = new RegExp(`\\(${tag}\\)\\s*`, 'g');
+    result = result.replace(pattern, '');
+  }
+  
+  return result.trim();
 }
 
 export interface ChatResponse {
@@ -2152,6 +2169,17 @@ export async function generateStreamingChatResponse(
     let buffer = ""; // 괄호 태그를 추적하기 위한 버퍼
     let inParentheses = false; // 괄호 안에 있는지 추적
     
+    // 알려진 리듬태그 목록 (removeRhythmTags와 동일)
+    const rhythmTags = [
+      '회상', '강조', '머뭇거리며', '인용', '결의', '정정', '경고',
+      '다짐', '원칙', '반복', '호기심', '정적', '비유', '긴장',
+      '안도', '격분', '차분', '당황', '미소', '한숨', '웃음',
+      '눈물', '떨림', '침묵', '속삭임', '외침', '탄식', '감탄',
+      '의문', '확신', '주저', '망설임', '결단', '각오', '분노',
+      '슬픔', '기쁨', '놀람', '두려움', '희망', '절망', '후회',
+      '그리움', '미안', '감사', '존경', '경멸', '동정', '연민'
+    ];
+    
     for await (const chunk of stream) {
       const content = chunk.choices[0]?.delta?.content || "";
       if (content) {
@@ -2165,10 +2193,12 @@ export async function generateStreamingChatResponse(
           } else if (inParentheses) {
             buffer += char;
             if (char === ')') {
-              // 괄호가 닫힘: 리듬태그인지 확인
-              const rhythmTagPattern = /^\([^)]+\)$/;
-              if (!rhythmTagPattern.test(buffer) || buffer.length > 20) {
-                // 리듬태그가 아니거나 너무 길면 (일반 괄호) 전송
+              // 괄호가 닫힘: 알려진 리듬태그인지 확인
+              const contentWithoutParens = buffer.slice(1, -1); // 괄호 제거
+              const isRhythmTag = rhythmTags.includes(contentWithoutParens);
+              
+              if (!isRhythmTag) {
+                // 리듬태그가 아니면 (일반 괄호) 전송
                 onChunk(buffer);
               }
               // 리듬태그이면 제거 (전송하지 않음)

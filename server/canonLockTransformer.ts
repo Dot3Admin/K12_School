@@ -731,6 +731,23 @@ export function transformResponseForCanonLock(
 
 // 🧹 리듬태그 제거 함수 (사용자에게 보이지 않도록)
 function removeRhythmTags(text: string): string {
-  // (회상), (강조), (머뭇거리며), (인용), (결의) 등 모든 괄호 태그 제거
-  return text.replace(/\([^)]+\)\s*/g, '').trim();
+  // 알려진 리듬태그 목록 (characterPatternGenerator.ts에서 사용되는 태그들)
+  const rhythmTags = [
+    '회상', '강조', '머뭇거리며', '인용', '결의', '정정', '경고',
+    '다짐', '원칙', '반복', '호기심', '정적', '비유', '긴장',
+    '안도', '격분', '차분', '당황', '미소', '한숨', '웃음',
+    '눈물', '떨림', '침묵', '속삭임', '외침', '탄식', '감탄',
+    '의문', '확신', '주저', '망설임', '결단', '각오', '분노',
+    '슬픔', '기쁨', '놀람', '두려움', '희망', '절망', '후회',
+    '그리움', '미안', '감사', '존경', '경멸', '동정', '연민'
+  ];
+  
+  // 각 리듬태그에 대해 제거
+  let result = text;
+  for (const tag of rhythmTags) {
+    const pattern = new RegExp(`\\(${tag}\\)\\s*`, 'g');
+    result = result.replace(pattern, '');
+  }
+  
+  return result.trim();
 }
