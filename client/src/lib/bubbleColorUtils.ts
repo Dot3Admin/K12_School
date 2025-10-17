@@ -38,9 +38,32 @@ const bubbleColors = [
 
 // 채팅방별 사용자 색상 매핑 테이블
 // { [chatRoomId]: { [userId]: color } }
-const chatRoomColorMaps: Record<string, Record<string, string>> = {};
+const STORAGE_KEY = 'chatRoomBubbleColors';
+
+// localStorage에서 색상 매핑 로드
+function loadColorMaps(): Record<string, Record<string, string>> {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    return stored ? JSON.parse(stored) : {};
+  } catch (error) {
+    console.error('[🎨 색상 로드 실패]', error);
+    return {};
+  }
+}
+
+// localStorage에 색상 매핑 저장
+function saveColorMaps(maps: Record<string, Record<string, string>>) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(maps));
+  } catch (error) {
+    console.error('[🎨 색상 저장 실패]', error);
+  }
+}
 
 export function getBubbleColorForUser(chatRoomId: string, userId: string): string {
+  // localStorage에서 색상 매핑 로드
+  const chatRoomColorMaps = loadColorMaps();
+  
   // 채팅방별 색상 맵 초기화
   if (!chatRoomColorMaps[chatRoomId]) {
     chatRoomColorMaps[chatRoomId] = {};
@@ -61,7 +84,10 @@ export function getBubbleColorForUser(chatRoomId: string, userId: string): strin
       ? availableColors[Math.floor(Math.random() * availableColors.length)]
       : bubbleColors[Math.floor(Math.random() * bubbleColors.length)];
 
+  // 색상 할당 후 저장
   chatRoomColorMaps[chatRoomId][userId] = assignedColor;
+  saveColorMaps(chatRoomColorMaps);
+  
   console.log(`[🎨 새 색상 할당] 채팅방: ${chatRoomId}, 사용자: ${userId}, 색상: ${assignedColor}`);
   return assignedColor;
 }
