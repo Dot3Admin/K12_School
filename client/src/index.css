@@ -356,11 +356,13 @@
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: keep-all;
+  overflow: visible; /* 표 스크롤이 작동하도록 */
 }
 
 /* 표를 포함한 메시지는 더 넓게 */
 .minimal-message:has(.table-scroll-container) {
-  max-width: 85%;
+  max-width: 90%;
+  overflow-wrap: normal; /* 표는 줄바꿈하지 않음 */
 }
 
 /* 사용자 메시지 - Apple Messages 스타일 */
@@ -1154,7 +1156,8 @@
   padding: 4px;
   /* 말풍선 내부에서도 스크롤 작동하도록 */
   max-width: 100%;
-  width: 100%;
+  width: fit-content;
+  min-width: 100%;
 }
 
 .dark .table-scroll-container {
@@ -1166,6 +1169,9 @@
   overflow-wrap: normal;
   word-wrap: normal;
   word-break: normal;
+  overflow-x: auto;
+  display: block;
+  max-width: calc(100% - 32px); /* 말풍선 패딩 고려 */
 }
 
 .markdown-table {
