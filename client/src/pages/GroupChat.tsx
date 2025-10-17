@@ -4,6 +4,7 @@ import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { getBubbleColorForUser } from "@/lib/bubbleColorUtils";
 import { 
   ChevronLeft, 
   Send, 
@@ -3161,6 +3162,14 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                       ? 'minimal-message assistant'
                       : 'minimal-message other-user'
                   }`}
+                  style={
+                    !isMyMessage(msg) && !isAgentMessage(msg) && msg.senderId
+                      ? {
+                          backgroundColor: getBubbleColorForUser(`group-${groupChatId}`, msg.senderId),
+                          color: '#FFFFFF'
+                        }
+                      : undefined
+                  }
                 >
                   <p className="whitespace-pre-wrap">
                     {typeof msg.content === 'string' ? formatMessageContent(msg.content) : JSON.stringify(msg.content)}
