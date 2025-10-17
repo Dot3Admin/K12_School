@@ -2418,40 +2418,24 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       return content;
     }
     
-    console.log('🔍 [TABLE] 전처리 시작');
-    console.log('📝 [TABLE] 원본 (처음 200자):', content.substring(0, 200));
-    
     let processed = content;
     
-    // Step 1: 구분선 처리 (|---|---|)
-    // DB 패턴: | ... | |---| | ... | → | ... |\n|---|\n| ... |
-    processed = processed.replace(/\|[\s-]+\|/g, (match) => {
-      console.log('✂️ [TABLE] 구분선 발견:', match);
-      return `\n${match.trim()}\n`;
-    });
-    
-    // Step 2: 표 행 분리 (반복 적용으로 모든 행 분리)
-    // | 내용1 | 내용2 | | 내용3 | → | 내용1 | 내용2 |\n| 내용3 |
+    // Step 1: | ... | 다음에 공백+|가 나오면 줄바꿈 (반복)
+    // | 종교 | ... | |---| → | 종교 | ... |\n|---|
     let maxIterations = 10;
-    let iterations = 0;
     while (maxIterations-- > 0) {
       const before = processed;
-      processed = processed.replace(/(\|[^|\n]+\|)\s+(\|[^-\n])/g, '$1\n$2');
-      iterations++;
-      if (before === processed) {
-        console.log(`🔄 [TABLE] ${iterations}회 반복 후 완료`);
-        break;
-      }
+      // | ... | 공백 | 패턴을 찾아서 줄바꿈으로 교체
+      processed = processed.replace(/(\|[^|\n]+\|)\s+(\|)/g, '$1\n$2');
+      if (before === processed) break;
     }
     
-    // Step 3: 텍스트와 표 사이 여백
-    processed = processed.replace(/([^\n])\s*(\|[^-])/g, '$1\n\n$2');
+    // Step 2: 텍스트와 표 사이 여백
+    processed = processed.replace(/([^\n])\s*(\|)/g, '$1\n\n$2');
     processed = processed.replace(/(\|[^\n]+)\s+([^\n|])/g, '$1\n\n$2');
     
-    // Step 4: 과도한 빈 줄 제거
+    // Step 3: 과도한 빈 줄 제거
     processed = processed.replace(/\n{3,}/g, '\n\n');
-    
-    console.log('✅ [TABLE] 처리 완료 (처음 200자):', processed.substring(0, 200));
     
     return processed;
   };
