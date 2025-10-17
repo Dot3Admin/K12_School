@@ -3162,11 +3162,11 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
           return (
             <div
               key={uniqueKey}
-              className={`flex flex-col mb-[30px] ${isMyMessage(msg) ? 'items-end' : 'items-start'}`}
+              className={`flex flex-col ${isAgentMessage(msg) ? 'mb-[24px]' : 'mb-[30px]'} ${isMyMessage(msg) ? 'items-end' : 'items-start'}`}
             >
               {/* 발신자 이름 (다른 사람의 메시지인 경우만) */}
               {!isMyMessage(msg) && (
-                <div className="text-[11px] font-medium text-gray-500 dark:text-gray-400 mb-0.5 px-3">
+                <div className={`text-[11px] font-medium text-gray-500 dark:text-gray-400 px-3 ${isAgentMessage(msg) ? 'mb-[6px]' : 'mb-0.5'}`}>
                   {isAgentMessage(msg) 
                     ? (msg.agent?.name || 
                        (msg as any).agentName || 
@@ -3223,10 +3223,10 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
 
         {/* 타이핑 인디케이터 - Apple Messages 스타일 */}
         {isAnyBotTyping && (
-          <div className="flex flex-col items-start mb-1">
+          <div className="flex flex-col items-start mb-[24px]">
             {/* 봇 이름 표시 */}
             {typingBotInfo && (
-              <div className="text-[11px] font-medium text-gray-500 dark:text-gray-400 mb-0.5 px-3">
+              <div className="text-[11px] font-medium text-gray-500 dark:text-gray-400 mb-[6px] px-3">
                 {typingBotInfo.name}
               </div>
             )}
