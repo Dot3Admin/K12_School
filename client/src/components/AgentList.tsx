@@ -271,9 +271,11 @@ export default function AgentList({ agents, conversations, groupChats = [], sear
                           }`}>
                             {agent.name}
                           </h3>
-                          <span className={`${getCategoryBadgeStyle(agent.category)} text-xs px-2 py-0.5 rounded-md`}>
-                            {t(`agent:category.${agent.category === '학교' ? 'school' : agent.category === '교수' ? 'professor' : agent.category === '학생' ? 'student' : agent.category === '그룹' ? 'group' : 'function'}`)}
-                          </span>
+                          {agent.category !== '그룹' && (
+                            <span className={`${getCategoryBadgeStyle(agent.category)} text-xs px-2 py-0.5 rounded-md`}>
+                              {t(`agent:category.${agent.category === '학교' ? 'school' : agent.category === '교수' ? 'professor' : agent.category === '학생' ? 'student' : agent.category === '그룹' ? 'group' : 'function'}`)}
+                            </span>
+                          )}
                         </div>
                         {conversation?.lastMessageAt && (
                           <span className={`text-xs korean-text flex-shrink-0 ${
