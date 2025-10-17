@@ -695,7 +695,8 @@ export function transformResponseForCanonLock(
   speakerName?: string
 ): string {
   if (!isCanonLockMode(relationshipType)) {
-    return response;
+    // 🧹 Canon Lock이 아니어도 리듬태그는 제거
+    return removeRhythmTags(response);
   }
 
   // Step 1: 3인칭 → 1인칭 변환
