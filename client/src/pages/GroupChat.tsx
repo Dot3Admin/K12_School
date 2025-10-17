@@ -2418,6 +2418,13 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       return content;
     }
     
+    // 표 패턴 감지: 최소 2개 이상의 | 가 있고, 한 줄에 여러 셀이 있는 경우
+    // 예: | A | B | 또는 |---|---|
+    const hasTablePattern = /\|[^|\n]*\|[^|\n]*\|/.test(content);
+    if (!hasTablePattern) {
+      return content; // 표가 아니면 그대로 반환
+    }
+    
     let processed = content;
     
     // Step 1: | ... | 다음에 공백+|가 나오면 줄바꿈 (반복)
@@ -2430,11 +2437,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       if (before === processed) break;
     }
     
-    // Step 2: 텍스트와 표 사이 여백
-    processed = processed.replace(/([^\n])\s*(\|)/g, '$1\n\n$2');
-    processed = processed.replace(/(\|[^\n]+)\s+([^\n|])/g, '$1\n\n$2');
-    
-    // Step 3: 과도한 빈 줄 제거
+    // Step 2: 과도한 빈 줄 제거
     processed = processed.replace(/\n{3,}/g, '\n\n');
     
     return processed;
