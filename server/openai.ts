@@ -2052,12 +2052,22 @@ export async function generateChatResponse(
     assistantMessage = removeRhythmTags(assistantMessage);
     
     // 📊 마크다운 표 줄바꿈 처리 (AI가 \n을 문자열로 보낸 경우 실제 줄바꿈으로 변환)
+    const beforeEscape = assistantMessage;
     assistantMessage = assistantMessage.replace(/\\n/g, '\n');
+    if (beforeEscape !== assistantMessage) {
+      console.log('[📊 표 처리] \\n → \\n 변환 완료');
+    }
     
     // 📋 마크다운 표 앞에 빈 줄 추가 (표가 제대로 렌더링되도록)
     // 패턴 1: 같은 줄에서 "텍스트 | 헤더 | 헤더 |" 형식 감지
     // 핵심: "한글/영문/숫자" + "공백" + "|" 패턴 → 그 사이에 \n\n 삽입
+    const beforeTable = assistantMessage;
     assistantMessage = assistantMessage.replace(/([가-힣a-zA-Z0-9\)）])\s+(\|)/g, '$1\n\n$2');
+    if (beforeTable !== assistantMessage) {
+      console.log('[📋 표 처리] 표 앞 줄바꿈 추가 완료');
+      console.log('[📋 표 처리] 변환 전 샘플:', beforeTable.substring(0, 200));
+      console.log('[📋 표 처리] 변환 후 샘플:', assistantMessage.substring(0, 200));
+    }
     
     // 패턴 2: 줄 시작이 |인 경우 (이미 분리된 표)
     const lines = assistantMessage.split('\n');
@@ -2310,12 +2320,22 @@ export async function generateStreamingChatResponse(
     assistantMessage = removeRhythmTags(assistantMessage);
     
     // 📊 마크다운 표 줄바꿈 처리 (AI가 \n을 문자열로 보낸 경우 실제 줄바꿈으로 변환)
+    const beforeEscape = assistantMessage;
     assistantMessage = assistantMessage.replace(/\\n/g, '\n');
+    if (beforeEscape !== assistantMessage) {
+      console.log('[📊 표 처리] \\n → \\n 변환 완료');
+    }
     
     // 📋 마크다운 표 앞에 빈 줄 추가 (표가 제대로 렌더링되도록)
     // 패턴 1: 같은 줄에서 "텍스트 | 헤더 | 헤더 |" 형식 감지
     // 핵심: "한글/영문/숫자" + "공백" + "|" 패턴 → 그 사이에 \n\n 삽입
+    const beforeTable = assistantMessage;
     assistantMessage = assistantMessage.replace(/([가-힣a-zA-Z0-9\)）])\s+(\|)/g, '$1\n\n$2');
+    if (beforeTable !== assistantMessage) {
+      console.log('[📋 표 처리] 표 앞 줄바꿈 추가 완료');
+      console.log('[📋 표 처리] 변환 전 샘플:', beforeTable.substring(0, 200));
+      console.log('[📋 표 처리] 변환 후 샘플:', assistantMessage.substring(0, 200));
+    }
     
     // 패턴 2: 줄 시작이 |인 경우 (이미 분리된 표)
     const lines = assistantMessage.split('\n');
