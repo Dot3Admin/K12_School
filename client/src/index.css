@@ -341,24 +341,20 @@
 
 /* 메시지 스타일링 - Minimal Flat UI with Bubble Shapes */
 .minimal-message {
-  @apply px-4 py-3;
-  max-width: 95%; /* 모바일에서 더 넓게 사용 (5% 마진) */
+  padding: 12px 16px;
+  max-width: 70%;
   width: auto;
   word-wrap: break-word;
   overflow-wrap: anywhere;
   position: relative;
   display: inline-block;
-  border-radius: 20px;
+  border-radius: 18px;
   box-shadow: none;
-  margin: 2px 0;
+  margin-bottom: 30px;
   hyphens: auto;
-}
-
-/* 데스크톱에서는 기존과 유사하게 제한 */
-@media (min-width: 768px) {
-  .minimal-message {
-    max-width: 60ch;
-  }
+  font-size: 16px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  line-height: 1.4;
 }
 
 /* 사용자 메시지 - Apple Messages 스타일 */
