@@ -2427,13 +2427,16 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     
     let processed = content;
     
-    // Step 1: | ... | 다음에 공백+|가 나오면 줄바꿈 (반복)
-    // | 종교 | ... | |---| → | 종교 | ... |\n|---|
-    let maxIterations = 10;
+    // Step 1: 표 행 분리
+    // 패턴: | ... | (표 행 하나) 다음에 공백이 오고 또 다른 | ... | (표 행)
+    // 한 행 = |로 시작해서 |로 끝나고, 중간에 최소 1개 이상의 |가 더 있음
+    // 예: "| A | B | | C | D |" → "| A | B |\n| C | D |"
+    let maxIterations = 20;
     while (maxIterations-- > 0) {
       const before = processed;
-      // | ... | 공백 | 패턴을 찾아서 줄바꿈으로 교체
-      processed = processed.replace(/(\|[^|\n]+\|)\s+(\|)/g, '$1\n$2');
+      // 표 행 패턴: | 내용 | 내용 | ... (끝에 |)
+      // 다음 행 패턴: 공백 + |로 시작하는 또 다른 행
+      processed = processed.replace(/(\|[^|\n]+\|[^|\n]+\|)\s+(\|)/g, '$1\n$2');
       if (before === processed) break;
     }
     
