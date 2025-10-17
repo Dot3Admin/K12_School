@@ -2411,36 +2411,33 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     agent.agent?.name.toLowerCase().includes(mentionQuery.toLowerCase())
   );
 
-  // 📊 마크다운 표 전처리 (표 앞에 줄바꿈 추가)
+  // 📊 마크다운 표 전처리 (표를 인식하고 줄바꿈 추가)
   const preprocessTableMarkdown = (content: string): string => {
     if (!content) return content;
     
-    // 패턴 1: "텍스트 | 표" 형식 → "텍스트\n\n| 표"
-    // 한글/영문/숫자/괄호 + 공백 + "|" 패턴 감지
-    let processed = content.replace(/([가-힣a-zA-Z0-9\)）])\s+(\|)/g, '$1\n\n$2');
+    // 표의 각 행을 줄바꿈으로 분리
+    // 핵심: `| ... |` (한 행) + 공백 + `|` (다음 행) → `| ... |\n|`
     
-    // 패턴 2: 줄 시작이 |인 경우 (이미 분리된 표지만 앞에 빈 줄이 없는 경우)
-    const lines = processed.split('\n');
-    const result: string[] = [];
-    let prevLineEmpty = false;
-    let prevLineIsTable = false;
-
-    for (let i = 0; i < lines.length; i++) {
-      const currentLine = lines[i];
-      const trimmed = currentLine.trim();
-      const isTableLine = trimmed.startsWith('|');
-      
-      // 표 시작 감지: 비표 → 표 전환 시점 (이전 줄이 비어있지 않을 때만)
-      if (isTableLine && i > 0 && !prevLineIsTable && !prevLineEmpty) {
-        result.push(''); // 빈 줄 추가
-      }
-      
-      result.push(currentLine);
-      prevLineEmpty = trimmed === '';
-      prevLineIsTable = isTableLine;
-    }
-
-    return result.join('\n');
+    let processed = content;
+    
+    // Step 1: 표 행 사이에 줄바꿈 추가
+    // 패턴: 파이프로 끝나는 행 + 공백 1개 이상 + 파이프로 시작하는 다음 행
+    // 부정형 전방탐색으로 셀 내부 파이프(간격이 좁음)는 제외
+    processed = processed.replace(/\|\s+\|/g, '|\n|');
+    
+    // Step 2: 텍스트와 표 사이에 빈 줄 추가
+    processed = processed.replace(/([가-힣a-zA-Z0-9\)）\.:])\s+(\|)/g, '$1\n\n$2');
+    
+    // Step 3: 표 다음의 텍스트 사이에도 빈 줄 추가
+    processed = processed.replace(/(\|)\s+([가-힣a-zA-Z0-9])/g, '$1\n\n$2');
+    
+    // Step 4: 다중 줄바꿈 정리 (3개 이상 → 2개로)
+    processed = processed.replace(/\n{3,}/g, '\n\n');
+    
+    console.log('[📊 TABLE DEBUG] Original:', content.substring(0, 200));
+    console.log('[📊 TABLE DEBUG] Processed:', processed.substring(0, 200));
+    
+    return processed;
   };
 
   // 메시지 내용 포맷팅 (@ 멘션과 **볼드** 처리)
