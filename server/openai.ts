@@ -5585,3 +5585,94 @@ ${documentContext ? `\n**참고 문서:**\n${documentContext}` : ''}
     };
   }
 }
+
+// 🤖 질문을 분석하고 적절한 에이전트를 자동으로 선택하는 함수
+export interface AgentSelectionResult {
+  selectedAgentIds: number[];
+  reasoning: string;
+}
+
+export async function selectAgentsForQuestion(
+  question: string,
+  availableAgents: Array<{ id: number; name: string; description: string }>,
+  minAgents: number = 1,
+  maxAgents: number = 3
+): Promise<AgentSelectionResult> {
+  try {
+    console.log(`[🤖 자동 에이전트 선택] 질문 분석 시작: "${question.slice(0, 50)}..."`);
+    console.log(`[🤖 자동 에이전트 선택] 사용 가능한 에이전트 ${availableAgents.length}명`);
+
+    // Zod 스키마 정의
+    const selectionSchema = z.object({
+      selectedAgentIds: z.array(z.number()).min(minAgents).max(maxAgents),
+      reasoning: z.string()
+    });
+
+    // JSON Schema 정의
+    const jsonSchema = {
+      type: "object",
+      properties: {
+        selectedAgentIds: {
+          type: "array",
+          items: { type: "number" },
+          minItems: minAgents,
+          maxItems: maxAgents,
+          description: "질문에 답변하기 적합한 에이전트들의 ID 목록"
+        },
+        reasoning: {
+          type: "string",
+          description: "에이전트 선택 이유"
+        }
+      },
+      required: ["selectedAgentIds", "reasoning"],
+      additionalProperties: false
+    };
+
+    // 에이전트 정보를 프롬프트에 포함
+    const agentList = availableAgents.map(agent => 
+      `ID: ${agent.id}\n이름: ${agent.name}\n설명: ${agent.description}`
+    ).join('\n\n');
+
+    const systemPrompt = `당신은 사용자의 질문을 분석하고 가장 적합한 AI 에이전트를 선택하는 전문가입니다.
+
+규칙:
+1. 질문의 주제와 내용을 신중히 분석하세요
+2. 각 에이전트의 전문 분야를 고려하세요
+3. 최소 ${minAgents}명, 최대 ${maxAgents}명의 에이전트를 선택하세요
+4. 질문에 가장 적합한 전문성을 가진 에이전트를 우선 선택하세요
+5. 여러 관점이 필요한 질문이면 다양한 분야의 에이전트를 선택하세요`;
+
+    const userPrompt = `사용 가능한 에이전트 목록:
+${agentList}
+
+사용자 질문: "${question}"
+
+위 질문에 답변하기 가장 적합한 에이전트를 선택해주세요.`;
+
+    const result = await generateStructuredResponse<AgentSelectionResult>(
+      systemPrompt,
+      userPrompt,
+      selectionSchema,
+      jsonSchema,
+      "AgentSelection",
+      500
+    );
+
+    console.log(`[🤖 자동 에이전트 선택] 완료: ${result.selectedAgentIds.length}명 선택`);
+    console.log(`[🤖 선택 이유] ${result.reasoning}`);
+
+    return result;
+
+  } catch (error: any) {
+    console.error("[🤖 자동 에이전트 선택] 오류:", error);
+    
+    // 폴백: 첫 번째 에이전트 선택
+    const fallbackAgent = availableAgents[0];
+    console.log(`[🤖 폴백] ${fallbackAgent.name} 선택`);
+    
+    return {
+      selectedAgentIds: [fallbackAgent.id],
+      reasoning: "자동 선택 중 오류가 발생하여 기본 에이전트를 선택했습니다."
+    };
+  }
+}
