@@ -3179,7 +3179,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
               )}
               
               {/* 메시지 말풍선과 시간 */}
-              <div className={`flex items-baseline ${isMyMessage(msg) ? 'gap-2.5' : 'gap-1'}`}>
+              <div className={`flex items-end ${isMyMessage(msg) ? 'gap-2.5' : 'gap-1'}`}>
                 {/* 사용자 메시지: 시간을 왼쪽에 배치 */}
                 {isMyMessage(msg) && (
                   <div className="text-[10px] text-gray-400 dark:text-gray-500 whitespace-nowrap">
