@@ -3449,9 +3449,18 @@ export async function setupDocumentFix(app: Express) {
             3  // 최대 3명
           );
           
-          finalTargetAgentIds = selectionResult.selectedAgentIds;
-          console.log(`[🤖 자동 선택 완료] ${finalTargetAgentIds.length}명 선택: ${finalTargetAgentIds.join(', ')}`);
-          console.log(`[🤖 선택 이유] ${selectionResult.reasoning}`);
+          // 🛡️ 안전장치: GPT가 선택한 ID를 사용 가능한 에이전트 목록으로 필터링
+          const validAgentIds = availableAgentsForSelection.map(a => a.id);
+          finalTargetAgentIds = selectionResult.selectedAgentIds.filter(id => validAgentIds.includes(id));
+          
+          // 필터링 후 에이전트가 없으면 폴백
+          if (finalTargetAgentIds.length === 0) {
+            finalTargetAgentIds = [availableAgentsForSelection[0].id];
+            console.log(`[🤖 필터 폴백] 유효한 에이전트 없음, ${availableAgentsForSelection[0].name} 선택`);
+          } else {
+            console.log(`[🤖 자동 선택 완료] ${finalTargetAgentIds.length}명 선택: ${finalTargetAgentIds.join(', ')}`);
+            console.log(`[🤖 선택 이유] ${selectionResult.reasoning}`);
+          }
           
         } catch (error) {
           console.error('[🤖 자동 선택 오류]:', error);
