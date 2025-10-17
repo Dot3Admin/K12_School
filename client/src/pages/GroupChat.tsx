@@ -2415,14 +2415,11 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   const preprocessTableMarkdown = (content: string): string => {
     if (!content) return content;
     
-    // 표의 각 행을 줄바꿈으로 분리
-    // 핵심: `| ... |` (한 행) + 공백 + `|` (다음 행) → `| ... |\n|`
-    
     let processed = content;
     
-    // Step 1: 표 행 사이에 줄바꿈 추가
-    // 패턴: 파이프로 끝나는 행 + 공백 1개 이상 + 파이프로 시작하는 다음 행
-    // 부정형 전방탐색으로 셀 내부 파이프(간격이 좁음)는 제외
+    // Step 1: 표 행 구분 - 행 끝(|) + 공백 + 행 시작(|) → 줄바꿈
+    // 예: "| A | B | | C | D |" → "| A | B |\n| C | D |"
+    // 주의: 셀 구분자(| 내용 |)는 건드리지 않도록, 공백 앞뒤로 파이프가 있는 경우만
     processed = processed.replace(/\|\s+\|/g, '|\n|');
     
     // Step 2: 텍스트와 표 사이에 빈 줄 추가
@@ -2431,11 +2428,8 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     // Step 3: 표 다음의 텍스트 사이에도 빈 줄 추가
     processed = processed.replace(/(\|)\s+([가-힣a-zA-Z0-9])/g, '$1\n\n$2');
     
-    // Step 4: 다중 줄바꿈 정리 (3개 이상 → 2개로)
+    // Step 4: 다중 줄바꿈 정리
     processed = processed.replace(/\n{3,}/g, '\n\n');
-    
-    console.log('[📊 TABLE DEBUG] Original:', content.substring(0, 200));
-    console.log('[📊 TABLE DEBUG] Processed:', processed.substring(0, 200));
     
     return processed;
   };
