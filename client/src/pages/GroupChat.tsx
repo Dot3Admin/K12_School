@@ -2413,22 +2413,29 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
 
   // 📊 마크다운 표 전처리 (표를 인식하고 줄바꿈 추가)
   const preprocessTableMarkdown = (content: string): string => {
-    if (!content) return content;
+    // 빠른 체크: 표가 없으면 즉시 반환
+    if (!content || !content.includes('|')) return content;
     
     let processed = content;
     
-    // Step 1: 표 행 구분 - 행 끝(|) + 공백 + 행 시작(|) → 줄바꿈
-    // 예: "| A | B | | C | D |" → "| A | B |\n| C | D |"
-    // 주의: 셀 구분자(| 내용 |)는 건드리지 않도록, 공백 앞뒤로 파이프가 있는 경우만
-    processed = processed.replace(/\|\s+\|/g, '|\n|');
+    // Step 1: 구분선 처리 (|---|---|)
+    // DB 패턴: | ... | |---| | ... | → | ... |\n|---|\n| ... |
+    processed = processed.replace(/\|[\s-]+\|/g, (match) => `\n${match.trim()}\n`);
     
-    // Step 2: 텍스트와 표 사이에 빈 줄 추가
-    processed = processed.replace(/([가-힣a-zA-Z0-9\)）\.:])\s+(\|)/g, '$1\n\n$2');
+    // Step 2: 표 행 분리 (반복 적용으로 모든 행 분리)
+    // | 내용1 | 내용2 | | 내용3 | → | 내용1 | 내용2 |\n| 내용3 |
+    let maxIterations = 10;
+    while (maxIterations-- > 0) {
+      const before = processed;
+      processed = processed.replace(/(\|[^|\n]+\|)\s+(\|[^-\n])/g, '$1\n$2');
+      if (before === processed) break; // 변경 없으면 즉시 중단
+    }
     
-    // Step 3: 표 다음의 텍스트 사이에도 빈 줄 추가
-    processed = processed.replace(/(\|)\s+([가-힣a-zA-Z0-9])/g, '$1\n\n$2');
+    // Step 3: 텍스트와 표 사이 여백
+    processed = processed.replace(/([^\n])\s*(\|[^-])/g, '$1\n\n$2');
+    processed = processed.replace(/(\|[^\n]+)\s+([^\n|])/g, '$1\n\n$2');
     
-    // Step 4: 다중 줄바꿈 정리
+    // Step 4: 과도한 빈 줄 제거
     processed = processed.replace(/\n{3,}/g, '\n\n');
     
     return processed;
