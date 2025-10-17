@@ -2053,6 +2053,29 @@ export async function generateChatResponse(
     
     // 📊 마크다운 표 줄바꿈 처리 (AI가 \n을 문자열로 보낸 경우 실제 줄바꿈으로 변환)
     assistantMessage = assistantMessage.replace(/\\n/g, '\n');
+    
+    // 📋 마크다운 표 앞에 빈 줄 추가 (표가 제대로 렌더링되도록)
+    const lines = assistantMessage.split('\n');
+    const result: string[] = [];
+    let prevLineEmpty = false;
+    let prevLineIsTable = false;
+
+    for (let i = 0; i < lines.length; i++) {
+      const currentLine = lines[i];
+      const trimmed = currentLine.trim();
+      const isTableLine = trimmed.startsWith('|');
+      
+      // 표 시작 감지: 비표 → 표 전환 시점 (이전 줄이 비어있지 않을 때만)
+      if (isTableLine && i > 0 && !prevLineIsTable && !prevLineEmpty) {
+        result.push(''); // 빈 줄 추가
+      }
+      
+      result.push(currentLine);
+      prevLineEmpty = trimmed === '';
+      prevLineIsTable = isTableLine;
+    }
+
+    assistantMessage = result.join('\n');
 
     return {
       message: assistantMessage,
@@ -2283,6 +2306,29 @@ export async function generateStreamingChatResponse(
     
     // 📊 마크다운 표 줄바꿈 처리 (AI가 \n을 문자열로 보낸 경우 실제 줄바꿈으로 변환)
     assistantMessage = assistantMessage.replace(/\\n/g, '\n');
+    
+    // 📋 마크다운 표 앞에 빈 줄 추가 (표가 제대로 렌더링되도록)
+    const lines = assistantMessage.split('\n');
+    const result: string[] = [];
+    let prevLineEmpty = false;
+    let prevLineIsTable = false;
+
+    for (let i = 0; i < lines.length; i++) {
+      const currentLine = lines[i];
+      const trimmed = currentLine.trim();
+      const isTableLine = trimmed.startsWith('|');
+      
+      // 표 시작 감지: 비표 → 표 전환 시점 (이전 줄이 비어있지 않을 때만)
+      if (isTableLine && i > 0 && !prevLineIsTable && !prevLineEmpty) {
+        result.push(''); // 빈 줄 추가
+      }
+      
+      result.push(currentLine);
+      prevLineEmpty = trimmed === '';
+      prevLineIsTable = isTableLine;
+    }
+
+    assistantMessage = result.join('\n');
 
     return {
       message: assistantMessage,
