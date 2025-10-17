@@ -1,39 +1,39 @@
 const bubbleColors = [
-  // 💙 블루 계열 (시원하고 명확)
-  "#1E90FF", // Dodger Blue
-  "#3498DB", // Sky Blue
-  "#00BFFF", // Deep Sky Blue
-  "#0096FF", // Vivid Blue
+  // 💙 차분한 블루 계열
+  "hsl(210, 80%, 62%)",
+  "hsl(200, 75%, 60%)",
+  "hsl(195, 70%, 63%)",
+  "hsl(185, 65%, 60%)",
 
-  // 💚 그린 계열 (편안하고 안정감)
-  "#2ECC71", // Emerald
-  "#27AE60", // Green Leaf
-  "#20C997", // Teal Green
-  "#00BFA6", // Mint Teal
+  // 💚 편안한 그린 계열
+  "hsl(150, 55%, 60%)",
+  "hsl(155, 50%, 63%)",
+  "hsl(165, 60%, 65%)",
+  "hsl(140, 50%, 58%)",
 
-  // 💜 퍼플 계열 (신비롭고 차분)
-  "#9B59B6", // Amethyst
-  "#8E44AD", // Deep Violet
-  "#A66DD4", // Soft Purple
-  "#BB86FC", // Light Lavender
+  // 💜 부드러운 퍼플 계열
+  "hsl(275, 45%, 63%)",
+  "hsl(285, 50%, 62%)",
+  "hsl(300, 55%, 63%)",
+  "hsl(315, 55%, 62%)",
 
-  // ❤️ 레드/핑크 계열 (따뜻하고 눈에 띔)
-  "#FF6B6B", // Coral Red
-  "#E84393", // Pink Magenta
-  "#FF4C4C", // Bright Red
-  "#FF758F", // Rose Pink
+  // ❤️ 따뜻한 핑크·레드 계열
+  "hsl(345, 70%, 63%)",
+  "hsl(355, 75%, 62%)",
+  "hsl(10, 75%, 63%)",
+  "hsl(20, 70%, 63%)",
 
-  // 🧡 오렌지/옐로 계열 (활기찬 느낌)
-  "#FF9F43", // Soft Orange
-  "#FF8C00", // Deep Orange
-  "#FFC300", // Golden Yellow
-  "#FFB347", // Apricot
+  // 🧡 활기찬 오렌지·옐로 계열
+  "hsl(30, 80%, 64%)",
+  "hsl(40, 80%, 63%)",
+  "hsl(45, 85%, 65%)",
+  "hsl(55, 75%, 64%)",
 
-  // 🩵 민트/청록 계열 (밝고 중성적인 느낌)
-  "#40E0D0", // Turquoise
-  "#48C9B0", // Light Aqua
-  "#1ABC9C", // Aqua Green
-  "#00CED1", // Dark Turquoise
+  // 🩵 파스텔 민트·아쿠아 계열
+  "hsl(170, 60%, 63%)",
+  "hsl(180, 60%, 64%)",
+  "hsl(190, 65%, 62%)",
+  "hsl(160, 55%, 63%)",
 ];
 
 // 채팅방별 사용자 색상 매핑 테이블
