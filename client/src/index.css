@@ -358,6 +358,11 @@
   word-break: keep-all;
 }
 
+/* 표를 포함한 메시지는 더 넓게 */
+.minimal-message:has(.table-scroll-container) {
+  max-width: 85%;
+}
+
 /* 사용자 메시지 - Apple Messages 스타일 */
 .minimal-message.user {
   background: #3C91FF !important;
@@ -1147,10 +1152,20 @@
   border-radius: 8px;
   background: #f9fafb;
   padding: 4px;
+  /* 말풍선 내부에서도 스크롤 작동하도록 */
+  max-width: 100%;
+  width: 100%;
 }
 
 .dark .table-scroll-container {
   background: #334155;
+}
+
+/* 말풍선 내부의 표 컨테이너는 줄바꿈 방지 */
+.minimal-message .table-scroll-container {
+  overflow-wrap: normal;
+  word-wrap: normal;
+  word-break: normal;
 }
 
 .markdown-table {
