@@ -3116,7 +3116,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       {/* 메시지 영역 - 입력 영역 위까지만 스크롤 */}
       <div 
         ref={setContainerRef} 
-        className="flex-1 overflow-y-auto p-4 space-y-2 max-w-4xl mx-auto w-full" 
+        className="flex-1 overflow-y-auto p-4 max-w-4xl mx-auto w-full" 
         style={{ 
           minHeight: 0,
           paddingTop: !isTablet ? '80px' : '16px',
