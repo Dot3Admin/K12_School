@@ -1139,15 +1139,26 @@
 }
 
 /* 📊 Markdown 표 스타일링 */
-.markdown-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 10px 0;
-  font-size: 14px;
-  background: white;
-  display: block;
+/* 표 스크롤 컨테이너 */
+.table-scroll-container {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+  margin: 12px 0;
+  border-radius: 8px;
+  background: #f9fafb;
+  padding: 4px;
+}
+
+.dark .table-scroll-container {
+  background: #334155;
+}
+
+.markdown-table {
+  width: auto;
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  background: white;
 }
 
 .dark .markdown-table {
@@ -1159,8 +1170,9 @@
 .markdown-table-header,
 .markdown-table-cell {
   border: 1px solid #e5e7eb;
-  padding: 8px 12px;
+  padding: 6px 10px;
   text-align: left;
+  white-space: nowrap;
 }
 
 .dark .markdown-table th,
@@ -1172,9 +1184,12 @@
 
 .markdown-table th,
 .markdown-table-header {
-  background-color: #f9fafb;
+  background-color: #f3f4f6;
   font-weight: 600;
   color: #374151;
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 
 .dark .markdown-table th,
@@ -1228,4 +1243,23 @@
 .dark .minimal-message.assistant .markdown-table td,
 .dark .minimal-message.assistant .markdown-table-cell {
   border-color: rgba(255, 255, 255, 0.2);
+}
+
+/* 📱 모바일 대응 - 표 스타일 */
+@media (max-width: 768px) {
+  .markdown-table {
+    font-size: 11px;
+  }
+  
+  .markdown-table th,
+  .markdown-table td,
+  .markdown-table-header,
+  .markdown-table-cell {
+    padding: 4px 6px;
+  }
+  
+  .table-scroll-container {
+    margin: 8px 0;
+    padding: 2px;
+  }
 }
