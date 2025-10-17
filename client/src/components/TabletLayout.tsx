@@ -378,7 +378,6 @@ function TabletLayout() {
                                     <h3 className="font-medium text-foreground truncate korean-text chat-list-title">
                                       {chat.title}
                                     </h3>
-                                    <span className="category-badge group">그룹</span>
                                   </div>
                                   {chat.lastMessageAt && (
                                     <span className="text-xs text-muted-foreground korean-text">
