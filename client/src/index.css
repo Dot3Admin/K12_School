@@ -363,7 +363,7 @@
 
 /* 사용자 메시지 - Apple Messages 스타일 */
 .minimal-message.user {
-  background: #007AFF !important;
+  background: #3C91FF !important;
   color: #ffffff !important;
   margin-left: auto;
   margin-right: 12px;
@@ -380,7 +380,7 @@
   right: -8px;
   width: 20px;
   height: 20px;
-  background: #007AFF;
+  background: #3C91FF;
   border-bottom-left-radius: 16px;
 }
 
@@ -448,13 +448,13 @@
 
 /* 다크모드에서 사용자 메시지 */
 .dark .minimal-message.user {
-  background: #007AFF !important;
+  background: #3C91FF !important;
   color: #ffffff !important;
 }
 
 /* 다크모드 사용자 메시지 tail 색상 */
 .dark .minimal-message.user::before {
-  background: #007AFF !important;
+  background: #3C91FF !important;
 }
 
 .dark .minimal-message.user::after {
