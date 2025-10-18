@@ -108,6 +108,84 @@ export async function generateStructuredResponse<T>(
   }
 }
 
+// 📊 마크다운 표 검증 및 수정 함수
+function validateAndFixMarkdownTable(text: string): string {
+  // 표가 없으면 그대로 반환
+  if (!text.includes('|')) return text;
+  
+  console.log('[TABLE FIX] 표 검증 시작');
+  
+  // 줄바꿈으로 분리
+  const lines = text.split('\n');
+  const tableLines = lines.filter(l => l.includes('|'));
+  
+  console.log(`[TABLE FIX] 전체 줄 수: ${lines.length}, 파이프 포함 줄: ${tableLines.length}`);
+  
+  // 표가 1줄이면 잘못된 것 (헤더 + 구분선 + 최소 1개 데이터 = 최소 3줄)
+  if (tableLines.length === 1) {
+    console.log('⚠️ [TABLE FIX] 표가 한 줄로 붙어있음. 수정 시작...');
+    
+    const tableLine = tableLines[0];
+    const cells = tableLine.split('|').map(c => c.trim()).filter(c => c);
+    
+    console.log(`[TABLE FIX] 파싱된 셀 개수: ${cells.length}`);
+    console.log(`[TABLE FIX] 셀 내용:`, cells.slice(0, 10)); // 처음 10개만
+    
+    // 구분선 찾기 (---, ---|---, 등)
+    const sepIndex = cells.findIndex(c => c.match(/^[-–—]+$/));
+    
+    console.log(`[TABLE FIX] 구분선 위치: ${sepIndex}`);
+    
+    let fixed: string[] = [];
+    
+    if (sepIndex > 0) {
+      // 헤더 (구분선 이전 셀들)
+      const headerCells = cells.slice(0, sepIndex);
+      const colCount = headerCells.length;
+      
+      console.log(`[TABLE FIX] 컬럼 수: ${colCount}`);
+      console.log(`[TABLE FIX] 헤더:`, headerCells);
+      
+      fixed.push('| ' + headerCells.join(' | ') + ' |');
+      
+      // 구분선
+      fixed.push('|' + ' --- |'.repeat(colCount));
+      
+      // 데이터 행들 (구분선 이후)
+      const dataCells = cells.slice(sepIndex + 1);
+      console.log(`[TABLE FIX] 데이터 셀 개수: ${dataCells.length}`);
+      
+      for (let i = 0; i < dataCells.length; i += colCount) {
+        const row = dataCells.slice(i, i + colCount);
+        if (row.length === colCount) {
+          fixed.push('| ' + row.join(' | ') + ' |');
+        }
+      }
+      
+      console.log(`[TABLE FIX] 수정된 표 줄 수: ${fixed.length}`);
+      
+      // 원본에서 표 교체
+      const tableStart = text.indexOf(tableLine);
+      const beforeTable = text.substring(0, tableStart);
+      const afterTable = text.substring(tableStart + tableLine.length);
+      
+      const fixedTable = '\n' + fixed.join('\n') + '\n';
+      const result = beforeTable + fixedTable + afterTable;
+      
+      console.log('✅ [TABLE FIX] 표 수정 완료');
+      console.log('[TABLE FIX] 수정된 표:\n' + fixedTable);
+      
+      return result;
+    } else {
+      console.log('❌ [TABLE FIX] 구분선을 찾을 수 없음. 원본 반환');
+    }
+  } else {
+    console.log(`✅ [TABLE FIX] 표가 이미 올바른 형식 (${tableLines.length}줄)`);
+  }
+  
+  return text;
+}
+
 // 🧹 리듬태그 제거 함수 (사용자에게 보이지 않도록)
 export function removeRhythmTags(text: string): string {
   // 알려진 리듬태그 목록 (characterPatternGenerator.ts에서 사용되는 태그들)
@@ -5545,11 +5623,24 @@ ${documentContext ? `\n**참고 문서:**\n${documentContext}` : ''}
 
     const responseText = response.choices[0]?.message?.content || '';
     
+    // 📊 진단 로그: OpenAI 응답 직후
+    console.log('=== 📊 OpenAI 원본 응답 ===');
+    console.log(`길이: ${responseText.length}자`);
+    console.log(`줄바꿈 개수: ${(responseText.match(/\n/g) || []).length}`);
+    console.log(`표 포함: ${responseText.includes('|')}`);
+    if (responseText.length > 0) {
+      console.log('=== 처음 300자 (이스케이프) ===');
+      console.log(JSON.stringify(responseText.substring(0, 300)));
+    }
+    
+    // 📊 표 검증 및 자동 수정
+    const fixedResponseText = validateAndFixMarkdownTable(responseText);
+    
     // 응답을 파싱하여 각 에이전트별로 분리
     const responses: MultiAgentResponse[] = [];
     
-    // 더 강력한 파싱: 전체 텍스트를 에이전트별로 분할
-    const agentSections = responseText.split(/(?=\[([^\]]+)\]:)/);
+    // 더 강력한 파싱: 전체 텍스트를 에이전트별로 분할 (수정된 텍스트 사용)
+    const agentSections = fixedResponseText.split(/(?=\[([^\]]+)\]:)/);
     
     for (const section of agentSections) {
       if (!section.trim()) continue;
