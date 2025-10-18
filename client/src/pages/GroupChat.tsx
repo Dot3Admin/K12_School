@@ -3159,30 +3159,11 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
           const isSystemMessage = !msg.senderId && !msg.agentId;
           
           if (isSystemMessage) {
-            // 시스템 메시지는 중앙 정렬로 특별 표시
+            // 시스템 메시지는 심플한 중앙 정렬 텍스트로 표시
             return (
-              <div key={msg.id} className="flex justify-center">
-                <div className="max-w-[95%] md:max-w-[60ch] text-center">
-                  <div className="minimal-message system-message">
-                    <ReactMarkdown
-                      remarkPlugins={[remarkGfm]}
-                      components={{
-                        table: ({node, ...props}) => (
-                          <div className="table-scroll-container">
-                            <table className="markdown-table" {...props} />
-                          </div>
-                        ),
-                        p: ({node, ...props}) => (
-                          <p className="whitespace-pre-wrap" {...props} />
-                        )
-                      }}
-                    >
-                      {String(msg.content)}
-                    </ReactMarkdown>
-                    <div className="text-xs opacity-70 mt-2">
-                      {formatMessageTime(msg.createdAt)}
-                    </div>
-                  </div>
+              <div key={msg.id} className="system-notification">
+                <div className="system-notification-text">
+                  {String(msg.content)}
                 </div>
               </div>
             );

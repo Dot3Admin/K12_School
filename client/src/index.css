@@ -472,6 +472,66 @@
   background: #1a1a1a !important;
 }
 
+/* 🔔 시스템 알림 스타일 - 심플한 중앙 정렬 */
+.system-notification {
+  text-align: center;
+  padding: 16px 0;
+}
+
+.system-notification-text {
+  font-size: 13px;
+  color: #8e8e93;
+  line-height: 1.4;
+}
+
+.dark .system-notification-text {
+  color: #98989d;
+}
+
+/* 이모지 포함 알림 (선택) */
+.system-notification-emoji {
+  text-align: center;
+  padding: 16px 20px;
+}
+
+.system-notification-emoji-text {
+  font-size: 13px;
+  color: #8e8e93;
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.dark .system-notification-emoji-text {
+  color: #98989d;
+}
+
+.system-notification-emoji .emoji {
+  font-size: 15px;
+}
+
+/* 타임스탬프 스타일 */
+.timestamp {
+  text-align: center;
+  padding: 12px 0;
+}
+
+.timestamp-text {
+  display: inline-block;
+  font-size: 12px;
+  color: #8e8e93;
+  background: rgba(142, 142, 147, 0.08);
+  padding: 4px 10px;
+  border-radius: 10px;
+}
+
+.dark .timestamp-text {
+  color: #98989d;
+  background: rgba(152, 152, 157, 0.12);
+}
+
 /* 🎭 Task 4: Agent-Specific Thinking Styles */
 .thinking-style-historical {
   @apply bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300;
