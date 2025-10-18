@@ -2419,7 +2419,6 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     }
     
     // 표 패턴 감지: 최소 2개 이상의 | 가 있고, 한 줄에 여러 셀이 있는 경우
-    // 예: | A | B | 또는 |---|---|
     const hasTablePattern = /\|[^|\n]*\|[^|\n]*\|/.test(content);
     if (!hasTablePattern) {
       return content; // 표가 아니면 그대로 반환
@@ -2428,15 +2427,15 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     let processed = content;
     
     // Step 1: 표 행 분리
-    // 패턴: | ... | (표 행 하나) 다음에 공백이 오고 또 다른 | ... | (표 행)
-    // 한 행 = |로 시작해서 |로 끝나고, 중간에 최소 1개 이상의 |가 더 있음
-    // 예: "| A | B | | C | D |" → "| A | B |\n| C | D |"
+    // 패턴: | ... | ... | (한 행 전체) 다음에 공백이 오고 또 다른 | 시작
+    // 한 행 = |로 시작해서 1개 이상의 셀을 가지고 |로 끝남
+    // 예: "| A | B | C | | D | E | F |" → "| A | B | C |\n| D | E | F |"
     let maxIterations = 20;
     while (maxIterations-- > 0) {
       const before = processed;
-      // 표 행 패턴: | 내용 | 내용 | ... (끝에 |)
-      // 다음 행 패턴: 공백 + |로 시작하는 또 다른 행
-      processed = processed.replace(/(\|[^|\n]+\|[^|\n]+\|)\s+(\|)/g, '$1\n$2');
+      // 표 행 패턴: | + (내용 + |)를 1회 이상 반복
+      // (\|(?:[^|\n]*\|)+) - 한 행 전체를 캡처 (| 내용 | 내용 | 형태)
+      processed = processed.replace(/(\|(?:[^|\n]*\|)+)\s+(\|)/g, '$1\n$2');
       if (before === processed) break;
     }
     
