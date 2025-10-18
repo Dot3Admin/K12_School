@@ -535,34 +535,19 @@ export default function AgentManagement() {
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
                           <div 
-                            className="w-10 h-10 rounded-full flex items-center justify-center overflow-hidden text-white"
+                            className="w-10 h-10 rounded-full flex items-center justify-center overflow-hidden"
                             style={{ backgroundColor: groupAgent.agent?.backgroundColor || '#3b82f6' }}
                           >
                             {(groupAgent.agent?.isCustomIcon && groupAgent.agent?.icon?.startsWith('/uploads/')) ? (
-                              <>
-                                <img 
-                                  src={groupAgent.agent.icon} 
-                                  alt={`${groupAgent.agent.name} icon`}
-                                  className="w-full h-full object-cover"
-                                  onError={(e) => {
-                                    const target = e.target as HTMLImageElement;
-                                    const fallbackIcon = target.parentElement?.querySelector('.fallback-icon') as HTMLElement;
-                                    target.style.display = 'none';
-                                    if (fallbackIcon) {
-                                      fallbackIcon.style.display = 'block';
-                                    }
-                                  }}
-                                />
-                                {(() => {
-                                  const IconComponent = iconMap[groupAgent.agent?.icon || ''] || User;
-                                  return <IconComponent className="fallback-icon text-white w-5 h-5" style={{ display: 'none' }} />;
-                                })()}
-                              </>
+                              <img 
+                                src={groupAgent.agent.icon} 
+                                alt={`${groupAgent.agent.name} icon`}
+                                className="w-full h-full object-cover"
+                              />
                             ) : (
-                              (() => {
-                                const IconComponent = iconMap[groupAgent.agent?.icon || ''] || User;
-                                return <IconComponent className="text-white w-5 h-5" />;
-                              })()
+                              <span className="text-lg">
+                                {groupAgent.agent?.icon || "🤖"}
+                              </span>
                             )}
                           </div>
                           <span className="font-medium text-gray-900 dark:text-gray-100">{groupAgent.agent?.name}</span>
