@@ -2578,6 +2578,15 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     return `${year}년 ${month}월 ${day}일 (${weekday}) ${timeStr}`; // 이전 년도: "2024년 12월 31일 (일) 오후 11:20"
   };
 
+  // 타임스탬프 전용 포맷 (날짜만)
+  const formatTimestamp = (dateString: string) => {
+    const messageDate = new Date(dateString);
+    const day = messageDate.getDate();
+    const weekday = ['일', '월', '화', '수', '목', '금', '토'][messageDate.getDay()];
+    const ampm = messageDate.getHours() < 12 ? '오전' : '오후';
+    return `${day}일 (${weekday}) ${ampm}`;
+  };
+
   const isMyMessage = (msg: GroupChatMessage) => {
     const result = msg.senderId === user?.id;
     return result;
@@ -3159,11 +3168,47 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
           const isSystemMessage = !msg.senderId && !msg.agentId;
           
           if (isSystemMessage) {
-            // 시스템 메시지는 심플한 중앙 정렬 텍스트로 표시
+            const content = String(msg.content);
+            
+            // 대화방 생성 메시지 - 이모지 포함 + 줄바꿈
+            if (content.includes('생성되었습니다')) {
+              const titleMatch = content.match(/"([^"]+)"/);
+              const title = titleMatch ? titleMatch[1] : '';
+              
+              return (
+                <div key={msg.id} className="system-notification-emoji">
+                  <div className="system-notification-emoji-text">
+                    <div style={{ textAlign: 'center', lineHeight: '1.6' }}>
+                      <div>🎉 "{title}" 대화방이 생성되었습니다!</div>
+                      <div>👥 참여자들과 함께 즐거운 대화를 나누어보세요.</div>
+                      <div>챗봇들에게 @를 붙여서 질문하거나, 자유롭게 대화를 시작할 수 있습니다.</div>
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+            
+            // 참여/추가 메시지 - 타임스탬프 포함
+            if (content.includes('참여했습니다') || content.includes('추가되었습니다') || content.includes('제거되었습니다') || content.includes('나갔습니다')) {
+              return (
+                <div key={msg.id}>
+                  <div className="timestamp">
+                    <span className="timestamp-text">{formatTimestamp(msg.createdAt)}</span>
+                  </div>
+                  <div className="system-notification">
+                    <div className="system-notification-text">
+                      {content}
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+            
+            // 일반 시스템 메시지
             return (
               <div key={msg.id} className="system-notification">
                 <div className="system-notification-text">
-                  {String(msg.content)}
+                  {content}
                 </div>
               </div>
             );
