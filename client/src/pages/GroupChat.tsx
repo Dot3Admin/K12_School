@@ -2413,33 +2413,50 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
 
   // 📊 마크다운 표 전처리 (표를 인식하고 줄바꿈 추가)
   const preprocessTableMarkdown = (content: string): string => {
-    // 빠른 체크: 표가 없으면 즉시 반환
-    if (!content || !content.includes('|')) {
-      return content;
-    }
-    
-    // 표 패턴 감지: 최소 2개 이상의 | 가 있고, 한 줄에 여러 셀이 있는 경우
-    const hasTablePattern = /\|[^|\n]*\|[^|\n]*\|/.test(content);
-    if (!hasTablePattern) {
-      return content; // 표가 아니면 그대로 반환
-    }
+    if (!content || !content.includes('|')) return content;
     
     let processed = content;
     
-    // Step 1: 표 행 분리
-    // 패턴: | ... | ... | (한 행 전체) 다음에 공백이 오고 또 다른 | 시작
-    // 한 행 = |로 시작해서 1개 이상의 셀을 가지고 |로 끝남
-    // 예: "| A | B | C | | D | E | F |" → "| A | B | C |\n| D | E | F |"
-    let maxIterations = 20;
-    while (maxIterations-- > 0) {
-      const before = processed;
-      // 표 행 패턴: | + (내용 + |)를 1회 이상 반복
-      // (\|(?:[^|\n]*\|)+) - 한 행 전체를 캡처 (| 내용 | 내용 | 형태)
-      processed = processed.replace(/(\|(?:[^|\n]*\|)+)\s+(\|)/g, '$1\n$2');
-      if (before === processed) break;
+    // Step 1: 특정 패턴 뒤에 표가 바로 나오면 줄바꿈 추가
+    const patterns = [
+      /(\d+\).*?표:?)\s*(\|)/gi,           // "5) 비교 표:" 패턴
+      /(표|참고|출처):?\s*(\|)/gi,          // "표:", "참고:", "출처:" 패턴
+      /(\d+\))\s*(\|)/g,                    // 번호 뒤 바로 표
+      /([.!?])\s*(\|)/g,                    // 문장 끝 뒤 바로 표
+    ];
+    
+    patterns.forEach(pattern => {
+      processed = processed.replace(pattern, '$1\n\n$2');
+    });
+    
+    // Step 2: 연속된 표 행들 사이 줄바꿈 추가
+    // | ... | | ... | → | ... |\n| ... |
+    let prevProcessed = '';
+    let iterations = 0;
+    
+    while (prevProcessed !== processed && iterations < 10) {
+      prevProcessed = processed;
+      processed = processed.replace(
+        /(\|[^|\n]+\|)\s+(\|[^|\n])/g,
+        '$1\n$2'
+      );
+      iterations++;
     }
     
-    // Step 2: 과도한 빈 줄 제거
+    // Step 3: 구분선 정규화
+    processed = processed.replace(
+      /\|[\s-–—]+\|/g,
+      (match) => {
+        const cols = (match.match(/\|/g) || []).length - 1;
+        return '|' + ' --- |'.repeat(cols);
+      }
+    );
+    
+    // Step 4: 표 앞뒤 여백 확보
+    processed = processed.replace(/([^\n])\n(\|[^-])/g, '$1\n\n$2');
+    processed = processed.replace(/(\|[^\n]+)\n([^\n|])/g, '$1\n\n$2');
+    
+    // Step 5: 과도한 빈 줄 제거
     processed = processed.replace(/\n{3,}/g, '\n\n');
     
     return processed;
