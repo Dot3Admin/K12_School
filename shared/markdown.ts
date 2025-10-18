@@ -35,8 +35,9 @@ export function preprocessMarkdownTables(content: string): string {
  */
 function extractAndNormalizeTables(text: string): string | null {
   // Step 1: 행 사이 공백을 줄바꿈으로 교체
-  // 패턴: |로 끝나고 공백 후 |로 시작 → 줄바꿈 삽입
-  let normalized = text.replace(/(\|)\s+(\|)/g, '$1\n$2');
+  // 패턴: | 로 끝나는 행 + 공백 + | 로 시작하는 새 행
+  // 예: "| A | B | | C | D |" → "| A | B |\n| C | D |"
+  let normalized = text.replace(/\|(\s+)\|/g, '|\n|');
   
   // Step 2: 줄바꿈 기준으로 행 분리
   const rows = normalized.split('\n').map(row => row.trim()).filter(row => row.length > 0);
