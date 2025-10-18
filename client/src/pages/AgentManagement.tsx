@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import { ArrowLeft, X, User, GraduationCap, Code, Bot, FlaskRound, Edit, Upload, Search, Plus, Sparkles } from "lucide-react";
+import { ArrowLeft, X, User, GraduationCap, Code, Bot, FlaskRound, Edit, Upload, Search, Plus, Sparkles, Map as MapIcon, Languages, Dumbbell, Database, Lightbulb, Heart, Calendar, Pen, FileText } from "lucide-react";
 import type { GroupChatWithDetails, Agent } from "@/types/agent";
 import { RelationshipType, RELATIONSHIP_TYPES, LanguageOption, LANGUAGE_OPTIONS } from "@shared/schema";
 
@@ -25,6 +25,15 @@ const iconMap: Record<string, any> = {
   "fas fa-robot": Bot,
   "fas fa-user": User,
   "fas fa-flask": FlaskRound,
+  "fas fa-map": MapIcon,
+  "fas fa-language": Languages,
+  "fas fa-dumbbell": Dumbbell,
+  "fas fa-database": Database,
+  "fas fa-lightbulb": Lightbulb,
+  "fas fa-heart": Heart,
+  "fas fa-calendar": Calendar,
+  "fas fa-pen": Pen,
+  "fas fa-file-alt": FileText,
 };
 
 export default function AgentManagement() {
