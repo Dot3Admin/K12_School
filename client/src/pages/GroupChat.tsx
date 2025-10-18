@@ -2417,33 +2417,28 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     
     let processed = content;
     
-    // Step 1: 특정 패턴 뒤에 표가 바로 나오면 줄바꿈 추가
+    // Step 1: 텍스트와 표 사이 줄바꿈 (특정 패턴)
     const patterns = [
       /(\d+\).*?표:?)\s*(\|)/gi,           // "5) 비교 표:" 패턴
-      /(표|참고|출처):?\s*(\|)/gi,          // "표:", "참고:", "출처:" 패턴
-      /(\d+\))\s*(\|)/g,                    // 번호 뒤 바로 표
-      /([.!?])\s*(\|)/g,                    // 문장 끝 뒤 바로 표
+      /(표|참고|출처|비교):?\s*(\|)/gi,     // "표:", "참고:", "출처:", "비교:" 패턴
     ];
     
     patterns.forEach(pattern => {
       processed = processed.replace(pattern, '$1\n\n$2');
     });
     
-    // Step 2: 연속된 표 행들 사이 줄바꿈 추가
-    // | ... | | ... | → | ... |\n| ... |
+    // Step 2: 표 행들 사이 줄바꿈 추가 (| ... | | ... | → | ... |\n| ... |)
     let prevProcessed = '';
     let iterations = 0;
     
-    while (prevProcessed !== processed && iterations < 10) {
+    while (prevProcessed !== processed && iterations < 15) {
       prevProcessed = processed;
-      processed = processed.replace(
-        /(\|[^|\n]+\|)\s+(\|[^|\n])/g,
-        '$1\n$2'
-      );
+      // | 내용 | 내용 | 다음에 공백이 오고 또 |가 시작되면 줄바꿈
+      processed = processed.replace(/(\|[^|\n]+\|)\s+(\|[^|\n])/g, '$1\n$2');
       iterations++;
     }
     
-    // Step 3: 구분선 정규화
+    // Step 3: 구분선 행 특별 처리 (|---|로 정규화)
     processed = processed.replace(
       /\|[\s-–—]+\|/g,
       (match) => {
@@ -2452,11 +2447,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       }
     );
     
-    // Step 4: 표 앞뒤 여백 확보
-    processed = processed.replace(/([^\n])\n(\|[^-])/g, '$1\n\n$2');
-    processed = processed.replace(/(\|[^\n]+)\n([^\n|])/g, '$1\n\n$2');
-    
-    // Step 5: 과도한 빈 줄 제거
+    // Step 4: 과도한 빈 줄 제거
     processed = processed.replace(/\n{3,}/g, '\n\n');
     
     return processed;

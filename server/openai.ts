@@ -2058,15 +2058,45 @@ export async function generateChatResponse(
       console.log('[📊 표 처리] \\n → \\n 변환 완료');
     }
     
-    // 📋 마크다운 표 앞에 빈 줄 추가 (표가 제대로 렌더링되도록)
-    // 패턴 1: 같은 줄에서 "텍스트 | 헤더 | 헤더 |" 형식 감지
-    // 핵심: "한글/영문/숫자" + "공백" + "|" 패턴 → 그 사이에 \n\n 삽입
-    const beforeTable = assistantMessage;
-    assistantMessage = assistantMessage.replace(/([가-힣a-zA-Z0-9\)）])\s+(\|)/g, '$1\n\n$2');
-    if (beforeTable !== assistantMessage) {
-      console.log('[📋 표 처리] 표 앞 줄바꿈 추가 완료');
-      console.log('[📋 표 처리] 변환 전 샘플:', beforeTable.substring(0, 200));
-      console.log('[📋 표 처리] 변환 후 샘플:', assistantMessage.substring(0, 200));
+    // 📋 강화된 마크다운 표 처리
+    if (assistantMessage.includes('|')) {
+      const beforeTable = assistantMessage;
+      
+      // Step 1: 텍스트와 표 사이 줄바꿈 (특정 패턴)
+      const patterns = [
+        /(\d+\).*?표:?)\s*(\|)/gi,           // "5) 비교 표:" 패턴
+        /(표|참고|출처|비교):?\s*(\|)/gi,     // "표:", "참고:", "출처:", "비교:" 패턴
+      ];
+      
+      patterns.forEach(pattern => {
+        assistantMessage = assistantMessage.replace(pattern, '$1\n\n$2');
+      });
+      
+      // Step 2: 표 행들 사이 줄바꿈 추가 (| ... | | ... | → | ... |\n| ... |)
+      let prevProcessed = '';
+      let iterations = 0;
+      
+      while (prevProcessed !== assistantMessage && iterations < 15) {
+        prevProcessed = assistantMessage;
+        // | 내용 | 내용 | 다음에 공백이 오고 또 |가 시작되면 줄바꿈
+        assistantMessage = assistantMessage.replace(/(\|[^|\n]+\|)\s+(\|[^|\n])/g, '$1\n$2');
+        iterations++;
+      }
+      
+      // Step 3: 구분선 행 특별 처리 (|---|로 정규화)
+      assistantMessage = assistantMessage.replace(
+        /\|[\s-–—]+\|/g,
+        (match) => {
+          const cols = (match.match(/\|/g) || []).length - 1;
+          return '|' + ' --- |'.repeat(cols);
+        }
+      );
+      
+      if (beforeTable !== assistantMessage) {
+        console.log('[📋 표 처리] 표 전처리 완료');
+        console.log('[📋 표 처리] 변환 전 샘플:', beforeTable.substring(0, 300));
+        console.log('[📋 표 처리] 변환 후 샘플:', assistantMessage.substring(0, 300));
+      }
     }
     
     // 패턴 2: 줄 시작이 |인 경우 (이미 분리된 표)
@@ -2326,15 +2356,45 @@ export async function generateStreamingChatResponse(
       console.log('[📊 표 처리] \\n → \\n 변환 완료');
     }
     
-    // 📋 마크다운 표 앞에 빈 줄 추가 (표가 제대로 렌더링되도록)
-    // 패턴 1: 같은 줄에서 "텍스트 | 헤더 | 헤더 |" 형식 감지
-    // 핵심: "한글/영문/숫자" + "공백" + "|" 패턴 → 그 사이에 \n\n 삽입
-    const beforeTable = assistantMessage;
-    assistantMessage = assistantMessage.replace(/([가-힣a-zA-Z0-9\)）])\s+(\|)/g, '$1\n\n$2');
-    if (beforeTable !== assistantMessage) {
-      console.log('[📋 표 처리] 표 앞 줄바꿈 추가 완료');
-      console.log('[📋 표 처리] 변환 전 샘플:', beforeTable.substring(0, 200));
-      console.log('[📋 표 처리] 변환 후 샘플:', assistantMessage.substring(0, 200));
+    // 📋 강화된 마크다운 표 처리
+    if (assistantMessage.includes('|')) {
+      const beforeTable = assistantMessage;
+      
+      // Step 1: 텍스트와 표 사이 줄바꿈 (특정 패턴)
+      const patterns = [
+        /(\d+\).*?표:?)\s*(\|)/gi,           // "5) 비교 표:" 패턴
+        /(표|참고|출처|비교):?\s*(\|)/gi,     // "표:", "참고:", "출처:", "비교:" 패턴
+      ];
+      
+      patterns.forEach(pattern => {
+        assistantMessage = assistantMessage.replace(pattern, '$1\n\n$2');
+      });
+      
+      // Step 2: 표 행들 사이 줄바꿈 추가 (| ... | | ... | → | ... |\n| ... |)
+      let prevProcessed = '';
+      let iterations = 0;
+      
+      while (prevProcessed !== assistantMessage && iterations < 15) {
+        prevProcessed = assistantMessage;
+        // | 내용 | 내용 | 다음에 공백이 오고 또 |가 시작되면 줄바꿈
+        assistantMessage = assistantMessage.replace(/(\|[^|\n]+\|)\s+(\|[^|\n])/g, '$1\n$2');
+        iterations++;
+      }
+      
+      // Step 3: 구분선 행 특별 처리 (|---|로 정규화)
+      assistantMessage = assistantMessage.replace(
+        /\|[\s-–—]+\|/g,
+        (match) => {
+          const cols = (match.match(/\|/g) || []).length - 1;
+          return '|' + ' --- |'.repeat(cols);
+        }
+      );
+      
+      if (beforeTable !== assistantMessage) {
+        console.log('[📋 표 처리] 표 전처리 완료');
+        console.log('[📋 표 처리] 변환 전 샘플:', beforeTable.substring(0, 300));
+        console.log('[📋 표 처리] 변환 후 샘플:', assistantMessage.substring(0, 300));
+      }
     }
     
     // 패턴 2: 줄 시작이 |인 경우 (이미 분리된 표)
