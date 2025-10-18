@@ -361,9 +361,10 @@
 
 /* 표를 포함한 메시지는 채팅방 프레임 내에서 제한 */
 .minimal-message:has(.table-scroll-container) {
-  max-width: 85%; /* 채팅방 컨테이너 기준 85% - 절대 프레임을 넘지 않음 */
+  max-width: min(85%, calc(100% - 80px)) !important; /* 채팅방 컨테이너 기준 - 여백 고려 */
   overflow-wrap: normal; /* 표는 줄바꿈하지 않음 */
   overflow: hidden !important; /* 말풍선 밖으로 표가 나가지 않도록 */
+  box-sizing: border-box;
 }
 
 /* 사용자 메시지 - Apple Messages 스타일 */
@@ -855,6 +856,9 @@
   display: block;
   gap: 8px;
   padding-bottom: 40px;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden !important; /* 말풍선이 프레임을 넘지 않도록 */
 }
 
 /* 메시지 행 스타일링 */
@@ -1116,15 +1120,21 @@
 }
 
 /* 리액션 UI 오버플로우 설정 */
-.messages-container,
-.message-row,
-.chat-interface-messages {
-  overflow-x: visible !important;
+.messages-container {
+  overflow-x: hidden !important; /* 메시지가 채팅방 프레임을 넘지 않도록 */
+  width: 100%;
+  max-width: 100%;
 }
 
 .message-row {
   position: relative;
-  overflow: visible !important;
+  overflow-x: visible !important; /* 리액션만 넘칠 수 있도록 */
+  width: 100%;
+  max-width: 100%;
+}
+
+.chat-interface-messages {
+  overflow-x: hidden !important; /* 채팅방 프레임 제한 */
 }
 
 /* 리액션 UI가 잘리지 않도록 보장 */
