@@ -475,7 +475,7 @@
 /* 🔔 시스템 알림 스타일 - 심플한 중앙 정렬 */
 .system-notification {
   text-align: center;
-  padding: 16px 0;
+  padding: 4px 0 16px 0; /* 위쪽만 4px로 줄임 */
 }
 
 .system-notification-text {
@@ -515,7 +515,7 @@
 /* 타임스탬프 스타일 */
 .timestamp {
   text-align: center;
-  padding: 4px 0 2px 0; /* 위 4px, 아래 2px */
+  padding: 4px 0 0 0; /* 아래 간격 제거 */
 }
 
 .timestamp-text {
