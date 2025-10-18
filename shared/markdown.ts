@@ -28,59 +28,78 @@ export function preprocessMarkdownTables(content: string): string {
 /**
  * 텍스트에서 표를 추출하고 정규화
  * 
- * 핵심 아이디어: | ... | | ... | 형태에서
- * 행들 사이의 공백을 줄바꿈으로 교체
+ * 핵심: 단일 라인 표를 다중 라인 GFM으로 변환
+ * 입력: "| A | B | |---|---| | C | D |"
+ * 출력: "| A | B |\n|---|---|\n| C | D |"
  */
 function extractAndNormalizeTables(text: string): string | null {
-  // Step 1: 행 사이 공백을 줄바꿈으로 교체
-  // 패턴: | 로 끝나는 행 + 공백 + | 로 시작하는 새 행
-  // 예: "| A | B | | C | D |" → "| A | B |\n| C | D |"
-  let normalized = text.replace(/\|(\s+)\|/g, '|\n|');
-  
-  // Step 2: 줄바꿈 기준으로 행 분리
-  const rows = normalized.split('\n').map(row => row.trim()).filter(row => row.length > 0);
-  
-  if (rows.length === 0) {
+  if (!text || !text.includes('|')) {
     return null;
   }
   
-  // Step 3: 각 행을 셀로 파싱
-  const parsedRows = rows.map(row => {
-    return row.split('|')
-      .map(cell => cell.trim())
-      .filter(cell => cell.length > 0);
-  });
+  // Step 1: 모든 셀을 파싱 (| 기준으로 분리)
+  const cells = text.split('|')
+    .map(c => c.trim())
+    .filter(c => c.length > 0);
   
-  // Step 4: 구분선 찾기
-  let separatorIndex = -1;
-  for (let i = 0; i < parsedRows.length; i++) {
-    if (parsedRows[i].every(cell => /^[-–—]+$/.test(cell))) {
-      separatorIndex = i;
+  if (cells.length === 0) {
+    return null;
+  }
+  
+  // Step 2: 구분선 찾기 (---로만 구성된 셀)
+  let separatorIdx = -1;
+  for (let i = 0; i < cells.length; i++) {
+    if (/^[-–—]+$/.test(cells[i])) {
+      separatorIdx = i;
       break;
     }
   }
   
-  if (separatorIndex === -1 || separatorIndex === 0) {
-    // 구분선이 없거나 첫 행이면 표가 아님
+  if (separatorIdx === -1) {
+    return null; // 표가 아님
+  }
+  
+  // Step 3: 열 개수 파악 (헤더 셀 개수)
+  const colCount = separatorIdx;
+  
+  if (colCount === 0) {
     return null;
   }
   
-  // Step 5: 정규화된 표 생성
-  const colCount = parsedRows[0].length;
-  const resultRows: string[] = [];
+  // Step 4: 헤더 행
+  const header = cells.slice(0, colCount);
   
-  // 헤더
-  resultRows.push('| ' + parsedRows[0].join(' | ') + ' |');
-  
-  // 구분선 (정규화)
-  resultRows.push('| ' + Array(colCount).fill('---').join(' | ') + ' |');
-  
-  // 데이터 행
-  for (let i = separatorIndex + 1; i < parsedRows.length; i++) {
-    if (parsedRows[i].length === colCount) {
-      resultRows.push('| ' + parsedRows[i].join(' | ') + ' |');
+  // Step 5: 구분선 행 (colCount만큼의 --- 셀)
+  const separators: string[] = [];
+  for (let i = 0; i < colCount; i++) {
+    if (separatorIdx + i < cells.length && /^[-–—]+$/.test(cells[separatorIdx + i])) {
+      separators.push(cells[separatorIdx + i]);
+    } else {
+      separators.push('---');
     }
   }
   
-  return resultRows.join('\n');
+  // Step 6: 데이터 행들 (구분선 다음부터)
+  const dataStartIdx = separatorIdx + colCount;
+  const dataRows: string[][] = [];
+  
+  for (let i = dataStartIdx; i < cells.length; i += colCount) {
+    const row: string[] = [];
+    for (let j = 0; j < colCount && i + j < cells.length; j++) {
+      row.push(cells[i + j]);
+    }
+    if (row.length === colCount) {
+      dataRows.push(row);
+    }
+  }
+  
+  // Step 7: 결과 생성
+  const result: string[] = [];
+  result.push('| ' + header.join(' | ') + ' |');
+  result.push('| ' + separators.join(' | ') + ' |');
+  dataRows.forEach(row => {
+    result.push('| ' + row.join(' | ') + ' |');
+  });
+  
+  return result.join('\n');
 }
