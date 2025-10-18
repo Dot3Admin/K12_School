@@ -12,11 +12,20 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { Slider } from "@/components/ui/slider";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { ArrowLeft, X, User, GraduationCap, Code, Bot, FlaskRound, Edit, Upload, Search, Plus, Sparkles, Map as MapIcon, Languages, Dumbbell, Database, Lightbulb, Heart, Calendar, Pen, FileText } from "lucide-react";
 import type { GroupChatWithDetails, Agent } from "@/types/agent";
 import { RelationshipType, RELATIONSHIP_TYPES, LanguageOption, LANGUAGE_OPTIONS } from "@shared/schema";
+
+// Language labels
+const LANGUAGE_LABELS: Record<LanguageOption, string> = {
+  question_language: "Question language",
+  english: "English",
+  korean: "한국어",
+  japanese: "日本語",
+};
 
 // Icon mapping for agent icons
 const iconMap: Record<string, any> = {
@@ -66,6 +75,12 @@ export default function AgentManagement() {
   const [recommendationTopic, setRecommendationTopic] = useState("");
   const [recommendedCharacters, setRecommendedCharacters] = useState<any[]>([]);
   const [isLoadingRecommendations, setIsLoadingRecommendations] = useState(false);
+  
+  // 저장된 캐릭터 확장 상태
+  const [expandedCharacterIds, setExpandedCharacterIds] = useState<Set<number>>(new Set());
+  const [characterRelationships, setCharacterRelationships] = useState<Record<number, RelationshipType>>({});
+  const [characterLanguages, setCharacterLanguages] = useState<Record<number, LanguageOption>>({});
+  const [characterDebateIntensities, setCharacterDebateIntensities] = useState<Record<number, number>>({});
   
   // 저장된 추천 캐릭터 조회
   const { data: savedCharactersData, isLoading: isLoadingSavedCharacters } = useQuery<any>({
@@ -701,12 +716,33 @@ export default function AgentManagement() {
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {savedCharactersData.characters.map((savedChar: any, index: number) => {
                       const character = savedChar.characterData;
+                      const isExpanded = expandedCharacterIds.has(savedChar.id);
+                      
                       return (
-                        <Card key={savedChar.id} className="cursor-pointer hover:shadow-md transition-shadow">
+                        <Card 
+                          key={savedChar.id} 
+                          className="cursor-pointer hover:shadow-md transition-shadow"
+                          onClick={() => {
+                            setExpandedCharacterIds(prev => {
+                              const newSet = new Set(prev);
+                              if (isExpanded) {
+                                newSet.delete(savedChar.id);
+                              } else {
+                                newSet.add(savedChar.id);
+                              }
+                              return newSet;
+                            });
+                          }}
+                        >
                           <CardContent className="p-4">
                             <div className="space-y-2">
                               <div className="flex items-center gap-2 mb-2">
-                                <span className="text-lg">{character.icon || "🤖"}</span>
+                                <div 
+                                  className="w-10 h-10 rounded-full flex items-center justify-center text-2xl flex-shrink-0"
+                                  style={{ backgroundColor: character.color || '#3b82f6' }}
+                                >
+                                  {character.icon || "🤖"}
+                                </div>
                                 <h5 className="font-medium text-gray-900 dark:text-gray-100">
                                   {character.name}
                                 </h5>
@@ -720,6 +756,112 @@ export default function AgentManagement() {
                               {character.expertise && (
                                 <div className="text-xs text-gray-600 dark:text-gray-400">
                                   {t('chat:agentManagement.recommendedTab.expertise')} {character.expertise}
+                                </div>
+                              )}
+                              
+                              {/* 확장된 상태일 때 설정 표시 */}
+                              {isExpanded && (
+                                <div className="pt-3 border-t mt-3" onClick={(e) => e.stopPropagation()}>
+                                  <div className="grid grid-cols-2 gap-3">
+                                    <div>
+                                      <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
+                                        나와의 관계 설정
+                                      </label>
+                                      <Select 
+                                        value={characterRelationships[savedChar.id] || "assistant"} 
+                                        onValueChange={(value: RelationshipType) => {
+                                          setCharacterRelationships(prev => ({
+                                            ...prev,
+                                            [savedChar.id]: value
+                                          }));
+                                        }}
+                                      >
+                                        <SelectTrigger className="w-full bg-white dark:bg-gray-800">
+                                          <SelectValue>
+                                            {t(`chat:relationshipTypes.${characterRelationships[savedChar.id] || "assistant"}`)}
+                                          </SelectValue>
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                          {RELATIONSHIP_TYPES.map((relationship) => (
+                                            <SelectItem key={relationship} value={relationship}>
+                                              {t(`chat:relationshipTypes.${relationship}`)}
+                                            </SelectItem>
+                                          ))}
+                                        </SelectContent>
+                                      </Select>
+                                    </div>
+
+                                    <div>
+                                      <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
+                                        사용 언어 설정
+                                      </label>
+                                      <Select 
+                                        value={characterLanguages[savedChar.id] || "question_language"} 
+                                        onValueChange={(value: LanguageOption) => {
+                                          setCharacterLanguages(prev => ({
+                                            ...prev,
+                                            [savedChar.id]: value
+                                          }));
+                                        }}
+                                      >
+                                        <SelectTrigger className="w-full bg-white dark:bg-gray-800">
+                                          <SelectValue placeholder="언어 선택" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                          {LANGUAGE_OPTIONS.map((option) => (
+                                            <SelectItem key={option} value={option}>
+                                              {LANGUAGE_LABELS[option]}
+                                            </SelectItem>
+                                          ))}
+                                        </SelectContent>
+                                      </Select>
+                                    </div>
+                                  </div>
+
+                                  {/* 토론 강도 슬라이더 */}
+                                  <div className="pt-3">
+                                    <div className="flex items-center justify-between mb-2">
+                                      <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                                        토론 강도
+                                      </label>
+                                      <span className="text-xs text-gray-500 dark:text-gray-400">
+                                        {((characterDebateIntensities[savedChar.id] ?? 0.5) * 100).toFixed(0)}%
+                                      </span>
+                                    </div>
+                                    <Slider
+                                      value={[(characterDebateIntensities[savedChar.id] ?? 0.5) * 100]}
+                                      onValueChange={(values) => {
+                                        setCharacterDebateIntensities(prev => ({
+                                          ...prev,
+                                          [savedChar.id]: values[0] / 100
+                                        }));
+                                      }}
+                                      min={0}
+                                      max={100}
+                                      step={10}
+                                      className="w-full"
+                                    />
+                                    <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                      <span>부드러움</span>
+                                      <span>강함</span>
+                                    </div>
+                                  </div>
+                                  
+                                  {/* 채팅방에 추가 버튼 */}
+                                  <Button 
+                                    className="w-full mt-3"
+                                    size="sm"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      // TODO: 채팅방에 캐릭터 추가하는 기능 구현
+                                      toast({
+                                        title: "캐릭터 추가",
+                                        description: `${character.name}을(를) 채팅방에 추가합니다.`,
+                                      });
+                                    }}
+                                  >
+                                    채팅방에 추가
+                                  </Button>
                                 </div>
                               )}
                             </div>
