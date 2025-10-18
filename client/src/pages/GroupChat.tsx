@@ -2417,15 +2417,9 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     
     let processed = content;
     
-    // Step 1: 텍스트와 표 사이 줄바꿈 (특정 패턴)
-    const patterns = [
-      /(\d+\).*?표:?)\s*(\|)/gi,           // "5) 비교 표:" 패턴
-      /(표|참고|출처|비교):?\s*(\|)/gi,     // "표:", "참고:", "출처:", "비교:" 패턴
-    ];
-    
-    patterns.forEach(pattern => {
-      processed = processed.replace(pattern, '$1\n\n$2');
-    });
+    // Step 1: 텍스트와 표 사이 줄바꿈 (핵심: "텍스트)" 뒤 공백 + "|" 패턴)
+    // 패턴: 한글/영문/숫자/괄호 다음에 공백이 오고 |가 시작되면 줄바꿈 추가
+    processed = processed.replace(/([가-힣a-zA-Z0-9\)）:])\s+(\|)/g, '$1\n\n$2');
     
     // Step 2: 표 행들 사이 줄바꿈 추가 (| ... | | ... | → | ... |\n| ... |)
     let prevProcessed = '';
