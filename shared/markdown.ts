@@ -6,23 +6,99 @@ export function preprocessMarkdownTables(content: string): string {
     return content;
   }
 
-  // 표 패턴 직접 찾기: | ... | ... | 형태
-  // 3개 이상의 파이프가 있는 라인을 찾음
-  const tablePattern = /(\|[^|\n]+\|[^|\n]+\|[^|\n]*)/g;
+  console.log('[📋 표 전처리 시작]');
+  
+  // 표 패턴 찾기: 연속된 파이프 블록
+  // 최소 3개 이상의 파이프와 구분선(---)을 포함
+  const tableRegex = /(\|[^|\n]*\|[^|\n]*\|[^|\n]*\|[-–—|]*)/g;
   
   let result = content;
-  const matches = [...content.matchAll(tablePattern)];
+  let replaced = false;
   
-  for (const match of matches) {
-    const tableText = match[1];
-    const normalized = extractAndNormalizeTables(tableText);
-    
-    if (normalized && normalized !== tableText) {
-      result = result.replace(tableText, normalized);
+  const matches = content.match(tableRegex);
+  if (!matches || matches.length === 0) {
+    console.log('[📋 표 전처리] 표 패턴 없음');
+    return content;
+  }
+  
+  console.log(`[📋 표 전처리] ${matches.length}개 표 후보 발견`);
+  
+  // 각 매치에 대해 변환 시도
+  for (const tableCandidate of matches) {
+    const normalized = normalizeTable(tableCandidate);
+    if (normalized && normalized !== tableCandidate) {
+      result = result.replace(tableCandidate, '\n\n' + normalized + '\n\n');
+      replaced = true;
+      console.log('[📋 표 전처리 성공] 표 변환 완료');
     }
   }
   
+  if (!replaced) {
+    console.log('[📋 표 전처리] 변환 실패 - 유효한 표 없음');
+  }
+  
   return result;
+}
+
+/**
+ * 단일 표 블록을 다중 라인 GFM으로 변환
+ */
+function normalizeTable(tableText: string): string | null {
+  // 모든 파이프로 셀 추출
+  const cells = tableText.split('|').map(c => c.trim()).filter(c => c.length > 0);
+  
+  if (cells.length === 0) {
+    return null;
+  }
+  
+  // 구분선 찾기
+  let separatorIdx = -1;
+  for (let i = 0; i < cells.length; i++) {
+    if (/^[-–—]+$/.test(cells[i])) {
+      separatorIdx = i;
+      break;
+    }
+  }
+  
+  if (separatorIdx === -1 || separatorIdx === 0) {
+    return null;
+  }
+  
+  const colCount = separatorIdx;
+  
+  // 헤더
+  const header = cells.slice(0, colCount);
+  
+  // 구분선
+  const separators = Array(colCount).fill('---');
+  
+  // 데이터 행
+  const dataStartIdx = separatorIdx + colCount;
+  const dataRows: string[][] = [];
+  
+  for (let i = dataStartIdx; i < cells.length; i += colCount) {
+    const row: string[] = [];
+    for (let j = 0; j < colCount && i + j < cells.length; j++) {
+      row.push(cells[i + j]);
+    }
+    if (row.length === colCount) {
+      dataRows.push(row);
+    }
+  }
+  
+  if (dataRows.length === 0) {
+    return null;
+  }
+  
+  // 표 생성
+  const lines: string[] = [];
+  lines.push('| ' + header.join(' | ') + ' |');
+  lines.push('| ' + separators.join(' | ') + ' |');
+  dataRows.forEach(row => {
+    lines.push('| ' + row.join(' | ') + ' |');
+  });
+  
+  return lines.join('\n');
 }
 
 /**

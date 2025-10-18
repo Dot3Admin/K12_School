@@ -3586,6 +3586,7 @@ export async function setupDocumentFix(app: Express) {
                       groupChatId,
                       content: splitMessages[i],
                       senderId: `agent_${firstResponse.agentId}`,
+                      senderType: 'agent',
                       agentName: firstResponse.agentName,
                       agentId: firstResponse.agentId,
                       isContinuation: i > 0 // 첫 번째 메시지는 false, 나머지는 true
@@ -3596,6 +3597,7 @@ export async function setupDocumentFix(app: Express) {
                     groupChatId,
                     content: transformedContent,
                     senderId: `agent_${firstResponse.agentId}`,
+                    senderType: 'agent',
                     agentName: firstResponse.agentName,
                     agentId: firstResponse.agentId
                   });

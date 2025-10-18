@@ -1123,6 +1123,7 @@ export class DatabaseStorage implements IStorage {
           groupChatId: data.groupChatId,
           content: normalizedContent,
           senderId: data.senderId || null,
+          senderType: data.agentId ? 'agent' : 'user', // agentId가 있으면 agent, 없으면 user
           agentId: data.agentId || null,
           targetAgentIds: data.targetAgentIds || null,
           replyOrder: data.replyOrder || null,
