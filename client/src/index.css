@@ -1132,6 +1132,12 @@
   overflow: visible !important;
 }
 
+/* 표를 포함한 메시지는 overflow 제한 */
+.message-row:has(.table-scroll-container) > div {
+  overflow: hidden !important;
+  max-width: 100%;
+}
+
 /* 모바일에서 입력창이 화면 전체 폭 사용 */
 @media (max-width: 767px) {
   .apple-input-container {
@@ -1156,33 +1162,41 @@
   border-radius: 8px !important;
   background: #f9fafb !important;
   padding: 4px !important;
-  /* 말풍선 내부에서도 스크롤 작동하도록 */
+  padding-bottom: 8px !important; /* 스크롤바 공간 확보 */
+  /* 말풍선 내부에서 스크롤 작동하도록 */
   max-width: 100% !important;
-  width: fit-content !important;
-  min-width: 100% !important;
-  /* 스크롤바 항상 표시 */
-  scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 #f1f5f9;
+  width: 100% !important; /* fit-content 제거하여 말풍선 확장 방지 */
+  /* 스크롤바 항상 명확하게 표시 */
+  scrollbar-width: auto; /* thin 대신 auto로 더 명확하게 */
+  scrollbar-color: #94a3b8 #e2e8f0; /* 더 진한 색상 */
+  scrollbar-gutter: stable; /* 스크롤바 공간 예약 */
 }
 
-/* WebKit 브라우저 (Chrome, Safari) 스크롤바 스타일 */
+/* WebKit 브라우저 (Chrome, Safari) 스크롤바 스타일 - 더 명확하게 */
 .table-scroll-container::-webkit-scrollbar {
-  height: 12px !important;
+  height: 14px !important; /* 더 두껍게 */
+  display: block !important; /* 항상 표시 */
 }
 
 .table-scroll-container::-webkit-scrollbar-track {
-  background: #f1f5f9 !important;
-  border-radius: 6px !important;
+  background: #e2e8f0 !important; /* 더 진한 배경 */
+  border-radius: 7px !important;
+  margin: 0 4px !important;
 }
 
 .table-scroll-container::-webkit-scrollbar-thumb {
-  background: #cbd5e1 !important;
-  border-radius: 6px !important;
-  border: 2px solid #f1f5f9 !important;
+  background: #94a3b8 !important; /* 더 진한 색상 */
+  border-radius: 7px !important;
+  border: 3px solid #e2e8f0 !important;
+  min-width: 50px !important; /* 최소 크기 보장 */
 }
 
 .table-scroll-container::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8 !important;
+  background: #64748b !important; /* 호버 시 더 진하게 */
+}
+
+.table-scroll-container::-webkit-scrollbar-thumb:active {
+  background: #475569 !important; /* 드래그 시 가장 진하게 */
 }
 
 .dark .table-scroll-container {
