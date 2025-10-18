@@ -229,6 +229,15 @@ export async function resolveUserLanguage(
       console.log(`[언어 레벨 ${languageLevel ?? 'null'}] 복잡한 표현 레벨 - 에이전트 개별 언어 설정 사용`);
       
       try {
+        // 🔥 사용자별 에이전트 언어 설정 우선 확인
+        const userSettings = await storage.getUserAgentSetting(groupChatId, userId, agentId);
+        if (userSettings?.languagePreference && userSettings.languagePreference !== "question_language") {
+          resolvedLanguage = normalizeLanguageCode(userSettings.languagePreference);
+          detectionMethod = `language_level_${languageLevel ?? 'null'}_user_setting_${userSettings.languagePreference}`;
+          console.log(`[언어 레벨 ${languageLevel ?? 'null'} 적용] 사용자별 언어 설정 사용: ${resolvedLanguage}`);
+          return resolvedLanguage;
+        }
+        
         const agent = await storage.getAgent(agentId);
         if (agent?.responseLanguage) {
           resolvedLanguage = normalizeLanguageCode(agent.responseLanguage);
