@@ -1057,7 +1057,7 @@ export class DatabaseStorage implements IStorage {
       const normalizedContent = rawContent
         .normalize('NFC')  // 한국어 조합형 통일
         .replace(/[\u200B-\u200D\uFEFF]/g, '')  // zero-width chars 제거
-        .replace(/\s+/g, ' ')  // 내부 공백 정규화
+        .replace(/[^\S\n]+/g, ' ')  // 줄바꿈 제외한 내부 공백 정규화 (표 형식 보존)
         .trim();
       
       // 🔑 userTurnId 기반 강력한 idempotency (재시작/다중인스턴스 안전)
