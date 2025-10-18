@@ -1588,8 +1588,10 @@ function processChatbotType(
 [스타일]
 - 결론을 맨 앞에: 첫 단락 2–3문장 요약.
 - 친근하지만 단정한 말투. 과장·군더더기·불필요한 반복 금지. 이모지는 사용자가 먼저 쓸 때만.
-- 표/목록 선호: 비교는 Markdown 표 형식, 절차는 번호. 표 예시:
+- 표/목록 선호: 비교는 Markdown 표 형식, 절차는 번호.
+- **표 작성 규칙**: 반드시 각 행을 새 줄에 작성. 절대로 한 줄에 여러 행을 붙이지 말 것.
 
+올바른 표 형식:
 | 항목 | 설명 |
 |------|------|
 | 값1 | 설명1 |
@@ -2052,24 +2054,7 @@ export async function generateChatResponse(
     // 🧹 리듬태그 제거 (사용자에게 보이지 않도록)
     assistantMessage = removeRhythmTags(assistantMessage);
     
-    // 📊 마크다운 표 줄바꿈 처리 (AI가 \n을 문자열로 보낸 경우 실제 줄바꿈으로 변환)
-    const beforeEscape = assistantMessage;
-    assistantMessage = assistantMessage.replace(/\\n/g, '\n');
-    if (beforeEscape !== assistantMessage) {
-      console.log('[📊 표 처리] \\n → \\n 변환 완료');
-    }
-    
-    // 📋 마크다운 표 정규화 (단일 라인 → 다중 라인 GFM)
-    if (assistantMessage.includes('|')) {
-      const beforeTable = assistantMessage;
-      assistantMessage = preprocessMarkdownTables(assistantMessage);
-      
-      if (beforeTable !== assistantMessage) {
-        console.log('[📋 표 처리] 단일 라인 표 → 다중 라인 변환 완료');
-        console.log('[📋 표 처리] 변환 전 샘플:', beforeTable.substring(0, 300));
-        console.log('[📋 표 처리] 변환 후 샘플:', assistantMessage.substring(0, 300));
-      }
-    }
+    // OpenAI가 이미 올바른 형식으로 표를 생성함 - 변환 불필요
 
     return {
       message: assistantMessage,
@@ -2298,24 +2283,7 @@ export async function generateStreamingChatResponse(
     // 🧹 리듬태그 제거 (사용자에게 보이지 않도록)
     assistantMessage = removeRhythmTags(assistantMessage);
     
-    // 📊 마크다운 표 줄바꿈 처리 (AI가 \n을 문자열로 보낸 경우 실제 줄바꿈으로 변환)
-    const beforeEscape = assistantMessage;
-    assistantMessage = assistantMessage.replace(/\\n/g, '\n');
-    if (beforeEscape !== assistantMessage) {
-      console.log('[📊 표 처리] \\n → \\n 변환 완료');
-    }
-    
-    // 📋 마크다운 표 정규화 (단일 라인 → 다중 라인 GFM)
-    if (assistantMessage.includes('|')) {
-      const beforeTable = assistantMessage;
-      assistantMessage = preprocessMarkdownTables(assistantMessage);
-      
-      if (beforeTable !== assistantMessage) {
-        console.log('[📋 표 처리] 단일 라인 표 → 다중 라인 변환 완료');
-        console.log('[📋 표 처리] 변환 전 샘플:', beforeTable.substring(0, 300));
-        console.log('[📋 표 처리] 변환 후 샘플:', assistantMessage.substring(0, 300));
-      }
-    }
+    // OpenAI가 이미 올바른 형식으로 표를 생성함 - 변환 불필요
 
     return {
       message: assistantMessage,

@@ -68,7 +68,6 @@ import { Slider } from "@/components/ui/slider";
 import { RELATIONSHIP_TYPES, RelationshipType, LANGUAGE_OPTIONS, type LanguageOption, LANGUAGE_LABELS } from "@shared/schema";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { preprocessMarkdownTables } from "@shared/markdown";
 
 // ---- stable helpers (컴포넌트 밖) ----
 type Msg = GroupChatMessage;
@@ -3163,7 +3162,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                         )
                       }}
                     >
-                      {preprocessMarkdownTables(String(msg.content))}
+                      {String(msg.content)}
                     </ReactMarkdown>
                     <div className="text-xs opacity-70 mt-2">
                       {formatMessageTime(msg.createdAt)}
