@@ -4,7 +4,6 @@ import * as fs from "fs";
 import * as path from "path";
 import { correctInstitutionNames } from "./chatTemplates.js";
 import { z } from "zod";
-import { preprocessMarkdownTables } from "../shared/markdown.js";
 
 // 사용자 요청으로 모든 모델을 GPT-4o로 변경 (안정성 및 성능 향상)
 const openai = new OpenAI({ 

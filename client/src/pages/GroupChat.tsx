@@ -3247,7 +3247,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                       )
                     }}
                   >
-                    {preprocessMarkdownTables(String(msg.content))}
+                    {String(msg.content)}
                   </ReactMarkdown>
                 </div>
                 
