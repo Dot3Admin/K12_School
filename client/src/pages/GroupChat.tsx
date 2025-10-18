@@ -2588,7 +2588,8 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   };
 
   const isMyMessage = (msg: GroupChatMessage) => {
-    const result = msg.senderId === user?.id;
+    // 타입 불일치 방지를 위해 문자열로 변환하여 비교
+    const result = String(msg.senderId) === String(user?.id);
     return result;
   };
 
