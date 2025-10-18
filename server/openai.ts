@@ -4,6 +4,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { correctInstitutionNames } from "./chatTemplates.js";
 import { z } from "zod";
+import { preprocessMarkdownTables } from "../shared/markdown.js";
 
 // 사용자 요청으로 모든 모델을 GPT-4o로 변경 (안정성 및 성능 향상)
 const openai = new OpenAI({ 
@@ -2058,63 +2059,17 @@ export async function generateChatResponse(
       console.log('[📊 표 처리] \\n → \\n 변환 완료');
     }
     
-    // 📋 강화된 마크다운 표 처리
+    // 📋 마크다운 표 정규화 (단일 라인 → 다중 라인 GFM)
     if (assistantMessage.includes('|')) {
       const beforeTable = assistantMessage;
-      
-      // Step 1: 텍스트와 표 사이 줄바꿈 (핵심: "텍스트)" 뒤 공백 + "|" 패턴)
-      // 패턴: 한글/영문/숫자/괄호 다음에 공백이 오고 |가 시작되면 줄바꿈 추가
-      assistantMessage = assistantMessage.replace(/([가-힣a-zA-Z0-9\)）:])\s+(\|)/g, '$1\n\n$2');
-      
-      // Step 2: 표 행들 사이 줄바꿈 추가 (| ... | | ... | → | ... |\n| ... |)
-      let prevProcessed = '';
-      let iterations = 0;
-      
-      while (prevProcessed !== assistantMessage && iterations < 15) {
-        prevProcessed = assistantMessage;
-        // | 내용 | 내용 | 다음에 공백이 오고 또 |가 시작되면 줄바꿈
-        assistantMessage = assistantMessage.replace(/(\|[^|\n]+\|)\s+(\|[^|\n])/g, '$1\n$2');
-        iterations++;
-      }
-      
-      // Step 3: 구분선 행 특별 처리 (|---|로 정규화)
-      assistantMessage = assistantMessage.replace(
-        /\|[\s-–—]+\|/g,
-        (match) => {
-          const cols = (match.match(/\|/g) || []).length - 1;
-          return '|' + ' --- |'.repeat(cols);
-        }
-      );
+      assistantMessage = preprocessMarkdownTables(assistantMessage);
       
       if (beforeTable !== assistantMessage) {
-        console.log('[📋 표 처리] 표 전처리 완료');
+        console.log('[📋 표 처리] 단일 라인 표 → 다중 라인 변환 완료');
         console.log('[📋 표 처리] 변환 전 샘플:', beforeTable.substring(0, 300));
         console.log('[📋 표 처리] 변환 후 샘플:', assistantMessage.substring(0, 300));
       }
     }
-    
-    // 패턴 2: 줄 시작이 |인 경우 (이미 분리된 표)
-    const lines = assistantMessage.split('\n');
-    const result: string[] = [];
-    let prevLineEmpty = false;
-    let prevLineIsTable = false;
-
-    for (let i = 0; i < lines.length; i++) {
-      const currentLine = lines[i];
-      const trimmed = currentLine.trim();
-      const isTableLine = trimmed.startsWith('|');
-      
-      // 표 시작 감지: 비표 → 표 전환 시점 (이전 줄이 비어있지 않을 때만)
-      if (isTableLine && i > 0 && !prevLineIsTable && !prevLineEmpty) {
-        result.push(''); // 빈 줄 추가
-      }
-      
-      result.push(currentLine);
-      prevLineEmpty = trimmed === '';
-      prevLineIsTable = isTableLine;
-    }
-
-    assistantMessage = result.join('\n');
 
     return {
       message: assistantMessage,
@@ -2350,63 +2305,17 @@ export async function generateStreamingChatResponse(
       console.log('[📊 표 처리] \\n → \\n 변환 완료');
     }
     
-    // 📋 강화된 마크다운 표 처리
+    // 📋 마크다운 표 정규화 (단일 라인 → 다중 라인 GFM)
     if (assistantMessage.includes('|')) {
       const beforeTable = assistantMessage;
-      
-      // Step 1: 텍스트와 표 사이 줄바꿈 (핵심: "텍스트)" 뒤 공백 + "|" 패턴)
-      // 패턴: 한글/영문/숫자/괄호 다음에 공백이 오고 |가 시작되면 줄바꿈 추가
-      assistantMessage = assistantMessage.replace(/([가-힣a-zA-Z0-9\)）:])\s+(\|)/g, '$1\n\n$2');
-      
-      // Step 2: 표 행들 사이 줄바꿈 추가 (| ... | | ... | → | ... |\n| ... |)
-      let prevProcessed = '';
-      let iterations = 0;
-      
-      while (prevProcessed !== assistantMessage && iterations < 15) {
-        prevProcessed = assistantMessage;
-        // | 내용 | 내용 | 다음에 공백이 오고 또 |가 시작되면 줄바꿈
-        assistantMessage = assistantMessage.replace(/(\|[^|\n]+\|)\s+(\|[^|\n])/g, '$1\n$2');
-        iterations++;
-      }
-      
-      // Step 3: 구분선 행 특별 처리 (|---|로 정규화)
-      assistantMessage = assistantMessage.replace(
-        /\|[\s-–—]+\|/g,
-        (match) => {
-          const cols = (match.match(/\|/g) || []).length - 1;
-          return '|' + ' --- |'.repeat(cols);
-        }
-      );
+      assistantMessage = preprocessMarkdownTables(assistantMessage);
       
       if (beforeTable !== assistantMessage) {
-        console.log('[📋 표 처리] 표 전처리 완료');
+        console.log('[📋 표 처리] 단일 라인 표 → 다중 라인 변환 완료');
         console.log('[📋 표 처리] 변환 전 샘플:', beforeTable.substring(0, 300));
         console.log('[📋 표 처리] 변환 후 샘플:', assistantMessage.substring(0, 300));
       }
     }
-    
-    // 패턴 2: 줄 시작이 |인 경우 (이미 분리된 표)
-    const lines = assistantMessage.split('\n');
-    const result: string[] = [];
-    let prevLineEmpty = false;
-    let prevLineIsTable = false;
-
-    for (let i = 0; i < lines.length; i++) {
-      const currentLine = lines[i];
-      const trimmed = currentLine.trim();
-      const isTableLine = trimmed.startsWith('|');
-      
-      // 표 시작 감지: 비표 → 표 전환 시점 (이전 줄이 비어있지 않을 때만)
-      if (isTableLine && i > 0 && !prevLineIsTable && !prevLineEmpty) {
-        result.push(''); // 빈 줄 추가
-      }
-      
-      result.push(currentLine);
-      prevLineEmpty = trimmed === '';
-      prevLineIsTable = isTableLine;
-    }
-
-    assistantMessage = result.join('\n');
 
     return {
       message: assistantMessage,

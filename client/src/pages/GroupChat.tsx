@@ -68,6 +68,7 @@ import { Slider } from "@/components/ui/slider";
 import { RELATIONSHIP_TYPES, RelationshipType, LANGUAGE_OPTIONS, type LanguageOption, LANGUAGE_LABELS } from "@shared/schema";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { preprocessMarkdownTables } from "@shared/markdown";
 
 // ---- stable helpers (컴포넌트 밖) ----
 type Msg = GroupChatMessage;
@@ -2411,41 +2412,6 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     agent.agent?.name.toLowerCase().includes(mentionQuery.toLowerCase())
   );
 
-  // 📊 마크다운 표 전처리 (표를 인식하고 줄바꿈 추가)
-  const preprocessTableMarkdown = (content: string): string => {
-    if (!content || !content.includes('|')) return content;
-    
-    let processed = content;
-    
-    // Step 1: 텍스트와 표 사이 줄바꿈 (핵심: "텍스트)" 뒤 공백 + "|" 패턴)
-    // 패턴: 한글/영문/숫자/괄호 다음에 공백이 오고 |가 시작되면 줄바꿈 추가
-    processed = processed.replace(/([가-힣a-zA-Z0-9\)）:])\s+(\|)/g, '$1\n\n$2');
-    
-    // Step 2: 표 행들 사이 줄바꿈 추가 (| ... | | ... | → | ... |\n| ... |)
-    let prevProcessed = '';
-    let iterations = 0;
-    
-    while (prevProcessed !== processed && iterations < 15) {
-      prevProcessed = processed;
-      // | 내용 | 내용 | 다음에 공백이 오고 또 |가 시작되면 줄바꿈
-      processed = processed.replace(/(\|[^|\n]+\|)\s+(\|[^|\n])/g, '$1\n$2');
-      iterations++;
-    }
-    
-    // Step 3: 구분선 행 특별 처리 (|---|로 정규화)
-    processed = processed.replace(
-      /\|[\s-–—]+\|/g,
-      (match) => {
-        const cols = (match.match(/\|/g) || []).length - 1;
-        return '|' + ' --- |'.repeat(cols);
-      }
-    );
-    
-    // Step 4: 과도한 빈 줄 제거
-    processed = processed.replace(/\n{3,}/g, '\n\n');
-    
-    return processed;
-  };
 
   // 메시지 내용 포맷팅 (@ 멘션과 **볼드** 처리)
   const formatMessageContent = (content: string) => {
@@ -3197,7 +3163,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                         )
                       }}
                     >
-                      {preprocessTableMarkdown(String(msg.content))}
+                      {preprocessMarkdownTables(String(msg.content))}
                     </ReactMarkdown>
                     <div className="text-xs opacity-70 mt-2">
                       {formatMessageTime(msg.createdAt)}
@@ -3282,7 +3248,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                       )
                     }}
                   >
-                    {preprocessTableMarkdown(String(msg.content))}
+                    {preprocessMarkdownTables(String(msg.content))}
                   </ReactMarkdown>
                 </div>
                 
