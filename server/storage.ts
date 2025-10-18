@@ -1119,6 +1119,16 @@ export class DatabaseStorage implements IStorage {
         }
         
         // 3. 중복이 없으면 새 메시지 생성 (lock으로 보호됨)
+        // 📊 진단 로그: DB 저장 직전
+        console.log('=== 📊 DB 저장 직전 ===');
+        console.log(`내용 길이: ${normalizedContent.length}자`);
+        console.log(`줄바꿈 개수: ${(normalizedContent.match(/\n/g) || []).length}`);
+        console.log(`표 포함: ${normalizedContent.includes('|')}`);
+        if (normalizedContent.length > 0) {
+          console.log('=== 처음 300자 (이스케이프) ===');
+          console.log(JSON.stringify(normalizedContent.substring(0, 300)));
+        }
+        
         const [result] = await tx.insert(groupChatMessages).values({
           groupChatId: data.groupChatId,
           content: normalizedContent,
