@@ -361,8 +361,9 @@
 
 /* 표를 포함한 메시지는 더 넓게 */
 .minimal-message:has(.table-scroll-container) {
-  max-width: 90%;
+  max-width: min(90%, calc(100vw - 60px)); /* 화면 너비를 절대 넘지 않음 */
   overflow-wrap: normal; /* 표는 줄바꿈하지 않음 */
+  overflow: hidden; /* 말풍선 밖으로 표가 나가지 않도록 */
 }
 
 /* 사용자 메시지 - Apple Messages 스타일 */
