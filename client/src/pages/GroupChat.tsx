@@ -384,6 +384,21 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   // messages를 ref에 저장하여 최신 상태 유지 (closure 방지)
   useEffect(() => {
     messagesRef.current = messages;
+    
+    // 📊 진단 로그: 프론트엔드 메시지 수신
+    if (messages.length > 0) {
+      const lastMsg = messages[messages.length - 1];
+      console.log('=== 📊 프론트엔드 수신 메시지 (마지막) ===');
+      console.log(`전체 메시지 개수: ${messages.length}`);
+      console.log(`마지막 메시지 ID: ${lastMsg.id}`);
+      console.log(`마지막 메시지 길이: ${lastMsg.content?.length || 0}자`);
+      console.log(`줄바꿈 개수: ${(lastMsg.content?.match(/\n/g) || []).length}`);
+      console.log(`표 포함: ${lastMsg.content?.includes('|') || false}`);
+      if (lastMsg.content && lastMsg.content.length > 0) {
+        console.log('=== 처음 300자 (이스케이프) ===');
+        console.log(JSON.stringify(lastMsg.content.substring(0, 300)));
+      }
+    }
   }, [messages]);
 
   // ✅ normalizeMessages가 모든 중복 처리 및 임시↔서버 매핑을 순수 계산으로 처리
