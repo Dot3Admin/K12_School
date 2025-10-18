@@ -2122,6 +2122,19 @@ export async function generateChatResponse(
     
     let assistantMessage = response.choices[0].message.content || errorMessages[userLanguage as keyof typeof errorMessages] || errorMessages['ko'];
     
+    // 📊 진단 로그: OpenAI 응답 직후
+    console.log('=== 📊 OpenAI 원본 응답 ===');
+    console.log(`길이: ${assistantMessage.length}자`);
+    console.log(`줄바꿈 개수: ${(assistantMessage.match(/\n/g) || []).length}`);
+    console.log(`표 포함: ${assistantMessage.includes('|')}`);
+    if (assistantMessage.length > 0) {
+      console.log('=== 처음 300자 (이스케이프) ===');
+      console.log(JSON.stringify(assistantMessage.substring(0, 300)));
+    }
+    
+    // 📊 표 검증 및 자동 수정
+    assistantMessage = validateAndFixMarkdownTable(assistantMessage);
+    
     // 🚀 성능 최적화: Self-Consistency 및 외부 평가 비활성화 (속도 우선)
     console.log(`[${agentName}] ⚡ 빠른 응답 모드: ${assistantMessage.slice(0, 50)}...`);
     
