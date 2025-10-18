@@ -6,21 +6,19 @@ export function preprocessMarkdownTables(content: string): string {
     return content;
   }
 
-  // 패턴: "숫자) 텍스트 표: | ... |" 형태 찾기
-  const labelPattern = /(\d+\)[^|]*?표[^|]*?:)\s*(.+)/gi;
+  // 표 패턴 직접 찾기: | ... | ... | 형태
+  // 3개 이상의 파이프가 있는 라인을 찾음
+  const tablePattern = /(\|[^|\n]+\|[^|\n]+\|[^|\n]*)/g;
   
   let result = content;
+  const matches = [...content.matchAll(tablePattern)];
   
-  for (const match of content.matchAll(labelPattern)) {
-    const label = match[1];
-    const afterLabel = match[2];
+  for (const match of matches) {
+    const tableText = match[1];
+    const normalized = extractAndNormalizeTables(tableText);
     
-    // 라벨 뒤의 내용에서 표 부분만 추출
-    if (afterLabel.includes('|')) {
-      const normalized = extractAndNormalizeTables(afterLabel);
-      if (normalized && normalized !== afterLabel) {
-        result = result.replace(match[0], `${label}\n${normalized}`);
-      }
+    if (normalized && normalized !== tableText) {
+      result = result.replace(tableText, normalized);
     }
   }
   
