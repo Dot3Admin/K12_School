@@ -191,6 +191,15 @@ export async function resolveUserLanguage(
       console.log(`[언어 레벨 ${languageLevel}] 간단한 표현 레벨 - 질문 언어 감지 강제 적용`);
       
       try {
+        // 🔥 사용자별 에이전트 언어 설정 우선 확인 (모든 레벨에서 최우선)
+        const userSettings = await storage.getUserAgentSetting(groupChatId, userId, agentId);
+        if (userSettings?.languagePreference && userSettings.languagePreference !== "question_language") {
+          resolvedLanguage = normalizeLanguageCode(userSettings.languagePreference);
+          detectionMethod = `language_level_${languageLevel}_user_setting_${userSettings.languagePreference}`;
+          console.log(`[언어 레벨 ${languageLevel} 적용] 사용자별 언어 설정 사용: ${resolvedLanguage}`);
+          return resolvedLanguage;
+        }
+        
         // 시스템 태그 제거하여 순수한 사용자 메시지만 추출
         let cleanMessage = userMessage.replace(/@(모두|모든|everyone|all)\s*/gi, '').trim();
         cleanMessage = cleanMessage.replace(/@[가-힣\w\s]+\s*/g, '').trim(); // @에이전트명 제거
