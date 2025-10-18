@@ -1150,6 +1150,7 @@
 /* 표 스크롤 컨테이너 */
 .table-scroll-container {
   overflow-x: auto !important;
+  overflow-y: hidden !important;
   -webkit-overflow-scrolling: touch;
   margin: 12px 0 !important;
   border-radius: 8px !important;
@@ -1159,10 +1160,47 @@
   max-width: 100% !important;
   width: fit-content !important;
   min-width: 100% !important;
+  /* 스크롤바 항상 표시 */
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 #f1f5f9;
+}
+
+/* WebKit 브라우저 (Chrome, Safari) 스크롤바 스타일 */
+.table-scroll-container::-webkit-scrollbar {
+  height: 12px !important;
+}
+
+.table-scroll-container::-webkit-scrollbar-track {
+  background: #f1f5f9 !important;
+  border-radius: 6px !important;
+}
+
+.table-scroll-container::-webkit-scrollbar-thumb {
+  background: #cbd5e1 !important;
+  border-radius: 6px !important;
+  border: 2px solid #f1f5f9 !important;
+}
+
+.table-scroll-container::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8 !important;
 }
 
 .dark .table-scroll-container {
   background: #334155;
+  scrollbar-color: #64748b #1e293b;
+}
+
+.dark .table-scroll-container::-webkit-scrollbar-track {
+  background: #1e293b !important;
+}
+
+.dark .table-scroll-container::-webkit-scrollbar-thumb {
+  background: #64748b !important;
+  border-color: #1e293b !important;
+}
+
+.dark .table-scroll-container::-webkit-scrollbar-thumb:hover {
+  background: #475569 !important;
 }
 
 /* 말풍선 내부의 표 컨테이너는 줄바꿈 방지 */
