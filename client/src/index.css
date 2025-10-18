@@ -363,8 +363,13 @@
 .minimal-message:has(.table-scroll-container) {
   max-width: min(85%, calc(100% - 80px)) !important; /* 채팅방 컨테이너 기준 - 여백 고려 */
   overflow-wrap: normal; /* 표는 줄바꿈하지 않음 */
-  overflow: hidden !important; /* 말풍선 밖으로 표가 나가지 않도록 */
+  /* overflow: hidden 제거 - 꼬리가 보이도록 */
   box-sizing: border-box;
+}
+
+/* 표를 포함한 메시지의 내부 컨텐츠만 overflow 제어 */
+.minimal-message:has(.table-scroll-container) > * {
+  max-width: 100%;
 }
 
 /* 사용자 메시지 - Apple Messages 스타일 */
@@ -1142,9 +1147,9 @@
   overflow: visible !important;
 }
 
-/* 표를 포함한 메시지는 overflow 제한 */
+/* 표를 포함한 메시지는 overflow 제한 - 꼬리는 제외 */
 .message-row:has(.table-scroll-container) > div {
-  overflow: hidden !important;
+  overflow-x: clip; /* 가로만 제한, 세로는 visible (꼬리 보존) */
   max-width: 100%;
 }
 
