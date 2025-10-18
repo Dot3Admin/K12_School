@@ -515,7 +515,7 @@
 /* 타임스탬프 스타일 */
 .timestamp {
   text-align: center;
-  padding: 8px 0 4px 0; /* 위 8px, 아래 4px로 줄임 */
+  padding: 4px 0 2px 0; /* 위 4px, 아래 2px */
 }
 
 .timestamp-text {
