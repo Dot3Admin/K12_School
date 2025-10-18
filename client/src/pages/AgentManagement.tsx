@@ -22,9 +22,19 @@ import { RelationshipType, RELATIONSHIP_TYPES, LanguageOption, LANGUAGE_OPTIONS 
 // Language labels
 const LANGUAGE_LABELS: Record<LanguageOption, string> = {
   question_language: "Question language",
-  english: "English",
+  native_language: "Native language",
   korean: "한국어",
+  english: "English",
+  chinese: "中文",
+  spanish: "Español",
+  hindi: "हिन्दी",
+  arabic: "العربية",
+  portuguese: "Português",
+  bengali: "বাংলা",
+  russian: "Русский",
   japanese: "日本語",
+  french: "Français",
+  german: "Deutsch",
 };
 
 // Icon mapping for agent icons

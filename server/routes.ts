@@ -3758,6 +3758,10 @@ export async function setupDocumentFix(app: Express) {
               await storage.unlockGroupChatResponse(groupChatId);
               await safeTypingEnd();
               cleanupOldTurnIds(); // 메모리 정리
+              
+              // ⚠️ 중요: 오류 발생 시에도 여기서 종료하여 중복 처리 방지
+              // 이미 응답을 보냈을 수 있으므로 return으로 함수 종료
+              return;
             }
           }
         }
