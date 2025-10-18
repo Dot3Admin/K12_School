@@ -535,9 +535,8 @@ export default function AgentManagement() {
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
                           <div 
-                            className={`w-10 h-10 rounded-full flex items-center justify-center overflow-hidden text-white ${
-                              groupAgent.agent?.backgroundColor || 'bg-blue-500'
-                            }`}
+                            className="w-10 h-10 rounded-full flex items-center justify-center overflow-hidden text-white"
+                            style={{ backgroundColor: groupAgent.agent?.backgroundColor || '#3b82f6' }}
                           >
                             {(groupAgent.agent?.isCustomIcon && groupAgent.agent?.icon?.startsWith('/uploads/')) ? (
                               <>
