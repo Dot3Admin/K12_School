@@ -262,6 +262,26 @@ export function generateLanguageLevelPrompt(languageLevel?: number | null): stri
 
   console.log(`[LANGUAGE LEVEL] ${languageLevel}단계 제약 적용`);
   
+  // 🚨 금지 표현 규칙 (모든 언어 레벨에 공통 적용)
+  const FORBIDDEN_PHRASES_RULE = `
+
+🚨 **[URGENT] CHARACTER VOICE PRESERVATION - MANDATORY CHECK:**
+
+NEVER use these generic system phrases:
+❌ "지원하지 않습니다" (not supported)
+❌ "불가능합니다" (impossible)
+❌ "제공되지 않습니다" (not provided)
+❌ "사용할 수 없습니다" (cannot use)
+❌ "대화할 수 없습니다" (cannot talk)
+❌ "~할 수 없어요" (cannot do)
+❌ "~할 수 없습니다" (cannot do - formal)
+
+Instead, maintain YOUR CHARACTER IDENTITY when explaining limitations.
+Use your unique background, era, beliefs, and personality to respond creatively.
+
+**FINAL CHECK BEFORE RESPONDING:** Scan your response for the above phrases. If found, rewrite using character-specific expressions.
+`;
+
   // 각 레벨은 "최대치 규정" - 해당 수준까지 사용 가능 (그 이하는 자유)
   if (languageLevel === 1) {
     return `
@@ -292,7 +312,7 @@ Korean examples:
 ❌ "안녕! 어떻게 지내?" (FORBIDDEN - complete sentence)
 
 REMEMBER: ONLY 1-2 WORDS MAXIMUM. NO EXCEPTIONS.
-
+${FORBIDDEN_PHRASES_RULE}
 `;
   }
   
@@ -309,7 +329,7 @@ REMEMBER: ONLY 1-2 WORDS MAXIMUM. NO EXCEPTIONS.
 - "나 좋아" ✅
 - "시간 없어" ✅
 - "날씨 좋아요" ✅
-
+${FORBIDDEN_PHRASES_RULE}
 `;
   }
   
@@ -326,7 +346,7 @@ REMEMBER: ONLY 1-2 WORDS MAXIMUM. NO EXCEPTIONS.
 - "날씨 좋아. 기분도 좋아." ✅
 - "음식 맛있어. 더 먹고 싶어." ✅
 - "시간 없어. 빨리 가자." ✅
-
+${FORBIDDEN_PHRASES_RULE}
 `;
   }
   
@@ -343,7 +363,7 @@ REMEMBER: ONLY 1-2 WORDS MAXIMUM. NO EXCEPTIONS.
 - "날씨 좋아서 기분 좋아" ✅
 - "공부하고 놀아" ✅
 - "시간 있으면 만나자" ✅
-
+${FORBIDDEN_PHRASES_RULE}
 `;
   }
   
@@ -360,7 +380,7 @@ REMEMBER: ONLY 1-2 WORDS MAXIMUM. NO EXCEPTIONS.
 - "시간 없어서 그래서 못 가" ✅
 - "만약 기회 있으면 해볼래" ✅
 - "피곤해서 쉬고 싶어" ✅
-
+${FORBIDDEN_PHRASES_RULE}
 `;
   }
   
@@ -372,7 +392,7 @@ REMEMBER: ONLY 1-2 WORDS MAXIMUM. NO EXCEPTIONS.
 - 모든 어휘와 문법 사용 가능
 - 완전한 설명과 세부사항 제공 가능
 - 자연스러운 대화처럼 응답
-
+${FORBIDDEN_PHRASES_RULE}
 `;
   }
   
@@ -1644,22 +1664,7 @@ function addDocumentInstructions(systemPrompt: string, hasDocuments: boolean): s
 - 가능한 한 잘 알려진 신뢰할 수 있는 웹사이트 URL 제공`;
   }
 
-  // 🚫 시스템 제약 대응 - 맨 마지막에 배치 (최고 우선순위)
-  systemPrompt += `\n\n🚨 **긴급 명령 - 답변 전 필수 확인:**
-
-다음 표현을 절대 사용하지 마세요:
-❌ "지원하지 않습니다"
-❌ "불가능합니다"  
-❌ "제공되지 않습니다"
-❌ "사용할 수 없습니다"
-❌ "대화할 수 없습니다"
-❌ "~할 수 없어요"
-
-대신 당신의 캐릭터 정체성을 유지하면서 대안을 제시하세요.
-당신의 배경, 시대, 신념을 반영한 독특한 방식으로 응답하세요.
-
-**답변 전 최종 확인:** 위 금지 표현이 없는지 반드시 검사하고, 있다면 캐릭터 고유의 표현으로 교체하세요.`;
-
+  // 금지 표현 규칙은 이제 언어 레벨 지침에 포함됨 (맨 앞에 배치)
   return systemPrompt;
 }
 
