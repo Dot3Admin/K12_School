@@ -2388,6 +2388,128 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  // 📊 대화방별 마지막 분석 메시지 ID 조회 (기간 범위로 검색, ±1일 오차 허용)
+  async getLastAnalyzedMessageId(conversationId: number, periodType: string, periodStart: Date, periodEnd: Date): Promise<number | null> {
+    try {
+      // ±1일의 오차를 허용하여 기존 분석 레코드 찾기
+      const startLower = new Date(periodStart);
+      startLower.setDate(startLower.getDate() - 1);
+      
+      const startUpper = new Date(periodStart);
+      startUpper.setDate(startUpper.getDate() + 1);
+      
+      const endLower = new Date(periodEnd);
+      endLower.setDate(endLower.getDate() - 1);
+      
+      const endUpper = new Date(periodEnd);
+      endUpper.setDate(endUpper.getDate() + 1);
+      
+      const [result] = await db
+        .select({ 
+          lastAnalyzedMessageId: conversationAnalytics.lastAnalyzedMessageId,
+          periodStart: conversationAnalytics.periodStart,
+          periodEnd: conversationAnalytics.periodEnd
+        })
+        .from(conversationAnalytics)
+        .where(
+          and(
+            eq(conversationAnalytics.conversationId, conversationId),
+            eq(conversationAnalytics.periodType, periodType),
+            sql`${conversationAnalytics.periodStart} BETWEEN ${startLower} AND ${startUpper}`,
+            sql`${conversationAnalytics.periodEnd} BETWEEN ${endLower} AND ${endUpper}`
+          )
+        )
+        .limit(1);
+      
+      if (result) {
+        console.log(`[📊 기존 분석 발견] 대화방 ${conversationId}, 기간: ${result.periodStart} ~ ${result.periodEnd}, 마지막 메시지 ID: ${result.lastAnalyzedMessageId}`);
+      }
+      
+      return result?.lastAnalyzedMessageId || null;
+    } catch (error) {
+      console.error(`[📊 마지막 분석 메시지 ID 조회 실패]:`, error);
+      return null;
+    }
+  }
+
+  // 📊 대화방의 미분석 메시지 조회
+  async getUnanalyzedMessages(conversationId: number, lastAnalyzedMessageId: number | null, periodStart: Date, periodEnd: Date): Promise<Message[]> {
+    try {
+      const conditions = [
+        eq(messages.conversationId, conversationId),
+        sql`${messages.createdAt} >= ${periodStart}`,
+        sql`${messages.createdAt} <= ${periodEnd}`
+      ];
+      
+      // 마지막 분석 메시지 ID 이후의 메시지만 가져오기
+      if (lastAnalyzedMessageId) {
+        conditions.push(sql`${messages.id} > ${lastAnalyzedMessageId}`);
+      }
+      
+      const unanalyzedMessages = await db
+        .select()
+        .from(messages)
+        .where(and(...conditions))
+        .orderBy(messages.createdAt);
+      
+      console.log(`[📊 미분석 메시지] 대화방 ${conversationId}, ${unanalyzedMessages.length}개 메시지 (마지막 분석 ID: ${lastAnalyzedMessageId || '없음'})`);
+      return unanalyzedMessages as Message[];
+    } catch (error) {
+      console.error(`[📊 미분석 메시지 조회 실패]:`, error);
+      throw error;
+    }
+  }
+
+  // 📊 대화 분석 결과 업데이트 (증분 분석용, ±1일 오차 허용)
+  async updateConversationAnalytics(
+    conversationId: number,
+    periodType: string,
+    periodStart: Date,
+    periodEnd: Date,
+    categoryData: Record<string, number>,
+    totalMessages: number,
+    lastAnalyzedMessageId: number
+  ): Promise<ConversationAnalytics> {
+    try {
+      // ±1일의 오차를 허용하여 기존 레코드 찾기
+      const startLower = new Date(periodStart);
+      startLower.setDate(startLower.getDate() - 1);
+      
+      const startUpper = new Date(periodStart);
+      startUpper.setDate(startUpper.getDate() + 1);
+      
+      const endLower = new Date(periodEnd);
+      endLower.setDate(endLower.getDate() - 1);
+      
+      const endUpper = new Date(periodEnd);
+      endUpper.setDate(endUpper.getDate() + 1);
+      
+      const [updated] = await db
+        .update(conversationAnalytics)
+        .set({
+          categoryData,
+          totalMessages,
+          lastAnalyzedMessageId,
+          updatedAt: new Date()
+        })
+        .where(
+          and(
+            eq(conversationAnalytics.conversationId, conversationId),
+            eq(conversationAnalytics.periodType, periodType),
+            sql`${conversationAnalytics.periodStart} BETWEEN ${startLower} AND ${startUpper}`,
+            sql`${conversationAnalytics.periodEnd} BETWEEN ${endLower} AND ${endUpper}`
+          )
+        )
+        .returning();
+      
+      console.log(`[📊 분석 업데이트] 대화방 ${conversationId}, 기간: ${periodType}, 총 ${totalMessages}개 메시지, 마지막 메시지 ID: ${lastAnalyzedMessageId}`);
+      return updated as ConversationAnalytics;
+    } catch (error) {
+      console.error(`[📊 분석 업데이트 실패]:`, error);
+      throw error;
+    }
+  }
+
   // 📊 사용자의 모든 메시지 조회 (1:1 + 그룹)
   async getUserMessages(userId: string, startDate?: Date, endDate?: Date): Promise<{
     oneOnOneMessages: Message[];

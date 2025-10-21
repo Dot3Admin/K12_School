@@ -705,15 +705,17 @@ export const chatMessages = pgTable("chat_messages", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-// 대화 분석 결과 테이블 - 시간대별 카테고리 분석 데이터 저장
+// 대화 분석 결과 테이블 - 대화방별 시간대별 카테고리 분석 데이터 저장
 export const conversationAnalytics = pgTable("conversation_analytics", {
   id: serial("id").primaryKey(),
+  conversationId: integer("conversation_id").references(() => conversations.id).notNull(), // 대화방 ID
   userId: varchar("user_id").references(() => users.id).notNull(),
   periodType: varchar("period_type").notNull(), // "week", "month", "quarter", "year"
   periodStart: timestamp("period_start").notNull(), // 분석 기간 시작
   periodEnd: timestamp("period_end").notNull(), // 분석 기간 종료
   categoryData: jsonb("category_data").notNull(), // 카테고리별 데이터 { "고민": 30, "질문": 25, "연애": 15, ... }
   totalMessages: integer("total_messages").notNull().default(0), // 해당 기간의 총 메시지 수
+  lastAnalyzedMessageId: integer("last_analyzed_message_id"), // 마지막 분석 메시지 ID (증분 분석용)
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -1149,6 +1151,7 @@ export const insertConversationAnalyticsSchema = createInsertSchema(conversation
   createdAt: true,
   updatedAt: true,
 }).extend({
+  conversationId: z.number().min(1, "대화방 ID는 필수입니다"),
   userId: z.string().min(1, "사용자 ID는 필수입니다"),
   periodType: z.enum(["week", "month", "quarter", "year"], { required_error: "기간 타입은 필수입니다" }),
   categoryData: z.record(z.number()).refine(
@@ -1156,6 +1159,7 @@ export const insertConversationAnalyticsSchema = createInsertSchema(conversation
     { message: "최소 하나의 카테고리 데이터가 필요합니다" }
   ),
   totalMessages: z.number().min(0, "총 메시지 수는 0 이상이어야 합니다"),
+  lastAnalyzedMessageId: z.number().optional(),
 });
 
 export const insertGroupChatMessageSchema = createInsertSchema(groupChatMessages).omit({

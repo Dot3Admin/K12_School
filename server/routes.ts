@@ -7898,44 +7898,54 @@ STYLE:
     }
   });
 
-  // 📊 대화 분석 API - 사용자의 메시지를 분석하여 카테고리별로 분류
+  // 📊 대화 분석 API - 대화방별 증분 분석 (이미 분석된 데이터는 건너뛰고 새 메시지만 분석)
   app.post("/api/conversation-analytics/analyze", isAuthenticated, async (req, res) => {
     const userId = req.user!.id;
-    const { periodType, periodStart, periodEnd } = req.body;
+    const { conversationId, periodType, periodStart, periodEnd } = req.body;
     
     try {
-      console.log(`[📊 분석 시작] 사용자 ${userId}, 기간: ${periodType} (${periodStart} ~ ${periodEnd})`);
+      console.log(`[📊 증분 분석 시작] 대화방 ${conversationId}, 기간: ${periodType} (${periodStart} ~ ${periodEnd})`);
       
-      // 1. 사용자의 메시지 가져오기
-      const { oneOnOneMessages, groupChatMessages } = await storage.getUserMessages(
-        userId,
-        periodStart ? new Date(periodStart) : undefined,
-        periodEnd ? new Date(periodEnd) : undefined
+      const start = new Date(periodStart);
+      const end = new Date(periodEnd);
+      
+      // 1. 마지막 분석 메시지 ID 조회
+      const lastAnalyzedMessageId = await storage.getLastAnalyzedMessageId(
+        conversationId,
+        periodType,
+        start,
+        end
       );
       
-      // 2. 사용자가 보낸 메시지만 필터링
-      const userOneOnOneMessages = oneOnOneMessages.filter((msg: any) => msg.senderId === userId);
-      const userGroupMessages = groupChatMessages.filter((msg: any) => msg.senderId === userId);
+      console.log(`[📊 마지막 분석 메시지 ID]: ${lastAnalyzedMessageId || '없음 (첫 분석)'}`);
       
-      const allUserMessages = [
-        ...userOneOnOneMessages.map((m: any) => m.content),
-        ...userGroupMessages.map((m: any) => m.content)
-      ];
+      // 2. 미분석 메시지 조회
+      const unanalyzedMessages = await storage.getUnanalyzedMessages(
+        conversationId,
+        lastAnalyzedMessageId,
+        start,
+        end
+      );
       
-      if (allUserMessages.length === 0) {
+      // 사용자가 보낸 메시지만 필터링
+      const userMessages = unanalyzedMessages.filter((msg: any) => msg.senderId === userId);
+      
+      if (userMessages.length === 0) {
+        console.log(`[📊 증분 분석] 새로운 메시지 없음`);
         return res.json({
           success: true,
-          categoryData: {},
-          totalMessages: 0,
-          message: "분석할 메시지가 없습니다."
+          analyzed: 0,
+          message: "분석할 새로운 메시지가 없습니다."
         });
       }
       
-      // 3. OpenAI로 메시지 분석 (배치 처리)
-      const messageSample = allUserMessages.slice(0, 100); // 최대 100개 메시지 분석
+      console.log(`[📊 증분 분석] ${userMessages.length}개 새 메시지 발견`);
+      
+      // 3. OpenAI로 새 메시지 분석
+      const messageSample = userMessages.slice(0, 100).map((m: any) => m.content);
       const messagesText = messageSample.join("\n---\n");
       
-      const analysisPrompt = `다음은 사용자의 대화 메시지들입니다. 각 메시지를 분석하여 다음 카테고리로 분류하고, 각 카테고리의 비율(%)을 계산해주세요:
+      const analysisPrompt = `다음은 사용자의 대화 메시지들입니다. 각 메시지를 분석하여 다음 카테고리로 분류하고, 각 카테고리의 개수를 계산해주세요:
 
 카테고리:
 - 고민: 개인적인 고민, 걱정, 불안 등을 표현한 메시지
@@ -7950,16 +7960,16 @@ STYLE:
 메시지:
 ${messagesText}
 
-JSON 형식으로 응답해주세요. 각 카테고리의 비율은 0-100 사이의 숫자로 표현하며, 모든 비율의 합은 100이 되어야 합니다:
+JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 표현:
 {
-  "고민": 25,
-  "질문": 20,
-  "연애": 10,
-  "지역": 5,
-  "상병": 5,
-  "학업": 15,
-  "진로": 10,
-  "기타": 10
+  "고민": 5,
+  "질문": 3,
+  "연애": 2,
+  "지역": 1,
+  "상병": 0,
+  "학업": 4,
+  "진로": 2,
+  "기타": 3
 }`;
 
       const openAiResponse = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -7990,28 +8000,96 @@ JSON 형식으로 응답해주세요. 각 카테고리의 비율은 0-100 사이
       }
 
       const data = await openAiResponse.json();
-      const categoryData = JSON.parse(data.choices[0].message.content);
+      const newCategoryCounts = JSON.parse(data.choices[0].message.content);
       
-      console.log(`[📊 분석 완료] 카테고리 데이터:`, categoryData);
+      console.log(`[📊 새 메시지 카테고리 개수]:`, newCategoryCounts);
       
-      // 4. 분석 결과 저장
-      await storage.saveConversationAnalytics({
+      // 4. 기존 분석 결과 조회 및 병합
+      const existingAnalysis = await storage.getConversationAnalytics(
         userId,
         periodType,
-        periodStart: new Date(periodStart),
-        periodEnd: new Date(periodEnd),
-        categoryData,
-        totalMessages: allUserMessages.length
-      });
+        start,
+        end
+      );
+      
+      const existingRecord = existingAnalysis.find((a: any) => a.conversationId === conversationId);
+      
+      let mergedCategoryCounts: Record<string, number>;
+      let totalMessages: number;
+      
+      if (existingRecord) {
+        // 기존 데이터와 병합
+        const oldCategoryData = existingRecord.categoryData as Record<string, number>;
+        const oldTotalMessages = existingRecord.totalMessages;
+        
+        // 비율을 개수로 변환 (기존 저장은 비율이었을 수 있음)
+        const oldCategoryCounts: Record<string, number> = {};
+        for (const [category, value] of Object.entries(oldCategoryData)) {
+          // 값이 0-100 범위면 비율, 아니면 개수로 간주
+          if (value <= 100) {
+            oldCategoryCounts[category] = Math.round((value / 100) * oldTotalMessages);
+          } else {
+            oldCategoryCounts[category] = value;
+          }
+        }
+        
+        mergedCategoryCounts = { ...oldCategoryCounts };
+        for (const [category, count] of Object.entries(newCategoryCounts)) {
+          const numCount = typeof count === 'number' ? count : 0;
+          mergedCategoryCounts[category] = (mergedCategoryCounts[category] || 0) + numCount;
+        }
+        
+        totalMessages = oldTotalMessages + userMessages.length;
+      } else {
+        // 첫 분석
+        mergedCategoryCounts = newCategoryCounts;
+        totalMessages = userMessages.length;
+      }
+      
+      // 5. 개수를 비율(%)로 변환
+      const categoryData: Record<string, number> = {};
+      for (const [category, count] of Object.entries(mergedCategoryCounts)) {
+        categoryData[category] = totalMessages > 0 ? Math.round((count / totalMessages) * 100) : 0;
+      }
+      
+      // 마지막 메시지 ID
+      const lastMessageId = unanalyzedMessages[unanalyzedMessages.length - 1]?.id || lastAnalyzedMessageId || 0;
+      
+      console.log(`[📊 병합된 카테고리 비율]:`, categoryData);
+      
+      // 6. 분석 결과 저장 또는 업데이트
+      if (existingRecord) {
+        await storage.updateConversationAnalytics(
+          conversationId,
+          periodType,
+          start,
+          end,
+          categoryData,
+          totalMessages,
+          lastMessageId
+        );
+      } else {
+        await storage.saveConversationAnalytics({
+          conversationId,
+          userId,
+          periodType,
+          periodStart: start,
+          periodEnd: end,
+          categoryData,
+          totalMessages,
+          lastAnalyzedMessageId: lastMessageId > 0 ? lastMessageId : undefined
+        });
+      }
       
       res.json({
         success: true,
+        analyzed: userMessages.length,
         categoryData,
-        totalMessages: allUserMessages.length
+        totalMessages
       });
       
     } catch (error) {
-      console.error('[📊 분석 실패]:', error);
+      console.error('[📊 증분 분석 실패]:', error);
       res.status(500).json({
         message: "대화 분석 중 오류가 발생했습니다.",
         error: process.env.NODE_ENV === 'development' ? String(error) : undefined
