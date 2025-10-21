@@ -307,7 +307,7 @@ function Home() {
         {activeTab === "chat" && (
           <div className="agent-list-container">
             {/* 통합 대화방 목록 제목 */}
-            <div className="px-4 mb-1">
+            <div className="px-4 mb-1 mt-2 md:mt-0">
               <div className="flex items-center justify-between mb-2">
                 <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 md:text-xl">{t('home:chatRooms')}</h2>
                 <Link href="/create-group-chat" className="hidden md:inline-flex text-sm text-blue-500 hover:text-blue-600 font-medium bg-blue-50 dark:bg-blue-900/20 hover:bg-blue-100 dark:hover:bg-blue-900/30 px-3 py-1.5 rounded-lg transition-colors">
