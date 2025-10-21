@@ -3560,75 +3560,77 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
               </p>
             </div>
 
-            {/* 언어 레벨 설정 */}
-            <div>
-              <label className="text-sm font-medium text-gray-700 block mb-2">
-                {t('chat:chatSettings.languageLevel')}
-              </label>
-              <Select 
-                value={newLanguageLevel === null ? "none" : newLanguageLevel.toString()} 
-                onValueChange={(value) => setNewLanguageLevel(value === "none" ? null : parseInt(value))}
-              >
-                <SelectTrigger className="w-full" data-testid="select-language-level">
-                  <SelectValue placeholder={t('chat:input.languageLevelPlaceholder')}>
-                    {newLanguageLevel === null ? "미적용" : 
-                     newLanguageLevel === 1 ? "1단계 - 단어 하나" :
-                     newLanguageLevel === 2 ? "2단계 - 주어 + 동사" :
-                     newLanguageLevel === 3 ? "3단계 - 간단한 두 문장" :
-                     newLanguageLevel === 4 ? "4단계 - 기본 연결 표현" :
-                     newLanguageLevel === 5 ? "5단계 - 이유 표현과 조건문" :
-                     newLanguageLevel === 6 ? "6단계 - 완전 자유 표현" : ""}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">
-                    <div className="flex flex-col items-start">
-                      <span className="font-medium">미적용</span>
-                      <span className="text-xs text-gray-500">AI가 자유롭게 응답 (제약 없음)</span>
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="1">
-                    <div className="flex flex-col items-start">
-                      <span className="font-medium">1단계 - 단어 하나</span>
-                      <span className="text-xs text-gray-500">예: "좋아", "네", "안녕"</span>
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="2">
-                    <div className="flex flex-col items-start">
-                      <span className="font-medium">2단계 - 주어 + 동사</span>
-                      <span className="text-xs text-gray-500">예: "나 좋아", "날씨 좋아"</span>
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="3">
-                    <div className="flex flex-col items-start">
-                      <span className="font-medium">3단계 - 간단한 두 문장</span>
-                      <span className="text-xs text-gray-500">예: "날씨 좋아. 나 기뻐."</span>
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="4">
-                    <div className="flex flex-col items-start">
-                      <span className="font-medium">4단계 - 기본 연결 표현</span>
-                      <span className="text-xs text-gray-500">예: "돈 벌고 투자해", "-고", "-아서/-어서" 사용</span>
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="5">
-                    <div className="flex flex-col items-start">
-                      <span className="font-medium">5단계 - 이유 표현과 조건문</span>
-                      <span className="text-xs text-gray-500">예: "돈 벌어서 투자해", "만약 기회 있으면 해볼래"</span>
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="6">
-                    <div className="flex flex-col items-start">
-                      <span className="font-medium">6단계 - 완전 자유 표현</span>
-                      <span className="text-xs text-gray-500">제한 없는 자연스러운 표현</span>
-                    </div>
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-gray-500 mt-2">
-                {t('chat:chatSettings.languageLevelDesc')}
-              </p>
-            </div>
+            {/* 언어 레벨 설정 - 관리자 전용 */}
+            {user && (user.role === 'master_admin' || user.role === 'agent_admin') && (
+              <div>
+                <label className="text-sm font-medium text-gray-700 block mb-2">
+                  {t('chat:chatSettings.languageLevel')}
+                </label>
+                <Select 
+                  value={newLanguageLevel === null ? "none" : newLanguageLevel.toString()} 
+                  onValueChange={(value) => setNewLanguageLevel(value === "none" ? null : parseInt(value))}
+                >
+                  <SelectTrigger className="w-full" data-testid="select-language-level">
+                    <SelectValue placeholder={t('chat:input.languageLevelPlaceholder')}>
+                      {newLanguageLevel === null ? "미적용" : 
+                       newLanguageLevel === 1 ? "1단계 - 단어 하나" :
+                       newLanguageLevel === 2 ? "2단계 - 주어 + 동사" :
+                       newLanguageLevel === 3 ? "3단계 - 간단한 두 문장" :
+                       newLanguageLevel === 4 ? "4단계 - 기본 연결 표현" :
+                       newLanguageLevel === 5 ? "5단계 - 이유 표현과 조건문" :
+                       newLanguageLevel === 6 ? "6단계 - 완전 자유 표현" : ""}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">
+                      <div className="flex flex-col items-start">
+                        <span className="font-medium">미적용</span>
+                        <span className="text-xs text-gray-500">AI가 자유롭게 응답 (제약 없음)</span>
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="1">
+                      <div className="flex flex-col items-start">
+                        <span className="font-medium">1단계 - 단어 하나</span>
+                        <span className="text-xs text-gray-500">예: "좋아", "네", "안녕"</span>
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="2">
+                      <div className="flex flex-col items-start">
+                        <span className="font-medium">2단계 - 주어 + 동사</span>
+                        <span className="text-xs text-gray-500">예: "나 좋아", "날씨 좋아"</span>
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="3">
+                      <div className="flex flex-col items-start">
+                        <span className="font-medium">3단계 - 간단한 두 문장</span>
+                        <span className="text-xs text-gray-500">예: "날씨 좋아. 나 기뻐."</span>
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="4">
+                      <div className="flex flex-col items-start">
+                        <span className="font-medium">4단계 - 기본 연결 표현</span>
+                        <span className="text-xs text-gray-500">예: "돈 벌고 투자해", "-고", "-아서/-어서" 사용</span>
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="5">
+                      <div className="flex flex-col items-start">
+                        <span className="font-medium">5단계 - 이유 표현과 조건문</span>
+                        <span className="text-xs text-gray-500">예: "돈 벌어서 투자해", "만약 기회 있으면 해볼래"</span>
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="6">
+                      <div className="flex flex-col items-start">
+                        <span className="font-medium">6단계 - 완전 자유 표현</span>
+                        <span className="text-xs text-gray-500">제한 없는 자연스러운 표현</span>
+                      </div>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-gray-500 mt-2">
+                  {t('chat:chatSettings.languageLevelDesc')}
+                </p>
+              </div>
+            )}
 
             {/* 🤖 AI 설정 섹션 */}
             <div className="border-t pt-6">
@@ -3821,7 +3823,8 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
             <Button 
               onClick={async () => {
                 const titleChanged = newChatTitle.trim() && newChatTitle.trim() !== (groupChat?.title || "");
-                const levelChanged = newLanguageLevel !== (groupChat?.languageLevel ?? null);
+                const canChangeLanguageLevel = user && (user.role === 'master_admin' || user.role === 'agent_admin');
+                const levelChanged = canChangeLanguageLevel && newLanguageLevel !== (groupChat?.languageLevel ?? null);
                 const modelChanged = newGptModel !== (groupChat?.model || "gpt-4o-mini");
                 const temperatureChanged = newGptTemperature !== (groupChat?.temperature !== undefined ? groupChat.temperature : 1.0);
                 const aiSettingsChanged = modelChanged || temperatureChanged;
@@ -3836,7 +3839,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                     promises.push(updateTitleMutation.mutateAsync(newChatTitle.trim()));
                   }
                   
-                  // 언어 레벨이 실제로 변경된 경우에만 언어 레벨 업데이트
+                  // 언어 레벨이 실제로 변경된 경우에만 언어 레벨 업데이트 (관리자만)
                   if (levelChanged) {
                     promises.push(updateLanguageLevelMutation.mutateAsync(newLanguageLevel));
                   }

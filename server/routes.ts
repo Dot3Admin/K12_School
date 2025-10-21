@@ -5593,6 +5593,14 @@ export async function setupDocumentFix(app: Express) {
       const groupChatId = parseInt(req.params.groupChatId);
       const { languageLevel } = req.body;
       const userId = req.user.id;
+      const userRole = req.user.role;
+
+      // 언어 레벨 변경은 master_admin과 agent_admin만 가능
+      if (userRole !== 'master_admin' && userRole !== 'agent_admin') {
+        return res.status(403).json({
+          message: "언어 레벨 변경은 관리자 권한이 필요합니다."
+        });
+      }
 
       // 입력 검증 (null 또는 1-6 사이의 숫자)
       if (languageLevel !== null && (typeof languageLevel !== 'number' || languageLevel < 1 || languageLevel > 6)) {
