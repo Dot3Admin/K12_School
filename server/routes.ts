@@ -191,6 +191,8 @@ async function checkGroupChatAccess(req: any, res: any, next: any) {
       return res.status(404).json({ message: '채팅방을 찾을 수 없습니다.' });
     }
 
+    console.log(`[ACCESS DEBUG] Chat ${groupChatId} visibility: "${groupChat.visibility}" (type: ${typeof groupChat.visibility})`);
+
     if (groupChat.visibility === 'embed') {
       return res.status(403).json({ message: '임베드 전용 채팅방입니다. /embed/:embedCode를 사용하세요.' });
     }
@@ -200,7 +202,9 @@ async function checkGroupChatAccess(req: any, res: any, next: any) {
       return next();
     }
 
-    const isMember = await storage.isGroupChatMember(groupChatId, userId);
+    const members = await storage.getGroupChatMembers(groupChatId);
+    const isMember = members.some(member => String(member.userId) === String(userId));
+    
     if (!isMember) {
       return res.status(403).json({ message: '이 채팅방에 접근할 권한이 없습니다.' });
     }
