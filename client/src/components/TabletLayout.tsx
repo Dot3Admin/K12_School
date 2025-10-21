@@ -398,6 +398,7 @@ function TabletLayout() {
                         <Activity className="w-5 h-5 text-gray-600 dark:text-gray-400" />
                       </div>
                       <div className="flex-1 min-w-0">
+                        <div className="font-medium text-foreground korean-text">고민 및 질문 분석</div>
                         <div className="text-sm text-muted-foreground korean-text">고민 / 질문 / 연령 / 지역 / 성별 데이터 분석</div>
                       </div>
                       <svg className="w-5 h-5 text-gray-400 flex-shrink-0 ml-2 mt-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
