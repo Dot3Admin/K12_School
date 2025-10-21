@@ -2362,19 +2362,10 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       return;
     }
 
-    // # 접두사 감지 - 캐릭터 추천 시스템
-    if (messageContent.startsWith('#')) {
-      // 일반 사용자(role: 'user')는 캐릭터 추천 기능 사용 불가
-      if (!user || user.role === 'user') {
-        toast({
-          title: "권한이 없습니다",
-          description: "캐릭터 추천 기능은 관리자만 사용할 수 있습니다.",
-          variant: "destructive",
-        });
-        setMessage("");  // 입력창 클리어
-        return;
-      }
-
+    // # 접두사 감지 - 캐릭터 추천 시스템 (권한 있는 사용자만)
+    // 일반 사용자는 "#주제" 형태로 일반 메시지로 전송됨
+    const canUseCharacterRecommendation = user && (user.role === 'master_admin' || user.role === 'agent_admin');
+    if (messageContent.startsWith('#') && canUseCharacterRecommendation) {
       const topic = messageContent.substring(1).trim();
       if (topic.length === 0) {
         toast({

@@ -6979,8 +6979,8 @@ STYLE:
       const userId = req.user.id;
       const userRole = req.user.role;
 
-      // 일반 사용자(role: 'user')는 캐릭터 추천 기능 사용 불가
-      if (userRole === 'user') {
+      // 캐릭터 추천 기능은 master_admin과 agent_admin만 사용 가능
+      if (userRole !== 'master_admin' && userRole !== 'agent_admin') {
         return res.status(403).json({
           message: "캐릭터 추천 기능은 관리자 권한이 필요합니다."
         });
@@ -7051,8 +7051,8 @@ STYLE:
       const userId = req.user.id;
       const userRole = req.user.role;
 
-      // 일반 사용자(role: 'user')는 캐릭터 추천 기능 사용 불가
-      if (userRole === 'user') {
+      // 캐릭터 추천 기능은 master_admin과 agent_admin만 사용 가능
+      if (userRole !== 'master_admin' && userRole !== 'agent_admin') {
         return res.status(403).json({
           message: "캐릭터 추천 기능은 관리자 권한이 필요합니다."
         });
@@ -7124,8 +7124,8 @@ STYLE:
       const userId = req.user.id;
       const userRole = req.user.role;
 
-      // 일반 사용자(role: 'user')는 캐릭터 추천 기능 사용 불가
-      if (userRole === 'user') {
+      // 캐릭터 추천 기능은 master_admin과 agent_admin만 사용 가능
+      if (userRole !== 'master_admin' && userRole !== 'agent_admin') {
         return res.status(403).json({
           message: "캐릭터 추천 기능은 관리자 권한이 필요합니다."
         });
