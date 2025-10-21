@@ -516,6 +516,10 @@ function TabletLayout() {
                   <ChatInterface agent={selectedAgent} isManagementMode={true} />
                 );
               }
+              // Management tab without selected agent - show AgentManagement component
+              if (activeTab === "management") {
+                return <AgentManagement />;
+              }
               return (
                 <div className="flex-1 flex items-center justify-center h-full">
                   <div className="text-center korean-text max-w-md mx-auto">
@@ -523,13 +527,10 @@ function TabletLayout() {
                       <Settings className="text-white w-10 h-10" />
                     </div>
                     <h3 className="text-xl font-medium text-foreground mb-3 text-center">
-                      {activeTab === "chat" ? t('home.selectAgent') : t('home.manageAgent')}
+                      {t('home.selectAgent')}
                     </h3>
                     <p className="text-muted-foreground text-center leading-relaxed">
-                      {activeTab === "chat" 
-                        ? t('home.selectAgentDesc')
-                        : t('home.manageAgentDesc')
-                      }
+                      {t('home.selectAgentDesc')}
                     </p>
                   </div>
                 </div>
