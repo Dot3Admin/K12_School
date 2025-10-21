@@ -966,7 +966,10 @@ export class DatabaseStorage implements IStorage {
         lastMessageAt: groupChats.lastMessageAt,
         languageLevel: groupChats.languageLevel,
         assistantId: groupChats.assistantId,
-        threadId: groupChats.threadId
+        threadId: groupChats.threadId,
+        visibility: groupChats.visibility,
+        embedCode: groupChats.embedCode,
+        allowedDomains: groupChats.allowedDomains
       }).from(groupChats).where(eq(groupChats.id, id));
       
       return result || null;
