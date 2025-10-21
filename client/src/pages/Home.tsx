@@ -337,34 +337,40 @@ function Home() {
           </div>
         )}
         {activeTab === "management" && (
-          <div className="px-4 py-4 space-y-4">
-            {/* 에이전트 관리 */}
-            <Link href="/agent-management">
-              <div className="p-4 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors cursor-pointer flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <User className="w-5 h-5 text-gray-600 dark:text-gray-400" />
-                  <div>
-                    <h3 className="font-medium text-gray-900 dark:text-gray-100">에이전트 관리</h3>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">이름, 관계, 언어, 관심 등</p>
+          <div className="h-full overflow-y-auto">
+            <div className="px-4 py-6 space-y-3 max-w-2xl mx-auto">
+              {/* 에이전트 관리 */}
+              <Link href="/agent-management">
+                <div className="p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750 transition-all cursor-pointer flex items-center justify-between shadow-sm hover:shadow-md">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center">
+                      <User className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-gray-900 dark:text-gray-100">에이전트 관리</h3>
+                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">이름, 관계, 언어, 관심 등</p>
+                    </div>
                   </div>
+                  <ArrowRight className="w-5 h-5 text-gray-400 flex-shrink-0" />
                 </div>
-                <ArrowRight className="w-5 h-5 text-gray-400" />
-              </div>
-            </Link>
+              </Link>
 
-            {/* 고민 및 질문 분석 */}
-            <Link href="/conversation-analytics">
-              <div className="p-4 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors cursor-pointer flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <Activity className="w-5 h-5 text-gray-600 dark:text-gray-400" />
-                  <div>
-                    <h3 className="font-medium text-gray-900 dark:text-gray-100">고민 및 질문 분석</h3>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">고민 / 질문 / 연애 / 지역 / 상병 데이터 분석</p>
+              {/* 고민 및 질문 분석 */}
+              <Link href="/conversation-analytics">
+                <div className="p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750 transition-all cursor-pointer flex items-center justify-between shadow-sm hover:shadow-md">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-purple-50 dark:bg-purple-900/20 flex items-center justify-center">
+                      <Activity className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-gray-900 dark:text-gray-100">고민 및 질문 분석</h3>
+                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">고민 / 질문 / 연애 / 지역 / 상병 데이터 분석</p>
+                    </div>
                   </div>
+                  <ArrowRight className="w-5 h-5 text-gray-400 flex-shrink-0" />
                 </div>
-                <ArrowRight className="w-5 h-5 text-gray-400" />
-              </div>
-            </Link>
+              </Link>
+            </div>
           </div>
         )}
       </main>
