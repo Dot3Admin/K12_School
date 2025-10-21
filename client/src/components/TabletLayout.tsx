@@ -12,6 +12,7 @@ import CreateGroupChat from "@/pages/CreateGroupChat";
 import ChatSettings from "@/pages/ChatSettings";
 import UserManagement from "@/pages/UserManagement";
 import PersonalizationSettings from "@/pages/PersonalizationSettings";
+import ConversationAnalytics from "@/pages/ConversationAnalytics";
 import { useToast } from "@/hooks/use-toast";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -605,6 +606,9 @@ function TabletLayout() {
           <div className="h-full bg-white overflow-y-auto">
             {(() => {
               // More specific routes first
+              if (location === "/conversation-analytics") {
+                return <ConversationAnalytics />;
+              }
               if (location === "/personalization") {
                 return <PersonalizationSettings />;
               }
