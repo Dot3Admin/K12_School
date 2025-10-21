@@ -162,6 +162,7 @@ export interface IStorage {
   createGroupChat(groupChat: any): Promise<any>;
   getGroupChat(id: number): Promise<any>;
   getUserGroupChats(userId: string): Promise<any[]>;
+  getPublicGroupChats(): Promise<any[]>;
   updateGroupChat(id: number, updates: any): Promise<any>;
   deleteGroupChat(id: number): Promise<void>;
   addGroupChatMember(memberData: any): Promise<any>;
@@ -784,9 +785,22 @@ export class DatabaseStorage implements IStorage {
 
   async createGroupChat(data: any): Promise<any> {
     try {
+      // Drizzle handles JSONB automatically - no need for JSON.stringify()
+      // For embed visibility: store empty array [] if no domains (= allow all sites)
+      // For other visibilities: store null if no domains
+      let allowedDomains = null;
+      if (data.visibility === 'embed') {
+        allowedDomains = data.allowedDomains && Array.isArray(data.allowedDomains) 
+          ? data.allowedDomains 
+          : [];
+      }
+      
       const [result] = await db.insert(groupChats).values({
         title: data.title,
         createdBy: data.createdBy,
+        visibility: data.visibility || 'private',
+        embedCode: data.embedCode || null,
+        allowedDomains,
         createdAt: new Date(),
         updatedAt: new Date(),
         lastMessageAt: new Date()
@@ -795,6 +809,63 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error('Error creating group chat:', error);
       throw error;
+    }
+  }
+
+  async getPublicGroupChats(): Promise<any[]> {
+    try {
+      const results = await db
+        .select({
+          id: groupChats.id,
+          title: groupChats.title,
+          createdBy: groupChats.createdBy,
+          visibility: groupChats.visibility,
+          createdAt: groupChats.createdAt,
+          updatedAt: groupChats.updatedAt,
+          lastMessageAt: groupChats.lastMessageAt
+        })
+        .from(groupChats)
+        .where(eq(groupChats.visibility, 'public'))
+        .orderBy(desc(groupChats.lastMessageAt));
+
+      // For each group chat, fetch the last message content and member count
+      const enrichedResults = await Promise.all(results.map(async (groupChat) => {
+        try {
+          // Get the most recent message
+          const lastMessage = await db
+            .select({
+              content: groupChatMessages.content
+            })
+            .from(groupChatMessages)
+            .where(eq(groupChatMessages.groupChatId, groupChat.id))
+            .orderBy(desc(groupChatMessages.createdAt))
+            .limit(1);
+
+          // Get member count
+          const memberCount = await db
+            .select({ count: sql<number>`count(*)` })
+            .from(groupChatMembers)
+            .where(eq(groupChatMembers.groupChatId, groupChat.id));
+
+          return {
+            ...groupChat,
+            lastMessage: lastMessage.length > 0 ? lastMessage[0].content : null,
+            memberCount: memberCount[0]?.count || 0
+          };
+        } catch (error) {
+          console.error(`Error enriching public group chat ${groupChat.id}:`, error);
+          return {
+            ...groupChat,
+            lastMessage: null,
+            memberCount: 0
+          };
+        }
+      }));
+
+      return enrichedResults;
+    } catch (error) {
+      console.error('Error getting public group chats:', error);
+      return [];
     }
   }
 

@@ -3029,6 +3029,17 @@ export async function setupDocumentFix(app: Express) {
   });
 
   // 그룹 채팅 API
+  // 공개 채팅방 목록 조회 (더 구체적인 라우트를 먼저 정의)
+  app.get('/api/group-chats/public', isAuthenticated, async (req: any, res) => {
+    try {
+      const publicChats = await storage.getPublicGroupChats();
+      res.json(publicChats);
+    } catch (error) {
+      console.error("Error fetching public group chats:", error);
+      res.status(500).json({ message: "Failed to fetch public group chats" });
+    }
+  });
+
   // 사용자의 그룹 채팅 목록 조회
   app.get('/api/group-chats', isAuthenticated, async (req: any, res) => {
     try {
@@ -3045,7 +3056,27 @@ export async function setupDocumentFix(app: Express) {
   app.post('/api/group-chats', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.id;
-      let { title, agentIds, userIds } = req.body;
+      let { title, agentIds, userIds, visibility, allowedDomains } = req.body;
+      
+      // visibility 검증: 허용된 옵션만 사용
+      const validVisibilityOptions = ['public', 'private', 'embed'];
+      const groupVisibility = visibility && validVisibilityOptions.includes(visibility) 
+        ? visibility 
+        : 'private';
+      
+      // allowedDomains 검증: 배열인지 확인
+      if (allowedDomains !== undefined && !Array.isArray(allowedDomains)) {
+        return res.status(400).json({ 
+          message: "allowedDomains must be an array" 
+        });
+      }
+      
+      // embedCode 생성 (embed 타입일 때만)
+      let embedCode = null;
+      if (groupVisibility === 'embed') {
+        const { randomUUID } = await import('crypto');
+        embedCode = randomUUID();
+      }
 
       // 에이전트 처리: 아무것도 선택하지 않으면 범용 LLM 자동 추가
       if (!agentIds || !Array.isArray(agentIds) || agentIds.length === 0) {
@@ -3097,7 +3128,12 @@ export async function setupDocumentFix(app: Express) {
       const groupChat = await storage.createGroupChat({
         title,
         createdBy: userId,
-        languageLevel: null // 기본값: 미적용 (AI 제약 없음)
+        languageLevel: null, // 기본값: 미적용 (AI 제약 없음)
+        visibility: groupVisibility,
+        embedCode,
+        allowedDomains: (groupVisibility === 'embed' && allowedDomains && Array.isArray(allowedDomains)) 
+          ? allowedDomains 
+          : null
       });
 
       // OpenAI Assistant 생성 (비동기 백그라운드 처리)

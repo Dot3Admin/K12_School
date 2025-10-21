@@ -123,6 +123,15 @@ export const LANGUAGE_LABELS: Record<LanguageOption, string> = {
   german: "Deutsch"
 };
 
+// 그룹 채팅방 공개 범위 상수 정의
+export const VISIBILITY_OPTIONS = [
+  "public",    // 공개 - LoBo 서비스 내 모든 사용자에게 공개
+  "private",   // 비공개 - 초대된 사용자만 접근 가능
+  "embed"      // 웹 임베드 - 지정된 웹 페이지에서 접근 가능
+] as const;
+
+export type VisibilityOption = typeof VISIBILITY_OPTIONS[number];
+
 // 🤝 관계 매트릭스 타입 정의 (챗봇 간 관계)
 export type RelationshipEdge = {
   from: string;     // 발화자 (챗봇 이름)
@@ -421,10 +430,15 @@ export const groupChats = pgTable("group_chats", {
   matrixGeneratedAt: timestamp("matrix_generated_at"), // 관계 매트릭스 생성 시간
   assistantId: text("assistant_id"), // OpenAI Assistant ID (채팅방별 전용)
   threadId: text("thread_id"), // OpenAI Thread ID (채팅방별 대화 컨텍스트)
+  visibility: varchar("visibility", { length: 20 }).default("private"), // 공개 범위: 'public', 'private', 'embed'
+  embedCode: varchar("embed_code", { length: 100 }), // 웹 임베드용 고유 코드 (UUID)
+  allowedDomains: jsonb("allowed_domains"), // 임베드 허용 도메인 목록 (배열)
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
   lastMessageAt: timestamp("last_message_at").defaultNow(),
-});
+}, (table) => [
+  uniqueIndex("idx_group_chats_embed_code_unique").on(table.embedCode),
+]);
 
 // 그룹 채팅 참가자 테이블 (사용자)
 export const groupChatMembers = pgTable("group_chat_members", {
