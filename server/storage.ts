@@ -729,11 +729,13 @@ export class DatabaseStorage implements IStorage {
   // Group Chat operations
   async getUserGroupChats(userId: string): Promise<any[]> {
     try {
-      const results = await db
+      // Get groups where user is a member
+      const memberGroups = await db
         .select({
           id: groupChats.id,
           title: groupChats.title,
           createdBy: groupChats.createdBy,
+          visibility: groupChats.visibility,
           createdAt: groupChats.createdAt,
           updatedAt: groupChats.updatedAt,
           lastMessageAt: groupChats.lastMessageAt
@@ -741,6 +743,27 @@ export class DatabaseStorage implements IStorage {
         .from(groupChats)
         .innerJoin(groupChatMembers, eq(groupChats.id, groupChatMembers.groupChatId))
         .where(eq(groupChatMembers.userId, userId));
+      
+      // Get public groups (visibility='public')
+      const publicGroups = await db
+        .select({
+          id: groupChats.id,
+          title: groupChats.title,
+          createdBy: groupChats.createdBy,
+          visibility: groupChats.visibility,
+          createdAt: groupChats.createdAt,
+          updatedAt: groupChats.updatedAt,
+          lastMessageAt: groupChats.lastMessageAt
+        })
+        .from(groupChats)
+        .where(eq(groupChats.visibility, 'public'));
+      
+      // Merge and deduplicate by ID
+      const allGroupsMap = new Map();
+      [...memberGroups, ...publicGroups].forEach(group => {
+        allGroupsMap.set(group.id, group);
+      });
+      const results = Array.from(allGroupsMap.values());
       
       // For each group chat, fetch the last message content
       const enrichedResults = await Promise.all(results.map(async (groupChat) => {
