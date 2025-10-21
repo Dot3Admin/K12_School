@@ -1060,9 +1060,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log(`[DEBUG] User is admin, fetching all agents`);
         agents = await storage.getAllAgents();
       } else if (hasAgentManagementRole) {
-        console.log(`[DEBUG] User has agent_admin role, fetching agents managed by: ${userId}`);
-        agents = await storage.getAgentsByManager(userId);
-        console.log(`[DEBUG] Found ${agents.length} agents managed by ${userId}:`, agents.map(a => ({ id: a.id, name: a.name, managerId: a.managerId })));
+        console.log(`[DEBUG] User has agent_admin role, fetching agents created or managed by: ${userId}`);
+        agents = await storage.getUserCreatedAndManagedAgents(userId);
+        console.log(`[DEBUG] Found ${agents.length} agents created or managed by ${userId}:`, agents.map(a => ({ id: a.id, name: a.name, creatorId: a.creatorId, managerId: a.managerId })));
       } else {
         console.log(`[DEBUG] User does not have agent management permissions`);
         agents = [];

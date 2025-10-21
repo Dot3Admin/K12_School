@@ -87,6 +87,7 @@ export interface IStorage {
   updateAgent(id: number, updates: any): Promise<Agent>;
   deleteAgent(id: number): Promise<boolean>;
   getAgentsByManager(managerId: string): Promise<Agent[]>;
+  getUserCreatedAndManagedAgents(userId: string): Promise<Agent[]>; // creatorId 또는 managerId가 userId인 에이전트
 
   // Conversation operations
   getOrCreateConversation(userId: string, agentId: number, type?: string): Promise<Conversation>;
@@ -378,6 +379,20 @@ export class DatabaseStorage implements IStorage {
 
   async getAgentsByManager(managerId: string): Promise<Agent[]> {
     return await db.select().from(agents).where(eq(agents.managerId, managerId));
+  }
+
+  async getUserCreatedAndManagedAgents(userId: string): Promise<Agent[]> {
+    // creatorId 또는 managerId가 userId인 에이전트 조회
+    const createdAgents = await db.select().from(agents).where(eq(agents.creatorId, userId));
+    const managedAgents = await db.select().from(agents).where(eq(agents.managerId, userId));
+    
+    // 중복 제거 (같은 에이전트가 creatorId와 managerId 모두에 있을 수 있음)
+    const agentMap = new Map<number, Agent>();
+    [...createdAgents, ...managedAgents].forEach(agent => {
+      agentMap.set(agent.id, agent);
+    });
+    
+    return Array.from(agentMap.values());
   }
 
   // Conversation operations
