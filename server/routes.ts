@@ -7898,6 +7898,154 @@ STYLE:
     }
   });
 
+  // 📊 대화 분석 API - 사용자의 메시지를 분석하여 카테고리별로 분류
+  app.post("/api/conversation-analytics/analyze", isAuthenticated, async (req, res) => {
+    const userId = req.user!.id;
+    const { periodType, periodStart, periodEnd } = req.body;
+    
+    try {
+      console.log(`[📊 분석 시작] 사용자 ${userId}, 기간: ${periodType} (${periodStart} ~ ${periodEnd})`);
+      
+      // 1. 사용자의 메시지 가져오기
+      const { oneOnOneMessages, groupChatMessages } = await storage.getUserMessages(
+        userId,
+        periodStart ? new Date(periodStart) : undefined,
+        periodEnd ? new Date(periodEnd) : undefined
+      );
+      
+      // 2. 사용자가 보낸 메시지만 필터링
+      const userOneOnOneMessages = oneOnOneMessages.filter((msg: any) => msg.senderId === userId);
+      const userGroupMessages = groupChatMessages.filter((msg: any) => msg.senderId === userId);
+      
+      const allUserMessages = [
+        ...userOneOnOneMessages.map((m: any) => m.content),
+        ...userGroupMessages.map((m: any) => m.content)
+      ];
+      
+      if (allUserMessages.length === 0) {
+        return res.json({
+          success: true,
+          categoryData: {},
+          totalMessages: 0,
+          message: "분석할 메시지가 없습니다."
+        });
+      }
+      
+      // 3. OpenAI로 메시지 분석 (배치 처리)
+      const messageSample = allUserMessages.slice(0, 100); // 최대 100개 메시지 분석
+      const messagesText = messageSample.join("\n---\n");
+      
+      const analysisPrompt = `다음은 사용자의 대화 메시지들입니다. 각 메시지를 분석하여 다음 카테고리로 분류하고, 각 카테고리의 비율(%)을 계산해주세요:
+
+카테고리:
+- 고민: 개인적인 고민, 걱정, 불안 등을 표현한 메시지
+- 질문: 정보를 얻기 위한 질문, 궁금증
+- 연애: 연애, 관계, 데이트 관련 내용
+- 지역: 지역, 장소, 여행 관련 내용
+- 상병: 건강, 질병, 증상 관련 내용
+- 학업: 학교, 공부, 시험 관련 내용
+- 진로: 직업, 진로, 취업 관련 내용
+- 기타: 위 카테고리에 해당하지 않는 내용
+
+메시지:
+${messagesText}
+
+JSON 형식으로 응답해주세요. 각 카테고리의 비율은 0-100 사이의 숫자로 표현하며, 모든 비율의 합은 100이 되어야 합니다:
+{
+  "고민": 25,
+  "질문": 20,
+  "연애": 10,
+  "지역": 5,
+  "상병": 5,
+  "학업": 15,
+  "진로": 10,
+  "기타": 10
+}`;
+
+      const openAiResponse = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model: "gpt-4o",
+          messages: [
+            {
+              role: "system",
+              content: "당신은 대화 메시지를 분석하여 카테고리별로 분류하는 전문가입니다. 항상 JSON 형식으로만 응답하세요."
+            },
+            {
+              role: "user",
+              content: analysisPrompt
+            }
+          ],
+          temperature: 0.3,
+          response_format: { type: "json_object" }
+        }),
+      });
+
+      if (!openAiResponse.ok) {
+        throw new Error(`OpenAI API error: ${openAiResponse.statusText}`);
+      }
+
+      const data = await openAiResponse.json();
+      const categoryData = JSON.parse(data.choices[0].message.content);
+      
+      console.log(`[📊 분석 완료] 카테고리 데이터:`, categoryData);
+      
+      // 4. 분석 결과 저장
+      await storage.saveConversationAnalytics({
+        userId,
+        periodType,
+        periodStart: new Date(periodStart),
+        periodEnd: new Date(periodEnd),
+        categoryData,
+        totalMessages: allUserMessages.length
+      });
+      
+      res.json({
+        success: true,
+        categoryData,
+        totalMessages: allUserMessages.length
+      });
+      
+    } catch (error) {
+      console.error('[📊 분석 실패]:', error);
+      res.status(500).json({
+        message: "대화 분석 중 오류가 발생했습니다.",
+        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      });
+    }
+  });
+
+  // 📊 대화 분석 결과 조회 API
+  app.get("/api/conversation-analytics", isAuthenticated, async (req, res) => {
+    const userId = req.user!.id;
+    const { periodType, periodStart, periodEnd } = req.query;
+    
+    try {
+      const results = await storage.getConversationAnalytics(
+        userId,
+        periodType as string,
+        periodStart ? new Date(periodStart as string) : undefined,
+        periodEnd ? new Date(periodEnd as string) : undefined
+      );
+      
+      res.json({
+        success: true,
+        analytics: results
+      });
+      
+    } catch (error) {
+      console.error('[📊 분석 조회 실패]:', error);
+      res.status(500).json({
+        message: "대화 분석 조회 중 오류가 발생했습니다.",
+        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      });
+    }
+  });
+
   // 🔒 SSE endpoint for real-time updates with authentication (moved from index.ts)
   app.get('/events', isAuthenticated, (req, res) => {
     const origin = req.headers.origin || req.headers.referer;

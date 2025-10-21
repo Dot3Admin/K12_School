@@ -705,6 +705,19 @@ export const chatMessages = pgTable("chat_messages", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// 대화 분석 결과 테이블 - 시간대별 카테고리 분석 데이터 저장
+export const conversationAnalytics = pgTable("conversation_analytics", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  periodType: varchar("period_type").notNull(), // "week", "month", "quarter", "year"
+  periodStart: timestamp("period_start").notNull(), // 분석 기간 시작
+  periodEnd: timestamp("period_end").notNull(), // 분석 기간 종료
+  categoryData: jsonb("category_data").notNull(), // 카테고리별 데이터 { "고민": 30, "질문": 25, "연애": 15, ... }
+  totalMessages: integer("total_messages").notNull().default(0), // 해당 기간의 총 메시지 수
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   conversations: many(conversations),
@@ -1131,6 +1144,20 @@ export const insertChatMessageSchema = createInsertSchema(chatMessages).omit({
   }
 );
 
+export const insertConversationAnalyticsSchema = createInsertSchema(conversationAnalytics).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  userId: z.string().min(1, "사용자 ID는 필수입니다"),
+  periodType: z.enum(["week", "month", "quarter", "year"], { required_error: "기간 타입은 필수입니다" }),
+  categoryData: z.record(z.number()).refine(
+    (data) => Object.keys(data).length > 0,
+    { message: "최소 하나의 카테고리 데이터가 필요합니다" }
+  ),
+  totalMessages: z.number().min(0, "총 메시지 수는 0 이상이어야 합니다"),
+});
+
 export const insertGroupChatMessageSchema = createInsertSchema(groupChatMessages).omit({
   id: true,
   createdAt: true,
@@ -1313,3 +1340,7 @@ export type ChatParticipant = typeof chatParticipants.$inferSelect;
 export type InsertChatParticipant = z.infer<typeof insertChatParticipantSchema>;
 export type ChatMessage = typeof chatMessages.$inferSelect;
 export type InsertChatMessage = z.infer<typeof insertChatMessageSchema>;
+
+// 대화 분석 타입들
+export type ConversationAnalytics = typeof conversationAnalytics.$inferSelect;
+export type InsertConversationAnalytics = z.infer<typeof insertConversationAnalyticsSchema>;

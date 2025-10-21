@@ -19,6 +19,7 @@ import {
   chatParticipants,
   chatMessages,
   recommendedCharacters,
+  conversationAnalytics,
   type User,
   type UpsertUser,
   type Agent,
@@ -50,6 +51,8 @@ import {
   type InsertRelationshipTone,
   type CharacterSpeakingPattern,
   type InsertCharacterSpeakingPattern,
+  type ConversationAnalytics,
+  type InsertConversationAnalytics,
   insertGroupChatSchema,
   insertGroupChatMemberSchema,
   insertGroupChatAgentSchema,
@@ -59,6 +62,7 @@ import {
   insertChatParticipantSchema,
   insertChatMessageSchema,
   insertRecommendedCharacterSchema,
+  insertConversationAnalyticsSchema,
 } from "@shared/schema";
 import { db } from "./db";
 import { organizationCategories } from "@shared/schema";
@@ -2328,6 +2332,126 @@ export class DatabaseStorage implements IStorage {
       console.log(`[🔄 동기화 완료] 에이전트 ${agentId}의 기본 강도 ${newIntensity}를 ${result.rowCount || 0}개 사용자 설정에 반영`);
     } catch (error) {
       console.error(`[🔄 동기화 실패] 에이전트 ${agentId}:`, error);
+      throw error;
+    }
+  }
+
+  // 📊 대화 분석 결과 저장
+  async saveConversationAnalytics(data: InsertConversationAnalytics): Promise<ConversationAnalytics> {
+    try {
+      const [created] = await db
+        .insert(conversationAnalytics)
+        .values(data)
+        .returning();
+      
+      console.log(`[📊 분석 저장] 사용자 ${data.userId}, 기간: ${data.periodType} (${data.periodStart} ~ ${data.periodEnd})`);
+      return created as ConversationAnalytics;
+    } catch (error) {
+      console.error(`[📊 분석 저장 실패]:`, error);
+      throw error;
+    }
+  }
+
+  // 📊 대화 분석 결과 조회
+  async getConversationAnalytics(
+    userId: string, 
+    periodType: string,
+    periodStart?: Date,
+    periodEnd?: Date
+  ): Promise<ConversationAnalytics[]> {
+    try {
+      const conditions = [eq(conversationAnalytics.userId, userId)];
+      
+      if (periodType) {
+        conditions.push(eq(conversationAnalytics.periodType, periodType));
+      }
+      
+      if (periodStart) {
+        conditions.push(sql`${conversationAnalytics.periodStart} >= ${periodStart}`);
+      }
+      
+      if (periodEnd) {
+        conditions.push(sql`${conversationAnalytics.periodEnd} <= ${periodEnd}`);
+      }
+      
+      const results = await db
+        .select()
+        .from(conversationAnalytics)
+        .where(and(...conditions))
+        .orderBy(desc(conversationAnalytics.periodStart));
+      
+      console.log(`[📊 분석 조회] 사용자 ${userId}, 기간: ${periodType}, ${results.length}개 결과`);
+      return results as ConversationAnalytics[];
+    } catch (error) {
+      console.error(`[📊 분석 조회 실패]:`, error);
+      throw error;
+    }
+  }
+
+  // 📊 사용자의 모든 메시지 조회 (1:1 + 그룹)
+  async getUserMessages(userId: string, startDate?: Date, endDate?: Date): Promise<{
+    oneOnOneMessages: Message[];
+    groupChatMessages: any[];
+  }> {
+    try {
+      // 1:1 대화 메시지
+      const conversationConditions: any[] = [];
+      
+      const userConvs = await db
+        .select({ id: conversations.id })
+        .from(conversations)
+        .where(eq(conversations.userId, userId));
+      
+      const convIds = userConvs.map(c => c.id);
+      
+      const messageConditions = convIds.length > 0 ? [inArray(messages.conversationId, convIds)] : [];
+      if (startDate) {
+        messageConditions.push(sql`${messages.createdAt} >= ${startDate}`);
+      }
+      if (endDate) {
+        messageConditions.push(sql`${messages.createdAt} <= ${endDate}`);
+      }
+      
+      const oneOnOneMessages = convIds.length > 0
+        ? await db
+            .select()
+            .from(messages)
+            .where(and(...messageConditions))
+            .orderBy(messages.createdAt)
+        : [];
+      
+      // 그룹 채팅 메시지
+      const userGroupChats = await db
+        .select({ groupChatId: groupChatMembers.groupChatId })
+        .from(groupChatMembers)
+        .where(eq(groupChatMembers.userId, userId));
+      
+      const groupChatIds = userGroupChats.map(g => g.groupChatId);
+      
+      const groupMessageConditions = groupChatIds.length > 0 ? [inArray(groupChatMessages.groupChatId, groupChatIds)] : [];
+      if (startDate) {
+        groupMessageConditions.push(sql`${groupChatMessages.createdAt} >= ${startDate}`);
+      }
+      if (endDate) {
+        groupMessageConditions.push(sql`${groupChatMessages.createdAt} <= ${endDate}`);
+      }
+      
+      const groupMessages = groupChatIds.length > 0
+        ? await db
+            .select()
+            .from(groupChatMessages)
+            .where(and(...groupMessageConditions))
+            .orderBy(groupChatMessages.createdAt)
+        : [];
+      
+      console.log(`[📊 메시지 조회] 사용자 ${userId}: 1:1 ${oneOnOneMessages.length}개, 그룹 ${groupMessages.length}개`);
+      
+      return {
+        oneOnOneMessages: oneOnOneMessages as Message[],
+        groupChatMessages: groupMessages
+      };
+    } catch (error) {
+      console.error(`[📊 메시지 조회 실패]:`, error);
       throw error;
     }
   }

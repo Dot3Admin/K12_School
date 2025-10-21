@@ -20,6 +20,7 @@ import AgentManagement from "@/pages/AgentManagement";
 import ChatSettings from "@/pages/ChatSettings";
 import UserManagement from "@/pages/UserManagement";
 import PersonalizationSettings from "@/pages/PersonalizationSettings";
+import ConversationAnalytics from "@/pages/ConversationAnalytics";
 import TabletLayout from "@/components/TabletLayout";
 import NotFound from "@/pages/not-found";
 import StyleDemo from "@/components/StyleDemo";
@@ -119,6 +120,7 @@ function Router() {
               <Route path="/group-chat/:groupChatId/members" component={TabletLayout} />
               <Route path="/personalization" component={TabletLayout} />
               <Route path="/agent-management" component={TabletLayout} />
+              <Route path="/conversation-analytics" component={TabletLayout} />
             </>
           ) : (
             <>
@@ -135,6 +137,7 @@ function Router() {
               <Route path="/agent-management">
                 {() => <AgentManagement isOperationsMode={true} />}
               </Route>
+              <Route path="/conversation-analytics" component={ConversationAnalytics} />
             </>
           )}
         </>

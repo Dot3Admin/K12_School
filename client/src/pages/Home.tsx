@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator 
 } from "@/components/ui/dropdown-menu";
-import { Settings, Search, ChevronDown, LogOut, User, MessageCircle, Plus } from "lucide-react";
+import { Settings, Search, ChevronDown, LogOut, User, MessageCircle, Plus, ArrowRight, Activity } from "lucide-react";
 import { Agent, Conversation } from "@shared/schema";
 import AgentList from "@/components/AgentList";
 import AgentManagement from "@/components/AgentManagement";
@@ -337,8 +337,34 @@ function Home() {
           </div>
         )}
         {activeTab === "management" && (
-          <div className="px-6 md:px-0">
-            <AgentManagement />
+          <div className="px-4 py-4 space-y-4">
+            {/* 에이전트 관리 */}
+            <Link href="/agent-management">
+              <div className="p-4 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors cursor-pointer flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <User className="w-5 h-5 text-gray-600 dark:text-gray-400" />
+                  <div>
+                    <h3 className="font-medium text-gray-900 dark:text-gray-100">에이전트 관리</h3>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">이름, 관계, 언어, 관심 등</p>
+                  </div>
+                </div>
+                <ArrowRight className="w-5 h-5 text-gray-400" />
+              </div>
+            </Link>
+
+            {/* 고민 및 질문 분석 */}
+            <Link href="/conversation-analytics">
+              <div className="p-4 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors cursor-pointer flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <Activity className="w-5 h-5 text-gray-600 dark:text-gray-400" />
+                  <div>
+                    <h3 className="font-medium text-gray-900 dark:text-gray-100">고민 및 질문 분석</h3>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">고민 / 질문 / 연애 / 지역 / 상병 데이터 분석</p>
+                  </div>
+                </div>
+                <ArrowRight className="w-5 h-5 text-gray-400" />
+              </div>
+            </Link>
           </div>
         )}
       </main>
