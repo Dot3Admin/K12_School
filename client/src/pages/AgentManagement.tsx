@@ -513,7 +513,8 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     return user && agent.creatorId === user.id;
   };
 
-  if (!groupChat) {
+  // Operations mode가 아닐 때만 groupChat 로딩 체크
+  if (!isOperationsMode && !groupChat) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
@@ -763,6 +764,12 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                   ))
                   )}
                   
+                  {/* 에이전트 없음 메시지 */}
+                  {isOperationsMode && !managedAgents?.length && (
+                    <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                      아직 생성한 에이전트가 없습니다
+                    </div>
+                  )}
                   {!isOperationsMode && !groupChat?.agents?.length && (
                     <div className="text-center py-8 text-gray-500 dark:text-gray-400">
                       {t('chat:agentManagement.noAgents')}
