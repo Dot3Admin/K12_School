@@ -86,6 +86,9 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
   const [agentLanguages, setAgentLanguages] = useState<Record<number, LanguageOption>>({});
   const [pendingLanguageUpdates, setPendingLanguageUpdates] = useState<Record<number, boolean>>({});
   
+  // 에이전트 참여 대화방 상태
+  const [agentGroupChats, setAgentGroupChats] = useState<Record<number, { id: number; title: string | null; lastMessageAt: Date | null }[]>>({});
+  
   // 추천된 에이전트 관련 상태  
   const [recommendationTopic, setRecommendationTopic] = useState("");
   const [recommendedCharacters, setRecommendedCharacters] = useState<any[]>([]);
@@ -134,6 +137,39 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     queryKey: ['/api/agents/managed'],
     enabled: isOperationsMode,
   });
+  
+  // Operations mode: 각 에이전트의 참여 대화방 정보 가져오기
+  React.useEffect(() => {
+    if (!isOperationsMode || managedAgents.length === 0) return;
+
+    const fetchGroupChats = async () => {
+      const chatsMap: Record<number, { id: number; title: string | null; lastMessageAt: Date | null }[]> = {};
+      
+      for (const agent of managedAgents) {
+        try {
+          const response = await fetch(`/api/agents/${agent.id}/group-chats`);
+          if (response.ok) {
+            const contentType = response.headers.get('content-type');
+            if (contentType && contentType.includes('application/json')) {
+              const chats = await response.json();
+              chatsMap[agent.id] = chats;
+            } else {
+              chatsMap[agent.id] = [];
+            }
+          } else {
+            chatsMap[agent.id] = [];
+          }
+        } catch (error) {
+          console.error(`Failed to fetch group chats for agent ${agent.id}:`, error);
+          chatsMap[agent.id] = [];
+        }
+      }
+      
+      setAgentGroupChats(chatsMap);
+    };
+
+    fetchGroupChats();
+  }, [isOperationsMode, managedAgents]);
   
   // 에이전트 검색용 필터링된 목록
   const filteredAgents = useMemo(() => {
@@ -570,45 +606,59 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                 <div className="space-y-4">
                   {isOperationsMode ? (
                     // Operations mode: 본인이 만든 에이전트 전체 표시 (간단한 목록)
-                    managedAgents.map((agent: Agent) => (
-                      <div key={agent.id} className="p-4 border border-gray-200 dark:border-gray-600 rounded-lg">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-3 flex-1">
-                            <div 
-                              className="w-10 h-10 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0"
-                              style={{ backgroundColor: agent.backgroundColor || '#3b82f6' }}
+                    managedAgents.map((agent: Agent) => {
+                      const groupChats = agentGroupChats[agent.id] || [];
+                      const mostRecentChat = groupChats.length > 0 ? groupChats[0] : null;
+                      const chatCount = groupChats.length;
+                      
+                      return (
+                        <div key={agent.id} className="p-4 border border-gray-200 dark:border-gray-600 rounded-lg">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3 flex-1">
+                              <div 
+                                className="w-10 h-10 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0"
+                                style={{ backgroundColor: agent.backgroundColor || '#3b82f6' }}
+                              >
+                                {(agent.isCustomIcon && agent.icon?.startsWith('/uploads/')) ? (
+                                  <img 
+                                    src={agent.icon} 
+                                    alt={`${agent.name} icon`}
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <span className="text-lg">
+                                    {agent.icon || "🤖"}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div className="font-medium text-gray-900 dark:text-gray-100">{agent.name}</div>
+                                {agent.description && (
+                                  <div className="text-sm text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-1">{agent.description}</div>
+                                )}
+                                {mostRecentChat && (
+                                  <div className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+                                    {mostRecentChat.title || "제목 없는 대화방"}
+                                    {chatCount > 1 && (
+                                      <span className="ml-1">외 {chatCount - 1}개</span>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleEditAgent(agent)}
+                              data-testid={`button-edit-agent-${agent.id}`}
+                              className="flex-shrink-0"
                             >
-                              {(agent.isCustomIcon && agent.icon?.startsWith('/uploads/')) ? (
-                                <img 
-                                  src={agent.icon} 
-                                  alt={`${agent.name} icon`}
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <span className="text-lg">
-                                  {agent.icon || "🤖"}
-                                </span>
-                              )}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <div className="font-medium text-gray-900 dark:text-gray-100">{agent.name}</div>
-                              {agent.description && (
-                                <div className="text-sm text-gray-500 dark:text-gray-400 truncate mt-0.5">{agent.description}</div>
-                              )}
-                            </div>
+                              <Edit className="w-4 h-4" />
+                            </Button>
                           </div>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleEditAgent(agent)}
-                            data-testid={`button-edit-agent-${agent.id}`}
-                            className="flex-shrink-0"
-                          >
-                            <Edit className="w-4 h-4" />
-                          </Button>
                         </div>
-                      </div>
-                    ))
+                      );
+                    })
                   ) : (
                     // Group chat mode: 그룹 채팅의 에이전트 표시
                     groupChat?.agents?.map((groupAgent: any) => (

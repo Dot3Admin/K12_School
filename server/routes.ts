@@ -1042,6 +1042,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get group chats that an agent participates in
+  app.get('/api/agents/:id/group-chats', isAuthenticated, async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      const groupChats = await storage.getAgentGroupChats(agentId, userId);
+      res.json(groupChats);
+    } catch (error) {
+      console.error("Error fetching agent group chats:", error);
+      res.status(500).json({ message: "Failed to fetch agent group chats" });
+    }
+  });
+
   app.get('/api/agents/managed', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.id;
