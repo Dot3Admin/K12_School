@@ -142,21 +142,27 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
   React.useEffect(() => {
     if (!isOperationsMode || managedAgents.length === 0) return;
 
+    console.log(`[DEBUG] Fetching group chats for ${managedAgents.length} agents`);
+
     const fetchGroupChats = async () => {
       const chatsMap: Record<number, { id: number; title: string | null; lastMessageAt: Date | null }[]> = {};
       
       for (const agent of managedAgents) {
         try {
+          console.log(`[DEBUG] Fetching group chats for agent ${agent.id} (${agent.name})`);
           const response = await fetch(`/api/agents/${agent.id}/group-chats`);
           if (response.ok) {
             const contentType = response.headers.get('content-type');
             if (contentType && contentType.includes('application/json')) {
               const chats = await response.json();
+              console.log(`[DEBUG] Agent ${agent.id} has ${chats.length} group chats:`, chats);
               chatsMap[agent.id] = chats;
             } else {
+              console.warn(`[DEBUG] Agent ${agent.id} returned non-JSON response`);
               chatsMap[agent.id] = [];
             }
           } else {
+            console.warn(`[DEBUG] Agent ${agent.id} request failed with status ${response.status}`);
             chatsMap[agent.id] = [];
           }
         } catch (error) {
@@ -165,6 +171,7 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
         }
       }
       
+      console.log(`[DEBUG] Final agentGroupChats map:`, chatsMap);
       setAgentGroupChats(chatsMap);
     };
 

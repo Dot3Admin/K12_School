@@ -1053,6 +1053,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const groupChats = await storage.getAgentGroupChats(agentId, userId);
+      console.log(`[DEBUG] Agent ${agentId} group chats for user ${userId}:`, JSON.stringify(groupChats, null, 2));
       res.json(groupChats);
     } catch (error) {
       console.error("Error fetching agent group chats:", error);

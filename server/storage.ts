@@ -410,7 +410,7 @@ export class DatabaseStorage implements IStorage {
       .where(
         and(
           eq(groupChatAgents.agentId, agentId),
-          eq(chatParticipants.participantId, userId),
+          eq(chatParticipants.userId, userId),
           eq(chatParticipants.participantType, 'user')
         )
       );
