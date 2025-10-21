@@ -312,7 +312,9 @@ export default function AuthPage() {
                     }`}
                   >
                     <Shield className="w-6 h-6" />
-                    <span className="text-xs font-medium">서비스 관리자 계정</span>
+                    <span className="text-xs font-medium">
+                      서비스 관리자<br />계정
+                    </span>
                   </button>
                 </div>
               </div>
