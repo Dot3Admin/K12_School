@@ -3147,7 +3147,9 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                 setLocation(`/group-chat/${groupChatId}/settings`);
               }}>
                 <Settings className="mr-2 h-4 w-4" />
-                {t('chat:settings.manage')}
+                {user && (user.role === 'master_admin' || user.role === 'agent_admin') 
+                  ? t('chat:settings.manage') 
+                  : '대화방 제목 변경'}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               {/* 모든 사용자가 나가기 가능 */}

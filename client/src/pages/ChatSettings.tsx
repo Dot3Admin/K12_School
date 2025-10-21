@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
@@ -14,6 +15,7 @@ import { apiRequest } from "@/lib/queryClient";
 
 export default function ChatSettings() {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const { groupChatId: groupChatIdFromParams } = useParams();
   const [location, setLocation] = useLocation();
   
@@ -264,6 +266,9 @@ export default function ChatSettings() {
     }
   };
 
+  // 관리자 권한 체크
+  const isAdmin = user && (user.role === 'master_admin' || user.role === 'agent_admin');
+
   return (
     <div className="flex flex-col h-screen bg-white">
       {/* Header */}
@@ -310,7 +315,8 @@ export default function ChatSettings() {
             </p>
           </div>
 
-          {/* 챗봇 언어 레벨 */}
+          {/* 챗봇 언어 레벨 - 관리자 전용 */}
+          {isAdmin && <>
           <div>
             <label className="text-sm font-medium text-gray-700 block mb-2">
               {t('chat:chatSettings.languageLevel')}
@@ -380,7 +386,7 @@ export default function ChatSettings() {
             </p>
           </div>
 
-          {/* AI 설정 섹션 */}
+          {/* AI 설정 섹션 - 관리자 전용 */}
           <div className="border-t pt-6">
             <label className="text-sm font-medium text-gray-700 block mb-3">
               AI 설정
@@ -470,7 +476,7 @@ export default function ChatSettings() {
             </div>
           </div>
 
-          {/* 개발자 전용 영역 - 축소됨 */}
+          {/* 개발자 전용 영역 - 관리자 전용, 축소됨 */}
           <Collapsible open={false} className="border-t pt-6">
             <CollapsibleTrigger asChild>
               <Button 
@@ -807,6 +813,7 @@ export default function ChatSettings() {
               )}
             </CollapsibleContent>
           </Collapsible>
+          </>}
         </div>
       </div>
 
