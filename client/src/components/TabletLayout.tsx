@@ -12,6 +12,7 @@ import CreateGroupChat from "@/pages/CreateGroupChat";
 import ChatSettings from "@/pages/ChatSettings";
 import UserManagement from "@/pages/UserManagement";
 import PersonalizationSettings from "@/pages/PersonalizationSettings";
+import ManagementMenuList from "@/components/ManagementMenuList";
 import { useToast } from "@/hooks/use-toast";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -345,7 +346,7 @@ function TabletLayout() {
                       navigate("/management");
                     }}
                   >
-                    {t('agent.management')}
+                    운영
                   </div>
                 </div>
               )}
@@ -516,9 +517,9 @@ function TabletLayout() {
                   <ChatInterface agent={selectedAgent} isManagementMode={true} />
                 );
               }
-              // Management tab without selected agent - show AgentManagement component
+              // Management tab without selected agent - show ManagementMenuList component
               if (activeTab === "management") {
-                return <AgentManagement />;
+                return <ManagementMenuList />;
               }
               return (
                 <div className="flex-1 flex items-center justify-center h-full">
