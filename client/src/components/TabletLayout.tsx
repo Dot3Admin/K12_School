@@ -610,6 +610,9 @@ function TabletLayout() {
               if (location === "/create-group-chat") {
                 return <CreateGroupChat />;
               }
+              if (location === "/agent-management") {
+                return <AgentManagement isOperationsMode={true} />;
+              }
               // Group chat sub-routes (check these before main group chat route)
               if (location.match(/\/group-chat\/\d+\/agents$/)) {
                 return <AgentManagement />;

@@ -88,12 +88,7 @@ export default function AgentManagement() {
             icon={User}
             title="에이전트 관리"
             subtitle="이름, 관계, 언어, 관계 등"
-            onClick={() => {
-              toast({
-                title: "준비 중",
-                description: "에이전트 수정 기능은 곧 제공됩니다.",
-              });
-            }}
+            onClick={() => setLocation('/agent-management')}
           />
         </div>
       </div>

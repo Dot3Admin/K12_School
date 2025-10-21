@@ -118,6 +118,7 @@ function Router() {
               <Route path="/group-chat/:groupChatId/settings" component={TabletLayout} />
               <Route path="/group-chat/:groupChatId/members" component={TabletLayout} />
               <Route path="/personalization" component={TabletLayout} />
+              <Route path="/agent-management" component={TabletLayout} />
             </>
           ) : (
             <>
@@ -131,6 +132,9 @@ function Router() {
               <Route path="/group-chat/:groupChatId/settings" component={ChatSettings} />
               <Route path="/group-chat/:groupChatId/members" component={UserManagement} />
               <Route path="/personalization" component={PersonalizationSettings} />
+              <Route path="/agent-management">
+                {() => <AgentManagement isOperationsMode={true} />}
+              </Route>
             </>
           )}
         </>
