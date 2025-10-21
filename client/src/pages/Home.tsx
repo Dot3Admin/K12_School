@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator 
 } from "@/components/ui/dropdown-menu";
-import { Settings, Search, ChevronDown, LogOut, User, MessageCircle, Plus, ArrowRight, Activity } from "lucide-react";
+import { Settings, Search, ChevronDown, LogOut, User, MessageCircle, Plus, ArrowRight, Activity, Users, Bell, Heart, CreditCard } from "lucide-react";
 import { Agent, Conversation } from "@shared/schema";
 import AgentList from "@/components/AgentList";
 import AgentManagement from "@/components/AgentManagement";
@@ -338,38 +338,114 @@ function Home() {
         )}
         {activeTab === "management" && (
           <div className="h-full overflow-y-auto">
-            <div className="px-4 py-6 space-y-3 max-w-2xl mx-auto">
-              {/* 에이전트 관리 */}
-              <Link href="/agent-management">
-                <div className="p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750 transition-all cursor-pointer flex items-center justify-between shadow-sm hover:shadow-md">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center">
-                      <User className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+            <div className="px-4 py-6 space-y-6 max-w-2xl mx-auto">
+              {/* 에이전트 관리 섹션 */}
+              <div className="space-y-2">
+                <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-1">에이전트 관리</h2>
+                <Link href="/agent-management">
+                  <div className="p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750 transition-all cursor-pointer flex items-center justify-between shadow-sm hover:shadow-md">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center">
+                        <User className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                      </div>
+                      <div>
+                        <h3 className="font-semibold text-gray-900 dark:text-gray-100">에이전트 관리</h3>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">이름, 관계, 언어, 관심 등</p>
+                      </div>
                     </div>
-                    <div>
-                      <h3 className="font-semibold text-gray-900 dark:text-gray-100">에이전트 관리</h3>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">이름, 관계, 언어, 관심 등</p>
-                    </div>
+                    <ArrowRight className="w-5 h-5 text-gray-400 flex-shrink-0" />
                   </div>
-                  <ArrowRight className="w-5 h-5 text-gray-400 flex-shrink-0" />
-                </div>
-              </Link>
+                </Link>
+              </div>
 
-              {/* 고민 및 질문 분석 */}
-              <Link href="/conversation-analytics">
-                <div className="p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750 transition-all cursor-pointer flex items-center justify-between shadow-sm hover:shadow-md">
+              {/* 회원 관리 섹션 */}
+              <div className="space-y-2">
+                <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-1">회원 관리</h2>
+                <Link href="/master-admin?tab=users">
+                  <div className="p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750 transition-all cursor-pointer flex items-center justify-between shadow-sm hover:shadow-md">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-lg bg-green-50 dark:bg-green-900/20 flex items-center justify-center">
+                        <Users className="w-5 h-5 text-green-600 dark:text-green-400" />
+                      </div>
+                      <div>
+                        <h3 className="font-semibold text-gray-900 dark:text-gray-100">회원 신청 관리</h3>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">가입 신청 승인 및 차단</p>
+                      </div>
+                    </div>
+                    <ArrowRight className="w-5 h-5 text-gray-400 flex-shrink-0" />
+                  </div>
+                </Link>
+              </div>
+
+              {/* 고민 및 질문 분석 섹션 */}
+              <div className="space-y-2">
+                <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-1">고민 및 질문 분석</h2>
+                <Link href="/conversation-analytics">
+                  <div className="p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750 transition-all cursor-pointer flex items-center justify-between shadow-sm hover:shadow-md">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-lg bg-purple-50 dark:bg-purple-900/20 flex items-center justify-center">
+                        <Activity className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                      </div>
+                      <div>
+                        <h3 className="font-semibold text-gray-900 dark:text-gray-100">고민 및 질문 분석</h3>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">고민 / 질문 / 연애 / 지역 / 상병 데이터 분석</p>
+                      </div>
+                    </div>
+                    <ArrowRight className="w-5 h-5 text-gray-400 flex-shrink-0" />
+                  </div>
+                </Link>
+              </div>
+
+              {/* 앱 설정 섹션 */}
+              <div className="space-y-2">
+                <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-1">앱 설정</h2>
+                <div className="p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 opacity-50 cursor-not-allowed flex items-center justify-between shadow-sm">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-purple-50 dark:bg-purple-900/20 flex items-center justify-center">
-                      <Activity className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                    <div className="w-10 h-10 rounded-lg bg-orange-50 dark:bg-orange-900/20 flex items-center justify-center">
+                      <Bell className="w-5 h-5 text-orange-600 dark:text-orange-400" />
                     </div>
                     <div>
-                      <h3 className="font-semibold text-gray-900 dark:text-gray-100">고민 및 질문 분석</h3>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">고민 / 질문 / 연애 / 지역 / 상병 데이터 분석</p>
+                      <h3 className="font-semibold text-gray-900 dark:text-gray-100">알림 설정</h3>
+                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">푸시 알림 및 이메일 설정</p>
                     </div>
                   </div>
-                  <ArrowRight className="w-5 h-5 text-gray-400 flex-shrink-0" />
+                  <span className="text-xs text-gray-400 bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">준비중</span>
                 </div>
-              </Link>
+              </div>
+
+              {/* 커뮤니티 섹션 */}
+              <div className="space-y-2">
+                <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-1">커뮤니티</h2>
+                <div className="p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 opacity-50 cursor-not-allowed flex items-center justify-between shadow-sm">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-pink-50 dark:bg-pink-900/20 flex items-center justify-center">
+                      <Heart className="w-5 h-5 text-pink-600 dark:text-pink-400" />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-gray-900 dark:text-gray-100">익명 고민 상담</h3>
+                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">교인들의 익명 고민 확인 및 답변</p>
+                    </div>
+                  </div>
+                  <span className="text-xs text-gray-400 bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">준비중</span>
+                </div>
+              </div>
+
+              {/* 결제 섹션 */}
+              <div className="space-y-2">
+                <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-1">결제</h2>
+                <div className="p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 opacity-50 cursor-not-allowed flex items-center justify-between shadow-sm">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-indigo-50 dark:bg-indigo-900/20 flex items-center justify-center">
+                      <CreditCard className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-gray-900 dark:text-gray-100">결제 관리</h3>
+                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">헌금 내역 및 결제 수단 관리</p>
+                    </div>
+                  </div>
+                  <span className="text-xs text-gray-400 bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">준비중</span>
+                </div>
+              </div>
             </div>
           </div>
         )}
