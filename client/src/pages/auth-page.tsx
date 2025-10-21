@@ -269,14 +269,14 @@ export default function AuthPage() {
                     <span className="text-xs font-medium">사용자 계정</span>
                   </button>
 
-                  {/* 교직원계정 */}
+                  {/* 운영자계정 */}
                   <button
                     type="button"
                     onClick={() => {
                       setSelectedAccountType("faculty");
                       loginForm.setValue("username", "user1081");
                       loginForm.setValue("password", "faculty123");
-                      // 교직원 계정 자동 로그인
+                      // 운영자 계정 자동 로그인
                       setTimeout(() => {
                         const formData = { username: "user1081", password: "faculty123" };
                         onLogin(formData);
@@ -288,8 +288,8 @@ export default function AuthPage() {
                         : "border-gray-200 bg-gray-50 text-gray-600 hover:border-gray-300"
                     }`}
                   >
-                    <UserCheck className="w-6 h-6" />
-                    <span className="text-xs font-medium">{t('auth.facultyAccount').replace('👨‍🏫 ', '')}</span>
+                    <Settings className="w-6 h-6" />
+                    <span className="text-xs font-medium">운영자 계정</span>
                   </button>
 
                   {/* 마스터계정 */}
