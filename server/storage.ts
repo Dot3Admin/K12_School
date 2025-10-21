@@ -397,7 +397,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAgentGroupChats(agentId: number, userId: string): Promise<{ id: number; title: string | null; lastMessageAt: Date | null }[]> {
-    // 에이전트가 참여 중인 그룹 채팅 조회 (기존 그룹 채팅 시스템 사용)
+    // 에이전트가 참여 중인 모든 그룹 채팅 조회 (사용자 참여 여부 무관)
     const chats = await db
       .select({
         id: groupChats.id,
@@ -407,13 +407,7 @@ export class DatabaseStorage implements IStorage {
       })
       .from(groupChats)
       .innerJoin(groupChatAgents, eq(groupChats.id, groupChatAgents.groupChatId))
-      .innerJoin(groupChatMembers, eq(groupChats.id, groupChatMembers.groupChatId))
-      .where(
-        and(
-          eq(groupChatAgents.agentId, agentId),
-          eq(groupChatMembers.userId, userId)
-        )
-      );
+      .where(eq(groupChatAgents.agentId, agentId));
 
     // lastMessageAt으로 정렬하여 반환
     return chats
