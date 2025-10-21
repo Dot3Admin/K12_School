@@ -3093,32 +3093,34 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {/* 컴팩트 언어 레벨 드롭다운 (개발 테스트용) */}
-            <Select 
-              value={groupChat?.languageLevel === null ? "none" : (groupChat?.languageLevel ?? 3).toString()} 
-              onValueChange={(value) => {
-                const level = value === "none" ? null : parseInt(value);
-                updateLanguageLevelMutation.mutate(level);
-              }}
-            >
-              <SelectTrigger className="w-16 h-8 text-xs" data-testid="header-language-level">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectLabel className="px-3 py-2 text-sm font-medium text-muted-foreground border-b" data-testid="text-language-level-title">
-                    언어 레벨
-                  </SelectLabel>
-                  <SelectItem value="none">미적용</SelectItem>
-                  <SelectItem value="1">1단계</SelectItem>
-                  <SelectItem value="2">2단계</SelectItem>
-                  <SelectItem value="3">3단계</SelectItem>
-                  <SelectItem value="4">4단계</SelectItem>
-                  <SelectItem value="5">5단계</SelectItem>
-                  <SelectItem value="6">6단계</SelectItem>
-                </SelectGroup>
-              </SelectContent>
-            </Select>
+            {/* 컴팩트 언어 레벨 드롭다운 - 관리자 전용 */}
+            {user && (user.role === 'master_admin' || user.role === 'agent_admin') && (
+              <Select 
+                value={groupChat?.languageLevel === null ? "none" : (groupChat?.languageLevel ?? 3).toString()} 
+                onValueChange={(value) => {
+                  const level = value === "none" ? null : parseInt(value);
+                  updateLanguageLevelMutation.mutate(level);
+                }}
+              >
+                <SelectTrigger className="w-16 h-8 text-xs" data-testid="header-language-level">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectLabel className="px-3 py-2 text-sm font-medium text-muted-foreground border-b" data-testid="text-language-level-title">
+                      언어 레벨
+                    </SelectLabel>
+                    <SelectItem value="none">미적용</SelectItem>
+                    <SelectItem value="1">1단계</SelectItem>
+                    <SelectItem value="2">2단계</SelectItem>
+                    <SelectItem value="3">3단계</SelectItem>
+                    <SelectItem value="4">4단계</SelectItem>
+                    <SelectItem value="5">5단계</SelectItem>
+                    <SelectItem value="6">6단계</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon">
