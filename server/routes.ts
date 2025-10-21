@@ -194,6 +194,11 @@ async function checkGroupChatAccess(req: any, res: any, next: any) {
     console.log(`[ACCESS DEBUG] Chat ${groupChatId} visibility: "${groupChat.visibility}" (type: ${typeof groupChat.visibility})`);
 
     if (groupChat.visibility === 'embed') {
+      // 채팅방 생성자는 설정 및 테스트를 위해 접근 허용
+      if (String(groupChat.createdBy) === String(userId)) {
+        console.log(`[ACCESS] Embed chat ${groupChatId} - creator ${userId} allowed`);
+        return next();
+      }
       return res.status(403).json({ message: '임베드 전용 채팅방입니다. /embed/:embedCode를 사용하세요.' });
     }
 
