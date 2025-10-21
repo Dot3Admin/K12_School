@@ -97,10 +97,10 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
   const [characterLanguages, setCharacterLanguages] = useState<Record<number, LanguageOption>>({});
   const [characterDebateIntensities, setCharacterDebateIntensities] = useState<Record<number, number>>({});
   
-  // 저장된 추천 캐릭터 조회
+  // 저장된 추천 캐릭터 조회 (operations mode에서는 항상 로드)
   const { data: savedCharactersData, isLoading: isLoadingSavedCharacters } = useQuery<any>({
     queryKey: ['/api/recommended-characters'],
-    enabled: activeTab === 'recommended'
+    enabled: isOperationsMode || activeTab === 'recommended'
   });
   
   // 에이전트 검색 관련 상태
@@ -765,7 +765,7 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                   )}
                   
                   {/* 에이전트 없음 메시지 */}
-                  {isOperationsMode && !managedAgents?.length && (
+                  {isOperationsMode && !managedAgents?.length && !savedCharactersData?.characters?.length && (
                     <div className="text-center py-8 text-gray-500 dark:text-gray-400">
                       아직 생성한 에이전트가 없습니다
                     </div>
@@ -777,6 +777,82 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                   )}
                 </div>
               </div>
+
+              {/* Operations mode: 추천 캐릭터로 생성한 에이전트 표시 */}
+              {isOperationsMode && savedCharactersData?.characters && savedCharactersData.characters.length > 0 && (
+                <div className="mt-6">
+                  <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-gray-100">추천 캐릭터로 생성한 에이전트</h3>
+                  <div className="space-y-4">
+                    {savedCharactersData.characters.map((character: any) => {
+                      const charData = character.characterData;
+                      return (
+                        <div key={character.id} className="p-4 border border-gray-200 dark:border-gray-600 rounded-lg space-y-3">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                              <div 
+                                className="w-10 h-10 rounded-full flex items-center justify-center"
+                                style={{ backgroundColor: charData.backgroundColor || '#3b82f6' }}
+                              >
+                                <span className="text-lg">{charData.icon || "⭐"}</span>
+                              </div>
+                              <div>
+                                <span className="font-medium text-gray-900 dark:text-gray-100">{charData.name}</span>
+                                {charData.description && (
+                                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{charData.description}</p>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          
+                          {/* 관계 설정 */}
+                          <div className="flex items-center gap-3 mb-3">
+                            <span className="text-sm text-gray-600 dark:text-gray-400 min-w-fit">{t('chat:agentManagement.relationship')}</span>
+                            <Select 
+                              value={characterRelationships[character.id] || RELATIONSHIP_TYPES[0]}
+                              onValueChange={(value) => setCharacterRelationships(prev => ({ ...prev, [character.id]: value as RelationshipType }))}
+                            >
+                              <SelectTrigger className="flex-1 max-w-xs">
+                                <SelectValue>
+                                  {t(`chat:relationshipTypes.${characterRelationships[character.id] || RELATIONSHIP_TYPES[0]}`)}
+                                </SelectValue>
+                              </SelectTrigger>
+                              <SelectContent>
+                                {RELATIONSHIP_TYPES.map((type) => (
+                                  <SelectItem key={type} value={type}>
+                                    {t(`chat:relationshipTypes.${type}`)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+
+                          {/* 언어 설정 */}
+                          <div className="flex items-center gap-3">
+                            <span className="text-sm text-gray-600 dark:text-gray-400 min-w-fit">{t('chat:agentManagement.language')}</span>
+                            <Select 
+                              value={characterLanguages[character.id] || "question_language"}
+                              onValueChange={(value) => setCharacterLanguages(prev => ({ ...prev, [character.id]: value as LanguageOption }))}
+                            >
+                              <SelectTrigger className="flex-1 max-w-xs">
+                                <SelectValue>
+                                  {LANGUAGE_LABELS[characterLanguages[character.id] || "question_language"]}
+                                </SelectValue>
+                              </SelectTrigger>
+                              <SelectContent>
+                                {LANGUAGE_OPTIONS.map((lang) => (
+                                  <SelectItem key={lang} value={lang}>
+                                    {LANGUAGE_LABELS[lang]}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* 에이전트 추가 */}
               <div>
