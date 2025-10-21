@@ -1272,7 +1272,9 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
         credentials: 'include',
       });
       if (!response.ok) {
-        throw new Error('Failed to suggest characters');
+        const error: any = new Error('Failed to suggest characters');
+        error.status = response.status;
+        throw error;
       }
       return response.json();
     },
@@ -1290,15 +1292,25 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       setIsLoadingCharacters(false);
       console.log('[캐릭터 추천] 성공:', data.characters.length, '개 캐릭터');
     },
-    onError: (error) => {
+    onError: (error: any) => {
       setIsLoadingCharacters(false);
       setShowCharacterModal(false); // 에러 시 모달 닫기
       console.error('[캐릭터 추천] 오류:', error);
-      toast({
-        title: "캐릭터 추천 실패",
-        description: "캐릭터 추천 중 오류가 발생했습니다.",
-        variant: "destructive",
-      });
+      
+      // 403 에러 특별 처리
+      if (error.status === 403) {
+        toast({
+          title: "권한이 없습니다",
+          description: "캐릭터 추천 기능은 관리자만 사용할 수 있습니다.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "캐릭터 추천 실패",
+          description: "캐릭터 추천 중 오류가 발생했습니다.",
+          variant: "destructive",
+        });
+      }
     },
   });
 
@@ -1311,7 +1323,9 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
         credentials: 'include',
       });
       if (!response.ok) {
-        throw new Error('Failed to suggest more characters');
+        const error: any = new Error('Failed to suggest more characters');
+        error.status = response.status;
+        throw error;
       }
       return response.json();
     },
@@ -1344,14 +1358,24 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       setIsLoadingMoreCharacters(false);
       console.log('[추가 캐릭터 추천] 성공:', data.characters.length, '개 캐릭터 추가');
     },
-    onError: (error) => {
+    onError: (error: any) => {
       setIsLoadingMoreCharacters(false);
       console.error('[추가 캐릭터 추천] 오류:', error);
-      toast({
-        title: "추가 캐릭터 추천 실패",
-        description: "추가 캐릭터 추천 중 오류가 발생했습니다.",
-        variant: "destructive",
-      });
+      
+      // 403 에러 특별 처리
+      if (error.status === 403) {
+        toast({
+          title: "권한이 없습니다",
+          description: "캐릭터 추천 기능은 관리자만 사용할 수 있습니다.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "추가 캐릭터 추천 실패",
+          description: "추가 캐릭터 추천 중 오류가 발생했습니다.",
+          variant: "destructive",
+        });
+      }
     },
   });
 
@@ -1365,7 +1389,9 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
         credentials: 'include',
       });
       if (!response.ok) {
-        throw new Error('Failed to suggest same category characters');
+        const error: any = new Error('Failed to suggest same category characters');
+        error.status = response.status;
+        throw error;
       }
       return response.json();
     },
@@ -1385,13 +1411,23 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
         description: `${data.baseCharacter.category} 카테고리의 캐릭터 ${data.characters.length}명을 추천했습니다.`,
       });
     },
-    onError: (error) => {
+    onError: (error: any) => {
       console.error('[같은 카테고리 추천] 오류:', error);
-      toast({
-        title: "같은 카테고리 추천 실패",
-        description: "같은 카테고리 캐릭터 추천 중 오류가 발생했습니다.",
-        variant: "destructive",
-      });
+      
+      // 403 에러 특별 처리
+      if (error.status === 403) {
+        toast({
+          title: "권한이 없습니다",
+          description: "캐릭터 추천 기능은 관리자만 사용할 수 있습니다.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "같은 카테고리 추천 실패",
+          description: "같은 카테고리 캐릭터 추천 중 오류가 발생했습니다.",
+          variant: "destructive",
+        });
+      }
     },
   });
 
@@ -2328,6 +2364,17 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
 
     // # 접두사 감지 - 캐릭터 추천 시스템
     if (messageContent.startsWith('#')) {
+      // 일반 사용자(role: 'user')는 캐릭터 추천 기능 사용 불가
+      if (!user || user.role === 'user') {
+        toast({
+          title: "권한이 없습니다",
+          description: "캐릭터 추천 기능은 관리자만 사용할 수 있습니다.",
+          variant: "destructive",
+        });
+        setMessage("");  // 입력창 클리어
+        return;
+      }
+
       const topic = messageContent.substring(1).trim();
       if (topic.length === 0) {
         toast({

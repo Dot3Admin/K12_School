@@ -6977,6 +6977,14 @@ STYLE:
     try {
       const { topic } = req.body;
       const userId = req.user.id;
+      const userRole = req.user.role;
+
+      // 일반 사용자(role: 'user')는 캐릭터 추천 기능 사용 불가
+      if (userRole === 'user') {
+        return res.status(403).json({
+          message: "캐릭터 추천 기능은 관리자 권한이 필요합니다."
+        });
+      }
 
       console.log(`[Character Suggestion] 사용자 ${userId}가 주제 "${topic}"에 대한 캐릭터 추천 요청`);
 
@@ -7041,6 +7049,14 @@ STYLE:
     try {
       const { topic } = req.query;
       const userId = req.user.id;
+      const userRole = req.user.role;
+
+      // 일반 사용자(role: 'user')는 캐릭터 추천 기능 사용 불가
+      if (userRole === 'user') {
+        return res.status(403).json({
+          message: "캐릭터 추천 기능은 관리자 권한이 필요합니다."
+        });
+      }
 
       console.log(`[Character Suggestion More] 사용자 ${userId}가 "${topic}" 주제로 추가 추천 요청`);
 
@@ -7106,6 +7122,14 @@ STYLE:
     try {
       const { characterId, topic } = req.body;
       const userId = req.user.id;
+      const userRole = req.user.role;
+
+      // 일반 사용자(role: 'user')는 캐릭터 추천 기능 사용 불가
+      if (userRole === 'user') {
+        return res.status(403).json({
+          message: "캐릭터 추천 기능은 관리자 권한이 필요합니다."
+        });
+      }
 
       console.log(`[Character Suggestion Same Category] 사용자 ${userId}가 캐릭터 "${characterId}" 기반 같은 카테고리 추천 요청`);
 
