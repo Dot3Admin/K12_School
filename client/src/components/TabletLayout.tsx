@@ -12,7 +12,6 @@ import CreateGroupChat from "@/pages/CreateGroupChat";
 import ChatSettings from "@/pages/ChatSettings";
 import UserManagement from "@/pages/UserManagement";
 import PersonalizationSettings from "@/pages/PersonalizationSettings";
-import ManagementMenuList from "@/components/ManagementMenuList";
 import { useToast } from "@/hooks/use-toast";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -353,7 +352,42 @@ function TabletLayout() {
             </div>
 
             <div className="flex-1 overflow-y-auto">
-              <div className="p-3 space-y-1.5">
+              {activeTab === "management" ? (
+                // Management menu list in left panel
+                <div className="p-3 space-y-2">
+                  {[
+                    { icon: "🤖", title: "에이전트 관리", desc: "이름, 관리, 언어, 관계 등", path: "/master-admin?tab=agents" },
+                    { icon: "👥", title: "회원 관리", desc: "가입 신청 승인 및 차단", path: "/master-admin?tab=users" },
+                    { icon: "📊", title: "코인 및 질문 분석", desc: "코인 / 질문 / 컨텍스트 / 성별 데이터 분석", path: "/master-admin?tab=analytics" },
+                    { icon: "🔔", title: "알람 설정", desc: "푸시 알람 및 이메일 설정", path: "/master-admin?tab=notifications" },
+                    { icon: "💬", title: "의견 코인 상담", desc: "교직원의 의견 코인 확인 및 답변", path: "/master-admin?tab=community" },
+                    { icon: "💳", title: "결제 관리", desc: "한글 내역 및 결제 수단 관리", path: "/master-admin?tab=payments" }
+                  ].map((item, idx) => (
+                    <div key={idx}>
+                      {idx === 0 && <div className="text-xs text-gray-500 dark:text-gray-400 px-2 pb-1 font-medium">에이전트 관리</div>}
+                      {idx === 1 && <div className="text-xs text-gray-500 dark:text-gray-400 px-2 pb-1 pt-2 font-medium">회원 관리</div>}
+                      {idx === 2 && <div className="text-xs text-gray-500 dark:text-gray-400 px-2 pb-1 pt-2 font-medium">코인 및 질문 분석</div>}
+                      {idx === 3 && <div className="text-xs text-gray-500 dark:text-gray-400 px-2 pb-1 pt-2 font-medium">알람 설정</div>}
+                      {idx === 4 && <div className="text-xs text-gray-500 dark:text-gray-400 px-2 pb-1 pt-2 font-medium">커뮤니티</div>}
+                      {idx === 5 && <div className="text-xs text-gray-500 dark:text-gray-400 px-2 pb-1 pt-2 font-medium">결제</div>}
+                      <Link href={item.path}>
+                        <div className="flex items-start p-3 rounded-2xl bg-card hover:bg-blue-100 dark:hover:bg-blue-800 cursor-pointer transition-colors">
+                          <div className="text-2xl mr-3 flex-shrink-0">{item.icon}</div>
+                          <div className="flex-1 min-w-0">
+                            <div className="font-medium text-foreground korean-text">{item.title}</div>
+                            <div className="text-sm text-muted-foreground korean-text">{item.desc}</div>
+                          </div>
+                          <svg className="w-5 h-5 text-gray-400 flex-shrink-0 ml-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                          </svg>
+                        </div>
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                // Chat list in left panel
+                <div className="p-3 space-y-1.5">
                 {sortedCombinedChats.map((chat) => {
                     if (chat.type === 'group') {
                       // Group chat rendering
@@ -474,7 +508,8 @@ function TabletLayout() {
                       );
                     }
                   })}
-              </div>
+                </div>
+              )}
             </div>
           </div>
         </Panel>
@@ -517,9 +552,31 @@ function TabletLayout() {
                   <ChatInterface agent={selectedAgent} isManagementMode={true} />
                 );
               }
-              // Management tab without selected agent - show ManagementMenuList component
+              // Management tab - show placeholder or empty state
               if (activeTab === "management") {
-                return <ManagementMenuList />;
+                return (
+                  <div className="flex flex-col h-full bg-white dark:bg-gray-900">
+                    <div className="border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
+                      <div className="px-6 py-4">
+                        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 korean-text">운영</h1>
+                      </div>
+                    </div>
+                    <div className="flex-1 flex items-center justify-center">
+                      <div className="text-center korean-text max-w-md mx-auto px-4">
+                        <div className="w-20 h-20 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center mx-auto mb-6">
+                          <Settings className="text-white w-10 h-10" />
+                        </div>
+                        <h3 className="text-xl font-medium text-foreground mb-3">
+                          관리 메뉴를 선택하세요
+                        </h3>
+                        <p className="text-muted-foreground leading-relaxed">
+                          왼쪽에서 관리하고 싶은 메뉴를 선택하면<br />
+                          상세 내용이 이곳에 표시됩니다.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                );
               }
               return (
                 <div className="flex-1 flex items-center justify-center h-full">
