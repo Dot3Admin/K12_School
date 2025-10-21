@@ -292,14 +292,14 @@ export default function AuthPage() {
                     <span className="text-xs font-medium">운영자 계정</span>
                   </button>
 
-                  {/* 마스터계정 */}
+                  {/* 서비스 관리자계정 */}
                   <button
                     type="button"
                     onClick={() => {
                       setSelectedAccountType("master");
                       loginForm.setValue("username", "master_admin");
                       loginForm.setValue("password", "MasterAdmin2024!");
-                      // 마스터 계정은 자동 로그인
+                      // 서비스 관리자 계정은 자동 로그인
                       setTimeout(() => {
                         const formData = { username: "master_admin", password: "MasterAdmin2024!" };
                         onLogin(formData);
@@ -312,7 +312,7 @@ export default function AuthPage() {
                     }`}
                   >
                     <Shield className="w-6 h-6" />
-                    <span className="text-xs font-medium">{t('auth.masterAccount').replace('🔑 ', '')}</span>
+                    <span className="text-xs font-medium">서비스 관리자 계정</span>
                   </button>
                 </div>
               </div>
