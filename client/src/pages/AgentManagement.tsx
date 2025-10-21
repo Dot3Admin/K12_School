@@ -802,21 +802,48 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                   <div className="space-y-4">
                     {savedCharactersData.characters.map((character: any) => {
                       const charData = character.characterData;
+                      // 추천 캐릭터는 agentId를 가지고 있음
+                      const agent = managedAgents.find(a => a.id === character.agentId);
+                      const groupChats = agent ? agentGroupChats[agent.id] || [] : [];
+                      const mostRecentChat = groupChats.length > 0 ? groupChats[0] : null;
+                      const chatCount = groupChats.length;
+                      
                       return (
                         <div key={character.id} className="p-4 border border-gray-200 dark:border-gray-600 rounded-lg">
-                          <div className="flex items-center gap-3">
-                            <div 
-                              className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
-                              style={{ backgroundColor: charData.backgroundColor || '#3b82f6' }}
-                            >
-                              <span className="text-lg">{charData.icon || "⭐"}</span>
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3 flex-1">
+                              <div 
+                                className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
+                                style={{ backgroundColor: charData.backgroundColor || '#3b82f6' }}
+                              >
+                                <span className="text-lg">{charData.icon || "⭐"}</span>
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div className="font-medium text-gray-900 dark:text-gray-100">{charData.name}</div>
+                                {charData.description && (
+                                  <div className="text-sm text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-1">{charData.description}</div>
+                                )}
+                                {mostRecentChat && (
+                                  <div className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+                                    {mostRecentChat.title || "제목 없는 대화방"}
+                                    {chatCount > 1 && (
+                                      <span className="ml-1">외 {chatCount - 1}개</span>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
                             </div>
-                            <div className="flex-1 min-w-0">
-                              <div className="font-medium text-gray-900 dark:text-gray-100">{charData.name}</div>
-                              {charData.description && (
-                                <div className="text-sm text-gray-500 dark:text-gray-400 truncate mt-0.5">{charData.description}</div>
-                              )}
-                            </div>
+                            {agent && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleEditAgent(agent)}
+                                data-testid={`button-edit-agent-${agent.id}`}
+                                className="flex-shrink-0"
+                              >
+                                <Edit className="w-4 h-4" />
+                              </Button>
+                            )}
                           </div>
                         </div>
                       );

@@ -397,48 +397,36 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAgentGroupChats(agentId: number, userId: string): Promise<{ id: number; title: string | null; lastMessageAt: Date | null }[]> {
-    // 에이전트가 참여 중인 그룹 채팅 조회
+    // 에이전트가 참여 중인 그룹 채팅 조회 (기존 그룹 채팅 시스템 사용)
     const chats = await db
       .select({
         id: groupChats.id,
         title: groupChats.title,
         createdAt: groupChats.createdAt,
+        lastMessageAt: groupChats.lastMessageAt,
       })
       .from(groupChats)
       .innerJoin(groupChatAgents, eq(groupChats.id, groupChatAgents.groupChatId))
-      .innerJoin(chatParticipants, eq(groupChats.id, chatParticipants.chatId))
+      .innerJoin(groupChatMembers, eq(groupChats.id, groupChatMembers.groupChatId))
       .where(
         and(
           eq(groupChatAgents.agentId, agentId),
-          eq(chatParticipants.userId, userId),
-          eq(chatParticipants.participantType, 'user')
+          eq(groupChatMembers.userId, userId)
         )
       );
 
-    // 각 채팅방의 마지막 메시지 시간 조회
-    const chatsWithLastMessage = await Promise.all(
-      chats.map(async (chat) => {
-        const [lastMsg] = await db
-          .select({ createdAt: chatMessages.createdAt })
-          .from(chatMessages)
-          .where(eq(chatMessages.chatId, chat.id))
-          .orderBy(desc(chatMessages.createdAt))
-          .limit(1);
-
-        return {
-          id: chat.id,
-          title: chat.title,
-          lastMessageAt: lastMsg?.createdAt || chat.createdAt,
-        };
-      })
-    );
-
-    // 최근 메시지 순으로 정렬
-    return chatsWithLastMessage.sort((a, b) => {
-      const timeA = a.lastMessageAt?.getTime() || 0;
-      const timeB = b.lastMessageAt?.getTime() || 0;
-      return timeB - timeA;
-    });
+    // lastMessageAt으로 정렬하여 반환
+    return chats
+      .map(chat => ({
+        id: chat.id,
+        title: chat.title,
+        lastMessageAt: chat.lastMessageAt || chat.createdAt,
+      }))
+      .sort((a, b) => {
+        const timeA = a.lastMessageAt?.getTime() || 0;
+        const timeB = b.lastMessageAt?.getTime() || 0;
+        return timeB - timeA;
+      });
   }
 
   // Conversation operations
