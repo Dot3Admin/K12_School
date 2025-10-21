@@ -1,35 +1,10 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Users, MessageCircle, TrendingUp, Trophy, Settings, User, BookOpen, GraduationCap, Lightbulb, Heart, Edit, Palette } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
+import { ChevronRight, User, UserCheck, Activity, Bell, MessageCircle, CreditCard, Settings } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useLocation } from "wouter";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/hooks/useAuth";
-
-import type { Agent, AgentStats } from "@/types/agent";
-
-import IconChangeModal from "./IconChangeModal";
-
-interface ManagedAgent extends Agent {
-  stats?: AgentStats;
-}
-
-function getIconComponent(iconName: string) {
-  const iconMap: { [key: string]: any } = {
-    'users': Users,
-    'user': User,
-    'book-open': BookOpen,
-    'graduation-cap': GraduationCap,
-    'lightbulb': Lightbulb,
-    'heart': Heart,
-    'message-circle': MessageCircle,
-  };
-  
-  return iconMap[iconName] || Users;
-}
 
 export default function AgentManagement() {
   const { toast } = useToast();
@@ -37,37 +12,54 @@ export default function AgentManagement() {
   const { t } = useLanguage();
   const { user } = useAuth();
 
-  const [selectedAgent, setSelectedAgent] = useState<ManagedAgent | null>(null);
-  const [isIconModalOpen, setIsIconModalOpen] = useState(false);
-
   // Check if user has agent management permissions
   const hasAgentManagementRole = user?.role === 'agent_admin' || user?.role === 'master_admin' || user?.userType === 'admin' || user?.id === 'master_admin';
-  
 
+  // Placeholder for pending requests count
+  const [pendingRequests] = useState(3);
 
-  const { data: managedAgents = [], isLoading } = useQuery<ManagedAgent[]>({
-    queryKey: ["/api/agents/managed"],
-    enabled: hasAgentManagementRole, // Only fetch if user has permissions
-  });
+  // Settings item component matching the reference image
+  const SettingItem = ({ 
+    icon: Icon, 
+    title, 
+    subtitle, 
+    onClick, 
+    badge 
+  }: { 
+    icon: any; 
+    title: string; 
+    subtitle: string; 
+    onClick?: () => void; 
+    badge?: number | null;
+  }) => (
+    <button 
+      onClick={onClick}
+      className="w-full flex items-center px-4 py-3 hover:bg-gray-50 active:bg-gray-100 transition-colors"
+    >
+      <div className="mr-4">
+        <Icon className="w-6 h-6 text-gray-700" />
+      </div>
+      <div className="flex-1 text-left">
+        <div className="text-gray-900 font-normal">{title}</div>
+        {subtitle && <div className="text-gray-500 text-sm mt-0.5">{subtitle}</div>}
+      </div>
+      <div className="flex items-center gap-2">
+        {badge && (
+          <span className="bg-red-500 text-white text-xs font-semibold px-2 py-0.5 rounded-full">
+            {badge}
+          </span>
+        )}
+        <ChevronRight className="w-5 h-5 text-gray-400" />
+      </div>
+    </button>
+  );
 
-  console.log(`[DEBUG] AgentManagement: user role: ${user?.role}, hasPermissions: ${hasAgentManagementRole}, managedAgents count: ${managedAgents.length}`, managedAgents);
-
-  const handleManagementChat = (agentId: number) => {
-    console.log(`[DEBUG] AgentManagement: Clicking agent ${agentId}, navigating to /management/${agentId}`);
-    setLocation(`/management/${agentId}`);
-  };
-
-  const handleIconChange = (agent: ManagedAgent) => {
-    setSelectedAgent(agent);
-    setIsIconModalOpen(true);
-  };
-
-  const handleIconChangeSuccess = (message: string) => {
-    toast({
-      title: "아이콘 변경 완료",
-      description: message,
-    });
-  };
+  // Section header component
+  const SectionHeader = ({ title }: { title: string }) => (
+    <div className="px-4 py-2 text-sm font-semibold text-gray-500 bg-gray-50">
+      {title}
+    </div>
+  );
 
   // Show access denied message if user doesn't have permissions
   if (!hasAgentManagementRole) {
@@ -86,137 +78,109 @@ export default function AgentManagement() {
     );
   }
 
-  if (isLoading) {
-    return (
-      <div className="px-4 py-6">
-        <div className="text-center korean-text">
-          <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-muted-foreground">{t('common.loading')}</p>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="px-4 py-6">
-      <div className="text-center mb-6">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-          </div>
-
+    <div className="pb-6">
+      {/* Agent Management Section */}
+      <div className="bg-white mt-3">
+        <SectionHeader title="에이전트 관리" />
+        <div className="border-b border-gray-200">
+          <SettingItem
+            icon={User}
+            title="에이전트 수정"
+            subtitle="이름, 관계, 언어, 관계 등"
+            onClick={() => {
+              toast({
+                title: "준비 중",
+                description: "에이전트 수정 기능은 곧 제공됩니다.",
+              });
+            }}
+          />
         </div>
       </div>
 
-      {managedAgents.length === 0 ? (
-        <div className="text-center py-8">
-          <p className="text-muted-foreground korean-text">관리 중인 에이전트가 없습니다.</p>
+      {/* Member Management */}
+      <div className="bg-white mt-3">
+        <SectionHeader title="회원 관리" />
+        <div className="border-b border-gray-200">
+          <SettingItem
+            icon={UserCheck}
+            title="회원 신청 관리"
+            subtitle="가입 신청 승인 및 차단"
+            badge={pendingRequests > 0 ? pendingRequests : null}
+            onClick={() => {
+              toast({
+                title: "준비 중",
+                description: "회원 신청 관리 기능은 곧 제공됩니다.",
+              });
+            }}
+          />
+          <SettingItem
+            icon={Activity}
+            title="고민 및 질문 분석"
+            subtitle="고민 / 질문 / 연령 / 지역 / 성별 데이터 분석"
+            onClick={() => {
+              toast({
+                title: "준비 중",
+                description: "고민 및 질문 분석 기능은 곧 제공됩니다.",
+              });
+            }}
+          />
         </div>
-      ) : (
-        <div className="space-y-4">
-          {managedAgents.map((agent) => (
-            <div 
-              key={agent.id} 
-              className="bg-white rounded-2xl p-6 shadow-sm border hover:shadow-md transition-all duration-150 cursor-pointer active:shadow-sm active:scale-[0.98] active:bg-gray-50"
-              onClick={() => handleManagementChat(agent.id)}
-            >
-              {/* Header */}
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center space-x-3">
-                  <div 
-                    className="w-12 h-12 rounded-2xl flex items-center justify-center overflow-hidden"
-                    style={{ backgroundColor: agent.backgroundColor }}
-                  >
-                    {(agent.isCustomIcon && agent.icon?.startsWith('/uploads/')) ? (
-                      <img 
-                        src={agent.icon} 
-                        alt={`${agent.name} icon`}
-                        className="w-full h-full object-cover"
-                        onError={(e) => {
-                          console.log(`Failed to load custom icon: ${agent.icon}`);
-                          const target = e.target as HTMLImageElement;
-                          target.style.display = 'none';
-                          target.nextElementSibling?.classList.remove('hidden');
-                        }}
-                      />
-                    ) : (
-                      (() => {
-                        const IconComponent = getIconComponent(agent.icon);
-                        return <IconComponent className="text-white w-5 h-5" />;
-                      })()
-                    )}
-                    {(agent.isCustomIcon && agent.icon?.startsWith('/uploads/')) && (
-                      (() => {
-                        const IconComponent = getIconComponent(agent.icon);
-                        return <IconComponent className="text-white w-5 h-5 hidden" />;
-                      })()
-                    )}
-                  </div>
-                  <div>
-                    <h3 className="font-medium text-gray-900 korean-text">{agent.name}</h3>
-                    <p className="text-sm text-gray-600 korean-text">{agent.description}</p>
-                  </div>
-                </div>
-              </div>
+      </div>
 
-              {/* Badges */}
-              <div className="flex space-x-2 mb-4">
-                <Badge variant="secondary" className="text-xs">{agent.category}</Badge>
-                <Badge className="text-xs bg-green-100 text-green-700 hover:bg-green-100">{t('agent.active')}</Badge>
-              </div>
-
-              {/* Statistics Grid */}
-              {agent.stats && (
-                <>
-                  <div className="grid grid-cols-2 gap-4 mb-4">
-                    <div className="flex items-center space-x-2">
-                      <Users className="text-gray-500 w-4 h-4" />
-                      <span className="text-sm text-gray-600">사용자:</span>
-                      <span className="font-medium text-gray-900">{agent.stats.activeUsers}명</span>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <MessageCircle className="text-gray-500 w-4 h-4" />
-                      <span className="text-sm text-gray-600">{t('agent.totalUsers')}:</span>
-                      <span className="font-medium text-gray-900">{agent.stats.totalMessages}개</span>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <TrendingUp className="text-gray-500 w-4 h-4" />
-                      <span className="text-sm text-gray-600">{t('agent.satisfaction')}:</span>
-                      <span className="font-medium text-gray-900">{agent.stats.usagePercentage}%</span>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <Trophy className="text-gray-500 w-4 h-4" />
-                      <span className="text-sm text-gray-600">{t('agent.ranking')}:</span>
-                      <span className="font-medium text-gray-900">#{agent.stats.ranking}</span>
-                    </div>
-                  </div>
-
-                  {/* Progress Bar */}
-                  <div className="space-y-2 mb-4">
-                    <div className="flex justify-between items-center">
-                      <span className="text-sm text-gray-600">사용률</span>
-                      <span className="text-sm font-medium text-gray-900">{agent.stats.usagePercentage}%</span>
-                    </div>
-                    <Progress value={agent.stats.usagePercentage} className="h-2" />
-                  </div>
-                </>
-              )}
-
-
-            </div>
-          ))}
+      {/* App Settings */}
+      <div className="bg-white mt-3">
+        <SectionHeader title="앱 설정" />
+        <div className="border-b border-gray-200">
+          <SettingItem
+            icon={Bell}
+            title="알림 설정"
+            subtitle="푸시 알림 및 이메일 설정"
+            onClick={() => {
+              toast({
+                title: "준비 중",
+                description: "알림 설정 기능은 곧 제공됩니다.",
+              });
+            }}
+          />
         </div>
-      )}
-      
+      </div>
 
+      {/* Community Features */}
+      <div className="bg-white mt-3">
+        <SectionHeader title="커뮤니티" />
+        <div className="border-b border-gray-200">
+          <SettingItem
+            icon={MessageCircle}
+            title="익명 고민 상담"
+            subtitle="교인들의 익명 고민 확인 및 답변"
+            onClick={() => {
+              toast({
+                title: "준비 중",
+                description: "익명 고민 상담 기능은 곧 제공됩니다.",
+              });
+            }}
+          />
+        </div>
+      </div>
 
-      {selectedAgent && (
-        <IconChangeModal
-          agent={selectedAgent}
-          isOpen={isIconModalOpen}
-          onClose={() => setIsIconModalOpen(false)}
-          onSuccess={handleIconChangeSuccess}
-        />
-      )}
+      {/* Payment */}
+      <div className="bg-white mt-3">
+        <SectionHeader title="결제" />
+        <div className="border-b border-gray-200">
+          <SettingItem
+            icon={CreditCard}
+            title="결제 관리"
+            subtitle="헌금 내역 및 결제 수단 관리"
+            onClick={() => {
+              toast({
+                title: "준비 중",
+                description: "결제 관리 기능은 곧 제공됩니다.",
+              });
+            }}
+          />
+        </div>
+      </div>
     </div>
   );
 }

@@ -274,26 +274,32 @@ function Home() {
 
           {/* Tab Navigation - Show if user has management privileges or is agent_admin/master_admin */}
           {(user?.role === 'agent_admin' || user?.role === 'master_admin' || user?.userType === 'agent_admin' || user?.userType === 'master_admin') && (
-            <div className="flex bg-gray-100 dark:bg-gray-800 rounded-lg p-1 mt-4">
+            <div className="flex border-b border-gray-200 dark:border-gray-700">
               <button 
-                className={`flex-1 py-2.5 px-4 text-sm font-medium rounded-md transition-all duration-200 korean-text ${
+                className={`flex-1 py-3 text-sm font-medium transition-colors relative korean-text ${
                   activeTab === "chat" 
-                    ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 shadow-sm" 
-                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
+                    ? "text-blue-600 dark:text-blue-500" 
+                    : "text-gray-500 dark:text-gray-400"
                 }`}
                 onClick={() => setActiveTab("chat")}
               >
                 {t('home:tabs.chat')}
+                {activeTab === "chat" && (
+                  <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-500"></div>
+                )}
               </button>
               <button 
-                className={`flex-1 py-2.5 px-4 text-sm font-medium rounded-md transition-all duration-200 korean-text ${
+                className={`flex-1 py-3 text-sm font-medium transition-colors relative korean-text ${
                   activeTab === "management" 
-                    ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 shadow-sm" 
-                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
+                    ? "text-blue-600 dark:text-blue-500" 
+                    : "text-gray-500 dark:text-gray-400"
                 }`}
                 onClick={() => setActiveTab("management")}
               >
                 {t('home:tabs.management')}
+                {activeTab === "management" && (
+                  <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-500"></div>
+                )}
               </button>
             </div>
           )}
