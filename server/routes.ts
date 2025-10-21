@@ -5244,10 +5244,10 @@ export async function setupDocumentFix(app: Express) {
   app.post('/api/group-chats/:groupChatId/character-agent', isAuthenticated, async (req: any, res) => {
     try {
       const groupChatId = parseInt(req.params.groupChatId);
-      const { character, relationship = "친구", languagePreference = "question_language", debateIntensity = 0.5 } = req.body;
+      const { character, characterId, relationship = "친구", languagePreference = "question_language", debateIntensity = 0.5 } = req.body;
       const userId = req.user.id;
 
-      console.log('[캐릭터 변환] 요청 데이터:', { groupChatId, character: character?.name, relationship, languagePreference, debateIntensity });
+      console.log('[캐릭터 변환] 요청 데이터:', { groupChatId, character: character?.name, characterId, relationship, languagePreference, debateIntensity });
 
       // 입력 검증
       if (!character) {
@@ -5331,6 +5331,17 @@ export async function setupDocumentFix(app: Express) {
       // 새로운 에이전트 생성
       const newAgent = await storage.createAgent(agentData);
       console.log('[캐릭터 변환] 에이전트 생성 완료:', newAgent.id);
+
+      // 추천 캐릭터 테이블에 agentId 업데이트
+      if (characterId) {
+        try {
+          await storage.updateRecommendedCharacterAgentId(characterId, newAgent.id);
+          console.log('[캐릭터 변환] 추천 캐릭터 테이블 업데이트 완료:', { characterId, agentId: newAgent.id });
+        } catch (error) {
+          console.warn('[캐릭터 변환] 추천 캐릭터 테이블 업데이트 실패 (에이전트 생성은 성공):', error);
+          // 업데이트 실패해도 에이전트 생성은 성공으로 처리
+        }
+      }
 
       // 그룹 채팅에 에이전트 추가
       await storage.addAgentToGroupChat(groupChatId, newAgent.id);

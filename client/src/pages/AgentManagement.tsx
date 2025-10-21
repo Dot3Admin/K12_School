@@ -618,13 +618,6 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                       const mostRecentChat = groupChats.length > 0 ? groupChats[0] : null;
                       const chatCount = groupChats.length;
                       
-                      console.log(`[RENDER] Agent ${agent.id} (${agent.name}):`, {
-                        groupChats,
-                        mostRecentChat,
-                        chatCount,
-                        hasGroupChats: groupChats.length > 0
-                      });
-                      
                       return (
                         <div key={agent.id} className="p-4 border border-gray-200 dark:border-gray-600 rounded-lg">
                           <div className="flex items-center justify-between">
@@ -814,15 +807,6 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                       const groupChats = agent ? agentGroupChats[agent.id] || [] : [];
                       const mostRecentChat = groupChats.length > 0 ? groupChats[0] : null;
                       const chatCount = groupChats.length;
-                      
-                      console.log(`[RENDER CHAR] Character ${character.id} (${charData.name}):`, {
-                        characterAgentId: character.agentId,
-                        foundAgent: agent ? `Agent ${agent.id} (${agent.name})` : 'NOT FOUND',
-                        managedAgentsIds: managedAgents.map(a => a.id),
-                        groupChats,
-                        mostRecentChat,
-                        chatCount
-                      });
                       
                       return (
                         <div key={character.id} className="p-4 border border-gray-200 dark:border-gray-600 rounded-lg">

@@ -207,6 +207,7 @@ export interface IStorage {
   // Recommended Characters operations
   saveRecommendedCharacters(userId: string, topic: string, characters: any[]): Promise<void>;
   getUserRecommendedCharacters(userId: string): Promise<RecommendedCharacter[]>;
+  updateRecommendedCharacterAgentId(characterId: number, agentId: number): Promise<void>;
   
   // Chat Participants operations
   addChatParticipant(participantData: InsertChatParticipant): Promise<ChatParticipant>;
@@ -2109,6 +2110,20 @@ export class DatabaseStorage implements IStorage {
       return characters;
     } catch (error) {
       console.error('추천 캐릭터 조회 오류:', error);
+      throw error;
+    }
+  }
+
+  async updateRecommendedCharacterAgentId(characterId: number, agentId: number): Promise<void> {
+    try {
+      await db
+        .update(recommendedCharacters)
+        .set({ agentId })
+        .where(eq(recommendedCharacters.id, characterId));
+      
+      console.log(`[추천 캐릭터 업데이트] 캐릭터 ${characterId}에 에이전트 ID ${agentId} 연결 완료`);
+    } catch (error) {
+      console.error(`[추천 캐릭터 업데이트] 에이전트 ID 업데이트 오류 (캐릭터 ${characterId}, 에이전트 ${agentId}):`, error);
       throw error;
     }
   }

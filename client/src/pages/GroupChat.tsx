@@ -2260,7 +2260,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
           const response = await fetch(`/api/group-chats/${groupChatId}/character-agent`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ character, relationship, languagePreference, debateIntensity }),
+            body: JSON.stringify({ character, characterId: character.id, relationship, languagePreference, debateIntensity }),
             credentials: 'include',
           });
 
@@ -2327,7 +2327,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       const response = await fetch(`/api/group-chats/${groupChatId}/character-agent`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ character, relationship }),
+        body: JSON.stringify({ character, characterId: character.id, relationship }),
         credentials: 'include',
       });
 
