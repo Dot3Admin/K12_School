@@ -198,7 +198,7 @@ export default function AuthPage() {
 
               {/* Username Field */}
               <div>
-                <label className="block text-gray-500 text-sm mb-2">{t('auth.username')}</label>
+                <label className="block text-gray-500 text-sm mb-2">계정</label>
                 <input
                   type="text"
                   placeholder={t('auth.usernamePlaceholder')}
