@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Settings, Globe, Eye, EyeOff, GraduationCap, UserCheck, Shield } from "lucide-react";
+import { Settings, Globe, Eye, EyeOff, GraduationCap, UserCheck, Shield, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -246,14 +246,14 @@ export default function AuthPage() {
               <div>
                 <label className="block text-gray-500 text-sm mb-4">{t('auth.demoAccounts')}</label>
                 <div className="grid grid-cols-3 gap-3">
-                  {/* 학생계정 */}
+                  {/* 사용자계정 */}
                   <button
                     type="button"
                     onClick={() => {
                       setSelectedAccountType("student");
                       loginForm.setValue("username", "user1082");
                       loginForm.setValue("password", "student123");
-                      // 학생 계정 자동 로그인
+                      // 사용자 계정 자동 로그인
                       setTimeout(() => {
                         const formData = { username: "user1082", password: "student123" };
                         onLogin(formData);
@@ -265,8 +265,8 @@ export default function AuthPage() {
                         : "border-gray-200 bg-gray-50 text-gray-600 hover:border-gray-300"
                     }`}
                   >
-                    <GraduationCap className="w-6 h-6" />
-                    <span className="text-xs font-medium">{t('auth.studentAccount').replace('👨‍🎓 ', '')}</span>
+                    <User className="w-6 h-6" />
+                    <span className="text-xs font-medium">사용자 계정</span>
                   </button>
 
                   {/* 교직원계정 */}
