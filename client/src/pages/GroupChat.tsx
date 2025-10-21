@@ -357,7 +357,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   }, [queueState, tempToServerMap, renderedMessageIds]);
 
   // 그룹 채팅 정보 조회
-  const { data: groupChat, isLoading } = useQuery<GroupChatWithDetails>({
+  const { data: groupChat, isLoading, isError, error } = useQuery<GroupChatWithDetails>({
     queryKey: [`/api/group-chats/${groupChatId}`],
     enabled: !!groupChatId,
   });
@@ -1993,12 +1993,34 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     }
   };
 
-  if (isLoading || !groupChat) {
+  if (isLoading) {
     return (
       <div className="min-h-screen bg-white flex items-center justify-center">
         <div className="text-center">
           <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
           <p className="text-muted-foreground">로딩 중...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (isError || !groupChat) {
+    const errorMessage = error instanceof Error 
+      ? (error as any)?.message || error.message 
+      : '채팅방을 불러올 수 없습니다.';
+    
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="text-center max-w-md mx-auto p-6">
+          <div className="text-red-500 text-4xl mb-4">⚠️</div>
+          <h2 className="text-xl font-semibold mb-2">접근 제한</h2>
+          <p className="text-muted-foreground mb-4">{errorMessage}</p>
+          <button
+            onClick={() => window.history.back()}
+            className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90"
+          >
+            돌아가기
+          </button>
         </div>
       </div>
     );
