@@ -846,9 +846,13 @@ interface TokenUsage {
   detailCategory?: string;
 }
 
-function MasterAdmin() {
+interface MasterAdminProps {
+  initialTab?: string;
+}
+
+function MasterAdmin({ initialTab = "dashboard" }: MasterAdminProps = {}) {
   const { t, language } = useLanguage();
-  const [activeTab, setActiveTab] = useState("dashboard");
+  const [activeTab, setActiveTab] = useState(initialTab);
   
   // 에이전트 검색 모달 상태
   const [isAgentSearchDialogOpen, setIsAgentSearchDialogOpen] = useState(false);

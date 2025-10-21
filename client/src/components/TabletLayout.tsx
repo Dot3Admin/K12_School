@@ -20,6 +20,7 @@ import { LanguageSelector } from "@/components/LanguageSelector";
 import { AccountSettingsModal } from "@/components/AccountSettingsModal";
 import { useLanguage } from "@/contexts/LanguageContext";
 import IconChangeModal from "@/components/IconChangeModal";
+import MasterAdmin from "@/pages/MasterAdmin";
 import { Search, ChevronDown, LogOut, Settings, GraduationCap, Code, Bot, User, FlaskRound, Map, Languages, Dumbbell, Database, Lightbulb, Heart, Calendar, Pen, FileText, Files, Edit, Bell, BarChart3, MessageCircle, Plus, Users, CreditCard, Activity } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -94,6 +95,7 @@ function TabletLayout() {
   const [location, navigate] = useLocation();
   const params = useParams<{ agentId?: string; groupChatId?: string }>();
   const [activeTab, setActiveTab] = useState<"chat" | "management">("chat");
+  const [selectedManagementMenu, setSelectedManagementMenu] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("전체");
   const [showAccountModal, setShowAccountModal] = useState(false);
@@ -357,106 +359,112 @@ function TabletLayout() {
                 <div className="p-3 space-y-2">
                   {/* 에이전트 관리 섹션 */}
                   <div className="text-xs text-gray-500 dark:text-gray-400 px-2 pb-1 font-medium">에이전트 관리</div>
-                  <Link href="/master-admin?tab=agents">
-                    <div className="flex items-start p-3 rounded-2xl bg-card hover:bg-blue-100 dark:hover:bg-blue-800 cursor-pointer transition-colors">
-                      <div className="w-10 h-10 flex items-center justify-center flex-shrink-0 mr-3">
-                        <User className="w-5 h-5 text-gray-600 dark:text-gray-400" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="font-medium text-foreground korean-text">에이전트 관리</div>
-                        <div className="text-sm text-muted-foreground korean-text">이름, 관계, 언어, 관계 등</div>
-                      </div>
-                      <svg className="w-5 h-5 text-gray-400 flex-shrink-0 ml-2 mt-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                      </svg>
+                  <div 
+                    className="flex items-start p-3 rounded-2xl bg-card hover:bg-blue-100 dark:hover:bg-blue-800 cursor-pointer transition-colors"
+                    onClick={() => setSelectedManagementMenu('agents')}
+                  >
+                    <div className="w-10 h-10 flex items-center justify-center flex-shrink-0 mr-3">
+                      <User className="w-5 h-5 text-gray-600 dark:text-gray-400" />
                     </div>
-                  </Link>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium text-foreground korean-text">에이전트 관리</div>
+                      <div className="text-sm text-muted-foreground korean-text">이름, 관계, 언어, 관계 등</div>
+                    </div>
+                    <svg className="w-5 h-5 text-gray-400 flex-shrink-0 ml-2 mt-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                  </div>
 
                   {/* 회원 관리 섹션 */}
                   <div className="text-xs text-gray-500 dark:text-gray-400 px-2 pb-1 pt-2 font-medium">회원 관리</div>
-                  <Link href="/master-admin?tab=users">
-                    <div className="flex items-start p-3 rounded-2xl bg-card hover:bg-blue-100 dark:hover:bg-blue-800 cursor-pointer transition-colors relative">
-                      <div className="w-10 h-10 flex items-center justify-center flex-shrink-0 mr-3">
-                        <Users className="w-5 h-5 text-gray-600 dark:text-gray-400" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="font-medium text-foreground korean-text">회원 신청 관리</div>
-                        <div className="text-sm text-muted-foreground korean-text">가입 신청 승인 및 차단</div>
-                      </div>
-                      <span className="bg-red-500 text-white text-xs font-bold rounded-full px-2 py-0.5 min-w-[18px] h-[18px] flex items-center justify-center flex-shrink-0 mr-2">3</span>
-                      <svg className="w-5 h-5 text-gray-400 flex-shrink-0 mt-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                      </svg>
+                  <div 
+                    className="flex items-start p-3 rounded-2xl bg-card hover:bg-blue-100 dark:hover:bg-blue-800 cursor-pointer transition-colors relative"
+                    onClick={() => setSelectedManagementMenu('users')}
+                  >
+                    <div className="w-10 h-10 flex items-center justify-center flex-shrink-0 mr-3">
+                      <Users className="w-5 h-5 text-gray-600 dark:text-gray-400" />
                     </div>
-                  </Link>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium text-foreground korean-text">회원 신청 관리</div>
+                      <div className="text-sm text-muted-foreground korean-text">가입 신청 승인 및 차단</div>
+                    </div>
+                    <span className="bg-red-500 text-white text-xs font-bold rounded-full px-2 py-0.5 min-w-[18px] h-[18px] flex items-center justify-center flex-shrink-0 mr-2">3</span>
+                    <svg className="w-5 h-5 text-gray-400 flex-shrink-0 mt-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                  </div>
 
                   {/* 고민 및 질문 분석 섹션 */}
                   <div className="text-xs text-gray-500 dark:text-gray-400 px-2 pb-1 pt-2 font-medium">고민 및 질문 분석</div>
-                  <Link href="/master-admin?tab=analytics">
-                    <div className="flex items-start p-3 rounded-2xl bg-card hover:bg-blue-100 dark:hover:bg-blue-800 cursor-pointer transition-colors">
-                      <div className="w-10 h-10 flex items-center justify-center flex-shrink-0 mr-3">
-                        <Activity className="w-5 h-5 text-gray-600 dark:text-gray-400" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="font-medium text-foreground korean-text">고민 및 질문 분석</div>
-                        <div className="text-sm text-muted-foreground korean-text">고민 / 질문 / 연령 / 지역 / 성별 데이터 분석</div>
-                      </div>
-                      <svg className="w-5 h-5 text-gray-400 flex-shrink-0 ml-2 mt-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                      </svg>
+                  <div 
+                    className="flex items-start p-3 rounded-2xl bg-card hover:bg-blue-100 dark:hover:bg-blue-800 cursor-pointer transition-colors"
+                    onClick={() => setSelectedManagementMenu('analytics')}
+                  >
+                    <div className="w-10 h-10 flex items-center justify-center flex-shrink-0 mr-3">
+                      <Activity className="w-5 h-5 text-gray-600 dark:text-gray-400" />
                     </div>
-                  </Link>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium text-foreground korean-text">고민 및 질문 분석</div>
+                      <div className="text-sm text-muted-foreground korean-text">고민 / 질문 / 연령 / 지역 / 성별 데이터 분석</div>
+                    </div>
+                    <svg className="w-5 h-5 text-gray-400 flex-shrink-0 ml-2 mt-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                  </div>
 
                   {/* 앱 설정 섹션 */}
                   <div className="text-xs text-gray-500 dark:text-gray-400 px-2 pb-1 pt-2 font-medium">앱 설정</div>
-                  <Link href="/master-admin?tab=notifications">
-                    <div className="flex items-start p-3 rounded-2xl bg-card hover:bg-blue-100 dark:hover:bg-blue-800 cursor-pointer transition-colors">
-                      <div className="w-10 h-10 flex items-center justify-center flex-shrink-0 mr-3">
-                        <Bell className="w-5 h-5 text-gray-600 dark:text-gray-400" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="font-medium text-foreground korean-text">알림 설정</div>
-                        <div className="text-sm text-muted-foreground korean-text">푸시 알림 및 이메일 설정</div>
-                      </div>
-                      <svg className="w-5 h-5 text-gray-400 flex-shrink-0 ml-2 mt-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                      </svg>
+                  <div 
+                    className="flex items-start p-3 rounded-2xl bg-card hover:bg-blue-100 dark:hover:bg-blue-800 cursor-pointer transition-colors"
+                    onClick={() => setSelectedManagementMenu('notifications')}
+                  >
+                    <div className="w-10 h-10 flex items-center justify-center flex-shrink-0 mr-3">
+                      <Bell className="w-5 h-5 text-gray-600 dark:text-gray-400" />
                     </div>
-                  </Link>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium text-foreground korean-text">알림 설정</div>
+                      <div className="text-sm text-muted-foreground korean-text">푸시 알림 및 이메일 설정</div>
+                    </div>
+                    <svg className="w-5 h-5 text-gray-400 flex-shrink-0 ml-2 mt-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                  </div>
 
                   {/* 커뮤니티 섹션 */}
                   <div className="text-xs text-gray-500 dark:text-gray-400 px-2 pb-1 pt-2 font-medium">커뮤니티</div>
-                  <Link href="/master-admin?tab=community">
-                    <div className="flex items-start p-3 rounded-2xl bg-card hover:bg-blue-100 dark:hover:bg-blue-800 cursor-pointer transition-colors">
-                      <div className="w-10 h-10 flex items-center justify-center flex-shrink-0 mr-3">
-                        <MessageCircle className="w-5 h-5 text-gray-600 dark:text-gray-400" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="font-medium text-foreground korean-text">익명 고민 상담</div>
-                        <div className="text-sm text-muted-foreground korean-text">교인들의 익명 고민 확인 및 답변</div>
-                      </div>
-                      <svg className="w-5 h-5 text-gray-400 flex-shrink-0 ml-2 mt-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                      </svg>
+                  <div 
+                    className="flex items-start p-3 rounded-2xl bg-card hover:bg-blue-100 dark:hover:bg-blue-800 cursor-pointer transition-colors"
+                    onClick={() => setSelectedManagementMenu('community')}
+                  >
+                    <div className="w-10 h-10 flex items-center justify-center flex-shrink-0 mr-3">
+                      <MessageCircle className="w-5 h-5 text-gray-600 dark:text-gray-400" />
                     </div>
-                  </Link>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium text-foreground korean-text">익명 고민 상담</div>
+                      <div className="text-sm text-muted-foreground korean-text">교인들의 익명 고민 확인 및 답변</div>
+                    </div>
+                    <svg className="w-5 h-5 text-gray-400 flex-shrink-0 ml-2 mt-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                  </div>
 
                   {/* 결제 섹션 */}
                   <div className="text-xs text-gray-500 dark:text-gray-400 px-2 pb-1 pt-2 font-medium">결제</div>
-                  <Link href="/master-admin?tab=payments">
-                    <div className="flex items-start p-3 rounded-2xl bg-card hover:bg-blue-100 dark:hover:bg-blue-800 cursor-pointer transition-colors">
-                      <div className="w-10 h-10 flex items-center justify-center flex-shrink-0 mr-3">
-                        <CreditCard className="w-5 h-5 text-gray-600 dark:text-gray-400" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="font-medium text-foreground korean-text">결제 관리</div>
-                        <div className="text-sm text-muted-foreground korean-text">헌금 내역 및 결제 수단 관리</div>
-                      </div>
-                      <svg className="w-5 h-5 text-gray-400 flex-shrink-0 ml-2 mt-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                      </svg>
+                  <div 
+                    className="flex items-start p-3 rounded-2xl bg-card hover:bg-blue-100 dark:hover:bg-blue-800 cursor-pointer transition-colors"
+                    onClick={() => setSelectedManagementMenu('payments')}
+                  >
+                    <div className="w-10 h-10 flex items-center justify-center flex-shrink-0 mr-3">
+                      <CreditCard className="w-5 h-5 text-gray-600 dark:text-gray-400" />
                     </div>
-                  </Link>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium text-foreground korean-text">결제 관리</div>
+                      <div className="text-sm text-muted-foreground korean-text">헌금 내역 및 결제 수단 관리</div>
+                    </div>
+                    <svg className="w-5 h-5 text-gray-400 flex-shrink-0 ml-2 mt-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                  </div>
                 </div>
               ) : (
                 // Chat list in left panel
@@ -625,8 +633,13 @@ function TabletLayout() {
                   <ChatInterface agent={selectedAgent} isManagementMode={true} />
                 );
               }
-              // Management tab - show placeholder or empty state
+              // Management tab - show selected management page or placeholder
               if (activeTab === "management") {
+                if (selectedManagementMenu) {
+                  // Show MasterAdmin page with selected tab
+                  return <MasterAdmin initialTab={selectedManagementMenu} />;
+                }
+                // Show placeholder when no menu selected
                 return (
                   <div className="flex items-center justify-center h-full bg-white dark:bg-gray-900">
                     <div className="text-center korean-text max-w-md mx-auto px-4">
