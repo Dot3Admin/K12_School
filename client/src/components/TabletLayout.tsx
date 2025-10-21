@@ -20,7 +20,7 @@ import { LanguageSelector } from "@/components/LanguageSelector";
 import { AccountSettingsModal } from "@/components/AccountSettingsModal";
 import { useLanguage } from "@/contexts/LanguageContext";
 import IconChangeModal from "@/components/IconChangeModal";
-import { Search, ChevronDown, LogOut, Settings, GraduationCap, Code, Bot, User, FlaskRound, Map, Languages, Dumbbell, Database, Lightbulb, Heart, Calendar, Pen, FileText, Files, Edit, Bell, BarChart3, MessageCircle, Plus, Users, CreditCard } from "lucide-react";
+import { Search, ChevronDown, LogOut, Settings, GraduationCap, Code, Bot, User, FlaskRound, Map, Languages, Dumbbell, Database, Lightbulb, Heart, Calendar, Pen, FileText, Files, Edit, Bell, BarChart3, MessageCircle, Plus, Users, CreditCard, Activity } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -363,6 +363,7 @@ function TabletLayout() {
                         <User className="w-5 h-5 text-gray-600 dark:text-gray-400" />
                       </div>
                       <div className="flex-1 min-w-0">
+                        <div className="font-medium text-foreground korean-text">에이전트 관리</div>
                         <div className="text-sm text-muted-foreground korean-text">이름, 관계, 언어, 관계 등</div>
                       </div>
                       <svg className="w-5 h-5 text-gray-400 flex-shrink-0 ml-2 mt-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -394,10 +395,10 @@ function TabletLayout() {
                   <Link href="/master-admin?tab=analytics">
                     <div className="flex items-start p-3 rounded-2xl bg-card hover:bg-blue-100 dark:hover:bg-blue-800 cursor-pointer transition-colors">
                       <div className="w-10 h-10 flex items-center justify-center flex-shrink-0 mr-3">
-                        <BarChart3 className="w-5 h-5 text-gray-600 dark:text-gray-400" />
+                        <Activity className="w-5 h-5 text-gray-600 dark:text-gray-400" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="text-sm text-muted-foreground korean-text">고민/ 질문/ 연령 / 지역 / 성별 데이터 분석</div>
+                        <div className="text-sm text-muted-foreground korean-text">고민 / 질문 / 연령 / 지역 / 성별 데이터 분석</div>
                       </div>
                       <svg className="w-5 h-5 text-gray-400 flex-shrink-0 ml-2 mt-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
