@@ -892,6 +892,25 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  async getGroupChatByEmbedCode(embedCode: string): Promise<any> {
+    try {
+      const results = await db
+        .select()
+        .from(groupChats)
+        .where(eq(groupChats.embedCode, embedCode))
+        .limit(1);
+
+      if (results.length === 0) {
+        return null;
+      }
+
+      return results[0];
+    } catch (error) {
+      console.error('Error getting group chat by embed code:', error);
+      throw error;
+    }
+  }
+
   async addGroupChatMember(data: any): Promise<any> {
     try {
       // Check if member already exists to prevent duplicates

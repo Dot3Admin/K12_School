@@ -3230,6 +3230,104 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
+  // 임베드 코드로 그룹 채팅 정보 조회 (인증 불필요)
+  app.get('/api/embed/:embedCode', async (req: any, res) => {
+    try {
+      const embedCode = req.params.embedCode;
+      
+      // embedCode로 그룹 채팅 조회
+      const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
+      if (!groupChat) {
+        return res.status(404).json({ message: "Embed chat not found" });
+      }
+
+      // embed 타입이 아니면 접근 거부
+      if (groupChat.visibility !== 'embed') {
+        return res.status(403).json({ message: "This chat is not embeddable" });
+      }
+
+      // 멤버 정보
+      const members = await storage.getGroupChatMembers(groupChat.id);
+      const membersWithUserDetails = await Promise.all(
+        members.map(async (member) => {
+          const user = await storage.getUser(member.userId);
+          return {
+            ...member,
+            user: user || { id: member.userId, email: `${member.userId}@univ.edu` }
+          };
+        })
+      );
+
+      // 에이전트 목록
+      const agents = await storage.getGroupChatAgents(groupChat.id);
+      const agentsWithDetails = await Promise.all(
+        agents.map(async (groupAgent) => {
+          const agent = await storage.getAgent(groupAgent.agentId);
+          return {
+            ...groupAgent,
+            agent
+          };
+        })
+      );
+
+      res.json({
+        ...groupChat,
+        members: membersWithUserDetails,
+        agents: agentsWithDetails
+      });
+    } catch (error) {
+      console.error("Error fetching embed chat:", error);
+      res.status(500).json({ message: "Failed to fetch embed chat" });
+    }
+  });
+
+  // 임베드 채팅 메시지 조회 (인증 불필요)
+  app.get('/api/embed/:embedCode/messages', async (req: any, res) => {
+    try {
+      const embedCode = req.params.embedCode;
+      
+      // embedCode로 그룹 채팅 조회
+      const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
+      if (!groupChat) {
+        return res.status(404).json({ message: "Embed chat not found" });
+      }
+
+      // embed 타입이 아니면 접근 거부
+      if (groupChat.visibility !== 'embed') {
+        return res.status(403).json({ message: "This chat is not embeddable" });
+      }
+
+      const messages = await storage.getGroupChatMessages(groupChat.id);
+      
+      // 메시지에 발신자/에이전트 정보 추가
+      const messagesWithDetails = await Promise.all(
+        messages.map(async (message) => {
+          let sender = null;
+          let agent = null;
+
+          if (message.senderId) {
+            sender = await storage.getUser(message.senderId);
+          }
+
+          if (message.agentId) {
+            agent = await storage.getAgent(message.agentId);
+          }
+
+          return {
+            ...message,
+            sender,
+            agent
+          };
+        })
+      );
+
+      res.json(messagesWithDetails);
+    } catch (error) {
+      console.error("Error fetching embed chat messages:", error);
+      res.status(500).json({ message: "Failed to fetch embed chat messages" });
+    }
+  });
+
   // 특정 그룹 채팅 정보 조회
   app.get('/api/group-chats/:groupChatId', isAuthenticated, async (req: any, res) => {
     try {

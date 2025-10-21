@@ -23,6 +23,7 @@ import PersonalizationSettings from "@/pages/PersonalizationSettings";
 import TabletLayout from "@/components/TabletLayout";
 import NotFound from "@/pages/not-found";
 import StyleDemo from "@/components/StyleDemo";
+import EmbedChat from "@/pages/EmbedChat";
 
 function Router() {
   const { isAuthenticated, isLoading, user } = useAuth();
@@ -88,6 +89,8 @@ function Router() {
 
   return (
     <Switch>
+      <Route path="/embed/:embedCode" component={EmbedChat} />
+      
       {!isAuthenticated ? (
         <>
           <Route path="/auth" component={AuthPage} />
