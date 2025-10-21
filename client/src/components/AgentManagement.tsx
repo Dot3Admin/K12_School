@@ -86,7 +86,7 @@ export default function AgentManagement() {
         <div className="border-b border-gray-200">
           <SettingItem
             icon={User}
-            title="에이전트 수정"
+            title="에이전트 관리"
             subtitle="이름, 관계, 언어, 관계 등"
             onClick={() => {
               toast({
