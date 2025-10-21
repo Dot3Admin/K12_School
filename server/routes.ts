@@ -4892,8 +4892,16 @@ export async function setupDocumentFix(app: Express) {
     try {
       const groupChatId = parseInt(req.params.groupChatId);
       const userId = req.user.id;
+      const userRole = req.user.role;
 
       console.log(`[🎭 관계 매트릭스] 생성 요청: 그룹 채팅 ${groupChatId}, 사용자 ${userId}`);
+
+      // 관계 매트릭스 생성은 master_admin과 agent_admin만 가능
+      if (userRole !== 'master_admin' && userRole !== 'agent_admin') {
+        return res.status(403).json({
+          message: "관계 매트릭스 생성은 관리자 권한이 필요합니다."
+        });
+      }
 
       // 사용자가 그룹 채팅 멤버인지 확인
       const groupChat = await storage.getGroupChatById(groupChatId);
@@ -5004,6 +5012,14 @@ export async function setupDocumentFix(app: Express) {
     try {
       const groupChatId = parseInt(req.params.groupChatId);
       const userId = req.user.id;
+      const userRole = req.user.role;
+
+      // 관계 매트릭스 삭제는 master_admin과 agent_admin만 가능
+      if (userRole !== 'master_admin' && userRole !== 'agent_admin') {
+        return res.status(403).json({
+          message: "관계 매트릭스 삭제는 관리자 권한이 필요합니다."
+        });
+      }
 
       // 사용자가 그룹 채팅 멤버인지 확인
       const groupChat = await storage.getGroupChatById(groupChatId);
@@ -5688,6 +5704,14 @@ export async function setupDocumentFix(app: Express) {
         }
       }
 
+      // AI 설정 변경은 master_admin과 agent_admin만 가능
+      const userRole = req.user.role;
+      if (userRole !== 'master_admin' && userRole !== 'agent_admin') {
+        return res.status(403).json({
+          message: "AI 설정 변경은 관리자 권한이 필요합니다."
+        });
+      }
+
       // 그룹 채팅 조회 및 권한 확인
       const groupChat = await storage.getGroupChatById(groupChatId);
       if (!groupChat) {
@@ -5739,6 +5763,14 @@ export async function setupDocumentFix(app: Express) {
       const groupChatId = parseInt(req.params.groupChatId);
       const { metaPrompt } = req.body;
       const userId = req.user.id;
+      const userRole = req.user.role;
+
+      // 메타 프롬프트 변경은 master_admin과 agent_admin만 가능
+      if (userRole !== 'master_admin' && userRole !== 'agent_admin') {
+        return res.status(403).json({
+          message: "메타 프롬프트 변경은 관리자 권한이 필요합니다."
+        });
+      }
 
       // 그룹 채팅 조회 및 권한 확인
       const groupChat = await storage.getGroupChatById(groupChatId);
@@ -5928,6 +5960,14 @@ STYLE:
       const groupChatId = parseInt(req.params.groupChatId);
       const { customUnifiedPrompt, customScenarioPrompt, customMatrixPrompt } = req.body;
       const userId = req.user.id;
+      const userRole = req.user.role;
+
+      // 커스텀 프롬프트 변경은 master_admin과 agent_admin만 가능
+      if (userRole !== 'master_admin' && userRole !== 'agent_admin') {
+        return res.status(403).json({
+          message: "커스텀 프롬프트 변경은 관리자 권한이 필요합니다."
+        });
+      }
 
       // 그룹 채팅 조회 및 권한 확인
       const groupChat = await storage.getGroupChatById(groupChatId);
