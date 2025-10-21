@@ -628,25 +628,18 @@ function TabletLayout() {
               // Management tab - show placeholder or empty state
               if (activeTab === "management") {
                 return (
-                  <div className="flex flex-col h-full bg-white dark:bg-gray-900">
-                    <div className="border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
-                      <div className="px-6 py-4">
-                        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 korean-text">운영</h1>
+                  <div className="flex items-center justify-center h-full bg-white dark:bg-gray-900">
+                    <div className="text-center korean-text max-w-md mx-auto px-4">
+                      <div className="w-20 h-20 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center mx-auto mb-6">
+                        <Settings className="text-white w-10 h-10" />
                       </div>
-                    </div>
-                    <div className="flex-1 flex items-center justify-center">
-                      <div className="text-center korean-text max-w-md mx-auto px-4">
-                        <div className="w-20 h-20 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center mx-auto mb-6">
-                          <Settings className="text-white w-10 h-10" />
-                        </div>
-                        <h3 className="text-xl font-medium text-foreground mb-3">
-                          관리 메뉴를 선택하세요
-                        </h3>
-                        <p className="text-muted-foreground leading-relaxed">
-                          왼쪽에서 관리하고 싶은 메뉴를 선택하면<br />
-                          상세 내용이 이곳에 표시됩니다.
-                        </p>
-                      </div>
+                      <h3 className="text-xl font-medium text-foreground mb-3">
+                        관리 메뉴를 선택하세요
+                      </h3>
+                      <p className="text-muted-foreground leading-relaxed">
+                        왼쪽에서 관리하고 싶은 메뉴를 선택하면<br />
+                        상세 내용이 이곳에 표시됩니다.
+                      </p>
                     </div>
                   </div>
                 );
