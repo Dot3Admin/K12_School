@@ -166,6 +166,53 @@ function normalizeLanguageCode(languageCode: string): string {
   return normalizedMap[languageCode.toLowerCase()] || 'en';
 }
 
+// 🔒 그룹 채팅 접근 권한 체크 미들웨어
+async function checkGroupChatAccess(req: any, res: any, next: any) {
+  try {
+    const groupChatId = parseInt(req.params.groupChatId);
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({ message: '인증이 필요합니다.' });
+    }
+
+    if (!groupChatId || isNaN(groupChatId)) {
+      return res.status(400).json({ message: '잘못된 채팅방 ID입니다.' });
+    }
+
+    if (userId === 'master_admin') {
+      console.log(`[ACCESS] Master Admin - full access to chat ${groupChatId}`);
+      return next();
+    }
+
+    const groupChat = await storage.getGroupChat(groupChatId);
+    
+    if (!groupChat) {
+      return res.status(404).json({ message: '채팅방을 찾을 수 없습니다.' });
+    }
+
+    if (groupChat.visibility === 'embed') {
+      return res.status(403).json({ message: '임베드 전용 채팅방입니다. /embed/:embedCode를 사용하세요.' });
+    }
+
+    if (groupChat.visibility === 'public') {
+      console.log(`[ACCESS] Public chat ${groupChatId} - user ${userId} allowed`);
+      return next();
+    }
+
+    const isMember = await storage.isGroupChatMember(groupChatId, userId);
+    if (!isMember) {
+      return res.status(403).json({ message: '이 채팅방에 접근할 권한이 없습니다.' });
+    }
+
+    console.log(`[ACCESS] Private chat ${groupChatId} - member ${userId} allowed`);
+    next();
+  } catch (error: any) {
+    console.error('[ACCESS ERROR]', error);
+    res.status(500).json({ message: '권한 확인 중 오류가 발생했습니다.', error: error.message });
+  }
+}
+
 // 중앙화된 언어 해결 함수
 export async function resolveUserLanguage(
   groupChatId: number, 
@@ -3329,7 +3376,7 @@ export async function setupDocumentFix(app: Express) {
   });
 
   // 특정 그룹 채팅 정보 조회
-  app.get('/api/group-chats/:groupChatId', isAuthenticated, async (req: any, res) => {
+  app.get('/api/group-chats/:groupChatId', isAuthenticated, checkGroupChatAccess, async (req: any, res) => {
     try {
       const groupChatId = parseInt(req.params.groupChatId);
       const userId = req.user.id;
@@ -3340,13 +3387,8 @@ export async function setupDocumentFix(app: Express) {
         return res.status(404).json({ message: "Group chat not found" });
       }
 
-      // 사용자가 이 그룹 채팅의 멤버인지 확인
+      // 멤버 목록 조회
       const members = await storage.getGroupChatMembers(groupChatId);
-      const isMember = members.some(member => String(member.userId) === String(userId));
-      
-      if (!isMember) {
-        return res.status(403).json({ message: "Access denied" });
-      }
 
       // 멤버 정보에 사용자 세부 정보 포함
       const membersWithUserDetails = await Promise.all(
@@ -3395,7 +3437,7 @@ export async function setupDocumentFix(app: Express) {
   });
 
   // 그룹 채팅 메시지 조회
-  app.get('/api/group-chats/:groupChatId/messages', isAuthenticated, async (req: any, res) => {
+  app.get('/api/group-chats/:groupChatId/messages', isAuthenticated, checkGroupChatAccess, async (req: any, res) => {
     try {
       const groupChatId = parseInt(req.params.groupChatId);
       const userId = req.user.id;
@@ -3405,17 +3447,6 @@ export async function setupDocumentFix(app: Express) {
       const offset = req.query.offset ? parseInt(req.query.offset) : undefined;
       
       console.log(`📊 메시지 조회 요청: groupChatId=${groupChatId}, limit=${limit}, offset=${offset}`);
-
-      // Master Admin은 모든 그룹 채팅에 접근 가능
-      if (userId !== 'master_admin') {
-        // 사용자가 이 그룹 채팅의 멤버인지 확인
-        const members = await storage.getGroupChatMembers(groupChatId);
-        const isMember = members.some(member => String(member.userId) === String(userId));
-        
-        if (!isMember) {
-          return res.status(403).json({ message: "Access denied" });
-        }
-      }
 
       const messages = await storage.getGroupChatMessages(groupChatId, limit, offset);
       
@@ -3449,7 +3480,7 @@ export async function setupDocumentFix(app: Express) {
   });
 
   // 그룹 채팅 메시지 전송
-  app.post('/api/group-chats/:groupChatId/messages', isAuthenticated, async (req: any, res) => {
+  app.post('/api/group-chats/:groupChatId/messages', isAuthenticated, checkGroupChatAccess, async (req: any, res) => {
     console.log('🔥🔥🔥 라우트 핸들러 실행됨! 🔥🔥🔥');
     console.log('🔥 POST 요청 도달! URL:', req.url, 'Body:', JSON.stringify(req.body, null, 2));
     
