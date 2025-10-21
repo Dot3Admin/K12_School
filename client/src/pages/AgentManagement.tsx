@@ -55,16 +55,21 @@ const iconMap: Record<string, any> = {
   "fas fa-file-alt": FileText,
 };
 
-export default function AgentManagement() {
+interface AgentManagementProps {
+  isOperationsMode?: boolean;
+}
+
+export default function AgentManagement({ isOperationsMode = false }: AgentManagementProps = {}) {
   const { t } = useTranslation();
   const { groupChatId: groupChatIdFromParams } = useParams();
   const [location, setLocation] = useLocation();
   
   // Extract groupChatId from URL if useParams doesn't work (TabletLayout case)
-  const groupChatId = groupChatIdFromParams || (() => {
+  // In operations mode, groupChatId is not required
+  const groupChatId = isOperationsMode ? null : (groupChatIdFromParams || (() => {
     const match = location.match(/\/group-chat\/(\d+)/);
     return match ? match[1] : null;
-  })();
+  })());
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { user } = useAuth();
@@ -113,14 +118,21 @@ export default function AgentManagement() {
     files: [] as File[]
   });
 
-  // 그룹 채팅 정보 조회
+  // 그룹 채팅 정보 조회 (operations mode에서는 필요 없음)
   const { data: groupChat } = useQuery<GroupChatWithDetails>({
     queryKey: [`/api/group-chats/${groupChatId}`],
+    enabled: !isOperationsMode && !!groupChatId,
   });
 
   // 사용 가능한 에이전트 목록 조회
   const { data: availableAgents = [] } = useQuery<Agent[]>({
     queryKey: ['/api/agents/public'],
+  });
+
+  // Operations mode: 본인이 만든 에이전트 조회
+  const { data: managedAgents = [] } = useQuery<Agent[]>({
+    queryKey: ['/api/agents/managed'],
+    enabled: isOperationsMode,
   });
   
   // 에이전트 검색용 필터링된 목록
@@ -555,7 +567,90 @@ export default function AgentManagement() {
               <div>
                 <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-gray-100">{t('chat:agentManagement.participating')}</h3>
                 <div className="space-y-4">
-                  {groupChat?.agents?.map((groupAgent: any) => (
+                  {isOperationsMode ? (
+                    // Operations mode: 본인이 만든 에이전트 전체 표시
+                    managedAgents.map((agent: Agent) => (
+                      <div key={agent.id} className="p-4 border border-gray-200 dark:border-gray-600 rounded-lg space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            <div 
+                              className="w-10 h-10 rounded-full flex items-center justify-center overflow-hidden"
+                              style={{ backgroundColor: agent.backgroundColor || '#3b82f6' }}
+                            >
+                              {(agent.isCustomIcon && agent.icon?.startsWith('/uploads/')) ? (
+                                <img 
+                                  src={agent.icon} 
+                                  alt={`${agent.name} icon`}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <span className="text-lg">
+                                  {agent.icon || "🤖"}
+                                </span>
+                              )}
+                            </div>
+                            <span className="font-medium text-gray-900 dark:text-gray-100">{agent.name}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleEditAgent(agent)}
+                              data-testid={`button-edit-agent-${agent.id}`}
+                            >
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        </div>
+                        
+                        {/* 관계 설정 */}
+                        <div className="flex items-center gap-3 mb-3">
+                          <span className="text-sm text-gray-600 dark:text-gray-400 min-w-fit">{t('chat:agentManagement.relationship')}</span>
+                          <Select 
+                            value={agentRelationships[agent.id] || RELATIONSHIP_TYPES[0]}
+                            onValueChange={(value) => setAgentRelationships(prev => ({ ...prev, [agent.id]: value as RelationshipType }))}
+                          >
+                            <SelectTrigger className="flex-1 max-w-xs">
+                              <SelectValue>
+                                {t(`chat:relationshipTypes.${agentRelationships[agent.id] || RELATIONSHIP_TYPES[0]}`)}
+                              </SelectValue>
+                            </SelectTrigger>
+                            <SelectContent>
+                              {RELATIONSHIP_TYPES.map((type) => (
+                                <SelectItem key={type} value={type}>
+                                  {t(`chat:relationshipTypes.${type}`)}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        {/* 언어 설정 */}
+                        <div className="flex items-center gap-3">
+                          <span className="text-sm text-gray-600 dark:text-gray-400 min-w-fit">{t('chat:agentManagement.language')}</span>
+                          <Select 
+                            value={agentLanguages[agent.id] || "question_language"}
+                            onValueChange={(value) => setAgentLanguages(prev => ({ ...prev, [agent.id]: value as LanguageOption }))}
+                          >
+                            <SelectTrigger className="flex-1 max-w-xs">
+                              <SelectValue>
+                                {LANGUAGE_LABELS[agentLanguages[agent.id] || "question_language"]}
+                              </SelectValue>
+                            </SelectTrigger>
+                            <SelectContent>
+                              {LANGUAGE_OPTIONS.map((lang) => (
+                                <SelectItem key={lang} value={lang}>
+                                  {LANGUAGE_LABELS[lang]}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    // Group chat mode: 그룹 채팅의 에이전트 표시
+                    groupChat?.agents?.map((groupAgent: any) => (
                     <div key={groupAgent.agentId} className="p-4 border border-gray-200 dark:border-gray-600 rounded-lg space-y-3">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
@@ -665,9 +760,10 @@ export default function AgentManagement() {
                         )}
                       </div>
                     </div>
-                  ))}
+                  ))
+                  )}
                   
-                  {!groupChat?.agents?.length && (
+                  {!isOperationsMode && !groupChat?.agents?.length && (
                     <div className="text-center py-8 text-gray-500 dark:text-gray-400">
                       {t('chat:agentManagement.noAgents')}
                     </div>

@@ -635,8 +635,11 @@ function TabletLayout() {
               }
               // Management tab - show selected management page or placeholder
               if (activeTab === "management") {
-                if (selectedManagementMenu) {
-                  // Show MasterAdmin page with selected tab
+                if (selectedManagementMenu === 'agents') {
+                  // Show AgentManagement page for agent management
+                  return <AgentManagement isOperationsMode={true} />;
+                } else if (selectedManagementMenu) {
+                  // Show MasterAdmin page for other management menus
                   return <MasterAdmin initialTab={selectedManagementMenu} />;
                 }
                 // Show placeholder when no menu selected
