@@ -201,7 +201,7 @@ export default function AuthPage() {
                 <label className="block text-gray-500 text-sm mb-2">계정</label>
                 <input
                   type="text"
-                  placeholder={t('auth.usernamePlaceholder')}
+                  placeholder="계정/이메일 입력"
                   className="w-full px-4 py-4 border-0 border-b-2 border-gray-200 bg-transparent text-gray-800 placeholder-gray-400 focus:border-blue-500 focus:outline-none transition-colors text-lg"
                   {...loginForm.register("username")}
                 />
