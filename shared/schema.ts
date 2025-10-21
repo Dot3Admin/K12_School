@@ -296,6 +296,7 @@ export const recommendedCharacters = pgTable("recommended_characters", {
   topic: varchar("topic", { length: 100 }).notNull(), // 추천 요청 주제
   characterData: jsonb("character_data").notNull(), // 캐릭터 정보 (name, description, personality 등)
   characterHash: varchar("character_hash", { length: 64 }).notNull(), // 중복 방지용 해시
+  agentId: integer("agent_id").references(() => agents.id), // 생성된 에이전트 ID (생성 시 저장)
   createdAt: timestamp("created_at").defaultNow(),
 }, (table) => [
   index("idx_recommended_characters_user_created").on(table.userId, table.createdAt),
