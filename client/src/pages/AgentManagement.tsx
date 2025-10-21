@@ -618,6 +618,13 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                       const mostRecentChat = groupChats.length > 0 ? groupChats[0] : null;
                       const chatCount = groupChats.length;
                       
+                      console.log(`[RENDER] Agent ${agent.id} (${agent.name}):`, {
+                        groupChats,
+                        mostRecentChat,
+                        chatCount,
+                        hasGroupChats: groupChats.length > 0
+                      });
+                      
                       return (
                         <div key={agent.id} className="p-4 border border-gray-200 dark:border-gray-600 rounded-lg">
                           <div className="flex items-center justify-between">
