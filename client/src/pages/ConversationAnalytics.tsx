@@ -89,34 +89,33 @@ export default function ConversationAnalytics() {
 
   return (
     <div className="flex flex-col h-screen bg-gray-50 dark:bg-gray-900">
-      <header className="sticky top-0 z-10 flex items-center gap-2 p-4 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+      {/* 모바일 최적화 헤더 */}
+      <header className="sticky top-0 z-10 flex items-center gap-3 px-4 py-3 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
         <Button
           variant="ghost"
           size="icon"
-          onClick={() => setLocation("/agent-management")}
+          onClick={() => setLocation("/")}
           className="rounded-full"
         >
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
+        <h1 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
           고민 및 질문 분석
         </h1>
       </header>
 
-      <main className="flex-1 overflow-y-auto p-6">
-        <div className="max-w-6xl mx-auto space-y-6">
-          <div className="bg-white dark:bg-gray-800 rounded-lg p-6 shadow-sm border border-gray-200 dark:border-gray-700">
-            <h2 className="text-lg font-medium mb-4 text-gray-900 dark:text-gray-100">
-              분석 설정
-            </h2>
-            
-            <div className="flex items-center gap-4 mb-4">
-              <label className="text-sm text-gray-700 dark:text-gray-300">분석 기간:</label>
+      <main className="flex-1 overflow-y-auto p-4">
+        <div className="max-w-4xl mx-auto space-y-4">
+          {/* 분석 컨트롤 */}
+          <div className="bg-white dark:bg-gray-800 rounded-lg p-4 shadow-sm border border-gray-200 dark:border-gray-700">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-3">
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">분석 기간</label>
               <div className="flex gap-2">
                 <Button
                   variant={periodType === "week" ? "default" : "outline"}
                   onClick={() => setPeriodType("week")}
                   disabled={isAnalyzing}
+                  size="sm"
                 >
                   주간
                 </Button>
@@ -124,6 +123,7 @@ export default function ConversationAnalytics() {
                   variant={periodType === "month" ? "default" : "outline"}
                   onClick={() => setPeriodType("month")}
                   disabled={isAnalyzing}
+                  size="sm"
                 >
                   월간
                 </Button>
@@ -133,30 +133,36 @@ export default function ConversationAnalytics() {
             <Button
               onClick={handleAnalyze}
               disabled={isAnalyzing}
-              className="w-full sm:w-auto"
+              className="w-full"
             >
               {isAnalyzing ? "분석 중..." : "대화 분석 시작"}
             </Button>
           </div>
 
+          {/* 차트 영역 */}
           {chartData.length > 0 && (
-            <div className="bg-white dark:bg-gray-800 rounded-lg p-6 shadow-sm border border-gray-200 dark:border-gray-700">
-              <h2 className="text-lg font-medium mb-4 text-gray-900 dark:text-gray-100">
-                카테고리별 대화 분포
+            <div className="bg-white dark:bg-gray-800 rounded-lg p-4 shadow-sm border border-gray-200 dark:border-gray-700">
+              <h2 className="text-base font-medium mb-4 text-gray-900 dark:text-gray-100">
+                카테고리별 대화 분포 (%)
               </h2>
               
-              <div className="h-[400px]">
+              {/* 모바일 최적화된 차트 */}
+              <div className="h-[350px] sm:h-[450px] -mx-2">
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" />
+                  <LineChart 
+                    data={chartData}
+                    margin={{ top: 5, right: 10, left: -10, bottom: 5 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                     <XAxis
                       dataKey="period"
-                      tick={{ fill: "#6b7280" }}
-                      label={{ value: "기간", position: "insideBottom", offset: -5 }}
+                      tick={{ fill: "#6b7280", fontSize: 12 }}
+                      tickMargin={10}
                     />
                     <YAxis
-                      tick={{ fill: "#6b7280" }}
-                      label={{ value: "비율 (%)", angle: -90, position: "insideLeft" }}
+                      tick={{ fill: "#6b7280", fontSize: 12 }}
+                      tickMargin={5}
+                      domain={[0, 100]}
                     />
                     <Tooltip
                       contentStyle={{
@@ -164,9 +170,14 @@ export default function ConversationAnalytics() {
                         border: "1px solid #374151",
                         borderRadius: "0.5rem",
                         color: "#f9fafb",
+                        fontSize: "13px",
                       }}
+                      formatter={(value: any) => `${value}%`}
                     />
-                    <Legend />
+                    <Legend 
+                      wrapperStyle={{ fontSize: "13px" }}
+                      iconSize={12}
+                    />
                     {CATEGORIES.map((category) => (
                       <Line
                         key={category.key}
@@ -175,8 +186,8 @@ export default function ConversationAnalytics() {
                         stroke={category.color}
                         strokeWidth={2}
                         name={category.label}
-                        dot={{ r: 4 }}
-                        activeDot={{ r: 6 }}
+                        dot={{ r: 3 }}
+                        activeDot={{ r: 5 }}
                       />
                     ))}
                   </LineChart>
@@ -185,10 +196,12 @@ export default function ConversationAnalytics() {
             </div>
           )}
 
+          {/* 빈 상태 */}
           {chartData.length === 0 && !isAnalyzing && (
-            <div className="bg-white dark:bg-gray-800 rounded-lg p-12 text-center shadow-sm border border-gray-200 dark:border-gray-700">
-              <p className="text-gray-500 dark:text-gray-400">
-                분석 결과가 없습니다. "대화 분석 시작" 버튼을 눌러 분석을 시작하세요.
+            <div className="bg-white dark:bg-gray-800 rounded-lg p-8 text-center shadow-sm border border-gray-200 dark:border-gray-700">
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                분석 결과가 없습니다.<br />
+                위에서 "대화 분석 시작" 버튼을 눌러주세요.
               </p>
             </div>
           )}
