@@ -94,7 +94,7 @@ export default function ConversationAnalytics() {
         <Button
           variant="ghost"
           size="icon"
-          onClick={() => setLocation("/")}
+          onClick={() => setLocation("/management")}
           className="rounded-full"
         >
           <ArrowLeft className="h-5 w-5" />
