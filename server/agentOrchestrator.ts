@@ -854,6 +854,10 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     const complexityMaxTokens = getMaxTokens(complexity.level);
     console.log(`[🎯 단일 토큰] ${agent.name}: ${complexity.level} 레벨 → ${complexityMaxTokens} 토큰`);
     
+    // 🎚️ 유머 강도 디버깅
+    const humorLevel = (agent as any).humorLevel ?? 5;
+    console.log(`[DEBUG 유머 강도] ${agent.name}: humorLevel=${humorLevel} (agent.humorLevel=${(agent as any).humorLevel})`);
+    
     const chatResponse = await generateChatResponse(
       userMessage,
       agent.name,
@@ -870,7 +874,7 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       languageLevel,
       complexityMaxTokens, // 🎯 복잡도별 맞춤 토큰
       undefined, // userProfile
-      agent.humorLevel ?? 5 // 🎚️ 유머 강도 적용
+      humorLevel // 🎚️ 유머 강도 적용
     );
 
     // 🎭 META 정보 추출
