@@ -436,15 +436,11 @@ export class DatabaseStorage implements IStorage {
       .where(and(
         eq(conversations.userId, userId), 
         eq(conversations.agentId, agentId),
-        eq(conversations.type, type)
+        eq(conversations.type, type),
+        eq(conversations.isHidden, false) // Only find non-hidden conversations
       ));
 
     if (existing) {
-      // If conversation exists but is hidden, unhide it
-      if (existing.isHidden) {
-        await this.unhideConversation(existing.id);
-        return { ...existing, isHidden: false };
-      }
       return existing;
     }
 
