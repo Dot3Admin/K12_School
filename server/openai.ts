@@ -1110,6 +1110,47 @@ interface UserProfile {
   occupation?: string;
 }
 
+// 🎚️ 유머 강도에 따른 응답 가이드라인 생성
+function generateHumorLevelPrompt(humorLevel: number = 5): string {
+  const descriptions = {
+    0: "매우 진지하고 분석적인 톤. 유머 없음.",
+    2: "부드럽고 현실적인 말투, 가끔 미소 짓게 하는 표현.",
+    4: "자연스러운 대화 중 가벼운 위트나 일상적인 농담을 사용.",
+    6: "밝고 친근하며, 대화 중 자주 재치 있는 표현을 사용.",
+    8: "적극적으로 유머를 구사하며, 상황 비유나 드립을 곁들임.",
+    10: "개그맨 수준의 폭발적인 유머. 리액션과 장난이 풍부함."
+  };
+
+  const guideMap: Record<number, string> = {
+    0: descriptions[0],
+    1: descriptions[0],
+    2: descriptions[2],
+    3: descriptions[2],
+    4: descriptions[4],
+    5: descriptions[4],
+    6: descriptions[6],
+    7: descriptions[6],
+    8: descriptions[8],
+    9: descriptions[8],
+    10: descriptions[10]
+  };
+
+  const guide = guideMap[humorLevel] || descriptions[4];
+
+  return `
+
+🎚️ **유머 강도 설정: ${humorLevel}/10**
+
+${guide}
+
+⚙️ **유머 답변 지침:**
+- 질문의 본질을 놓치지 말고, 먼저 정확하게 답한 뒤 유머를 덧붙이세요.
+- 유머는 따뜻하고 긍정적이어야 하며, 누구에게도 불쾌감을 주지 않아야 합니다.
+- 실제 인물이나 브랜드 이름을 직접 언급하지 마세요.
+- 사용자가 진지한 질문을 할 경우, 유머 강도에 맞게 톤을 자동으로 조절하세요.
+`;
+}
+
 // 🔄 페르소나 OS: 캐릭터별 고유성 강화 시스템 프롬프트
 function buildPersonaSystemPrompt(
   agentName: string,
@@ -1121,7 +1162,8 @@ function buildPersonaSystemPrompt(
   relationship?: string,
   detectedAgentLanguage?: string,
   languageLevel?: number | null,
-  userProfile?: UserProfile
+  userProfile?: UserProfile,
+  humorLevel: number = 5
 ): string {
   
   // 🎭 캐릭터별 고유 보이스프린트 생성
@@ -1159,6 +1201,10 @@ ${coreBeliefs.mantras.map(m => `• ${m}`).join('\n')}
 - 성격: ${personality}
 - 말투: ${speechStyle}
 - 접근 방식: ${agentName}라면 어떻게 생각하고 답변할지 깊이 고민하세요`;
+
+  // 유머 강도 프롬프트 추가
+  const humorPrompt = generateHumorLevelPrompt(humorLevel);
+  systemPrompt += humorPrompt;
 
   // 관계별 행동 오버레이 추가
   if (relationshipOverlay) {
@@ -1993,7 +2039,8 @@ export async function generateChatResponse(
   relationship?: string,
   languageLevel?: number | null,
   maxTokens?: number,
-  userProfile?: UserProfile
+  userProfile?: UserProfile,
+  humorLevel: number = 5
 ): Promise<ChatResponse> {
   try {
     const responseLanguage = getResponseLanguage(userLanguage);
@@ -2082,7 +2129,8 @@ export async function generateChatResponse(
       relationship,
       detectedAgentLanguage,
       languageLevel,
-      userProfile
+      userProfile,
+      humorLevel
     );
     
     // 📊 문서 컨텍스트 처리
@@ -2208,7 +2256,8 @@ export async function generateStreamingChatResponse(
   onChunk: (chunk: string) => void,
   relationship?: string,
   languageLevel?: number | null,
-  userProfile?: UserProfile
+  userProfile?: UserProfile,
+  humorLevel: number = 5
 ): Promise<ChatResponse> {
   try {
     const responseLanguage = getResponseLanguage(userLanguage);
@@ -2233,7 +2282,8 @@ export async function generateStreamingChatResponse(
       relationship,
       detectedAgentLanguage,
       languageLevel,
-      userProfile
+      userProfile,
+      humorLevel
     );
     
     // 📊 문서 컨텍스트 처리

@@ -1532,7 +1532,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           undefined, // relationship (1:1 채팅에서는 기본 관계)
           languageLevel, // 🎯 언어 레벨 적용 (개인 채팅 기본값: 3)
           undefined, // maxTokens
-          userProfile // 🎯 사용자 프로필 정보 전달
+          userProfile, // 🎯 사용자 프로필 정보 전달
+          agent.humorLevel ?? 5 // 🎚️ 유머 강도 적용
         );
       } else {
         // Generate AI response with chatbot type and persona
@@ -1551,7 +1552,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           undefined, // relationship (1:1 채팅에서는 기본 관계)
           languageLevel, // 🎯 언어 레벨 적용 (개인 채팅 기본값: 3)
           undefined, // maxTokens
-          userProfile // 🎯 사용자 프로필 정보 전달
+          userProfile, // 🎯 사용자 프로필 정보 전달
+          agent.humorLevel ?? 5 // 🎚️ 유머 강도 적용
         );
       }
 
