@@ -1109,6 +1109,23 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     
     console.log(`[🔍 typing_end 수신] 점진적 파싱 완료 - typing indicator 즉시 제거`);
     
+    // 🚀 큐에 남은 메시지가 있으면 모두 즉시 표시
+    if (messageQueue.length > 0) {
+      console.log(`[⚡ 큐 플러시] typing_end 수신 - 큐에 남은 ${messageQueue.length}개 메시지 즉시 표시`);
+      setDisplayedIds(prev => {
+        const newSet = new Set(Array.from(prev));
+        messageQueue.forEach(id => newSet.add(id));
+        return newSet;
+      });
+      setMessageQueue([]);
+      
+      // 타이머 정리
+      if (queueTimerRef.current) {
+        clearTimeout(queueTimerRef.current);
+        queueTimerRef.current = null;
+      }
+    }
+    
     // typing_end 이벤트를 받으면 조건 없이 typing indicator 제거
     // (점진적 파싱으로 메시지가 이미 도착한 상태이므로 대기 불필요)
     requestAnimationFrame(() => {
