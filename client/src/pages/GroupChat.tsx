@@ -74,6 +74,58 @@ import remarkGfm from 'remark-gfm';
 // ---- stable helpers (컴포넌트 밖) ----
 type Msg = GroupChatMessage;
 
+// ⚡ formatMessageTime (컴포넌트 외부로 이동 - 의존성 없음)
+const formatMessageTime = (dateString: string) => {
+  const messageDate = new Date(dateString);
+  const now = new Date();
+  
+  // 시간 표시 (오전/오후 형식)
+  const timeStr = messageDate.toLocaleTimeString('ko-KR', { 
+    hour: '2-digit', 
+    minute: '2-digit' 
+  });
+  
+  // 같은 날인지 확인
+  const isSameDay = messageDate.toDateString() === now.toDateString();
+  if (isSameDay) {
+    return timeStr; // 같은 날: "오후 11:20"
+  }
+  
+  // 같은 달인지 확인
+  const isSameMonth = messageDate.getMonth() === now.getMonth() && 
+                      messageDate.getFullYear() === now.getFullYear();
+  if (isSameMonth) {
+    const day = messageDate.getDate();
+    const weekday = ['일', '월', '화', '수', '목', '금', '토'][messageDate.getDay()];
+    return `${day}일 (${weekday}) ${timeStr}`; // 같은 달: "15일 (월) 오후 11:20"
+  }
+  
+  // 같은 년도인지 확인
+  const isSameYear = messageDate.getFullYear() === now.getFullYear();
+  if (isSameYear) {
+    const month = messageDate.getMonth() + 1;
+    const day = messageDate.getDate();
+    const weekday = ['일', '월', '화', '수', '목', '금', '토'][messageDate.getDay()];
+    return `${month}월 ${day}일 (${weekday}) ${timeStr}`; // 같은 년도: "12월 31일 (일) 오후 11:20"
+  }
+  
+  // 다른 년도
+  const year = messageDate.getFullYear();
+  const month = messageDate.getMonth() + 1;
+  const day = messageDate.getDate();
+  const weekday = ['일', '월', '화', '수', '목', '금', '토'][messageDate.getDay()];
+  return `${year}년 ${month}월 ${day}일 (${weekday}) ${timeStr}`; // 이전 년도: "2024년 12월 31일 (일) 오후 11:20"
+};
+
+// ⚡ formatTimestamp (컴포넌트 외부로 이동 - 의존성 없음)
+const formatTimestamp = (dateString: string) => {
+  const messageDate = new Date(dateString);
+  const day = messageDate.getDate();
+  const weekday = ['일', '월', '화', '수', '목', '금', '토'][messageDate.getDay()];
+  const ampm = messageDate.getHours() < 12 ? '오전' : '오후';
+  return `${day}일 (${weekday}) ${ampm}`;
+};
+
 const isTempId = (id: number | string) => {
   // 숫자 변환이 안 되면 임시로 간주
   const n = typeof id === 'string' ? Number(id) : id;
@@ -2790,77 +2842,27 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     return parts;
   };
 
-  const formatMessageTime = (dateString: string) => {
-    const messageDate = new Date(dateString);
-    const now = new Date();
-    
-    // 시간 표시 (오전/오후 형식)
-    const timeStr = messageDate.toLocaleTimeString('ko-KR', { 
-      hour: '2-digit', 
-      minute: '2-digit' 
-    });
-    
-    // 같은 날인지 확인
-    const isSameDay = messageDate.toDateString() === now.toDateString();
-    if (isSameDay) {
-      return timeStr; // 같은 날: "오후 11:20"
-    }
-    
-    // 같은 달인지 확인
-    const isSameMonth = messageDate.getMonth() === now.getMonth() && 
-                        messageDate.getFullYear() === now.getFullYear();
-    if (isSameMonth) {
-      const day = messageDate.getDate();
-      const weekday = ['일', '월', '화', '수', '목', '금', '토'][messageDate.getDay()];
-      return `${day}일 (${weekday}) ${timeStr}`; // 같은 달: "15일 (월) 오후 11:20"
-    }
-    
-    // 같은 년도인지 확인
-    const isSameYear = messageDate.getFullYear() === now.getFullYear();
-    if (isSameYear) {
-      const month = messageDate.getMonth() + 1;
-      const day = messageDate.getDate();
-      const weekday = ['일', '월', '화', '수', '목', '금', '토'][messageDate.getDay()];
-      return `${month}월 ${day}일 (${weekday}) ${timeStr}`; // 같은 년도: "12월 31일 (일) 오후 11:20"
-    }
-    
-    // 다른 년도
-    const year = messageDate.getFullYear();
-    const month = messageDate.getMonth() + 1;
-    const day = messageDate.getDate();
-    const weekday = ['일', '월', '화', '수', '목', '금', '토'][messageDate.getDay()];
-    return `${year}년 ${month}월 ${day}일 (${weekday}) ${timeStr}`; // 이전 년도: "2024년 12월 31일 (일) 오후 11:20"
-  };
-
-  // 타임스탬프 전용 포맷 (날짜만)
-  const formatTimestamp = (dateString: string) => {
-    const messageDate = new Date(dateString);
-    const day = messageDate.getDate();
-    const weekday = ['일', '월', '화', '수', '목', '금', '토'][messageDate.getDay()];
-    const ampm = messageDate.getHours() < 12 ? '오전' : '오후';
-    return `${day}일 (${weekday}) ${ampm}`;
-  };
-
-  const isMyMessage = (msg: GroupChatMessage) => {
+  // ⚡ useCallback: isMyMessage (user 의존)
+  const isMyMessage = useCallback((msg: GroupChatMessage) => {
     // 타입 불일치 방지를 위해 문자열로 변환하여 비교
     const result = String(msg.senderId) === String(user?.id);
     return result;
-  };
+  }, [user?.id]);
 
-  // 🤖 에이전트 메시지 감지 헬퍼 함수
-  const isAgentMessage = (msg: GroupChatMessage): boolean => {
+  // ⚡ useCallback: isAgentMessage (의존성 없음)
+  const isAgentMessage = useCallback((msg: GroupChatMessage): boolean => {
     const hasAgentId = msg.agentId != null && msg.agentId !== undefined;
     const hasAgent = msg.agent != null && msg.agent !== undefined;
     const hasAgentName = (msg as any).agentName != null && (msg as any).agentName !== undefined;
     
     return hasAgentId || hasAgent || hasAgentName;
-  };
+  }, []);
 
-  // 🚫 Phase 3: agentId로 에이전트 이름 찾기 (강건한 fallback 시스템)
-  const findAgentNameById = (agentId: number): string => {
+  // ⚡ useCallback: findAgentNameById (groupChat.agents 의존)
+  const findAgentNameById = useCallback((agentId: number): string => {
     const agent = groupChat?.agents.find(a => a.agent?.id === agentId || (a as any).agentId === agentId);
     return agent?.agent?.name || `에이전트 ${agentId}`;
-  };
+  }, [groupChat?.agents]);
 
   // 캐릭터 추천 페이지 표시
   if (showCharacterModal) {
