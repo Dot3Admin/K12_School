@@ -248,12 +248,20 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
   const leaveConversationMutation = useMutation({
     mutationFn: async () => {
       if (!conversation?.id) throw new Error('No conversation found');
+      console.log(`[🚪 CLIENT LEAVE] Sending DELETE request for conversation ${conversation.id}`);
       const response = await fetch(`/api/conversations/${conversation.id}`, {
         method: 'DELETE',
         credentials: 'include'
       });
-      if (!response.ok) throw new Error('Failed to leave conversation');
-      return response.json();
+      console.log(`[🚪 CLIENT LEAVE] Response status: ${response.status} ${response.statusText}`);
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ message: 'Unknown error' }));
+        console.error(`[🚪 CLIENT LEAVE] ❌ Error:`, errorData);
+        throw new Error(errorData.message || 'Failed to leave conversation');
+      }
+      const result = await response.json();
+      console.log(`[🚪 CLIENT LEAVE] ✅ Success:`, result);
+      return result;
     },
     onSuccess: async () => {
       // Remove all conversation-related caches to prevent showing hidden conversations

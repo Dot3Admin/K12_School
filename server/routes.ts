@@ -1643,7 +1643,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const conversationId = parseInt(req.params.id);
       const userId = req.user?.id;
 
+      console.log(`[🚪 LEAVE CONVERSATION] START - conversationId: ${conversationId}, userId: ${userId}`);
+
       if (isNaN(conversationId)) {
+        console.log(`[🚪 LEAVE CONVERSATION] Invalid conversation ID`);
         return res.status(400).json({ message: "Invalid conversation ID" });
       }
 
@@ -1651,16 +1654,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const allConversations = await storage.getAllConversations();
       const conversation = allConversations.find(conv => conv.id === conversationId && conv.userId === userId);
       
+      console.log(`[🚪 LEAVE CONVERSATION] Found conversation:`, conversation);
+      
       if (!conversation) {
+        console.log(`[🚪 LEAVE CONVERSATION] Conversation not found or not owned by user`);
         return res.status(404).json({ message: "Conversation not found" });
       }
 
       // Hide the conversation instead of deleting it
+      console.log(`[🚪 LEAVE CONVERSATION] Hiding conversation ${conversationId}...`);
       await storage.hideConversation(conversationId);
+      console.log(`[🚪 LEAVE CONVERSATION] ✅ Successfully hidden conversation ${conversationId}`);
 
       res.json({ message: "Conversation hidden successfully" });
     } catch (error) {
-      console.error("Error hiding conversation:", error);
+      console.error("[🚪 LEAVE CONVERSATION] ❌ Error:", error);
       res.status(500).json({ message: "Failed to hide conversation" });
     }
   });
