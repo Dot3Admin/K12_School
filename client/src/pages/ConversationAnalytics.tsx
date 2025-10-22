@@ -19,13 +19,13 @@ const CATEGORIES = [
 
 export default function ConversationAnalytics() {
   const [, setLocation] = useLocation();
-  const [selectedConversationId, setSelectedConversationId] = useState<string>("");
+  const [selectedConversationId, setSelectedConversationId] = useState<string>("all");
   const [periodType, setPeriodType] = useState<"week" | "month">("month");
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   
   // 대화방 목록 조회
   const { data: conversations } = useQuery<any[]>({
-    queryKey: ["/api/conversations"],
+    queryKey: ["/api/group-chats"],
   });
   
   // 분석 결과 조회
@@ -34,13 +34,8 @@ export default function ConversationAnalytics() {
     enabled: false,
   });
 
-  // 대화방별 증분 분석 시작
+  // 대화방별/전체 증분 분석 시작
   const handleAnalyze = async () => {
-    if (!selectedConversationId) {
-      alert("대화방을 선택해주세요.");
-      return;
-    }
-    
     setIsAnalyzing(true);
     
     try {
@@ -48,78 +43,119 @@ export default function ConversationAnalytics() {
       const now = new Date();
       const periods = periodType === "week" ? 12 : 6; // 주: 12주, 월: 6개월
       
-      for (let i = 0; i < periods; i++) {
-        let periodStart: Date;
-        let periodEnd: Date;
-        
-        if (periodType === "week") {
-          // ISO 주 시작 (월요일 00:00:00 ~ 일요일 23:59:59)
-          const targetDate = new Date(now);
-          targetDate.setDate(now.getDate() - (i * 7));
-          const dayOfWeek = targetDate.getDay();
-          const daysFromMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1; // 일요일=0이면 6일 전, 아니면 (요일-1)일 전
+      // 전체 대화방 분석인지 확인
+      const isAllConversations = selectedConversationId === "all";
+      const targetConversations = isAllConversations 
+        ? (conversations || [])
+        : conversations?.filter((conv: any) => conv.id.toString() === selectedConversationId) || [];
+      
+      // 각 대화방에 대해 분석 수행
+      for (const conv of targetConversations) {
+        for (let i = 0; i < periods; i++) {
+          let periodStart: Date;
+          let periodEnd: Date;
           
-          // 해당 주의 월요일 00:00:00
-          periodStart = new Date(targetDate);
-          periodStart.setDate(targetDate.getDate() - daysFromMonday);
-          periodStart.setHours(0, 0, 0, 0);
+          if (periodType === "week") {
+            // ISO 주 시작 (월요일 00:00:00 ~ 일요일 23:59:59)
+            const targetDate = new Date(now);
+            targetDate.setDate(now.getDate() - (i * 7));
+            const dayOfWeek = targetDate.getDay();
+            const daysFromMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+            
+            periodStart = new Date(targetDate);
+            periodStart.setDate(targetDate.getDate() - daysFromMonday);
+            periodStart.setHours(0, 0, 0, 0);
+            
+            periodEnd = new Date(periodStart);
+            periodEnd.setDate(periodStart.getDate() + 6);
+            periodEnd.setHours(23, 59, 59, 999);
+          } else {
+            // 월 시작/끝 (1일 00:00:00 ~ 말일 23:59:59)
+            const year = now.getFullYear();
+            const month = now.getMonth() - i;
+            
+            periodStart = new Date(year, month, 1, 0, 0, 0, 0);
+            periodEnd = new Date(year, month + 1, 0, 23, 59, 59, 999);
+          }
           
-          // 해당 주의 일요일 23:59:59
-          periodEnd = new Date(periodStart);
-          periodEnd.setDate(periodStart.getDate() + 6);
-          periodEnd.setHours(23, 59, 59, 999);
-        } else {
-          // 월 시작/끝 (1일 00:00:00 ~ 말일 23:59:59)
-          const year = now.getFullYear();
-          const month = now.getMonth() - i;
+          // 대화방별 증분 분석 API 호출
+          const response = await fetch("/api/conversation-analytics/analyze", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({
+              conversationId: conv.id,
+              periodType,
+              periodStart: periodStart.toISOString(),
+              periodEnd: periodEnd.toISOString(),
+            }),
+          });
           
-          periodStart = new Date(year, month, 1, 0, 0, 0, 0);
-          periodEnd = new Date(year, month + 1, 0, 23, 59, 59, 999);
-        }
-        
-        // 대화방별 증분 분석 API 호출
-        const response = await fetch("/api/conversation-analytics/analyze", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({
-            conversationId: parseInt(selectedConversationId),
-            periodType,
-            periodStart: periodStart.toISOString(),
-            periodEnd: periodEnd.toISOString(),
-          }),
-        });
-        
-        if (!response.ok) {
-          const error = await response.json();
-          console.error("분석 실패:", error);
+          if (!response.ok) {
+            const error = await response.json();
+            console.error(`대화방 ${conv.id} 분석 실패:`, error);
+          }
         }
       }
       
       // 분석 완료 후 결과 조회
       await refetch();
+      alert(`${isAllConversations ? '전체 대화방' : '대화방'} 분석이 완료되었습니다.`);
     } catch (error) {
       console.error("분석 오류:", error);
+      alert("분석 중 오류가 발생했습니다.");
     } finally {
       setIsAnalyzing(false);
     }
   };
 
-  // 차트 데이터 변환 - 선택한 대화방 데이터만 필터링
+  // 차트 데이터 변환 - 전체 또는 선택한 대화방 데이터 필터링
   const chartData = (analyticsData?.analytics ?? [])
-    .filter((item: any) => item.conversationId === parseInt(selectedConversationId))
-    .map((item: any) => {
+    .filter((item: any) => {
+      if (selectedConversationId === "all") return true;
+      return item.conversationId === parseInt(selectedConversationId);
+    })
+    .reduce((acc: any[], item: any) => {
       const date = new Date(item.periodStart);
       const label = periodType === "week"
         ? `${date.getMonth() + 1}/${date.getDate()}`
         : `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
       
-      return {
-        period: label,
-        ...item.categoryData,
-      };
+      // 전체 대화방인 경우 같은 기간의 데이터를 합산
+      const existing = acc.find((d: any) => d.period === label);
+      if (existing) {
+        // 카테고리 데이터 합산
+        CATEGORIES.forEach(cat => {
+          existing[cat.key] = (existing[cat.key] || 0) + (item.categoryData[cat.key] || 0);
+        });
+        existing._count = (existing._count || 0) + 1;
+      } else {
+        acc.push({
+          period: label,
+          ...item.categoryData,
+          _count: 1,
+          _periodStart: date.getTime(),
+        });
+      }
+      return acc;
+    }, [])
+    .map((item: any) => {
+      // 전체 대화방인 경우 평균값으로 변환
+      if (selectedConversationId === "all" && item._count > 1) {
+        const result: any = { period: item.period };
+        CATEGORIES.forEach(cat => {
+          result[cat.key] = item[cat.key] / item._count;
+        });
+        return result;
+      }
+      const { _count, _periodStart, ...rest } = item;
+      return rest;
     })
-    .reverse();
+    .sort((a: any, b: any) => {
+      const aDate = new Date(a.period);
+      const bDate = new Date(b.period);
+      return aDate.getTime() - bDate.getTime();
+    });
 
   // 선택한 대화방 정보
   const selectedConversation = conversations?.find(
@@ -155,9 +191,10 @@ export default function ConversationAnalytics() {
                 <SelectValue placeholder="대화방을 선택하세요" />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="all">전체 대화방</SelectItem>
                 {conversations?.map((conv: any) => (
                   <SelectItem key={conv.id} value={conv.id.toString()}>
-                    {conv.agentName || `대화방 ${conv.id}`}
+                    {conv.title || `대화방 ${conv.id}`}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -190,7 +227,7 @@ export default function ConversationAnalytics() {
 
             <Button
               onClick={handleAnalyze}
-              disabled={isAnalyzing || !selectedConversationId}
+              disabled={isAnalyzing}
               className="w-full"
             >
               {isAnalyzing ? "분석 중..." : "대화 분석 시작"}
