@@ -820,28 +820,12 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
     };
   }, [longPressTimer]);
 
-  // Auto-resize textarea height
-  useEffect(() => {
-    if (textareaRef.current) {
-      const textarea = textareaRef.current;
-      textarea.style.height = 'auto';
-      textarea.style.height = Math.min(textarea.scrollHeight, 120) + 'px';
-    }
-  }, [message]);
-
   // Initialize textarea height on mount  
   useEffect(() => {
     if (textareaRef.current) {
       textareaRef.current.style.height = '40px';
     }
   }, []);
-
-  // Reset textarea height when message is cleared
-  useEffect(() => {
-    if (!message && textareaRef.current) {
-      textareaRef.current.style.height = '40px';
-    }
-  }, [message]);
 
   // Global click handler to dismiss reaction UI
   useEffect(() => {
@@ -1110,12 +1094,12 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
 
   // Helper function to reset message input and textarea height
   const resetMessageInput = () => {
-    setMessage("");
-    // Reset textarea height to default 1-line height
+    // Reset textarea FIRST before clearing message to prevent height calculation issues
     if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
+      textareaRef.current.value = ''; // Clear value directly
       textareaRef.current.style.height = '40px'; // Reset to min-height
     }
+    setMessage(""); // Then update React state
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -1788,20 +1772,21 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
                 ref={textareaRef}
                 placeholder={t('chat.inputPlaceholder')}
                 value={message}
-                onChange={(e) => setMessage(e.target.value)}
+                onChange={(e) => {
+                  setMessage(e.target.value);
+                  // Auto-resize on change
+                  const target = e.target as HTMLTextAreaElement;
+                  target.style.height = 'auto';
+                  target.style.height = Math.min(target.scrollHeight, 120) + 'px';
+                }}
                 onKeyDown={handleKeyDown}
                 className="pr-10 min-h-[40px] max-h-[120px] resize-none flex w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
                 disabled={sendMessageMutation.isPending}
                 rows={1}
                 style={{
-                  height: 'auto',
+                  height: '40px',
                   minHeight: '40px',
                   maxHeight: '120px'
-                }}
-                onInput={(e) => {
-                  const target = e.target as HTMLTextAreaElement;
-                  target.style.height = 'auto';
-                  target.style.height = Math.min(target.scrollHeight, 120) + 'px';
                 }}
               />
             </div>
