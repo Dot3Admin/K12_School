@@ -2432,28 +2432,28 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  // 📊 대화방의 미분석 메시지 조회
-  async getUnanalyzedMessages(conversationId: number, lastAnalyzedMessageId: number | null, periodStart: Date, periodEnd: Date): Promise<Message[]> {
+  // 📊 대화방의 미분석 메시지 조회 (그룹 채팅용)
+  async getUnanalyzedMessages(conversationId: number, lastAnalyzedMessageId: number | null, periodStart: Date, periodEnd: Date): Promise<any[]> {
     try {
       const conditions = [
-        eq(messages.conversationId, conversationId),
-        sql`${messages.createdAt} >= ${periodStart}`,
-        sql`${messages.createdAt} <= ${periodEnd}`
+        eq(groupChatMessages.groupChatId, conversationId),
+        sql`${groupChatMessages.createdAt} >= ${periodStart}`,
+        sql`${groupChatMessages.createdAt} <= ${periodEnd}`
       ];
       
       // 마지막 분석 메시지 ID 이후의 메시지만 가져오기
       if (lastAnalyzedMessageId) {
-        conditions.push(sql`${messages.id} > ${lastAnalyzedMessageId}`);
+        conditions.push(sql`${groupChatMessages.id} > ${lastAnalyzedMessageId}`);
       }
       
       const unanalyzedMessages = await db
         .select()
-        .from(messages)
+        .from(groupChatMessages)
         .where(and(...conditions))
-        .orderBy(messages.createdAt);
+        .orderBy(groupChatMessages.createdAt);
       
       console.log(`[📊 미분석 메시지] 대화방 ${conversationId}, ${unanalyzedMessages.length}개 메시지 (마지막 분석 ID: ${lastAnalyzedMessageId || '없음'})`);
-      return unanalyzedMessages as Message[];
+      return unanalyzedMessages;
     } catch (error) {
       console.error(`[📊 미분석 메시지 조회 실패]:`, error);
       throw error;

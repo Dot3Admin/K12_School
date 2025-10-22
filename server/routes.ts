@@ -7927,8 +7927,10 @@ STYLE:
         end
       );
       
-      // 사용자가 보낸 메시지만 필터링
-      const userMessages = unanalyzedMessages.filter((msg: any) => msg.senderId === userId);
+      // 사용자가 보낸 메시지만 필터링 (그룹 채팅 메시지는 senderId 필드 사용)
+      const userMessages = unanalyzedMessages.filter((msg: any) => 
+        msg.senderId === userId && msg.senderType === 'user'
+      );
       
       if (userMessages.length === 0) {
         console.log(`[📊 증분 분석] 새로운 메시지 없음`);
