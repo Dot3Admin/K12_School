@@ -340,6 +340,8 @@ export const agents = pgTable("agents", {
   speechStyle: text("speech_style").default("공손하고 친절한 말투로 대화합니다"), // 말투 스타일
   speakingStyleIntensity: numeric("speaking_style_intensity", { precision: 3, scale: 2 }).default("0.50"), // 말투 강도 (0.0~1.0, 1.0=완전 유지)
   humorLevel: integer("humor_level").default(5), // 유머 강도 (0~10, 0=매우 진지, 10=매우 유머러스)
+  reactionIntensity: integer("reaction_intensity").default(5), // 리액션 강도 (0~10, 0=절제됨, 10=매우 풍부함)
+  context: varchar("context").default("general"), // 사용 맥락 (church/education/business/healthcare/general/entertainment)
   personality: text("personality").default("친절하고 도움이 되는 성격"), // 성격특성
   additionalPrompt: text("additional_prompt"), // 추가 프롬프트
   extraPrompt: text("extra_prompt"), // 추가 프롬프트 영역
