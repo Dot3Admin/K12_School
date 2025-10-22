@@ -854,9 +854,11 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     const complexityMaxTokens = getMaxTokens(complexity.level);
     console.log(`[🎯 단일 토큰] ${agent.name}: ${complexity.level} 레벨 → ${complexityMaxTokens} 토큰`);
     
-    // 🎚️ 유머 강도 디버깅
+    // 🎚️ 유머 톤 컨트롤러 파라미터
     const humorLevel = (agent as any).humorLevel ?? 5;
-    console.log(`[DEBUG 유머 강도] ${agent.name}: humorLevel=${humorLevel} (agent.humorLevel=${(agent as any).humorLevel})`);
+    const reactionIntensity = (agent as any).reactionIntensity ?? 5;
+    const context = (agent as any).context ?? 'general';
+    console.log(`[DEBUG 유머 톤] ${agent.name}: humorLevel=${humorLevel}, reactionIntensity=${reactionIntensity}, context=${context}`);
     
     const chatResponse = await generateChatResponse(
       userMessage,
@@ -874,7 +876,9 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       languageLevel,
       complexityMaxTokens, // 🎯 복잡도별 맞춤 토큰
       undefined, // userProfile
-      humorLevel // 🎚️ 유머 강도 적용
+      humorLevel, // 🎚️ 유머 강도
+      reactionIntensity, // 🎚️ 리액션 강도
+      context // 🎚️ 사용 맥락
     );
 
     // 🎭 META 정보 추출
@@ -4605,7 +4609,9 @@ ${characterBriefs}
         languageLevel, // 🎯 그룹 채팅 언어 레벨 적용
         undefined, // maxTokens
         undefined, // userProfile
-        agent.humorLevel ?? 5 // 🎚️ 유머 강도 적용
+        agent.humorLevel ?? 5, // 🎚️ 유머 강도
+        agent.reactionIntensity ?? 5, // 🎚️ 리액션 강도
+        agent.context ?? 'general' // 🎚️ 사용 맥락
       );
 
       console.log(`[오케스트레이터] ${agent.name} 문서 기반 응답 생성 완료:`, {
