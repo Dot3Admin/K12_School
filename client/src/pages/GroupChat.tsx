@@ -2103,7 +2103,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
 
   const handleMentionSelect = (agent: GroupChatAgent | 'all') => {
     if (agent === 'all') {
-      // '@모두' 선택 시 특별 처리
+      // '@모두' 선택 시 기존 선택 모두 제거하고 @모두만 설정
       const allSuggestion: MentionSuggestion = {
         id: -1,  // 특별한 ID로 -1 사용
         name: '모두',
@@ -2111,11 +2111,11 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
         backgroundColor: '#6366f1',
       };
       
-      console.log('[클라이언트] @모두 선택');
+      console.log('[클라이언트] @모두 선택 - 기존 선택 초기화');
       
       const newMessage = message.replace(/@[^@\s]*$/, '');
       setMessage(newMessage);
-      setSelectedAgents([allSuggestion]);
+      setSelectedAgents([allSuggestion]); // @모두는 단독 사용
       setShowMentionList(false);
       return;
     }
@@ -2129,10 +2129,24 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     
     console.log('[클라이언트] 에이전트 선택:', { agentId: agent.agentId, name: agent.agent?.name });
 
-    // 에이전트 선택 시 태그 형태로 추가하고 입력창에서는 @멘션 제거
+    // ✅ 복수 선택: 기존 배열에 추가
+    setSelectedAgents(prev => {
+      // @모두가 이미 선택되어 있으면 제거하고 개별 에이전트만 추가
+      const withoutAll = prev.filter(a => a.id !== -1);
+      
+      // 중복 선택 방지
+      if (withoutAll.some(a => a.id === suggestion.id)) {
+        console.log('[클라이언트] 이미 선택된 에이전트 - 무시');
+        return prev;
+      }
+      
+      console.log('[클라이언트] 에이전트 추가:', suggestion.name);
+      return [...withoutAll, suggestion];
+    });
+    
+    // 에이전트 선택 후 입력창에서는 @멘션 제거
     const newMessage = message.replace(/@[^@\s]*$/, '');
     setMessage(newMessage);
-    setSelectedAgents([suggestion]);
     setShowMentionList(false);
   };
 
