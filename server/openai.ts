@@ -1152,8 +1152,8 @@ function buildPersonaSystemPrompt(
     {
       name: agentName,
       persona: agentDescription,
-      humor_level: humorLevel,
-      reaction_intensity: reactionIntensity,
+      humorLevel: humorLevel,
+      reactionIntensity: reactionIntensity,
       context: context,
       language: responseLanguage
     },

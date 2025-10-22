@@ -8,10 +8,10 @@
 export interface Agent {
   name: string;
   persona?: string;
-  humor_level: number;          // 0~10: 유머 강도
-  reaction_intensity: number;   // 0~10: 리액션 강도
-  context?: ContextType;        // 사용 맥락 (선택)
-  language?: string;            // 언어 (기본값: 'ko')
+  humorLevel: number;          // 0~10: 유머 강도 (camelCase)
+  reactionIntensity: number;   // 0~10: 리액션 강도 (camelCase)
+  context?: ContextType;       // 사용 맥락 (선택)
+  language?: string;           // 언어 (기본값: 'ko')
 }
 
 /**
@@ -82,20 +82,20 @@ const CONTEXT_HUMOR_CAP: Record<ContextType, number> = {
 function validateInput(agent: Agent): string[] {
   const warnings: string[] = [];
   
-  if (agent.humor_level < 0 || agent.humor_level > 10) {
-    throw new Error('humor_level은 0~10 사이여야 합니다.');
+  if (agent.humorLevel < 0 || agent.humorLevel > 10) {
+    throw new Error('humorLevel은 0~10 사이여야 합니다.');
   }
   
-  if (agent.reaction_intensity < 0 || agent.reaction_intensity > 10) {
-    throw new Error('reaction_intensity는 0~10 사이여야 합니다.');
+  if (agent.reactionIntensity < 0 || agent.reactionIntensity > 10) {
+    throw new Error('reactionIntensity는 0~10 사이여야 합니다.');
   }
   
   const context = agent.context || 'general';
   const maxHumor = CONTEXT_HUMOR_CAP[context];
   
-  if (agent.humor_level > maxHumor) {
+  if (agent.humorLevel > maxHumor) {
     warnings.push(
-      `⚠️ ${context} 맥락에서는 humor_level ${maxHumor} 이하를 권장합니다. (현재: ${agent.humor_level})`
+      `⚠️ ${context} 맥락에서는 humorLevel ${maxHumor} 이하를 권장합니다. (현재: ${agent.humorLevel})`
     );
   }
   
@@ -298,8 +298,8 @@ export function buildHumorTonePrompt(
   
   // 2. 기본값 설정
   const context: ContextType = agent.context || 'general';
-  const humor = agent.humor_level ?? 5;
-  const reaction = agent.reaction_intensity ?? 5;
+  const humor = agent.humorLevel ?? 5;
+  const reaction = agent.reactionIntensity ?? 5;
   
   // 3. 맥락에 따른 유머 레벨 조정
   const adjustedHumor = adjustHumorByContext(humor, context);

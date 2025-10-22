@@ -4609,9 +4609,9 @@ ${characterBriefs}
         languageLevel, // 🎯 그룹 채팅 언어 레벨 적용
         undefined, // maxTokens
         undefined, // userProfile
-        agent.humorLevel ?? 5, // 🎚️ 유머 강도
-        agent.reactionIntensity ?? 5, // 🎚️ 리액션 강도
-        agent.context ?? 'general' // 🎚️ 사용 맥락
+        (agent as any).humorLevel ?? 5, // 🎚️ 유머 강도
+        (agent as any).reactionIntensity ?? 5, // 🎚️ 리액션 강도
+        (agent as any).context ?? 'general' // 🎚️ 사용 맥락
       );
 
       console.log(`[오케스트레이터] ${agent.name} 문서 기반 응답 생성 완료:`, {
