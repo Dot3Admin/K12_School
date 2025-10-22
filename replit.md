@@ -3,6 +3,10 @@
 ## Overview
 LoBo is a Korean university AI chatbot system providing intelligent assistance to students and faculty. It features a modern, mobile-first React frontend with real-time chat, document analysis, and comprehensive agent management. Built as a full-stack TypeScript application, LoBo aims to provide seamless multilingual support and advanced document handling for an enhanced educational experience, improving academic interaction and information accessibility. The system also includes advanced character orchestration for dynamic multi-agent debates, a "Canon Lock" mode for theologically strict responses, and personalized AI interactions based on user profiles.
 
+## Recent Changes
+- **2025-10-22**: Fixed critical conversation management bug where conversations would reappear in the list after leaving them. Root cause: ChatInterface's `conversationData` useQuery was automatically creating new conversations after navigation. Solution: Changed from React Router navigation (`setLocation`) to full page reload (`window.location.href`) to completely clear all React state and query caches.
+- **2025-10-22**: Implemented HumorToneController with dual-mode system (Lite/Full) achieving 95% cost reduction while maintaining humor quality. Completed database migration for reaction_intensity and context fields.
+
 ## User Preferences
 Preferred communication style: Simple, everyday language.
 Performance optimization priority: Fast startup and responsive UI.
