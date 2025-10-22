@@ -37,8 +37,8 @@ function Router() {
   const { data: preloadedChats, isLoading: preloadingLoading, isSuccess: preloadingSuccess } = useQuery<any>({
     queryKey: ["/api/preload-recent-chats"],
     enabled: isAuthenticated, // 인증된 사용자만 실행
-    staleTime: 1000 * 60 * 5, // 5분간 캐시 유지
-    gcTime: 1000 * 60 * 10, // 10분간 메모리에 보관
+    staleTime: 0, // Don't cache - always fetch fresh data to prevent showing hidden conversations
+    gcTime: 0, // Don't keep in memory - prevents resurrection of hidden conversations
     retry: false, // 실패해도 재시도하지 않음 (백그라운드 기능이므로)
   });
 

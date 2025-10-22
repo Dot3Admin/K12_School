@@ -266,6 +266,9 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
         queryClient.removeQueries({ queryKey: ['/api/conversations/management', agent.id] });
       }
       
+      // Remove preloading cache to prevent hidden conversations from reappearing
+      queryClient.removeQueries({ queryKey: ['/api/preload-recent-chats'] });
+      
       toast({ 
         title: "대화방 나가기 완료", 
         description: "대화방에서 나갔습니다." 
@@ -277,6 +280,7 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
       // Force refetch after navigation
       setTimeout(() => {
         queryClient.refetchQueries({ queryKey: ['/api/conversations'], type: 'active' });
+        queryClient.refetchQueries({ queryKey: ['/api/preload-recent-chats'], type: 'active' });
       }, 100);
     },
     onError: (error: Error) => {
