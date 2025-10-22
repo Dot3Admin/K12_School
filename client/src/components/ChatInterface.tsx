@@ -1052,7 +1052,7 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
     if (notificationState === "waiting_input") {
       setPendingNotification(messageContent);
       setNotificationState("waiting_approval");
-      setMessage("");
+      resetMessageInput();
       
       // Show approval message
       addSystemMessage(`알림 내용: "${messageContent}"\n\n전송하시겠습니까? (승인/취소)`);
@@ -1064,7 +1064,7 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
       if (lowerMessage === "승인" || lowerMessage === "네" || lowerMessage === "yes") {
         // Execute notification - broadcast to all users
         setNotificationState("idle");
-        setMessage("");
+        resetMessageInput();
         
         // Execute broadcast using mutation
         broadcastMutation.mutate({
@@ -1077,19 +1077,19 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
       } else if (lowerMessage === "취소" || lowerMessage === "아니오" || lowerMessage === "no") {
         // Cancel notification
         setNotificationState("idle");
-        setMessage("");
+        resetMessageInput();
         addSystemMessage("알림 전송이 취소되었습니다.");
         setPendingNotification("");
         return;
       } else {
-        setMessage("");
+        resetMessageInput();
         addSystemMessage("'승인' 또는 '취소'를 입력해주세요.");
         return;
       }
     }
     
     // Clear message first for immediate UI feedback
-    setMessage("");
+    resetMessageInput();
     
     // Normal message sending
     sendMessageMutation.mutate(messageContent);
@@ -1107,6 +1107,16 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
     conversationId: conversation?.id,
     agentId: agent.id
   });
+
+  // Helper function to reset message input and textarea height
+  const resetMessageInput = () => {
+    setMessage("");
+    // Reset textarea height to default 1-line height
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      textareaRef.current.style.height = '40px'; // Reset to min-height
+    }
+  };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
