@@ -418,6 +418,12 @@ interface GroupChatProps {
 export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatProps = {}) {
   const paramsResult = useParams<{ groupChatId: string }>();
   const groupChatId = propsGroupChatId || paramsResult.groupChatId;
+  
+  // ⚠️ 조기 리턴은 모든 hooks 이전에 위치해야 함
+  if (!groupChatId || groupChatId === 'undefined') {
+    return null;
+  }
+  
   const { user } = useAuth();
   const { t, language } = useLanguage();
   const { toast } = useToast();
@@ -432,11 +438,6 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       setLocation('/');
     }
   }, [groupChatId, setLocation]);
-
-  // groupChatId가 유효하지 않으면 렌더링하지 않음
-  if (!groupChatId || groupChatId === 'undefined') {
-    return null;
-  }
 
   const [message, setMessage] = useState("");
   const [isComposing, setIsComposing] = useState(false);
