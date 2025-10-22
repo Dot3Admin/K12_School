@@ -31,7 +31,6 @@ export default function ConversationAnalytics() {
   // 분석 결과 조회
   const { data: analyticsData, refetch } = useQuery<any>({
     queryKey: [`/api/conversation-analytics?periodType=${periodType}`],
-    enabled: false,
   });
 
   // 대화방별/전체 증분 분석 시작
@@ -233,11 +232,37 @@ export default function ConversationAnalytics() {
               {isAnalyzing ? "분석 중..." : "대화 분석 시작"}
             </Button>
             
-            {selectedConversation && (
-              <p className="mt-2 text-xs text-gray-500 dark:text-gray-400 text-center">
-                💡 이미 분석된 데이터는 건너뛰고 새로운 메시지만 분석합니다
-              </p>
-            )}
+            {/* 이전 분석 날짜 표시 */}
+            {(() => {
+              const relevantAnalytics = (analyticsData?.analytics ?? [])
+                .filter((item: any) => {
+                  if (selectedConversationId === "all") return true;
+                  return item.conversationId === parseInt(selectedConversationId);
+                });
+              
+              if (relevantAnalytics.length > 0) {
+                const latestAnalysis = relevantAnalytics.reduce((latest: any, current: any) => {
+                  const latestDate = new Date(latest.updatedAt);
+                  const currentDate = new Date(current.updatedAt);
+                  return currentDate > latestDate ? current : latest;
+                });
+                
+                const analysisDate = new Date(latestAnalysis.updatedAt);
+                const formattedDate = `${analysisDate.getFullYear()}.${String(analysisDate.getMonth() + 1).padStart(2, '0')}.${String(analysisDate.getDate()).padStart(2, '0')} ${String(analysisDate.getHours()).padStart(2, '0')}:${String(analysisDate.getMinutes()).padStart(2, '0')}`;
+                
+                return (
+                  <p className="mt-3 text-sm text-gray-600 dark:text-gray-400 text-center">
+                    📅 이전 분석: {formattedDate}
+                  </p>
+                );
+              }
+              
+              return (
+                <p className="mt-3 text-xs text-gray-500 dark:text-gray-400 text-center">
+                  💡 이미 분석된 데이터는 건너뛰고 새로운 메시지만 분석합니다
+                </p>
+              );
+            })()}
           </div>
 
           {/* 차트 영역 */}
