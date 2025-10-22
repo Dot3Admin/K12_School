@@ -62,6 +62,8 @@ function Home() {
 
   const { data: conversations = [] } = useQuery<(Conversation & { agent: Agent; lastMessage?: any })[]>({
     queryKey: ["/api/conversations"],
+    gcTime: 0, // Don't cache - always fetch fresh data to prevent showing hidden conversations
+    staleTime: 0, // Always consider data stale to trigger refetch
   });
 
   // 그룹 채팅 목록 조회
