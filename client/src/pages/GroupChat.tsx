@@ -419,11 +419,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   const paramsResult = useParams<{ groupChatId: string }>();
   const groupChatId = propsGroupChatId || paramsResult.groupChatId;
   
-  // ⚠️ 조기 리턴은 모든 hooks 이전에 위치해야 함
-  if (!groupChatId || groupChatId === 'undefined') {
-    return null;
-  }
-  
+  // ✅ hooks를 조건부 리턴 이전에 실행 (React hooks 규칙 준수)
   const { user } = useAuth();
   const { t, language } = useLanguage();
   const { toast } = useToast();
@@ -431,13 +427,16 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   const isTablet = useIsTablet();
   const [, setLocation] = useLocation();
 
-  // groupChatId가 없으면 홈으로 리다이렉트
+  // ✅ groupChatId 유효성 플래그 계산
+  const isValidGroupChatId = !!(groupChatId && groupChatId !== 'undefined');
+
+  // groupChatId가 없으면 홈으로 리다이렉트 (hooks 이후에 실행)
   useEffect(() => {
-    if (!groupChatId || groupChatId === 'undefined') {
+    if (!isValidGroupChatId) {
       console.warn('[GroupChat] Invalid groupChatId:', groupChatId, '- redirecting to home');
       setLocation('/');
     }
-  }, [groupChatId, setLocation]);
+  }, [isValidGroupChatId, groupChatId, setLocation]);
 
   const [message, setMessage] = useState("");
   const [isComposing, setIsComposing] = useState(false);
@@ -2189,6 +2188,11 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       fileInputRef.current.value = '';
     }
   };
+
+  // ✅ groupChatId 유효성 체크 (모든 hooks 실행 후)
+  if (!isValidGroupChatId) {
+    return null;
+  }
 
   if (isLoading) {
     return (
