@@ -126,7 +126,9 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
   const [showGeneralMenu, setShowGeneralMenu] = useState(false);
   const [showChatHistoryDeleteDialog, setShowChatHistoryDeleteDialog] = useState(false);
   const [showLeaveConversationDialog, setShowLeaveConversationDialog] = useState(false);
-  const [isLeavingConversation, setIsLeavingConversation] = useState(false);
+  
+  // Use ref to immediately prevent conversation creation during leave
+  const isLeavingConversationRef = useRef(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
@@ -265,8 +267,9 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
       return result;
     },
     onSuccess: async () => {
-      // Set flag to prevent automatic conversation re-creation
-      setIsLeavingConversation(true);
+      // Set ref IMMEDIATELY to prevent any conversation creation
+      isLeavingConversationRef.current = true;
+      console.log('[🚪 LEAVE] Set isLeavingConversationRef to true');
       
       // Remove all conversation-related caches to prevent showing hidden conversations
       queryClient.removeQueries({ queryKey: ['/api/conversations'] });
@@ -293,7 +296,10 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
       setTimeout(() => {
         queryClient.refetchQueries({ queryKey: ['/api/conversations'], type: 'active' });
         queryClient.refetchQueries({ queryKey: ['/api/preload-recent-chats'], type: 'active' });
-      }, 100);
+        // Reset the ref after navigation completes
+        isLeavingConversationRef.current = false;
+        console.log('[🚪 LEAVE] Reset isLeavingConversationRef to false');
+      }, 300);
     },
     onError: (error: Error) => {
       toast({ 
@@ -712,13 +718,19 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
   const { data: conversationData } = useQuery<Conversation>({
     queryKey: [`/api/conversations${isManagementMode ? '/management' : ''}`, agent.id],
     queryFn: async () => {
+      // Check ref immediately to prevent race conditions
+      if (isLeavingConversationRef.current) {
+        console.log('[🚪 QUERY BLOCKED] Prevented conversation creation during leave');
+        throw new Error('Leaving conversation');
+      }
       const endpoint = isManagementMode ? "/api/conversations/management" : "/api/conversations";
       const response = await apiRequest("POST", endpoint, { agentId: agent.id });
       return response.json();
     },
-    enabled: !isLeavingConversation, // Don't fetch when leaving conversation
+    enabled: !isLeavingConversationRef.current, // Don't fetch when leaving conversation
     gcTime: 0, // Don't cache - always fetch fresh data to prevent showing hidden conversations
     staleTime: 0, // Always consider data stale to trigger refetch
+    retry: false, // Don't retry if blocked during leave
   });
 
   // Mark conversation as read mutation
