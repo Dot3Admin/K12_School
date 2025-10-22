@@ -54,6 +54,12 @@ function Home() {
     refetchOnReconnect: true, // Refetch when reconnecting
   });
 
+  // 대화 분석 결과 조회 (운영 탭용)
+  const { data: analyticsData } = useQuery<any>({
+    queryKey: ["/api/conversation-analytics?periodType=month"],
+    enabled: activeTab === "management", // 운영 탭일 때만 조회
+  });
+
   const { data: conversations = [] } = useQuery<(Conversation & { agent: Agent; lastMessage?: any })[]>({
     queryKey: ["/api/conversations"],
   });
@@ -381,17 +387,72 @@ function Home() {
               <div className="space-y-2">
                 <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-1">고민 및 질문 분석</h2>
                 <Link href="/conversation-analytics">
-                  <div className="p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750 transition-all cursor-pointer flex items-center justify-between shadow-sm hover:shadow-md">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-purple-50 dark:bg-purple-900/20 flex items-center justify-center">
-                        <Activity className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                  <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750 transition-all cursor-pointer shadow-sm hover:shadow-md overflow-hidden">
+                    <div className="p-4 flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-lg bg-purple-50 dark:bg-purple-900/20 flex items-center justify-center">
+                          <Activity className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                        </div>
+                        <div>
+                          <h3 className="font-semibold text-gray-900 dark:text-gray-100">고민 및 질문 분석</h3>
+                          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">고민 / 질문 / 연애 / 지역 / 상병 데이터 분석</p>
+                        </div>
                       </div>
-                      <div>
-                        <h3 className="font-semibold text-gray-900 dark:text-gray-100">고민 및 질문 분석</h3>
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">고민 / 질문 / 연애 / 지역 / 상병 데이터 분석</p>
-                      </div>
+                      <ArrowRight className="w-5 h-5 text-gray-400 flex-shrink-0" />
                     </div>
-                    <ArrowRight className="w-5 h-5 text-gray-400 flex-shrink-0" />
+                    
+                    {/* 최종 분석 정보 표시 */}
+                    {analyticsData?.analytics && analyticsData.analytics.length > 0 && (
+                      <div className="px-4 pb-4 border-t border-gray-100 dark:border-gray-700 pt-3 bg-gray-50/50 dark:bg-gray-900/30">
+                        {(() => {
+                          const analytics = analyticsData.analytics;
+                          
+                          // 마지막 분석 날짜 찾기
+                          const latestAnalysis = analytics.reduce((latest: any, current: any) => {
+                            const latestDate = new Date(latest.updatedAt);
+                            const currentDate = new Date(current.updatedAt);
+                            return currentDate > latestDate ? current : latest;
+                          });
+                          
+                          const analysisDate = new Date(latestAnalysis.updatedAt);
+                          const formattedDate = `${analysisDate.getFullYear()}.${String(analysisDate.getMonth() + 1).padStart(2, '0')}.${String(analysisDate.getDate()).padStart(2, '0')}`;
+                          
+                          // 대화방 수 계산
+                          const conversationCount = new Set(analytics.map((a: any) => a.conversationId)).size;
+                          
+                          // 전체 카테고리 데이터 합산
+                          const totalCategories = analytics.reduce((acc: any, item: any) => {
+                            Object.entries(item.categoryData).forEach(([key, value]) => {
+                              acc[key] = (acc[key] || 0) + (value as number);
+                            });
+                            return acc;
+                          }, {});
+                          
+                          // 상위 3개 카테고리 찾기
+                          const topCategories = Object.entries(totalCategories)
+                            .sort(([, a], [, b]) => (b as number) - (a as number))
+                            .slice(0, 3)
+                            .map(([key]) => key);
+                          
+                          return (
+                            <div className="space-y-2">
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="text-gray-600 dark:text-gray-400">📅 최종 분석</span>
+                                <span className="font-medium text-gray-700 dark:text-gray-300">{formattedDate}</span>
+                              </div>
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="text-gray-600 dark:text-gray-400">💬 분석 대화방</span>
+                                <span className="font-medium text-gray-700 dark:text-gray-300">{conversationCount}개</span>
+                              </div>
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="text-gray-600 dark:text-gray-400">🔥 주요 카테고리</span>
+                                <span className="font-medium text-gray-700 dark:text-gray-300">{topCategories.join(', ')}</span>
+                              </div>
+                            </div>
+                          );
+                        })()}
+                      </div>
+                    )}
                   </div>
                 </Link>
               </div>
