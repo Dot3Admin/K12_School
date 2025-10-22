@@ -446,7 +446,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   const [selectedAgents, setSelectedAgents] = useState<MentionSuggestion[]>([]);
   const [mentionSelectedIndex, setMentionSelectedIndex] = useState(0); // 키보드 내비게이션용
   
-  // ⚡ 성능 최적화: onChange 핸들러 메모이제이션
+  // ⚡ 성능 최적화: 모든 핸들러 메모이제이션
   const isTypingRef = useRef(false);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   
@@ -466,6 +466,19 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       isTypingRef.current = false;
     }, 500);
   }, []);
+  
+  // ⚡ onInput 핸들러 메모이제이션 (textarea 높이 자동 조절)
+  const handleTextareaInput = useCallback((e: React.FormEvent<HTMLTextAreaElement>) => {
+    const target = e.target as HTMLTextAreaElement;
+    target.style.height = 'auto';
+    target.style.height = Math.min(target.scrollHeight, 100) + 'px';
+  }, []);
+  
+  // ⚡ placeholder 메모이제이션
+  const inputPlaceholder = useMemo(() => 
+    selectedAgents.length > 0 ? "" : "메시지를 입력하세요... (@로 에이전트 멘션)",
+    [selectedAgents.length]
+  );
   const [isSendingDisabled, setIsSendingDisabled] = useState(false);
   const [isGroupChatBusy, setIsGroupChatBusy] = useState(false);
   const [typingBotInfo, setTypingBotInfo] = useState<{name: string, icon: string, backgroundColor: string} | null>(null);
@@ -3579,21 +3592,17 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                   <div className="flex-1 min-w-0">
                     <textarea
                       ref={inputRef}
-                      placeholder={selectedAgents.length > 0 ? "" : "메시지를 입력하세요... (@로 에이전트 멘션)"}
+                      placeholder={inputPlaceholder}
                       value={message}
                       onChange={handleMessageChange}
                       onKeyDown={handleKeyDown}
                       onCompositionStart={handleCompositionStart}
                       onCompositionEnd={handleCompositionEnd}
+                      onInput={handleTextareaInput}
                       className="w-full border-none outline-none resize-none bg-transparent"
                       rows={1}
                       style={{
                         minHeight: '20px'
-                      }}
-                      onInput={(e) => {
-                        const target = e.target as HTMLTextAreaElement;
-                        target.style.height = 'auto';
-                        target.style.height = Math.min(target.scrollHeight, 100) + 'px';
                       }}
                     />
                   </div>
