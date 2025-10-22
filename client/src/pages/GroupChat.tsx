@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo, useCallback, startTransition } from "react";
+import { useState, useRef, useEffect, useMemo, useCallback, startTransition, memo } from "react";
 import { flushSync } from "react-dom";
 import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -190,6 +190,163 @@ const normalizeMessages = (raw: Msg[]): Msg[] => {
   
   return uniqueMessages;
 };
+
+// ⚡ 성능 최적화: 메시지 컴포넌트 메모이제이션 (타이핑 시 리렌더링 방지)
+const ChatMessage = memo<{
+  msg: GroupChatMessage;
+  groupChatId: string;
+  currentUserId: string | undefined;
+  findAgentNameById: (id: number) => string | null;
+  formatMessageTime: (dateString: string) => string;
+  formatTimestamp: (dateString: string) => string;
+  isAgentMessage: (msg: GroupChatMessage) => boolean;
+  isMyMessage: (msg: GroupChatMessage) => boolean;
+  getBubbleColorForUser: (chatId: string, userId: string) => string;
+}>(({ msg, groupChatId, currentUserId, findAgentNameById, formatMessageTime, formatTimestamp, isAgentMessage, isMyMessage, getBubbleColorForUser }) => {
+  const messageKey = makeMessageKey(msg);
+  const isFromAgent = !!msg.agentId;
+  const uniqueKey = isFromAgent ? messageKey : String(msg.id);
+  
+  // 시스템 메시지 확인
+  const isSystemMessage = !msg.senderId && !msg.agentId;
+  
+  if (isSystemMessage) {
+    const content = String(msg.content);
+    
+    // 대화방 생성 메시지
+    if (content.includes('생성되었습니다')) {
+      const titleMatch = content.match(/"([^"]+)"/);
+      const title = titleMatch ? titleMatch[1] : '';
+      
+      return (
+        <div key={msg.id} className="system-notification-emoji">
+          <div className="system-notification-emoji-text">
+            <div style={{ textAlign: 'center', lineHeight: '1.6' }}>
+              <div>🎉 "{title}" 대화방이 생성되었습니다!</div>
+              <div>👥 참여자들과 함께 즐거운 대화를 나누어보세요.</div>
+              <div>챗봇들에게 @를 붙여서 질문하거나, 자유롭게 대화를 시작할 수 있습니다.</div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    
+    // 참여/추가 메시지
+    if (content.includes('참여했습니다') || content.includes('추가되었습니다') || content.includes('제거되었습니다') || content.includes('나갔습니다')) {
+      return (
+        <div key={msg.id}>
+          <div className="timestamp">
+            <span className="timestamp-text">{formatTimestamp(msg.createdAt)}</span>
+          </div>
+          <div className="system-notification">
+            <div className="system-notification-text">
+              {content}
+            </div>
+          </div>
+        </div>
+      );
+    }
+    
+    // 일반 시스템 메시지
+    return (
+      <div key={msg.id} className="system-notification">
+        <div className="system-notification-text">
+          {content}
+        </div>
+      </div>
+    );
+  }
+
+  // 일반 메시지 렌더링
+  const isContinuation = (msg as any).isContinuation || false;
+  
+  return (
+    <div
+      key={uniqueKey}
+      className={`flex flex-col ${
+        isContinuation 
+          ? 'mb-[4px]'
+          : isAgentMessage(msg) 
+            ? 'mb-[24px]' 
+            : 'mb-[30px]'
+      } ${isMyMessage(msg) ? 'items-end' : 'items-start'}`}
+    >
+      {/* 발신자 이름 */}
+      {!isMyMessage(msg) && !isContinuation && (
+        <div className={`text-[11px] font-medium text-gray-500 dark:text-gray-400 px-3 ${isAgentMessage(msg) ? 'mb-[6px]' : 'mb-0.5'}`}>
+          {isAgentMessage(msg) 
+            ? (msg.agent?.name || 
+               (msg as any).agentName || 
+               (msg.agentId ? findAgentNameById(msg.agentId) : null) ||
+               msg.sender?.name || 
+               msg.sender?.username ||
+               "알 수 없는 챗봇")
+            : (msg.sender?.name || msg.sender?.username)}
+        </div>
+      )}
+      
+      {/* 메시지 말풍선과 시간 */}
+      <div className={`flex items-end ${isMyMessage(msg) ? 'gap-2.5' : 'gap-1'}`}>
+        {/* 사용자 메시지: 시간을 왼쪽에 */}
+        {isMyMessage(msg) && (
+          <div className="text-[10px] text-gray-400 dark:text-gray-500 whitespace-nowrap">
+            {formatMessageTime(msg.createdAt)}
+          </div>
+        )}
+        
+        {/* 메시지 내용 */}
+        <div
+          className={`${
+            isMyMessage(msg)
+              ? 'minimal-message user'
+              : isAgentMessage(msg)
+              ? 'minimal-message assistant'
+              : 'minimal-message other-user-colored'
+          }`}
+          style={
+            !isMyMessage(msg) && !isAgentMessage(msg) && msg.senderId
+              ? {
+                  backgroundColor: getBubbleColorForUser(`group-${groupChatId}`, msg.senderId),
+                  color: '#FFFFFF'
+                }
+              : undefined
+          }
+        >
+          <ReactMarkdown
+            remarkPlugins={[remarkGfm]}
+            components={{
+              table: ({node, ...props}) => (
+                <div className="table-scroll-container">
+                  <table className="markdown-table" {...props} />
+                </div>
+              ),
+              th: ({node, ...props}) => (
+                <th className="markdown-table-header" {...props} />
+              ),
+              td: ({node, ...props}) => (
+                <td className="markdown-table-cell" {...props} />
+              ),
+              p: ({node, ...props}) => (
+                <p className="whitespace-pre-wrap" {...props} />
+              )
+            }}
+          >
+            {String(msg.content)}
+          </ReactMarkdown>
+        </div>
+        
+        {/* 다른 사람 메시지: 시간을 오른쪽에 */}
+        {!isMyMessage(msg) && !isAgentMessage(msg) && (
+          <div className="text-[10px] text-gray-400 dark:text-gray-500 whitespace-nowrap">
+            {formatMessageTime(msg.createdAt)}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+});
+
+ChatMessage.displayName = 'ChatMessage';
 
 // Icon mapping for agent icons
 const iconMap: Record<string, any> = {
@@ -3268,156 +3425,25 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
           paddingBottom: !isTablet ? '200px' : '80px'
         }}
       >
-        {/* 🚫 Phase 4 UX: 메시지와 thinking indicators 분리 렌더링 (복잡한 정렬 제거) */}
-        {uniqueMessages.map((msg, index) => {
-          // 🔑 React Key 안정화: 에이전트 메시지는 messageKey, 사용자 메시지는 ID 사용
+        {/* ⚡ 메모이제이션된 메시지 컴포넌트 사용 (타이핑 시 리렌더링 차단) */}
+        {uniqueMessages.map((msg) => {
           const messageKey = makeMessageKey(msg);
           const isFromAgent = !!msg.agentId;
           const uniqueKey = isFromAgent ? messageKey : String(msg.id);
           
-          // 🔍 사용자 메시지 렌더링 추적
-          const isUser = msg.senderId && !msg.agentId;
-          const isMy = isMyMessage(msg);
-          if (isUser) {
-            console.log(`[🎨 RENDER] 사용자 메시지 렌더링: id=${msg.id}, content="${msg.content}", isMyMessage=${isMy}`);
-          }
-          
-          // 🚫 Phase 4 UX: 시스템 메시지 확인 (senderId와 agentId가 모두 null)
-          const isSystemMessage = !msg.senderId && !msg.agentId;
-          
-          if (isSystemMessage) {
-            const content = String(msg.content);
-            
-            // 대화방 생성 메시지 - 이모지 포함 + 줄바꿈
-            if (content.includes('생성되었습니다')) {
-              const titleMatch = content.match(/"([^"]+)"/);
-              const title = titleMatch ? titleMatch[1] : '';
-              
-              return (
-                <div key={msg.id} className="system-notification-emoji">
-                  <div className="system-notification-emoji-text">
-                    <div style={{ textAlign: 'center', lineHeight: '1.6' }}>
-                      <div>🎉 "{title}" 대화방이 생성되었습니다!</div>
-                      <div>👥 참여자들과 함께 즐거운 대화를 나누어보세요.</div>
-                      <div>챗봇들에게 @를 붙여서 질문하거나, 자유롭게 대화를 시작할 수 있습니다.</div>
-                    </div>
-                  </div>
-                </div>
-              );
-            }
-            
-            // 참여/추가 메시지 - 타임스탬프 포함
-            if (content.includes('참여했습니다') || content.includes('추가되었습니다') || content.includes('제거되었습니다') || content.includes('나갔습니다')) {
-              return (
-                <div key={msg.id}>
-                  <div className="timestamp">
-                    <span className="timestamp-text">{formatTimestamp(msg.createdAt)}</span>
-                  </div>
-                  <div className="system-notification">
-                    <div className="system-notification-text">
-                      {content}
-                    </div>
-                  </div>
-                </div>
-              );
-            }
-            
-            // 일반 시스템 메시지
-            return (
-              <div key={msg.id} className="system-notification">
-                <div className="system-notification-text">
-                  {content}
-                </div>
-              </div>
-            );
-          }
-
-          // 일반 메시지 렌더링 - Apple Messages 스타일
-          const isContinuation = (msg as any).isContinuation || false;
-          
           return (
-            <div
+            <ChatMessage
               key={uniqueKey}
-              className={`flex flex-col ${
-                isContinuation 
-                  ? 'mb-[4px]' // 연속 메시지는 4px 간격
-                  : isAgentMessage(msg) 
-                    ? 'mb-[24px]' 
-                    : 'mb-[30px]'
-              } ${isMyMessage(msg) ? 'items-end' : 'items-start'}`}
-            >
-              {/* 발신자 이름 (다른 사람의 메시지인 경우만, 연속 메시지가 아닐 때만) */}
-              {!isMyMessage(msg) && !isContinuation && (
-                <div className={`text-[11px] font-medium text-gray-500 dark:text-gray-400 px-3 ${isAgentMessage(msg) ? 'mb-[6px]' : 'mb-0.5'}`}>
-                  {isAgentMessage(msg) 
-                    ? (msg.agent?.name || 
-                       (msg as any).agentName || 
-                       (msg.agentId ? findAgentNameById(msg.agentId) : null) ||
-                       msg.sender?.name || 
-                       msg.sender?.username ||
-                       "알 수 없는 챗봇")
-                    : (msg.sender?.name || msg.sender?.username)}
-                </div>
-              )}
-              
-              {/* 메시지 말풍선과 시간 */}
-              <div className={`flex items-end ${isMyMessage(msg) ? 'gap-2.5' : 'gap-1'}`}>
-                {/* 사용자 메시지: 시간을 왼쪽에 배치 */}
-                {isMyMessage(msg) && (
-                  <div className="text-[10px] text-gray-400 dark:text-gray-500 whitespace-nowrap">
-                    {formatMessageTime(msg.createdAt)}
-                  </div>
-                )}
-                
-                {/* 메시지 내용 */}
-                <div
-                  className={`${
-                    isMyMessage(msg)
-                      ? 'minimal-message user'
-                      : isAgentMessage(msg)
-                      ? 'minimal-message assistant'
-                      : 'minimal-message other-user-colored'
-                  }`}
-                  style={
-                    !isMyMessage(msg) && !isAgentMessage(msg) && msg.senderId
-                      ? {
-                          backgroundColor: getBubbleColorForUser(`group-${groupChatId}`, msg.senderId),
-                          color: '#FFFFFF'
-                        }
-                      : undefined
-                  }
-                >
-                  <ReactMarkdown
-                    remarkPlugins={[remarkGfm]}
-                    components={{
-                      table: ({node, ...props}) => (
-                        <div className="table-scroll-container">
-                          <table className="markdown-table" {...props} />
-                        </div>
-                      ),
-                      th: ({node, ...props}) => (
-                        <th className="markdown-table-header" {...props} />
-                      ),
-                      td: ({node, ...props}) => (
-                        <td className="markdown-table-cell" {...props} />
-                      ),
-                      p: ({node, ...props}) => (
-                        <p className="whitespace-pre-wrap" {...props} />
-                      )
-                    }}
-                  >
-                    {String(msg.content)}
-                  </ReactMarkdown>
-                </div>
-                
-                {/* 다른 사람 메시지: 시간을 오른쪽에 배치 (챗봇 제외) */}
-                {!isMyMessage(msg) && !isAgentMessage(msg) && (
-                  <div className="text-[10px] text-gray-400 dark:text-gray-500 whitespace-nowrap">
-                    {formatMessageTime(msg.createdAt)}
-                  </div>
-                )}
-              </div>
-            </div>
+              msg={msg}
+              groupChatId={groupChatId!}
+              currentUserId={user?.id}
+              findAgentNameById={findAgentNameById}
+              formatMessageTime={formatMessageTime}
+              formatTimestamp={formatTimestamp}
+              isAgentMessage={isAgentMessage}
+              isMyMessage={isMyMessage}
+              getBubbleColorForUser={getBubbleColorForUser}
+            />
           );
         })}
 
