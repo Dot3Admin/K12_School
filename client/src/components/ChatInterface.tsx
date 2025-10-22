@@ -255,19 +255,22 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
       if (!response.ok) throw new Error('Failed to leave conversation');
       return response.json();
     },
-    onSuccess: () => {
-      // Invalidate conversations query to refresh the list
-      queryClient.invalidateQueries({ queryKey: ['/api/conversations'] });
+    onSuccess: async () => {
+      // Remove conversations cache completely to ensure fresh data
+      queryClient.removeQueries({ queryKey: ['/api/conversations'] });
       
       toast({ 
         title: "대화방 나가기 완료", 
         description: "대화방에서 나갔습니다." 
       });
       
-      // Navigate to conversation list
+      // Navigate to conversation list and force refetch
+      setLocation('/');
+      
+      // Force refetch after navigation
       setTimeout(() => {
-        setLocation('/');
-      }, 500);
+        queryClient.refetchQueries({ queryKey: ['/api/conversations'], type: 'active' });
+      }, 100);
     },
     onError: (error: Error) => {
       toast({ 
