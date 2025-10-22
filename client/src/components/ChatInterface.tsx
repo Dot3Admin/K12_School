@@ -307,6 +307,7 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
   };
 
   const handleLeaveConversation = () => {
+    console.log('[🚪 BUTTON CLICK] 대화방 나가기 버튼 클릭됨, conversation:', conversation?.id);
     leaveConversationMutation.mutate();
     setShowLeaveConversationDialog(false);
   };
@@ -1323,6 +1324,7 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
                               size="sm" 
                               className="w-full justify-start px-4 py-2 text-destructive hover:text-destructive korean-text"
                               onClick={() => {
+                                console.log('[🚪 MENU CLICK] "대화방 나가기" 메뉴 클릭됨');
                                 setShowLeaveConversationDialog(true);
                                 setShowGeneralMenu(false);
                               }}
