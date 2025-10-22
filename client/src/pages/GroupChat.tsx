@@ -3446,7 +3446,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
         style={{ 
           minHeight: 0,
           paddingTop: !isTablet ? '80px' : '16px',
-          paddingBottom: !isTablet ? '200px' : '80px'
+          paddingBottom: !isTablet ? '100px' : '80px'
         }}
       >
         {/* ⚡ 메모이제이션된 메시지 컴포넌트 사용 (타이핑 시 리렌더링 차단) */}
@@ -3494,7 +3494,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
         
         {/* 🚫 Thinking Indicators 비활성화 - 일반 타이핑 인디케이터만 사용 */}
         
-        <div ref={messagesEndRef} className="h-8" />
+        <div ref={messagesEndRef} className="h-2" />
       </div>
 
       {/* 입력 프레임 컨테이너 */}
