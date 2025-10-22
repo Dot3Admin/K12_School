@@ -784,11 +784,18 @@ interface DecodingProfile {
 }
 
 // 🎯 에이전트별 맞춤형 디코딩 파라미터 생성 (일관성 최적화)
-function generateDecodingProfile(agentName: string, chatbotType: string): DecodingProfile {
+function generateDecodingProfile(agentName: string, chatbotType: string, humorLevel: number = 5): DecodingProfile {
+  // 🎚️ 유머 레벨에 따른 temperature 동적 조정
+  // 유머 0: 0.7 (진지하고 일관된)
+  // 유머 5: 1.0 (기본)
+  // 유머 10: 1.3 (매우 창의적이고 유머러스)
+  const humorTemperature = 0.7 + (humorLevel / 10) * 0.6; // 0.7 ~ 1.3 범위
+  console.log(`[🎚️ HUMOR TEMP] ${agentName}: humorLevel=${humorLevel} → temperature=${humorTemperature.toFixed(2)}`);
+  
   // 🔄 최적화된 기본값 - Self-Consistency 강화용
   let baseProfile: DecodingProfile = {
-    temperature: 1, // GPT-4o 기본값 유지
-    top_p: 0.85, // 0.9 → 0.85로 낮춰서 더 일관된 응답
+    temperature: humorTemperature, // 유머 레벨에 따라 동적 조정
+    top_p: 0.85 + (humorLevel / 10) * 0.1, // 0.85 ~ 0.95 범위 (유머 레벨 높을수록 다양한 선택)
     presence_penalty: 0.2, // 0.1 → 0.2로 높여서 반복 패턴 억제
     frequency_penalty: 0.15 // 0.1 → 0.15로 높여서 동일 표현 반복 억제
   };
@@ -2204,7 +2211,7 @@ export async function generateChatResponse(
 
     // 🎯 디코딩 다양화: 에이전트별 맞춤형 생성 파라미터
     const resolvedMaxTokens = maxTokens || (truncatedDocs.length > 0 ? 1000 : 800);
-    const decodingProfile = generateDecodingProfile(agentName, chatbotType);
+    const decodingProfile = generateDecodingProfile(agentName, chatbotType, humorLevel);
     const agentSeed = getAgentSeed(agentName);
     
     const response = await callOpenAIWithRetry(() =>
@@ -2359,7 +2366,7 @@ export async function generateStreamingChatResponse(
 
     // 🎯 디코딩 다양화: 에이전트별 맞춤형 생성 파라미터 - 스트리밍 모드
     const resolvedMaxTokens = truncatedDocs.length > 0 ? 1000 : 800;
-    const decodingProfile = generateDecodingProfile(agentName, chatbotType);
+    const decodingProfile = generateDecodingProfile(agentName, chatbotType, humorLevel);
     const agentSeed = getAgentSeed(agentName);
 
     const stream = await callOpenAIWithRetry(() =>
