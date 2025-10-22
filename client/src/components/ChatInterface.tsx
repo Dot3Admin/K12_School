@@ -124,6 +124,7 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
   const [longPressTimer, setLongPressTimer] = useState<NodeJS.Timeout | null>(null);
   const [showGeneralMenu, setShowGeneralMenu] = useState(false);
   const [showChatHistoryDeleteDialog, setShowChatHistoryDeleteDialog] = useState(false);
+  const [showLeaveConversationDialog, setShowLeaveConversationDialog] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
@@ -242,10 +243,49 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
     },
   });
 
+  // Leave conversation mutation
+  const leaveConversationMutation = useMutation({
+    mutationFn: async () => {
+      if (!conversation?.id) throw new Error('No conversation found');
+      const response = await fetch(`/api/conversations/${conversation.id}`, {
+        method: 'DELETE',
+        credentials: 'include'
+      });
+      if (!response.ok) throw new Error('Failed to leave conversation');
+      return response.json();
+    },
+    onSuccess: () => {
+      // Invalidate conversations query to refresh the list
+      queryClient.invalidateQueries({ queryKey: ['/api/conversations'] });
+      
+      toast({ 
+        title: "대화방 나가기 완료", 
+        description: "대화방에서 나갔습니다." 
+      });
+      
+      // Navigate back to conversation list
+      setTimeout(() => {
+        window.history.back();
+      }, 500);
+    },
+    onError: (error: Error) => {
+      toast({ 
+        title: "대화방 나가기 실패", 
+        description: error.message,
+        variant: "destructive"
+      });
+    }
+  });
+
   // Handler functions for the new actions
   const handleDeleteChatHistory = () => {
     deleteChatHistoryMutation.mutate();
     setShowChatHistoryDeleteDialog(false);
+  };
+
+  const handleLeaveConversation = () => {
+    leaveConversationMutation.mutate();
+    setShowLeaveConversationDialog(false);
   };
 
   // Function to add system message from agent
@@ -1253,7 +1293,18 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
                               <Trash2 className="w-4 h-4 mr-2" />
                               {t('chat.deleteHistory')}
                             </Button>
-
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              className="w-full justify-start px-4 py-2 text-destructive hover:text-destructive korean-text"
+                              onClick={() => {
+                                setShowLeaveConversationDialog(true);
+                                setShowGeneralMenu(false);
+                              }}
+                            >
+                              <LogOut className="w-4 h-4 mr-2" />
+                              대화방 나가기
+                            </Button>
 
                           </div>
                         </div>
@@ -2102,6 +2153,42 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
           </div>
         </div>
       )}
+
+      {/* Leave Conversation Confirmation Dialog */}
+      {showLeaveConversationDialog && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={() => setShowLeaveConversationDialog(false)}>
+          <div className="bg-background border border-border rounded-xl shadow-xl max-w-md w-full mx-4" onClick={(e) => e.stopPropagation()}>
+            <div className="p-6">
+              <h3 className="text-lg font-medium text-foreground mb-4 korean-text">대화방 나가기</h3>
+              <p className="text-muted-foreground mb-6 korean-text text-center">
+                이 대화방에서 나가시겠습니까?
+                <br /><br />
+                대화방을 나가면 대화 목록에서 사라지지만, 대화 내용은 보관됩니다.
+                <br />
+                다시 대화를 시작하면 이전 대화 기록을 볼 수 있습니다.
+              </p>
+              <div className="flex items-center justify-end gap-3">
+                <Button
+                  variant="outline"
+                  onClick={() => setShowLeaveConversationDialog(false)}
+                  className="korean-text"
+                >
+                  취소
+                </Button>
+                <Button
+                  variant="destructive"
+                  onClick={handleLeaveConversation}
+                  disabled={leaveConversationMutation.isPending}
+                  className="korean-text"
+                >
+                  {leaveConversationMutation.isPending ? "나가는 중..." : "나가기"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Modals */}
       <FileUploadModal
         isOpen={showFileModal}
