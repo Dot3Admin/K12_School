@@ -2410,6 +2410,11 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       setExpandedCharacterIndices(new Set());
       setMessage("");  // 입력창 클리어
       
+      // ✅ textarea height도 리셋
+      if (inputRef.current) {
+        inputRef.current.style.height = '20px';
+      }
+      
       // 캐릭터 추천 API 호출
       suggestCharactersMutation.mutate(topic);
       return;
@@ -2473,6 +2478,12 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     setMessage("");
     setSelectedAgents([]);
     setShowMentionList(false);
+    
+    // ✅ textarea height 즉시 리셋 (중요!)
+    if (inputRef.current) {
+      inputRef.current.value = ''; // DOM 값도 직접 클리어
+      inputRef.current.style.height = '20px'; // minHeight로 리셋
+    }
 
     // 🎯 중복 방지를 위한 마지막 전송 메시지 기록
     setLastSentMessage({ content: messageToSend, timestamp: Date.now() });
