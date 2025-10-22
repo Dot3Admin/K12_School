@@ -3442,11 +3442,13 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       {/* 메시지 영역 - 입력 영역 위까지만 스크롤 */}
       <div 
         ref={setContainerRef} 
-        className="flex-1 overflow-y-auto p-4 max-w-4xl mx-auto w-full" 
+        className="flex-1 overflow-y-auto max-w-4xl mx-auto w-full" 
         style={{ 
           minHeight: 0,
           paddingTop: !isTablet ? '80px' : '16px',
-          paddingBottom: !isTablet ? '100px' : '80px'
+          paddingLeft: '16px',
+          paddingRight: '16px',
+          paddingBottom: '16px'
         }}
       >
         {/* ⚡ 메모이제이션된 메시지 컴포넌트 사용 (타이핑 시 리렌더링 차단) */}
@@ -3494,7 +3496,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
         
         {/* 🚫 Thinking Indicators 비활성화 - 일반 타이핑 인디케이터만 사용 */}
         
-        <div ref={messagesEndRef} className="h-2" />
+        <div ref={messagesEndRef} />
       </div>
 
       {/* 입력 프레임 컨테이너 */}
