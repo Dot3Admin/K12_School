@@ -2357,7 +2357,8 @@ export class DatabaseStorage implements IStorage {
     userId: string, 
     periodType: string,
     periodStart?: Date,
-    periodEnd?: Date
+    periodEnd?: Date,
+    conversationId?: number
   ): Promise<ConversationAnalytics[]> {
     try {
       const conditions = [eq(conversationAnalytics.userId, userId)];
@@ -2374,13 +2375,17 @@ export class DatabaseStorage implements IStorage {
         conditions.push(sql`${conversationAnalytics.periodEnd} <= ${periodEnd}`);
       }
       
+      if (conversationId !== undefined) {
+        conditions.push(eq(conversationAnalytics.conversationId, conversationId));
+      }
+      
       const results = await db
         .select()
         .from(conversationAnalytics)
         .where(and(...conditions))
         .orderBy(desc(conversationAnalytics.periodStart));
       
-      console.log(`[📊 분석 조회] 사용자 ${userId}, 기간: ${periodType}, ${results.length}개 결과`);
+      console.log(`[📊 분석 조회] 사용자 ${userId}, 기간: ${periodType}, 대화방: ${conversationId ?? '전체'}, ${results.length}개 결과`);
       return results as ConversationAnalytics[];
     } catch (error) {
       console.error(`[📊 분석 조회 실패]:`, error);

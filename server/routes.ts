@@ -8102,14 +8102,15 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
   // 📊 대화 분석 결과 조회 API
   app.get("/api/conversation-analytics", isAuthenticated, async (req, res) => {
     const userId = req.user!.id;
-    const { periodType, periodStart, periodEnd } = req.query;
+    const { periodType, periodStart, periodEnd, conversationId } = req.query;
     
     try {
       const results = await storage.getConversationAnalytics(
         userId,
         periodType as string,
         periodStart ? new Date(periodStart as string) : undefined,
-        periodEnd ? new Date(periodEnd as string) : undefined
+        periodEnd ? new Date(periodEnd as string) : undefined,
+        conversationId ? parseInt(conversationId as string) : undefined
       );
       
       res.json({

@@ -30,7 +30,11 @@ export default function ConversationAnalytics() {
   
   // 분석 결과 조회
   const { data: analyticsData, refetch } = useQuery<any>({
-    queryKey: [`/api/conversation-analytics?periodType=${periodType}`],
+    queryKey: [
+      selectedConversationId === "all"
+        ? `/api/conversation-analytics?periodType=${periodType}`
+        : `/api/conversation-analytics?periodType=${periodType}&conversationId=${selectedConversationId}`
+    ],
   });
 
   // 대화방별/전체 증분 분석 시작
