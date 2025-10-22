@@ -264,32 +264,14 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
       return result;
     },
     onSuccess: async () => {
-      // Remove all conversation-related caches to prevent showing hidden conversations
-      queryClient.removeQueries({ queryKey: ['/api/conversations'] });
-      queryClient.removeQueries({ queryKey: ['/api/conversations/management'] });
-      
-      // Remove individual conversation cache for this agent
-      if (agent?.id) {
-        queryClient.removeQueries({ queryKey: ['/api/conversations', agent.id] });
-        queryClient.removeQueries({ queryKey: ['/api/conversations/management', agent.id] });
-      }
-      
-      // Remove preloading cache to prevent hidden conversations from reappearing
-      queryClient.removeQueries({ queryKey: ['/api/preload-recent-chats'] });
-      
       toast({ 
         title: "대화방 나가기 완료", 
         description: "대화방에서 나갔습니다." 
       });
       
-      // Navigate to conversation list and force refetch
-      setLocation('/');
-      
-      // Force refetch after navigation
-      setTimeout(() => {
-        queryClient.refetchQueries({ queryKey: ['/api/conversations'], type: 'active' });
-        queryClient.refetchQueries({ queryKey: ['/api/preload-recent-chats'], type: 'active' });
-      }, 100);
+      // Full page reload to prevent automatic conversation re-creation
+      // This ensures all React state and queries are completely cleared
+      window.location.href = '/';
     },
     onError: (error: Error) => {
       toast({ 
