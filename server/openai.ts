@@ -1203,7 +1203,9 @@ ${coreBeliefs.mantras.map(m => `• ${m}`).join('\n')}
 - 접근 방식: ${agentName}라면 어떻게 생각하고 답변할지 깊이 고민하세요`;
 
   // 유머 강도 프롬프트 추가
+  console.log(`[DEBUG 유머] ${agentName}: humorLevel=${humorLevel}`);
   const humorPrompt = generateHumorLevelPrompt(humorLevel);
+  console.log(`[DEBUG 유머] ${agentName}: humorPrompt 길이=${humorPrompt.length}글자`);
   systemPrompt += humorPrompt;
 
   // 관계별 행동 오버레이 추가
