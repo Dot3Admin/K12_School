@@ -4194,7 +4194,8 @@ export async function setupDocumentFix(app: Express) {
                 relationship,           // relationship
                 undefined,              // languageLevel
                 undefined,              // maxTokens
-                userProfile             // 🎯 사용자 프로필 정보 전달
+                userProfile,            // 🎯 사용자 프로필 정보 전달
+                agent.humorLevel ?? 5   // 🎚️ 유머 강도 적용
               );
 
               // 🧹 리듬태그 제거 ((회상), (강조) 등)
@@ -4416,7 +4417,8 @@ export async function setupDocumentFix(app: Express) {
             relationship, // 🎯 페르소나 OS: 관계별 맞춤 응답
             languageLevel, // 🎯 언어 레벨 적용
             undefined, // maxTokens
-            userProfile // 🎯 사용자 프로필 정보 전달
+            userProfile, // 🎯 사용자 프로필 정보 전달
+            targetAgent.humorLevel ?? 5 // 🎚️ 유머 강도 적용
           );
           
           const botMessage = await storage.createGroupChatMessage({
@@ -4615,7 +4617,8 @@ export async function setupDocumentFix(app: Express) {
             relationship, // 🎯 페르소나 OS: 관계별 맞춤 응답
             languageLevel, // 🎯 언어 레벨 적용
             undefined, // maxTokens
-            userProfile // 🎯 사용자 프로필 정보 전달
+            userProfile, // 🎯 사용자 프로필 정보 전달
+            primaryAgent.humorLevel ?? 5 // 🎚️ 유머 강도 적용
           );
           
           const botMessage = await storage.createGroupChatMessage({
@@ -4761,7 +4764,8 @@ export async function setupDocumentFix(app: Express) {
               undefined, // 추임새는 기본 관계
               languageLevel, // 🎯 언어 레벨 적용
               undefined, // maxTokens
-              userProfile // 🎯 사용자 프로필 정보 전달
+              userProfile, // 🎯 사용자 프로필 정보 전달
+              agent.humorLevel ?? 5 // 🎚️ 유머 강도 적용
             );
             
             const reactionMessage = await storage.createGroupChatMessage({
@@ -4859,7 +4863,8 @@ export async function setupDocumentFix(app: Express) {
             relationship, // 🎯 페르소나 OS: 관계별 맞춤 응답
             languageLevel, // 🎯 언어 레벨 적용
             undefined, // maxTokens
-            userProfile // 🎯 사용자 프로필 정보 전달
+            userProfile, // 🎯 사용자 프로필 정보 전달
+            selectedAgent.humorLevel ?? 5 // 🎚️ 유머 강도 적용
           );
           
           const botMessage = await storage.createGroupChatMessage({

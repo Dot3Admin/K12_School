@@ -868,7 +868,9 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       undefined, // conversationId
       relationship || undefined,
       languageLevel,
-      complexityMaxTokens // 🎯 복잡도별 맞춤 토큰
+      complexityMaxTokens, // 🎯 복잡도별 맞춤 토큰
+      undefined, // userProfile
+      agent.humorLevel ?? 5 // 🎚️ 유머 강도 적용
     );
 
     // 🎭 META 정보 추출
@@ -4596,7 +4598,10 @@ ${characterBriefs}
         userLanguage, // 관계에 따른 언어
         undefined, // conversationId
         relationship, // 🌍 관계 전달 - 핵심!
-        languageLevel // 🎯 그룹 채팅 언어 레벨 적용
+        languageLevel, // 🎯 그룹 채팅 언어 레벨 적용
+        undefined, // maxTokens
+        undefined, // userProfile
+        agent.humorLevel ?? 5 // 🎚️ 유머 강도 적용
       );
 
       console.log(`[오케스트레이터] ${agent.name} 문서 기반 응답 생성 완료:`, {
