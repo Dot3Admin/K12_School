@@ -2234,7 +2234,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   // 키보드 내비게이션 핸들러 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (showMentionList) {
-      const availableOptions = getFilteredMentionOptions();
+      const availableOptions = filteredMentionOptions;
       
       switch (e.key) {
         case 'ArrowDown':
@@ -2282,8 +2282,8 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     }
   };
 
-  // 필터링된 멘션 옵션 가져오기
-  const getFilteredMentionOptions = (): (GroupChatAgent | 'all')[] => {
+  // ⚡ 필터링된 멘션 옵션 메모이제이션 (530개 agents 필터링 최적화)
+  const filteredMentionOptions = useMemo((): (GroupChatAgent | 'all')[] => {
     const options: (GroupChatAgent | 'all')[] = ['all']; // '모두'를 맨 처음에
     
     if (groupChat?.agents) {
@@ -2295,7 +2295,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     }
     
     return options;
-  };
+  }, [groupChat?.agents, mentionQuery]);
 
   const handleMentionSelect = (agent: GroupChatAgent | 'all') => {
     if (agent === 'all') {
@@ -2705,9 +2705,12 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     });
   };
 
-  const filteredAgents = groupChat.agents.filter(agent => 
-    agent.agent?.name.toLowerCase().includes(mentionQuery.toLowerCase())
-  );
+  // ⚡ 필터링된 agents 메모이제이션 (530개 필터링 최적화)
+  const filteredAgents = useMemo(() => {
+    return groupChat.agents.filter(agent => 
+      agent.agent?.name.toLowerCase().includes(mentionQuery.toLowerCase())
+    );
+  }, [groupChat.agents, mentionQuery]);
 
 
   // 메시지 내용 포맷팅 (@ 멘션과 **볼드** 처리)
@@ -3491,7 +3494,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
         {/* 멘션 제안 목록 */}
         {showMentionList && (
           <div className="border-b border-gray-200 bg-white max-h-44 overflow-y-auto">
-            {getFilteredMentionOptions().map((option, index) => {
+            {filteredMentionOptions.map((option, index) => {
               const isSelected = index === mentionSelectedIndex;
               
               if (option === 'all') {
