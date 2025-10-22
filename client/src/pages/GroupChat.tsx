@@ -2666,7 +2666,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
         const mentionedAgentIds: number[] = [];
         
         // 모든 가능한 에이전트 이름으로 매칭 시도
-        groupChat.agents.forEach(groupAgent => {
+        groupChat?.agents?.forEach(groupAgent => {
           const agent = groupAgent.agent;
           if (agent && agent.name && messageRef.current.includes(`@${agent.name}`)) {
             mentionedAgentIds.push(agent.id);
@@ -2708,16 +2708,17 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
 
   // ⚡ 필터링된 agents 메모이제이션 (530개 필터링 최적화)
   const filteredAgents = useMemo(() => {
+    if (!groupChat?.agents) return [];
     return groupChat.agents.filter(agent => 
       agent.agent?.name.toLowerCase().includes(mentionQuery.toLowerCase())
     );
-  }, [groupChat.agents, mentionQuery]);
+  }, [groupChat?.agents, mentionQuery]);
 
 
   // 메시지 내용 포맷팅 (@ 멘션과 **볼드** 처리)
   const formatMessageContent = (content: string) => {
     // 실제 에이전트 이름들 가져오기
-    const agentNames = groupChat.agents.map(a => a.agent?.name).filter(Boolean);
+    const agentNames = groupChat?.agents?.map(a => a.agent?.name).filter(Boolean) || [];
     
     // **볼드** 패턴과 @멘션을 모두 찾아서 교체
     const replacements: Array<{ 
