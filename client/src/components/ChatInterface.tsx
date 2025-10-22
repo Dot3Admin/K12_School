@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, forwardRef, useImperativeHandle, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import PDFViewer from "./PDFViewer";
 import { 
   ChevronLeft, 
@@ -93,6 +93,7 @@ interface ChatInterfaceProps {
 const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagementMode = false }, ref) => {
   const isTablet = useIsTablet();
   const { t, language } = useLanguage();
+  const [, setLocation] = useLocation();
   const [message, setMessage] = useState("");
   const [showMenu, setShowMenu] = useState(false);
   const [showFileModal, setShowFileModal] = useState(false);
@@ -263,9 +264,9 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
         description: "대화방에서 나갔습니다." 
       });
       
-      // Navigate back to conversation list
+      // Navigate to conversation list
       setTimeout(() => {
-        window.history.back();
+        setLocation('/');
       }, 500);
     },
     onError: (error: Error) => {
