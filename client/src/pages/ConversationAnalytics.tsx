@@ -328,9 +328,37 @@ export default function ConversationAnalytics() {
           {/* 빈 상태 */}
           {chartData.length === 0 && !isAnalyzing && selectedConversationId && (
             <div className="bg-white dark:bg-gray-800 rounded-lg p-8 text-center shadow-sm border border-gray-200 dark:border-gray-700">
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                분석 결과가 없습니다.<br />
-                위에서 "대화 분석 시작" 버튼을 눌러주세요.
+              <p className="text-sm text-gray-500 dark:text-gray-400 mb-2">
+                {(() => {
+                  // 이미 분석된 적이 있는지 확인
+                  const relevantAnalytics = (analyticsData?.analytics ?? [])
+                    .filter((item: any) => {
+                      if (selectedConversationId === "all") return true;
+                      return item.conversationId === parseInt(selectedConversationId);
+                    });
+                  
+                  if (relevantAnalytics.length > 0) {
+                    return (
+                      <>
+                        📊 분석 완료!<br />
+                        이 대화방의 모든 메시지가 분석되었습니다.<br />
+                        <span className="text-xs text-gray-400 mt-2 inline-block">
+                          (새로운 메시지가 있으면 "대화 분석 시작"을 눌러주세요)
+                        </span>
+                      </>
+                    );
+                  } else {
+                    return (
+                      <>
+                        분석 결과가 없습니다.<br />
+                        위에서 "대화 분석 시작" 버튼을 눌러주세요.<br />
+                        <span className="text-xs text-gray-400 mt-2 inline-block">
+                          (사용자가 작성한 메시지만 분석됩니다)
+                        </span>
+                      </>
+                    );
+                  }
+                })()}
               </p>
             </div>
           )}
