@@ -5382,21 +5382,6 @@ export async function setupDocumentFix(app: Express) {
         }
       })();
 
-      // 🔥 관계 설정: conversation 테이블에 relationshipType 저장
-      try {
-        const conversation = await storage.getOrCreateConversation(userId, newAgent.id, "general");
-        if (conversation) {
-          // 관계를 요청된 값으로 강제 업데이트 (기본값이 "친구"이므로 항상 업데이트)
-          await storage.updateConversation(conversation.id, { relationshipType: relationship });
-          console.log(`[캐릭터 변환] 관계 설정 완료: ${newAgent.name} -> ${relationship} (이전: ${conversation.relationshipType})`);
-        } else {
-          console.error('[캐릭터 변환] conversation 생성 실패');
-        }
-      } catch (error) {
-        console.error('[캐릭터 변환] 관계 설정 실패:', error);
-        // 관계 설정 실패해도 에이전트 추가는 성공으로 처리
-      }
-
       // 참여 알림 메시지 생성 (시스템 메시지)
       const joinMessage = `🎭 ${fullCharacter.name}이 대화방에 참여했습니다! "${fullCharacter.description}"`;
       
