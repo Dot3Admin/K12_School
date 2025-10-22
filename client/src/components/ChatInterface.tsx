@@ -256,8 +256,15 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
       return response.json();
     },
     onSuccess: async () => {
-      // Remove conversations cache completely to ensure fresh data
+      // Remove all conversation-related caches to prevent showing hidden conversations
       queryClient.removeQueries({ queryKey: ['/api/conversations'] });
+      queryClient.removeQueries({ queryKey: ['/api/conversations/management'] });
+      
+      // Remove individual conversation cache for this agent
+      if (agent?.id) {
+        queryClient.removeQueries({ queryKey: ['/api/conversations', agent.id] });
+        queryClient.removeQueries({ queryKey: ['/api/conversations/management', agent.id] });
+      }
       
       toast({ 
         title: "대화방 나가기 완료", 
@@ -692,6 +699,8 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
       const response = await apiRequest("POST", endpoint, { agentId: agent.id });
       return response.json();
     },
+    gcTime: 0, // Don't cache - always fetch fresh data to prevent showing hidden conversations
+    staleTime: 0, // Always consider data stale to trigger refetch
   });
 
   // Mark conversation as read mutation
