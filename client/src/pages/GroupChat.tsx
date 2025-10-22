@@ -288,6 +288,27 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   const [mentionQuery, setMentionQuery] = useState("");
   const [selectedAgents, setSelectedAgents] = useState<MentionSuggestion[]>([]);
   const [mentionSelectedIndex, setMentionSelectedIndex] = useState(0); // 키보드 내비게이션용
+  
+  // ⚡ 성능 최적화: onChange 핸들러 메모이제이션
+  const isTypingRef = useRef(false);
+  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  
+  const handleMessageChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setMessage(e.target.value);
+    
+    // 타이핑 시작
+    isTypingRef.current = true;
+    
+    // 이전 타이머 클리어
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+    }
+    
+    // 500ms 후 타이핑 종료로 간주
+    typingTimeoutRef.current = setTimeout(() => {
+      isTypingRef.current = false;
+    }, 500);
+  }, []);
   const [isSendingDisabled, setIsSendingDisabled] = useState(false);
   const [isGroupChatBusy, setIsGroupChatBusy] = useState(false);
   const [typingBotInfo, setTypingBotInfo] = useState<{name: string, icon: string, backgroundColor: string} | null>(null);
@@ -3534,7 +3555,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                       ref={inputRef}
                       placeholder={selectedAgents.length > 0 ? "" : "메시지를 입력하세요... (@로 에이전트 멘션)"}
                       value={message}
-                      onChange={(e) => setMessage(e.target.value)}
+                      onChange={handleMessageChange}
                       onKeyDown={handleKeyDown}
                       onCompositionStart={handleCompositionStart}
                       onCompositionEnd={handleCompositionEnd}
