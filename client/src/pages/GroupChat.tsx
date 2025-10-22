@@ -1860,26 +1860,31 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     hasInitialScroll.current = false;
   }, [groupChatId]);
 
-  // @ 멘션 처리
-  useEffect(() => {
+  // @ 멘션 처리 (최적화: useMemo로 계산 후 상태 업데이트만)
+  const mentionState = useMemo(() => {
     const lastAtIndex = message.lastIndexOf('@');
-    if (lastAtIndex !== -1 && lastAtIndex === message.length - 1) {
-      setShowMentionList(true);
-      setMentionQuery("");
-      setMentionSelectedIndex(0); // '모두'로 초기화
-    } else if (lastAtIndex !== -1) {
-      const query = message.slice(lastAtIndex + 1);
-      if (!query.includes(' ')) {
-        setShowMentionList(true);
-        setMentionQuery(query);
-        setMentionSelectedIndex(0); // 검색 시에도 첫 번째 항목으로 초기화
-      } else {
-        setShowMentionList(false);
-      }
-    } else {
-      setShowMentionList(false);
+    if (lastAtIndex === -1) {
+      return { show: false, query: '', index: 0 };
     }
+    
+    if (lastAtIndex === message.length - 1) {
+      return { show: true, query: '', index: 0 };
+    }
+    
+    const query = message.slice(lastAtIndex + 1);
+    if (!query.includes(' ')) {
+      return { show: true, query, index: 0 };
+    }
+    
+    return { show: false, query: '', index: 0 };
   }, [message]);
+
+  // 상태 업데이트만 useEffect에서 처리
+  useEffect(() => {
+    setShowMentionList(mentionState.show);
+    setMentionQuery(mentionState.query);
+    setMentionSelectedIndex(mentionState.index);
+  }, [mentionState]);
 
   // 🎯 통합 스크롤 로직 - displayedIds 변경 시에만 스크롤
   const prevDisplayedSizeRef = useRef(0);
