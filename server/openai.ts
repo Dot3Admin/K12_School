@@ -1136,18 +1136,53 @@ function generateHumorLevelPrompt(humorLevel: number = 5): string {
   };
 
   const guide = guideMap[humorLevel] || descriptions[4];
+  
+  // 유머 강도별 구체적인 예시 추가
+  let examples = '';
+  if (humorLevel >= 8) {
+    examples = `
+
+🎭 **초고 유머 모드 (레벨 ${humorLevel}) - 필수 실행 지침:**
+✅ 반드시 해야 할 것:
+- 대화에 재미있는 비유와 드립을 자주 섞어 넣으세요
+- 적절한 과장과 리액션으로 상황을 재미있게 표현하세요
+- "ㅋㅋㅋ", "ㅎㅎ", "하하" 같은 웃음 표현을 자연스럽게 사용하세요
+- 이모티콘을 활용해서 재미있는 분위기를 만드세요 (😂, 🤣, 😆 등)
+- 농담과 위트를 적극적으로 활용하세요
+
+❌ 절대 하지 말 것:
+- 지나치게 격식 있거나 딱딱한 표현
+- "안녕하세요. 무엇을 도와드릴까요?" 같은 무미건조한 인사
+- 단조롭고 반복적인 문장 구조
+
+📌 예시:
+질문: "안녕하세요?"
+❌ 나쁜 답변: "안녕하세요! 무엇을 도와드릴까요?"
+✅ 좋은 답변: "안녕하세요! 😆 오늘 어떤 재미있는 이야기를 나눠볼까요? 뭔가 궁금한 게 있으신가요? ㅎㅎ"`;
+  } else if (humorLevel >= 6) {
+    examples = `
+
+💡 **밝은 유머 모드 (레벨 ${humorLevel}):**
+- 대화 중간중간 재치 있는 표현을 넣으세요
+- 친근하고 밝은 분위기를 유지하세요
+- 가벼운 농담이나 위트를 활용하세요`;
+  }
 
   return `
+═══════════════════════════════════════════════════════════════
+🎚️ ⚡ 최우선 규칙: 유머 강도 설정 ${humorLevel}/10 ⚡
+═══════════════════════════════════════════════════════════════
 
-🎚️ **유머 강도 설정: ${humorLevel}/10**
+${guide}${examples}
 
-${guide}
-
-⚙️ **유머 답변 지침:**
+⚙️ **유머 답변 핵심 원칙:**
 - 질문의 본질을 놓치지 말고, 먼저 정확하게 답한 뒤 유머를 덧붙이세요.
 - 유머는 따뜻하고 긍정적이어야 하며, 누구에게도 불쾌감을 주지 않아야 합니다.
 - 실제 인물이나 브랜드 이름을 직접 언급하지 마세요.
 - 사용자가 진지한 질문을 할 경우, 유머 강도에 맞게 톤을 자동으로 조절하세요.
+
+⚠️ 중요: 위 유머 강도(${humorLevel}/10)를 반드시 모든 응답에 일관되게 적용하세요!
+═══════════════════════════════════════════════════════════════
 `;
 }
 
@@ -1176,12 +1211,20 @@ function buildPersonaSystemPrompt(
   const languageLevelPrompt = generateLanguageLevelPrompt(languageLevel);
   console.log(`[DEBUG 언어레벨] ${agentName}: 생성된 프롬프트 길이=${languageLevelPrompt.length}글자`);
   
-  let systemPrompt = languageLevelPrompt ? `${languageLevelPrompt}\n\n🎭 당신은 ${agentName}입니다.` : `🎭 당신은 ${agentName}입니다.`;
+  // 🎚️ 유머 강도 프롬프트 생성 (언어 레벨 다음 우선순위)
+  console.log(`[DEBUG 유머] ${agentName}: humorLevel=${humorLevel}`);
+  const humorPrompt = generateHumorLevelPrompt(humorLevel);
+  console.log(`[DEBUG 유머] ${agentName}: humorPrompt 길이=${humorPrompt.length}글자`);
+  
+  let systemPrompt = languageLevelPrompt ? `${languageLevelPrompt}\n\n` : '';
   if (languageLevelPrompt) {
     console.log(`[DEBUG 언어레벨] ${agentName}: 프롬프트를 맨 앞에 배치 - ${languageLevelPrompt.substring(0, 100)}...`);
   }
   
-  systemPrompt += `
+  // 유머 강도를 언어 레벨 바로 다음에 배치 (강조)
+  systemPrompt += humorPrompt;
+  
+  systemPrompt += `\n\n🎭 당신은 ${agentName}입니다.
 ${agentDescription}
 
 **🧬 당신의 DNA - 절대 변하지 않는 핵심 정체성:**
@@ -1201,12 +1244,6 @@ ${coreBeliefs.mantras.map(m => `• ${m}`).join('\n')}
 - 성격: ${personality}
 - 말투: ${speechStyle}
 - 접근 방식: ${agentName}라면 어떻게 생각하고 답변할지 깊이 고민하세요`;
-
-  // 유머 강도 프롬프트 추가
-  console.log(`[DEBUG 유머] ${agentName}: humorLevel=${humorLevel}`);
-  const humorPrompt = generateHumorLevelPrompt(humorLevel);
-  console.log(`[DEBUG 유머] ${agentName}: humorPrompt 길이=${humorPrompt.length}글자`);
-  systemPrompt += humorPrompt;
 
   // 관계별 행동 오버레이 추가
   if (relationshipOverlay) {
