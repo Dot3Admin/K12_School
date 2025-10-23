@@ -435,6 +435,7 @@ export const groupChats = pgTable("group_chats", {
   assistantId: text("assistant_id"), // OpenAI Assistant ID (채팅방별 전용)
   threadId: text("thread_id"), // OpenAI Thread ID (채팅방별 대화 컨텍스트)
   visibility: varchar("visibility", { length: 20 }).default("private"), // 공개 범위: 'public', 'private', 'embed'
+  sharingMode: varchar("sharing_mode", { length: 20 }).default("shared"), // 공유 모드: 'shared' (실제 방 공유), 'template' (설정만 공유)
   embedCode: varchar("embed_code", { length: 100 }), // 웹 임베드용 고유 코드 (UUID)
   allowedDomains: jsonb("allowed_domains"), // 임베드 허용 도메인 목록 (배열)
   createdAt: timestamp("created_at").defaultNow(),
