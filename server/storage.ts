@@ -866,6 +866,7 @@ export class DatabaseStorage implements IStorage {
         title: data.title,
         createdBy: data.createdBy,
         visibility: data.visibility || 'private',
+        sharingMode: data.sharingMode || 'shared',
         embedCode: data.embedCode || null,
         allowedDomains,
         createdAt: new Date(),

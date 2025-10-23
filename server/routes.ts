@@ -3148,13 +3148,19 @@ export async function setupDocumentFix(app: Express) {
   app.post('/api/group-chats', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.id;
-      let { title, agentIds, userIds, visibility, allowedDomains } = req.body;
+      let { title, agentIds, userIds, visibility, sharingMode, allowedDomains } = req.body;
       
       // visibility 검증: 허용된 옵션만 사용
       const validVisibilityOptions = ['public', 'private', 'embed'];
       const groupVisibility = visibility && validVisibilityOptions.includes(visibility) 
         ? visibility 
         : 'private';
+      
+      // sharingMode 검증: 허용된 옵션만 사용
+      const validSharingModes = ['shared', 'template'];
+      const groupSharingMode = sharingMode && validSharingModes.includes(sharingMode)
+        ? sharingMode
+        : 'shared';
       
       // allowedDomains 검증: 배열인지 확인
       if (allowedDomains !== undefined && !Array.isArray(allowedDomains)) {
@@ -3222,6 +3228,7 @@ export async function setupDocumentFix(app: Express) {
         createdBy: userId,
         languageLevel: null, // 기본값: 미적용 (AI 제약 없음)
         visibility: groupVisibility,
+        sharingMode: groupSharingMode,
         embedCode,
         allowedDomains: (groupVisibility === 'embed' && allowedDomains && Array.isArray(allowedDomains)) 
           ? allowedDomains 
