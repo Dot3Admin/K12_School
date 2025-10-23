@@ -3646,9 +3646,22 @@ export async function setupDocumentFix(app: Express) {
       // SECURITY FIX: Authorization checks FIRST before any response status operations
       // Master Admin은 모든 그룹 채팅에 접근 가능
       if (userId !== 'master_admin') {
+        // 그룹 채팅 정보 조회
+        const groupChat = await storage.getGroupChat(groupChatId);
+        
         // 사용자가 이 그룹 채팅의 멤버인지 확인
         const members = await storage.getGroupChatMembers(groupChatId);
-        const isMember = members.some(member => String(member.userId) === String(userId));
+        let isMember = members.some(member => String(member.userId) === String(userId));
+        
+        // 🔄 공유 채팅방인 경우 자동 멤버 등록
+        if (!isMember && groupChat?.sharingMode === 'shared') {
+          console.log(`[자동 멤버 추가] 공유 채팅방 ${groupChatId}에 사용자 ${userId} 추가 (메시지 전송)`);
+          await storage.addGroupChatMember({
+            groupChatId,
+            userId
+          });
+          isMember = true; // 멤버로 등록됨
+        }
         
         if (!isMember) {
           return res.status(403).json({ message: "Access denied" });
