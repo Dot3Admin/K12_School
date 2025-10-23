@@ -345,16 +345,15 @@
   max-width: 85%; /* 70% → 85%: 짧은 메시지가 더 넓게 표시 */
   width: fit-content; /* auto → fit-content: 내용에 딱 맞게 조정 */
   word-wrap: break-word;
-  overflow-wrap: anywhere; /* 긴 URL/코드도 안전하게 줄바꿈 */
+  overflow-wrap: break-word; /* anywhere → break-word: 짧은 메시지 줄바꿈 방지 */
   position: relative;
   display: inline-block;
   border-radius: 18px;
   box-shadow: none;
-  hyphens: auto;
+  hyphens: none; /* auto → none: 하이픈 줄바꿈 비활성화 */
   font-size: 16px;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   line-height: 1.5;
-  white-space: pre-wrap;
   word-break: keep-all; /* 한글 단어가 중간에 끊기지 않도록 */
   overflow: visible; /* 표 스크롤이 작동하도록 */
 }
