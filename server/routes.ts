@@ -7599,6 +7599,42 @@ STYLE:
     }
   });
 
+  // 추천 캐릭터 삭제 API 엔드포인트
+  app.delete('/api/recommended-characters/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const characterId = parseInt(req.params.id);
+
+      if (isNaN(characterId)) {
+        return res.status(400).json({ 
+          message: "유효하지 않은 캐릭터 ID입니다." 
+        });
+      }
+
+      console.log(`[Recommended Character Delete] 사용자 ${userId}가 추천 캐릭터 ${characterId} 삭제 요청`);
+
+      const result = await storage.deleteRecommendedCharacter(characterId, userId);
+
+      console.log(`[Recommended Character Delete] 삭제 완료: ${result.removedFromChats}개 채팅방에서 제거됨`);
+
+      res.json({
+        success: true,
+        removedFromChats: result.removedFromChats,
+        agentName: result.agentName,
+        message: result.agentName 
+          ? `${result.agentName}이(가) ${result.removedFromChats}개 채팅방에서 제거되었습니다.`
+          : "추천 캐릭터가 삭제되었습니다."
+      });
+
+    } catch (error) {
+      console.error("[Recommended Character Delete] API 오류:", error);
+      res.status(500).json({ 
+        message: "추천 캐릭터 삭제 중 오류가 발생했습니다.",
+        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      });
+    }
+  });
+
   // V 버튼: 태그 기반 3단 레이어 추천 (동일 세계관 → 유사 장르 → 현실 세계)
   app.post('/api/suggest-character-variations', isAuthenticated, async (req: any, res) => {
     try {
