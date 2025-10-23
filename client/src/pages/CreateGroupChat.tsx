@@ -42,6 +42,7 @@ export default function CreateGroupChat() {
 
   const [groupTitle, setGroupTitle] = useState("");
   const [visibility, setVisibility] = useState<"public" | "private" | "embed">("private");
+  const [sharingMode, setSharingMode] = useState<"shared" | "template">("shared");
   const [allowedDomains, setAllowedDomains] = useState<string[]>([]);
   const [domainInput, setDomainInput] = useState("");
   const [selectedAgents, setSelectedAgents] = useState<SelectedAgent[]>([]);
@@ -121,6 +122,7 @@ export default function CreateGroupChat() {
       agentIds: number[];
       userIds: string[];
       visibility: string;
+      sharingMode: string;
       allowedDomains?: string[];
     }) => {
       const response = await fetch(`/api/group-chats`, {
@@ -196,6 +198,7 @@ export default function CreateGroupChat() {
       agentIds: selectedAgents.map(agent => agent.id),
       userIds: invitedUsers.map(user => user.id),
       visibility,
+      sharingMode,
       allowedDomains: visibility === "embed" && allowedDomains.length > 0 ? allowedDomains : undefined,
     };
 
@@ -398,6 +401,76 @@ export default function CreateGroupChat() {
                       </p>
                     </div>
                   )}
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-4">
+            <div className="space-y-4">
+              <label className="text-sm font-medium text-gray-700">
+                공유 모드 <span className="text-gray-500 font-normal">(선택사항)</span>
+              </label>
+
+              <div className="space-y-3">
+                {/* 실제 방 공유 옵션 */}
+                <div
+                  onClick={() => setSharingMode("shared")}
+                  className={`p-4 border rounded-lg cursor-pointer transition-colors ${
+                    sharingMode === "shared"
+                      ? "border-blue-500 bg-blue-50"
+                      : "border-gray-200 hover:border-gray-300"
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="flex items-center h-5 mt-0.5">
+                      <input
+                        type="radio"
+                        checked={sharingMode === "shared"}
+                        onChange={() => setSharingMode("shared")}
+                        className="w-4 h-4 text-blue-600 focus:ring-blue-500"
+                      />
+                    </div>
+                    <div className="flex-1">
+                      <label className="text-sm font-medium text-gray-900 cursor-pointer">
+                        실제 방 공유
+                      </label>
+                      <p className="text-xs text-gray-500 mt-1">
+                        같은 채팅방을 다른 사용자와 공유합니다. 모든 참여자가 같은 대화 내용을 볼 수 있습니다.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 템플릿 모드 옵션 */}
+                <div
+                  onClick={() => setSharingMode("template")}
+                  className={`p-4 border rounded-lg cursor-pointer transition-colors ${
+                    sharingMode === "template"
+                      ? "border-blue-500 bg-blue-50"
+                      : "border-gray-200 hover:border-gray-300"
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="flex items-center h-5 mt-0.5">
+                      <input
+                        type="radio"
+                        checked={sharingMode === "template"}
+                        onChange={() => setSharingMode("template")}
+                        className="w-4 h-4 text-blue-600 focus:ring-blue-500"
+                      />
+                    </div>
+                    <div className="flex-1">
+                      <label className="text-sm font-medium text-gray-900 cursor-pointer">
+                        템플릿 모드
+                      </label>
+                      <p className="text-xs text-gray-500 mt-1">
+                        채팅방 설정(이름, 에이전트)만 공유하고, 각 사용자마다 별도의 채팅방이 생성됩니다.
+                      </p>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
