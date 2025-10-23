@@ -989,7 +989,7 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                       return (
                         <Card 
                           key={savedChar.id} 
-                          className="cursor-pointer hover:shadow-md transition-shadow"
+                          className="cursor-pointer hover:shadow-md transition-shadow relative"
                           onClick={() => {
                             setExpandedCharacterIds(prev => {
                               const newSet = new Set(prev);
@@ -1011,9 +1011,21 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                                 >
                                   {character.icon || "🤖"}
                                 </div>
-                                <h5 className="font-medium text-gray-900 dark:text-gray-100">
+                                <h5 className="font-medium text-gray-900 dark:text-gray-100 flex-1">
                                   {character.name}
                                 </h5>
+                                {/* 삭제 버튼 */}
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setCharacterToDelete({ id: savedChar.id, name: character.name });
+                                    setDeleteDialogOpen(true);
+                                  }}
+                                  className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-colors"
+                                  title="캐릭터 삭제"
+                                >
+                                  <X className="w-4 h-4 text-gray-500 hover:text-red-500" />
+                                </button>
                               </div>
                               <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2">
                                 {character.description}
@@ -1485,6 +1497,41 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* 캐릭터 삭제 확인 다이얼로그 */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>캐릭터 삭제 확인</AlertDialogTitle>
+            <AlertDialogDescription>
+              정말 <span className="font-semibold text-gray-900 dark:text-gray-100">{characterToDelete?.name}</span>을(를) 삭제하시겠습니까?
+              {characterToDelete && (
+                <div className="mt-2 text-sm">
+                  이 캐릭터가 에이전트로 변환되어 참여 중인 그룹 채팅방이 있다면, 모든 채팅방에서 자동으로 퇴장됩니다.
+                </div>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => {
+              setDeleteDialogOpen(false);
+              setCharacterToDelete(null);
+            }}>
+              취소
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (characterToDelete) {
+                  deleteCharacterMutation.mutate(characterToDelete.id);
+                }
+              }}
+              className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
+            >
+              삭제
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
