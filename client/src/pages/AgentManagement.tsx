@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -99,6 +100,10 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
   const [characterRelationships, setCharacterRelationships] = useState<Record<number, RelationshipType>>({});
   const [characterLanguages, setCharacterLanguages] = useState<Record<number, LanguageOption>>({});
   const [characterDebateIntensities, setCharacterDebateIntensities] = useState<Record<number, number>>({});
+  
+  // 캐릭터 삭제 확인 다이얼로그 상태
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [characterToDelete, setCharacterToDelete] = useState<{ id: number; name: string } | null>(null);
   
   // 저장된 추천 캐릭터 조회 (operations mode에서는 항상 로드)
   const { data: savedCharactersData, isLoading: isLoadingSavedCharacters } = useQuery<any>({
@@ -384,6 +389,35 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
       toast({
         title: t('chat:agentManagement.languageSaveFailed'),
         description: t('chat:agentManagement.languageSaveFailedDesc'),
+        variant: "destructive",
+      });
+    },
+  });
+
+  // 추천 캐릭터 삭제 뮤테이션
+  const deleteCharacterMutation = useMutation({
+    mutationFn: async (characterId: number) => {
+      const response = await fetch(`/api/recommended-characters/${characterId}`, {
+        method: 'DELETE',
+      });
+      if (!response.ok) throw new Error('Failed to delete character');
+      return response.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "캐릭터 삭제 완료",
+        description: data.message,
+      });
+      // 저장된 추천 캐릭터 목록을 새로고침
+      queryClient.invalidateQueries({ queryKey: ['/api/recommended-characters'] });
+      // 다이얼로그 닫기
+      setDeleteDialogOpen(false);
+      setCharacterToDelete(null);
+    },
+    onError: () => {
+      toast({
+        title: "삭제 실패",
+        description: "캐릭터 삭제 중 오류가 발생했습니다.",
         variant: "destructive",
       });
     },
