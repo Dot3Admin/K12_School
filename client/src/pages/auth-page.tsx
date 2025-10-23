@@ -68,6 +68,39 @@ const testUsers: TestUser[] = [
     id: "1",
     username: "test001",
     password: "test123",
+    name: "박지후",
+    email: "park.jihoo@elementary.ac.kr",
+    age: 8,
+    gender: "남성",
+    religion: "기독교",
+    occupation: "초등학생 2학년 (아동 전기)"
+  },
+  {
+    id: "2",
+    username: "test002",
+    password: "test123",
+    name: "최유나",
+    email: "choi.yuna@elementary.ac.kr",
+    age: 11,
+    gender: "여성",
+    religion: "불교",
+    occupation: "초등학생 5학년 (아동 후기)"
+  },
+  {
+    id: "3",
+    username: "test003",
+    password: "test123",
+    name: "이민수",
+    email: "lee.minsu@middle.ac.kr",
+    age: 14,
+    gender: "남성",
+    religion: "천주교",
+    occupation: "중학생 2학년 (초기 청소년기)"
+  },
+  {
+    id: "4",
+    username: "test004",
+    password: "test123",
     name: "김민호",
     email: "kim.minho@university.ac.kr",
     age: 17,
@@ -76,8 +109,8 @@ const testUsers: TestUser[] = [
     occupation: "고등학생 (청소년기)"
   },
   {
-    id: "2",
-    username: "test002",
+    id: "5",
+    username: "test005",
     password: "test123",
     name: "이수진",
     email: "lee.sujin@university.ac.kr",
@@ -87,8 +120,8 @@ const testUsers: TestUser[] = [
     occupation: "컴퓨터공학과 학생 (청년 전기)"
   },
   {
-    id: "3",
-    username: "test003",
+    id: "6",
+    username: "test006",
     password: "test123",
     name: "최윤호",
     email: "choi.yunho@university.ac.kr",
@@ -98,8 +131,8 @@ const testUsers: TestUser[] = [
     occupation: "경영학과 학생 (청년 전기)"
   },
   {
-    id: "4",
-    username: "test004",
+    id: "7",
+    username: "test007",
     password: "test123",
     name: "한민정",
     email: "han.minjung@university.ac.kr",
@@ -109,8 +142,8 @@ const testUsers: TestUser[] = [
     occupation: "심리학과 대학원생 (청년 전기)"
   },
   {
-    id: "5",
-    username: "test005",
+    id: "8",
+    username: "test008",
     password: "test123",
     name: "강승현",
     email: "kang.seunghyun@university.ac.kr",
@@ -120,8 +153,8 @@ const testUsers: TestUser[] = [
     occupation: "화학과 박사과정 (청년 후기)"
   },
   {
-    id: "6",
-    username: "test006",
+    id: "9",
+    username: "test009",
     password: "test123",
     name: "윤수영",
     email: "yoon.sooyoung@university.ac.kr",
@@ -131,8 +164,8 @@ const testUsers: TestUser[] = [
     occupation: "건축학과 연구원 (청년 후기)"
   },
   {
-    id: "7",
-    username: "test007",
+    id: "10",
+    username: "test010",
     password: "test123",
     name: "정혜진",
     email: "jung.hyejin@university.ac.kr",
@@ -142,8 +175,8 @@ const testUsers: TestUser[] = [
     occupation: "영어영문학과 교수 (중년 전기)"
   },
   {
-    id: "8",
-    username: "test008",
+    id: "11",
+    username: "test011",
     password: "test123",
     name: "박지원",
     email: "park.jiwon@university.ac.kr",
@@ -153,8 +186,8 @@ const testUsers: TestUser[] = [
     occupation: "수학과 교수 (중년 전기)"
   },
   {
-    id: "9",
-    username: "test009",
+    id: "12",
+    username: "test012",
     password: "test123",
     name: "오지훈",
     email: "oh.jihoon@university.ac.kr",
@@ -164,8 +197,8 @@ const testUsers: TestUser[] = [
     occupation: "철학과 교수 (중년 후기)"
   },
   {
-    id: "10",
-    username: "test010",
+    id: "13",
+    username: "test013",
     password: "test123",
     name: "임동혁",
     email: "lim.donghyuk@university.ac.kr",
