@@ -3132,6 +3132,73 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
+  // 템플릿 방 복제 (템플릿 모드 방 접근 시 개인 복사본 생성)
+  app.post('/api/group-chats/templates/:templateId/instantiate', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const templateId = parseInt(req.params.templateId);
+
+      // 템플릿 방 정보 조회
+      const template = await storage.getGroupChatById(templateId);
+      if (!template) {
+        return res.status(404).json({ message: "Template not found" });
+      }
+
+      // template 모드가 아니면 에러
+      if (template.sharingMode !== 'template') {
+        return res.status(400).json({ message: "This is not a template room" });
+      }
+
+      // 이미 이 템플릿으로 만든 방이 있는지 확인
+      // (같은 title + 사용자가 생성한 방 중에서 찾기)
+      const userGroupChats = await storage.getUserGroupChats(userId);
+      const existingRoom = userGroupChats.find((chat: any) => 
+        chat.title === template.title && 
+        chat.createdBy === userId &&
+        chat.sharingMode === 'shared' // 복제된 방은 shared 모드
+      );
+
+      if (existingRoom) {
+        // 이미 있으면 기존 방 ID 반환
+        return res.json({ id: existingRoom.id, isNew: false });
+      }
+
+      // 템플릿의 에이전트 목록 조회
+      const templateAgents = await storage.getGroupChatAgents(templateId);
+      const agentIds = templateAgents.map((agent: any) => agent.agentId);
+
+      // 새 방 생성 (템플릿 설정 복사)
+      const newGroupChat = await storage.createGroupChat({
+        title: template.title,
+        createdBy: userId,
+        languageLevel: template.languageLevel,
+        visibility: 'private', // 복제된 방은 기본적으로 비공개
+        sharingMode: 'shared', // 복제된 방은 shared 모드
+        embedCode: null,
+        allowedDomains: null
+      });
+
+      // 생성자를 멤버로 추가
+      await storage.addGroupChatMember({
+        groupChatId: newGroupChat.id,
+        userId
+      });
+
+      // 템플릿의 에이전트들을 새 방에 추가
+      for (const agentId of agentIds) {
+        await storage.addGroupChatAgent({
+          groupChatId: newGroupChat.id,
+          agentId
+        });
+      }
+
+      res.json({ id: newGroupChat.id, isNew: true });
+    } catch (error) {
+      console.error("Error instantiating template:", error);
+      res.status(500).json({ message: "Failed to instantiate template" });
+    }
+  });
+
   // 사용자의 그룹 채팅 목록 조회
   app.get('/api/group-chats', isAuthenticated, async (req: any, res) => {
     try {
