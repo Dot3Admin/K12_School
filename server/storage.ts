@@ -780,6 +780,7 @@ export class DatabaseStorage implements IStorage {
           title: groupChats.title,
           createdBy: groupChats.createdBy,
           visibility: groupChats.visibility,
+          sharingMode: groupChats.sharingMode,
           createdAt: groupChats.createdAt,
           updatedAt: groupChats.updatedAt,
           lastMessageAt: groupChats.lastMessageAt
@@ -795,6 +796,7 @@ export class DatabaseStorage implements IStorage {
           title: groupChats.title,
           createdBy: groupChats.createdBy,
           visibility: groupChats.visibility,
+          sharingMode: groupChats.sharingMode,
           createdAt: groupChats.createdAt,
           updatedAt: groupChats.updatedAt,
           lastMessageAt: groupChats.lastMessageAt
@@ -888,6 +890,7 @@ export class DatabaseStorage implements IStorage {
           title: groupChats.title,
           createdBy: groupChats.createdBy,
           visibility: groupChats.visibility,
+          sharingMode: groupChats.sharingMode,
           createdAt: groupChats.createdAt,
           updatedAt: groupChats.updatedAt,
           lastMessageAt: groupChats.lastMessageAt

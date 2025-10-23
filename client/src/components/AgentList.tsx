@@ -2,9 +2,10 @@ import { Link, useLocation } from "wouter";
 import { formatDistanceToNow } from "date-fns";
 import { ko, enUS, ja } from "date-fns/locale";
 import { GraduationCap, Code, Bot, User, Users, FlaskRound, Map, Languages, Dumbbell, Database, Lightbulb, Heart, Calendar, Pen, FileText } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { debounce } from "@/utils/performance";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useToast } from "@/hooks/use-toast";
 import type { Agent, Conversation } from "@/types/agent";
 
 interface AgentListProps {
@@ -64,8 +65,11 @@ function getCategoryBadgeStyle(category: string) {
 }
 
 export default function AgentList({ agents, conversations, groupChats = [], searchQuery = "" }: AgentListProps) {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
   const { t, language } = useLanguage();
+  const { toast } = useToast();
+  const [isInstantiating, setIsInstantiating] = useState<number | null>(null);
+  
   const getConversationForAgent = useMemo(() => {
     return (agentId: number) => conversations.find(conv => conv.agentId === agentId);
   }, [conversations]);
@@ -99,6 +103,43 @@ export default function AgentList({ agents, conversations, groupChats = [], sear
       }
     };
   }, []);
+
+  // 템플릿 방 클릭 핸들러
+  const handleTemplateClick = async (e: React.MouseEvent, templateId: number) => {
+    e.preventDefault();
+    setIsInstantiating(templateId);
+
+    try {
+      const response = await fetch(`/api/group-chats/templates/${templateId}/instantiate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to instantiate template');
+      }
+
+      const data = await response.json();
+      
+      if (data.isNew) {
+        toast({
+          title: "채팅방이 생성되었습니다",
+          description: "템플릿으로부터 새 채팅방을 만들었습니다."
+        });
+      }
+      
+      setLocation(`/group-chat/${data.id}`);
+    } catch (error) {
+      console.error('Template instantiation error:', error);
+      toast({
+        title: "오류 발생",
+        description: "템플릿 채팅방을 만드는데 실패했습니다.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsInstantiating(null);
+    }
+  };
 
   // 통합 대화방 목록: 그룹 채팅 + 개별 대화를 최근 활동 순으로 정렬
   const sortedCombinedChats = useMemo(() => {
@@ -192,28 +233,46 @@ export default function AgentList({ agents, conversations, groupChats = [], sear
         {sortedCombinedChats.map((chat) => {
           if (chat.type === 'group') {
             // 그룹 채팅 렌더링
+            const isTemplate = chat.groupChat?.sharingMode === 'template';
+            const isLoading = isInstantiating === chat.id;
+            
             return (
-              <Link key={`group-${chat.id}`} href={`/group-chat/${chat.id}`} className="block w-full">
+              <Link 
+                key={`group-${chat.id}`} 
+                href={`/group-chat/${chat.id}`} 
+                className="block w-full"
+                onClick={isTemplate ? (e) => handleTemplateClick(e, chat.id) : undefined}
+              >
                 <div className={`p-1.5 md:p-2 rounded-lg transition-all duration-200 cursor-pointer  mb-1 last:mb-0 ${
                   location === `/group-chat/${chat.id}`
                     ? 'bg-blue-200 dark:bg-blue-700' 
                     : 'bg-white dark:bg-gray-900 hover:bg-blue-100 dark:hover:bg-blue-800'
-                }`}>
+                } ${isLoading ? 'opacity-50 pointer-events-none' : ''}`}>
                   <div className="flex items-center space-x-3">
                     <div className="w-10 h-10 bg-purple-600 rounded-lg flex items-center justify-center flex-shrink-0 md:w-12 md:h-12 shadow-sm">
                       <Users className="text-white w-5 h-5 md:w-6 md:h-6" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between">
-                        <h3 className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate korean-text">
-                          {chat.title}
-                        </h3>
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate korean-text">
+                            {chat.title}
+                          </h3>
+                          {isTemplate && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
+                              템플릿
+                            </span>
+                          )}
+                        </div>
                       </div>
                       <div className="flex items-center justify-between">
                         <p className="text-sm truncate korean-text flex-1 text-gray-600 dark:text-gray-400">
-                          {chat.groupChat?.lastMessage?.content || t('chat:interface.startNewConversation')}
+                          {isTemplate 
+                            ? t('chat:interface.clickToCreateFromTemplate') || '클릭하여 나만의 방 만들기'
+                            : (chat.groupChat?.lastMessage?.content || t('chat:interface.startNewConversation'))
+                          }
                         </p>
-                        {chat.lastMessageAt && (
+                        {chat.lastMessageAt && !isTemplate && (
                           <span className="text-xs text-gray-500 dark:text-gray-400 ml-2">
                             {getTimeAgo(chat.lastMessageAt)}
                           </span>
