@@ -3976,6 +3976,8 @@ ${categoryStrategy}
 - 지명, 장소, 조직, 단체, 추상 개념 금지
 - 출처 불명 가상 캐릭터 금지
 - 같은 인물을 다른 언어/이름으로 중복 추천 금지
+- **주제나 질문 자체를 캐릭터 이름으로 추천 금지** (예: "이순신의 리더십에 있어 가장 큰 특징이 뭐야?" ❌)
+- 캐릭터 이름은 반드시 **사람 이름**이어야 함 (20자 이내)
 
 ${excludeHistory.normalizedNames.length > 0 ? `
 🚫 **제외할 캐릭터:**
@@ -4073,22 +4075,63 @@ ${keywords?.length ? `핵심 키워드: ${keywords.join(', ')}` : ''}
     }
 
     const data = JSON.parse(response);
-    const characters: CharacterSuggestion[] = data.characters.map((char: any) => ({
-      id: generateCharacterId(char.name),
-      name: char.name,
-      category: char.category,
-      description: char.shortDescription,
-      personality: "",
-      speechStyle: "",
-      expertise: "",
-      background: "",
-      tags: char.tags || [],
-      icon: char.icon || "👤",
-      color: char.color || "#808080",
-      personaType: "celebrity" as PersonaType
-    }));
+    
+    // 🔍 캐릭터 검증 함수: 질문/주제를 캐릭터로 잘못 추천한 경우 필터링
+    const isValidCharacterName = (name: string): boolean => {
+      // 1. 질문 기호 포함 검사
+      if (name.includes('?') || name.includes('？')) {
+        console.warn(`[Famous Characters] ❌ 질문 형태 제외: "${name}"`);
+        return false;
+      }
+      
+      // 2. 이름 길이 검사 (20자 초과는 질문일 가능성 높음)
+      if (name.length > 20) {
+        console.warn(`[Famous Characters] ❌ 이름 너무 김 (${name.length}자): "${name}"`);
+        return false;
+      }
+      
+      // 3. 주제/질문 패턴 검사
+      const questionPatterns = [
+        '가장', '어떤', '어떻게', '무엇', '왜', '언제', '어디',
+        '있어', '대해', '관해', '에서', '에게',
+        'what', 'how', 'why', 'when', 'where', 'which'
+      ];
+      
+      const lowerName = name.toLowerCase();
+      const hasMultipleQuestionWords = questionPatterns.filter(pattern => 
+        lowerName.includes(pattern)
+      ).length >= 2;
+      
+      if (hasMultipleQuestionWords) {
+        console.warn(`[Famous Characters] ❌ 질문 패턴 감지: "${name}"`);
+        return false;
+      }
+      
+      return true;
+    };
+    
+    const characters: CharacterSuggestion[] = data.characters
+      .filter((char: any) => isValidCharacterName(char.name || ''))
+      .map((char: any) => ({
+        id: generateCharacterId(char.name),
+        name: char.name,
+        category: char.category,
+        description: char.shortDescription,
+        personality: "",
+        speechStyle: "",
+        expertise: "",
+        background: "",
+        tags: char.tags || [],
+        icon: char.icon || "👤",
+        color: char.color || "#808080",
+        personaType: "celebrity" as PersonaType
+      }));
 
-    console.log(`[Famous Characters] 생성 완료: ${characters.length}명`);
+    if (characters.length < data.characters.length) {
+      console.warn(`[Famous Characters] ⚠️ ${data.characters.length - characters.length}명이 검증 실패로 제외됨`);
+    }
+    
+    console.log(`[Famous Characters] 생성 완료: ${characters.length}명 (원본: ${data.characters.length}명)`);
     return characters;
 
   } catch (error) {
