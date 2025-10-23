@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Settings, Globe, Eye, EyeOff, GraduationCap, UserCheck, Shield, User } from "lucide-react";
+import { Settings, Globe, Eye, EyeOff, GraduationCap, UserCheck, Shield, User, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,6 +15,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ThemeSelector } from "@/components/ThemeSelector";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -44,6 +51,131 @@ const languages: { code: 'ko' | 'en' | 'jp'; flag: string; name: string }[] = [
   { code: 'jp', flag: '🇯🇵', name: '日本語' },
 ];
 
+interface TestUser {
+  id: string;
+  username: string;
+  password: string;
+  name: string;
+  email: string;
+  age: number;
+  gender: string;
+  religion: string;
+  occupation: string;
+}
+
+const testUsers: TestUser[] = [
+  {
+    id: "1",
+    username: "test001",
+    password: "test123",
+    name: "김민호",
+    email: "kim.minho@university.ac.kr",
+    age: 22,
+    gender: "남성",
+    religion: "기독교",
+    occupation: "컴퓨터공학과 학생"
+  },
+  {
+    id: "2",
+    username: "test002",
+    password: "test123",
+    name: "이수진",
+    email: "lee.sujin@university.ac.kr",
+    age: 21,
+    gender: "여성",
+    religion: "불교",
+    occupation: "경영학과 학생"
+  },
+  {
+    id: "3",
+    username: "test003",
+    password: "test123",
+    name: "박지원",
+    email: "park.jiwon@university.ac.kr",
+    age: 45,
+    gender: "여성",
+    religion: "천주교",
+    occupation: "수학과 교수"
+  },
+  {
+    id: "4",
+    username: "test004",
+    password: "test123",
+    name: "최윤호",
+    email: "choi.yunho@university.ac.kr",
+    age: 23,
+    gender: "남성",
+    religion: "무교",
+    occupation: "물리학과 학생"
+  },
+  {
+    id: "5",
+    username: "test005",
+    password: "test123",
+    name: "정혜진",
+    email: "jung.hyejin@university.ac.kr",
+    age: 38,
+    gender: "여성",
+    religion: "기독교",
+    occupation: "영어영문학과 교수"
+  },
+  {
+    id: "6",
+    username: "test006",
+    password: "test123",
+    name: "강승현",
+    email: "kang.seunghyun@university.ac.kr",
+    age: 20,
+    gender: "남성",
+    religion: "천주교",
+    occupation: "화학과 학생"
+  },
+  {
+    id: "7",
+    username: "test007",
+    password: "test123",
+    name: "한민정",
+    email: "han.minjung@university.ac.kr",
+    age: 22,
+    gender: "여성",
+    religion: "불교",
+    occupation: "심리학과 학생"
+  },
+  {
+    id: "8",
+    username: "test008",
+    password: "test123",
+    name: "오지훈",
+    email: "oh.jihoon@university.ac.kr",
+    age: 52,
+    gender: "남성",
+    religion: "무교",
+    occupation: "철학과 교수"
+  },
+  {
+    id: "9",
+    username: "test009",
+    password: "test123",
+    name: "윤수영",
+    email: "yoon.sooyoung@university.ac.kr",
+    age: 21,
+    gender: "여성",
+    religion: "기독교",
+    occupation: "건축학과 학생"
+  },
+  {
+    id: "10",
+    username: "test010",
+    password: "test123",
+    name: "임동혁",
+    email: "lim.donghyuk@university.ac.kr",
+    age: 24,
+    gender: "남성",
+    religion: "천주교",
+    occupation: "법학과 학생"
+  }
+];
+
 export default function AuthPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -51,6 +183,7 @@ export default function AuthPage() {
   const { t, language, setLanguage } = useLanguage();
   const [showPassword, setShowPassword] = useState(false);
   const [selectedAccountType, setSelectedAccountType] = useState("");
+  const [selectedTestUser, setSelectedTestUser] = useState<string>("");
 
   const loginSchema = createLoginSchema(t);
   const registerSchema = createRegisterSchema(t);
@@ -149,6 +282,23 @@ export default function AuthPage() {
     registerMutation.mutate(data);
   };
 
+  const handleTestUserSelect = (userId: string) => {
+    if (!userId) return;
+    
+    const user = testUsers.find(u => u.id === userId);
+    if (!user) return;
+    
+    setSelectedTestUser(userId);
+    
+    loginForm.setValue("username", user.username);
+    loginForm.setValue("password", user.password);
+    
+    setTimeout(() => {
+      const formData = { username: user.username, password: user.password };
+      onLogin(formData);
+    }, 100);
+  };
+
   return (
     <div className="min-h-screen flex items-center justify-center p-4" 
          style={{ 
@@ -240,6 +390,33 @@ export default function AuthPage() {
                     {loginForm.formState.errors.password.message}
                   </p>
                 )}
+              </div>
+
+              {/* Test User Selection */}
+              <div>
+                <label className="block text-gray-500 text-sm mb-2">테스트 사용자 선택</label>
+                <Select value={selectedTestUser} onValueChange={handleTestUserSelect}>
+                  <SelectTrigger className="w-full border-0 border-b-2 border-gray-200 bg-transparent rounded-none focus:border-blue-500 px-2 py-3">
+                    <SelectValue placeholder="사용자를 선택하세요" />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-[400px]">
+                    {testUsers.map((user) => (
+                      <SelectItem key={user.id} value={user.id} className="py-3">
+                        <div className="flex flex-col gap-1">
+                          <div className="font-medium">
+                            {user.id}. {user.name} ({user.username})
+                          </div>
+                          <div className="text-xs text-gray-600 dark:text-gray-400">
+                            {user.email}
+                          </div>
+                          <div className="text-xs text-gray-500 dark:text-gray-500">
+                            {user.gender}, {user.age}세 | {user.religion} | {user.occupation}
+                          </div>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               {/* Account Type */}
