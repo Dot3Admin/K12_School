@@ -3507,7 +3507,21 @@ export async function setupDocumentFix(app: Express) {
       }
 
       // 멤버 목록 조회
-      const members = await storage.getGroupChatMembers(groupChatId);
+      let members = await storage.getGroupChatMembers(groupChatId);
+
+      // 🔄 공유 채팅방인 경우 자동 멤버 등록
+      if (groupChat.sharingMode === 'shared') {
+        const isMember = members.some(member => member.userId === userId);
+        if (!isMember) {
+          console.log(`[자동 멤버 추가] 공유 채팅방 ${groupChatId}에 사용자 ${userId} 추가`);
+          await storage.addGroupChatMember({
+            groupChatId,
+            userId
+          });
+          // 멤버 목록 다시 조회
+          members = await storage.getGroupChatMembers(groupChatId);
+        }
+      }
 
       // 멤버 정보에 사용자 세부 정보 포함
       const membersWithUserDetails = await Promise.all(
