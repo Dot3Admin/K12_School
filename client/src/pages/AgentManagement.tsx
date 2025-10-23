@@ -279,6 +279,45 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     },
   });
 
+  // 캐릭터를 에이전트로 변환하고 채팅방에 추가하는 뮤테이션
+  const addCharacterMutation = useMutation({
+    mutationFn: async ({ characterId, character, relationship, languagePreference, debateIntensity }: {
+      characterId: number;
+      character: any;
+      relationship: RelationshipType;
+      languagePreference: LanguageOption;
+      debateIntensity: number;
+    }) => {
+      const response = await fetch(`/api/group-chats/${groupChatId}/character-agent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          characterId, 
+          character, 
+          relationship, 
+          languagePreference, 
+          debateIntensity 
+        }),
+      });
+      if (!response.ok) throw new Error('Failed to add character');
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "캐릭터 추가 완료",
+        description: "채팅방에 캐릭터가 추가되었습니다.",
+      });
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "캐릭터 추가 실패",
+        description: error.message || "채팅방에 캐릭터를 추가하지 못했습니다.",
+        variant: "destructive",
+      });
+    },
+  });
+
   // 관계 업데이트 뮤테이션
   const updateRelationshipMutation = useMutation({
     mutationFn: async ({ agentId, relationship }: { agentId: number; relationship: RelationshipType }) => {
@@ -1043,32 +1082,24 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                                   </div>
                                   
                                   {/* 채팅방에 추가 버튼 */}
-                                  {!isOperationsMode && groupChatId && savedChar.agentId && (
+                                  {!isOperationsMode && groupChatId && (
                                     <Button 
                                       className="w-full mt-3"
                                       size="sm"
                                       onClick={(e) => {
                                         e.stopPropagation();
-                                        // 채팅방에 캐릭터 추가
-                                        addAgentMutation.mutate(savedChar.agentId, {
-                                          onSuccess: () => {
-                                            toast({
-                                              title: "캐릭터 추가 완료",
-                                              description: `${character.name}을(를) 채팅방에 추가했습니다.`,
-                                            });
-                                          },
-                                          onError: (error: any) => {
-                                            toast({
-                                              title: "캐릭터 추가 실패",
-                                              description: error.message || "채팅방에 캐릭터를 추가하지 못했습니다.",
-                                              variant: "destructive",
-                                            });
-                                          }
+                                        // 채팅방에 캐릭터를 에이전트로 변환하여 추가
+                                        addCharacterMutation.mutate({
+                                          characterId: savedChar.id,
+                                          character: character,
+                                          relationship: characterRelationships[savedChar.id] || "assistant",
+                                          languagePreference: characterLanguages[savedChar.id] || "question_language",
+                                          debateIntensity: characterDebateIntensities[savedChar.id] ?? 0.5
                                         });
                                       }}
-                                      disabled={addAgentMutation.isPending}
+                                      disabled={addCharacterMutation.isPending}
                                     >
-                                      {addAgentMutation.isPending ? "추가 중..." : "채팅방에 추가"}
+                                      {addCharacterMutation.isPending ? "추가 중..." : "채팅방에 추가"}
                                     </Button>
                                   )}
                                 </div>
