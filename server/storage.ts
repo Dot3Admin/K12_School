@@ -2132,6 +2132,79 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  async deleteRecommendedCharacter(characterId: number, userId: string): Promise<{ removedFromChats: number; agentName?: string }> {
+    try {
+      // 1. 추천 캐릭터 조회
+      const [character] = await db
+        .select()
+        .from(recommendedCharacters)
+        .where(and(
+          eq(recommendedCharacters.id, characterId),
+          eq(recommendedCharacters.userId, userId)
+        ));
+
+      if (!character) {
+        throw new Error('추천 캐릭터를 찾을 수 없습니다.');
+      }
+
+      const characterData = typeof character.characterData === 'string'
+        ? JSON.parse(character.characterData)
+        : character.characterData;
+      const characterName = characterData.name || '캐릭터';
+
+      let removedFromChats = 0;
+      let agentName: string | undefined;
+
+      // 2. 연결된 에이전트가 있으면 그룹 채팅에서 제거
+      if (character.agentId) {
+        const agent = await this.getAgent(character.agentId);
+        if (agent) {
+          agentName = agent.name;
+
+          // 해당 에이전트가 참여 중인 모든 그룹 채팅 조회
+          const groupChatAssociations = await db
+            .select({ groupChatId: groupChatAgents.groupChatId })
+            .from(groupChatAgents)
+            .where(eq(groupChatAgents.agentId, character.agentId));
+
+          // 각 그룹 채팅에서 에이전트 제거 및 시스템 메시지 추가
+          for (const association of groupChatAssociations) {
+            try {
+              // 에이전트 제거
+              await this.removeGroupChatAgent(association.groupChatId, character.agentId);
+
+              // 시스템 메시지 추가
+              await this.createGroupChatMessage({
+                groupChatId: association.groupChatId,
+                content: `${agentName}이(가) 퇴장했습니다.`,
+                senderId: null,
+                agentId: null,
+                replyOrder: undefined
+              });
+
+              removedFromChats++;
+              console.log(`[추천 캐릭터 삭제] 에이전트 ${agentName} (ID: ${character.agentId})를 그룹 채팅 ${association.groupChatId}에서 제거`);
+            } catch (error) {
+              console.error(`[추천 캐릭터 삭제] 그룹 채팅 ${association.groupChatId}에서 에이전트 제거 실패:`, error);
+            }
+          }
+        }
+      }
+
+      // 3. 추천 캐릭터 삭제
+      await db
+        .delete(recommendedCharacters)
+        .where(eq(recommendedCharacters.id, characterId));
+
+      console.log(`[추천 캐릭터 삭제] 캐릭터 ${characterName} (ID: ${characterId}) 삭제 완료 (${removedFromChats}개 채팅방에서 제거됨)`);
+
+      return { removedFromChats, agentName };
+    } catch (error) {
+      console.error(`[추천 캐릭터 삭제] 오류 (캐릭터 ID ${characterId}):`, error);
+      throw error;
+    }
+  }
+
   // Relationship Matrix operations (영구 저장)
   async saveRelationshipMatrix(groupChatId: number, matrix: any[]): Promise<void> {
     try {
