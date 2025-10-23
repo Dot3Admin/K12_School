@@ -1043,20 +1043,34 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                                   </div>
                                   
                                   {/* 채팅방에 추가 버튼 */}
-                                  <Button 
-                                    className="w-full mt-3"
-                                    size="sm"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      // TODO: 채팅방에 캐릭터 추가하는 기능 구현
-                                      toast({
-                                        title: "캐릭터 추가",
-                                        description: `${character.name}을(를) 채팅방에 추가합니다.`,
-                                      });
-                                    }}
-                                  >
-                                    채팅방에 추가
-                                  </Button>
+                                  {!isOperationsMode && groupChatId && savedChar.agentId && (
+                                    <Button 
+                                      className="w-full mt-3"
+                                      size="sm"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        // 채팅방에 캐릭터 추가
+                                        addAgentMutation.mutate(savedChar.agentId, {
+                                          onSuccess: () => {
+                                            toast({
+                                              title: "캐릭터 추가 완료",
+                                              description: `${character.name}을(를) 채팅방에 추가했습니다.`,
+                                            });
+                                          },
+                                          onError: (error: any) => {
+                                            toast({
+                                              title: "캐릭터 추가 실패",
+                                              description: error.message || "채팅방에 캐릭터를 추가하지 못했습니다.",
+                                              variant: "destructive",
+                                            });
+                                          }
+                                        });
+                                      }}
+                                      disabled={addAgentMutation.isPending}
+                                    >
+                                      {addAgentMutation.isPending ? "추가 중..." : "채팅방에 추가"}
+                                    </Button>
+                                  )}
                                 </div>
                               )}
                             </div>
