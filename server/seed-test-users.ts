@@ -25,11 +25,11 @@ const testUsers: TestUser[] = [
     lastName: "김",
     userType: "student",
     nickname: "민호",
-    age: 22,
+    age: 17,
     gender: "남성",
     country: "대한민국",
     religion: "기독교",
-    occupation: "컴퓨터공학과 학생"
+    occupation: "고등학생 (청소년기)"
   },
   {
     username: "test002",
@@ -39,42 +39,70 @@ const testUsers: TestUser[] = [
     lastName: "이",
     userType: "student",
     nickname: "수진",
-    age: 21,
+    age: 20,
     gender: "여성",
     country: "대한민국",
     religion: "불교",
-    occupation: "경영학과 학생"
+    occupation: "컴퓨터공학과 학생 (청년 전기)"
   },
   {
     username: "test003",
-    password: "test123",
-    email: "park.jiwon@university.ac.kr",
-    firstName: "지원",
-    lastName: "박",
-    userType: "faculty",
-    nickname: "박 교수",
-    age: 45,
-    gender: "여성",
-    country: "대한민국",
-    religion: "천주교",
-    occupation: "수학과 교수"
-  },
-  {
-    username: "test004",
     password: "test123",
     email: "choi.yunho@university.ac.kr",
     firstName: "윤호",
     lastName: "최",
     userType: "student",
     nickname: "윤호",
-    age: 23,
+    age: 22,
     gender: "남성",
     country: "대한민국",
     religion: "무교",
-    occupation: "물리학과 학생"
+    occupation: "경영학과 학생 (청년 전기)"
+  },
+  {
+    username: "test004",
+    password: "test123",
+    email: "han.minjung@university.ac.kr",
+    firstName: "민정",
+    lastName: "한",
+    userType: "student",
+    nickname: "민정",
+    age: 24,
+    gender: "여성",
+    country: "대한민국",
+    religion: "불교",
+    occupation: "심리학과 대학원생 (청년 전기)"
   },
   {
     username: "test005",
+    password: "test123",
+    email: "kang.seunghyun@university.ac.kr",
+    firstName: "승현",
+    lastName: "강",
+    userType: "student",
+    nickname: "승현",
+    age: 28,
+    gender: "남성",
+    country: "대한민국",
+    religion: "천주교",
+    occupation: "화학과 박사과정 (청년 후기)"
+  },
+  {
+    username: "test006",
+    password: "test123",
+    email: "yoon.sooyoung@university.ac.kr",
+    firstName: "수영",
+    lastName: "윤",
+    userType: "student",
+    nickname: "수영",
+    age: 33,
+    gender: "여성",
+    country: "대한민국",
+    religion: "기독교",
+    occupation: "건축학과 연구원 (청년 후기)"
+  },
+  {
+    username: "test007",
     password: "test123",
     email: "jung.hyejin@university.ac.kr",
     firstName: "혜진",
@@ -85,63 +113,35 @@ const testUsers: TestUser[] = [
     gender: "여성",
     country: "대한민국",
     religion: "기독교",
-    occupation: "영어영문학과 교수"
-  },
-  {
-    username: "test006",
-    password: "test123",
-    email: "kang.seunghyun@university.ac.kr",
-    firstName: "승현",
-    lastName: "강",
-    userType: "student",
-    nickname: "승현",
-    age: 20,
-    gender: "남성",
-    country: "대한민국",
-    religion: "천주교",
-    occupation: "화학과 학생"
-  },
-  {
-    username: "test007",
-    password: "test123",
-    email: "han.minjung@university.ac.kr",
-    firstName: "민정",
-    lastName: "한",
-    userType: "student",
-    nickname: "민정",
-    age: 22,
-    gender: "여성",
-    country: "대한민국",
-    religion: "불교",
-    occupation: "심리학과 학생"
+    occupation: "영어영문학과 교수 (중년 전기)"
   },
   {
     username: "test008",
+    password: "test123",
+    email: "park.jiwon@university.ac.kr",
+    firstName: "지원",
+    lastName: "박",
+    userType: "faculty",
+    nickname: "박 교수",
+    age: 45,
+    gender: "여성",
+    country: "대한민국",
+    religion: "천주교",
+    occupation: "수학과 교수 (중년 전기)"
+  },
+  {
+    username: "test009",
     password: "test123",
     email: "oh.jihoon@university.ac.kr",
     firstName: "지훈",
     lastName: "오",
     userType: "faculty",
     nickname: "오 교수",
-    age: 52,
+    age: 56,
     gender: "남성",
     country: "대한민국",
     religion: "무교",
-    occupation: "철학과 교수"
-  },
-  {
-    username: "test009",
-    password: "test123",
-    email: "yoon.sooyoung@university.ac.kr",
-    firstName: "수영",
-    lastName: "윤",
-    userType: "student",
-    nickname: "수영",
-    age: 21,
-    gender: "여성",
-    country: "대한민국",
-    religion: "기독교",
-    occupation: "건축학과 학생"
+    occupation: "철학과 교수 (중년 후기)"
   },
   {
     username: "test010",
@@ -149,13 +149,13 @@ const testUsers: TestUser[] = [
     email: "lim.donghyuk@university.ac.kr",
     firstName: "동혁",
     lastName: "임",
-    userType: "student",
-    nickname: "동혁",
-    age: 24,
+    userType: "faculty",
+    nickname: "임 교수",
+    age: 68,
     gender: "남성",
     country: "대한민국",
     religion: "천주교",
-    occupation: "법학과 학생"
+    occupation: "법학과 명예교수 (원숙기)"
   }
 ];
 

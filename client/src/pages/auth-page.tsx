@@ -70,10 +70,10 @@ const testUsers: TestUser[] = [
     password: "test123",
     name: "김민호",
     email: "kim.minho@university.ac.kr",
-    age: 22,
+    age: 17,
     gender: "남성",
     religion: "기독교",
-    occupation: "컴퓨터공학과 학생"
+    occupation: "고등학생 (청소년기)"
   },
   {
     id: "2",
@@ -81,87 +81,87 @@ const testUsers: TestUser[] = [
     password: "test123",
     name: "이수진",
     email: "lee.sujin@university.ac.kr",
-    age: 21,
+    age: 20,
     gender: "여성",
     religion: "불교",
-    occupation: "경영학과 학생"
+    occupation: "컴퓨터공학과 학생 (청년 전기)"
   },
   {
     id: "3",
     username: "test003",
     password: "test123",
-    name: "박지원",
-    email: "park.jiwon@university.ac.kr",
-    age: 45,
-    gender: "여성",
-    religion: "천주교",
-    occupation: "수학과 교수"
+    name: "최윤호",
+    email: "choi.yunho@university.ac.kr",
+    age: 22,
+    gender: "남성",
+    religion: "무교",
+    occupation: "경영학과 학생 (청년 전기)"
   },
   {
     id: "4",
     username: "test004",
     password: "test123",
-    name: "최윤호",
-    email: "choi.yunho@university.ac.kr",
-    age: 23,
-    gender: "남성",
-    religion: "무교",
-    occupation: "물리학과 학생"
+    name: "한민정",
+    email: "han.minjung@university.ac.kr",
+    age: 24,
+    gender: "여성",
+    religion: "불교",
+    occupation: "심리학과 대학원생 (청년 전기)"
   },
   {
     id: "5",
     username: "test005",
+    password: "test123",
+    name: "강승현",
+    email: "kang.seunghyun@university.ac.kr",
+    age: 28,
+    gender: "남성",
+    religion: "천주교",
+    occupation: "화학과 박사과정 (청년 후기)"
+  },
+  {
+    id: "6",
+    username: "test006",
+    password: "test123",
+    name: "윤수영",
+    email: "yoon.sooyoung@university.ac.kr",
+    age: 33,
+    gender: "여성",
+    religion: "기독교",
+    occupation: "건축학과 연구원 (청년 후기)"
+  },
+  {
+    id: "7",
+    username: "test007",
     password: "test123",
     name: "정혜진",
     email: "jung.hyejin@university.ac.kr",
     age: 38,
     gender: "여성",
     religion: "기독교",
-    occupation: "영어영문학과 교수"
-  },
-  {
-    id: "6",
-    username: "test006",
-    password: "test123",
-    name: "강승현",
-    email: "kang.seunghyun@university.ac.kr",
-    age: 20,
-    gender: "남성",
-    religion: "천주교",
-    occupation: "화학과 학생"
-  },
-  {
-    id: "7",
-    username: "test007",
-    password: "test123",
-    name: "한민정",
-    email: "han.minjung@university.ac.kr",
-    age: 22,
-    gender: "여성",
-    religion: "불교",
-    occupation: "심리학과 학생"
+    occupation: "영어영문학과 교수 (중년 전기)"
   },
   {
     id: "8",
     username: "test008",
     password: "test123",
-    name: "오지훈",
-    email: "oh.jihoon@university.ac.kr",
-    age: 52,
-    gender: "남성",
-    religion: "무교",
-    occupation: "철학과 교수"
+    name: "박지원",
+    email: "park.jiwon@university.ac.kr",
+    age: 45,
+    gender: "여성",
+    religion: "천주교",
+    occupation: "수학과 교수 (중년 전기)"
   },
   {
     id: "9",
     username: "test009",
     password: "test123",
-    name: "윤수영",
-    email: "yoon.sooyoung@university.ac.kr",
-    age: 21,
-    gender: "여성",
-    religion: "기독교",
-    occupation: "건축학과 학생"
+    name: "오지훈",
+    email: "oh.jihoon@university.ac.kr",
+    age: 56,
+    gender: "남성",
+    religion: "무교",
+    occupation: "철학과 교수 (중년 후기)"
   },
   {
     id: "10",
@@ -169,10 +169,10 @@ const testUsers: TestUser[] = [
     password: "test123",
     name: "임동혁",
     email: "lim.donghyuk@university.ac.kr",
-    age: 24,
+    age: 68,
     gender: "남성",
     religion: "천주교",
-    occupation: "법학과 학생"
+    occupation: "법학과 명예교수 (원숙기)"
   }
 ];
 
