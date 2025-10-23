@@ -4076,40 +4076,6 @@ ${keywords?.length ? `핵심 키워드: ${keywords.join(', ')}` : ''}
 
     const data = JSON.parse(response);
     
-    // 🔍 캐릭터 검증 함수: 질문/주제를 캐릭터로 잘못 추천한 경우 필터링
-    const isValidCharacterName = (name: string): boolean => {
-      // 1. 질문 기호 포함 검사
-      if (name.includes('?') || name.includes('？')) {
-        console.warn(`[Famous Characters] ❌ 질문 형태 제외: "${name}"`);
-        return false;
-      }
-      
-      // 2. 이름 길이 검사 (20자 초과는 질문일 가능성 높음)
-      if (name.length > 20) {
-        console.warn(`[Famous Characters] ❌ 이름 너무 김 (${name.length}자): "${name}"`);
-        return false;
-      }
-      
-      // 3. 주제/질문 패턴 검사
-      const questionPatterns = [
-        '가장', '어떤', '어떻게', '무엇', '왜', '언제', '어디',
-        '있어', '대해', '관해', '에서', '에게',
-        'what', 'how', 'why', 'when', 'where', 'which'
-      ];
-      
-      const lowerName = name.toLowerCase();
-      const hasMultipleQuestionWords = questionPatterns.filter(pattern => 
-        lowerName.includes(pattern)
-      ).length >= 2;
-      
-      if (hasMultipleQuestionWords) {
-        console.warn(`[Famous Characters] ❌ 질문 패턴 감지: "${name}"`);
-        return false;
-      }
-      
-      return true;
-    };
-    
     const characters: CharacterSuggestion[] = data.characters
       .filter((char: any) => isValidCharacterName(char.name || ''))
       .map((char: any) => ({
@@ -4308,6 +4274,40 @@ export function getRecommendationHistory(userId: number): { ids: string[], norma
 export function clearRecommendationHistory(userId: number): void {
   recommendationHistory.delete(userId);
   console.log(`[Recommendation History] User ${userId}: 이력 초기화`);
+}
+
+// 🔍 캐릭터 이름 검증 함수: 질문/주제를 캐릭터로 잘못 추천한 경우 필터링
+function isValidCharacterName(name: string): boolean {
+  // 1. 질문 기호 포함 검사
+  if (name.includes('?') || name.includes('？')) {
+    console.warn(`[Character Validation] ❌ 질문 형태 제외: "${name}"`);
+    return false;
+  }
+  
+  // 2. 이름 길이 검사 (20자 초과는 질문일 가능성 높음)
+  if (name.length > 20) {
+    console.warn(`[Character Validation] ❌ 이름 너무 김 (${name.length}자): "${name}"`);
+    return false;
+  }
+  
+  // 3. 주제/질문 패턴 검사
+  const questionPatterns = [
+    '가장', '어떤', '어떻게', '무엇', '왜', '언제', '어디',
+    '있어', '대해', '관해', '에서', '에게',
+    'what', 'how', 'why', 'when', 'where', 'which'
+  ];
+  
+  const lowerName = name.toLowerCase();
+  const hasMultipleQuestionWords = questionPatterns.filter(pattern => 
+    lowerName.includes(pattern)
+  ).length >= 2;
+  
+  if (hasMultipleQuestionWords) {
+    console.warn(`[Character Validation] ❌ 질문 패턴 감지: "${name}"`);
+    return false;
+  }
+  
+  return true;
 }
 
 // 이름 정규화 함수 (중복 방지용 - 다국어 지원)
@@ -4719,28 +4719,34 @@ ${excludeNames.join(', ')}
     }
 
     const data = JSON.parse(response);
-    const characters: CharacterSuggestion[] = data.characters.map((char: any) => ({
-      id: generateCharacterId(char.name),
-      name: char.name,
-      category: '창작형',
-      description: `${char.age}세 ${char.gender} ${char.occupation}`,
-      personality: char.personality,
-      speechStyle: `${char.worldview}를 바탕으로 한 대화`,
-      expertise: char.occupation,
-      background: `${char.experience}. ${char.goal}`,
-      tags: [char.occupation, char.personality, keywords[0] || topic],
-      icon: '✨',
-      color: '#9333EA',
-      personaType: 'creative' as PersonaType,
-      age: char.age,
-      gender: char.gender,
-      occupation: char.occupation,
-      experience: char.experience,
-      goal: char.goal,
-      worldview: char.worldview
-    }));
+    const characters: CharacterSuggestion[] = data.characters
+      .filter((char: any) => isValidCharacterName(char.name || ''))
+      .map((char: any) => ({
+        id: generateCharacterId(char.name),
+        name: char.name,
+        category: '창작형',
+        description: `${char.age}세 ${char.gender} ${char.occupation}`,
+        personality: char.personality,
+        speechStyle: `${char.worldview}를 바탕으로 한 대화`,
+        expertise: char.occupation,
+        background: `${char.experience}. ${char.goal}`,
+        tags: [char.occupation, char.personality, keywords[0] || topic],
+        icon: '✨',
+        color: '#9333EA',
+        personaType: 'creative' as PersonaType,
+        age: char.age,
+        gender: char.gender,
+        occupation: char.occupation,
+        experience: char.experience,
+        goal: char.goal,
+        worldview: char.worldview
+      }));
 
-    console.log(`[Creative Character] 생성 완료: ${characters.length}명`);
+    if (characters.length < data.characters.length) {
+      console.warn(`[Creative Character] ⚠️ ${data.characters.length - characters.length}명이 검증 실패로 제외됨`);
+    }
+
+    console.log(`[Creative Character] 생성 완료: ${characters.length}명 (원본: ${data.characters.length}명)`);
     characters.forEach(c => {
       console.log(`  - ${c.name} (${c.age}세 ${c.gender}, ${c.occupation}): ${c.worldview}`);
     });
@@ -5318,6 +5324,12 @@ ${levelInfo.example}
     }
 
     const data = JSON.parse(response);
+    
+    // 🔍 캐릭터 이름 검증
+    if (!isValidCharacterName(data.name)) {
+      console.warn(`[Generic Character] ❌ 검증 실패로 null 반환: "${data.name}"`);
+      return null;
+    }
     
     // 대화 깊이 레벨 라벨 (태그용)
     const levelLabels = {
