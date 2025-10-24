@@ -220,7 +220,7 @@ export default function CardLayoutEditor() {
     },
   });
 
-  // 카드 위치 업데이트 mutation
+  // 카드 위치 업데이트 mutation (Optimistic Update 적용)
   const updatePositionsMutation = useMutation({
     mutationFn: async (updates: Array<{ id: number; position: number }>) => {
       const res = await fetch("/api/card-layout/cards/positions", {
@@ -230,8 +230,45 @@ export default function CardLayoutEditor() {
       });
       if (!res.ok) throw new Error("Failed to update positions");
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/card-layout/cards"] });
+    onMutate: async (updates) => {
+      // 현재 쿼리 키 결정
+      const queryKey = currentFolderId 
+        ? [`/api/card-layout/cards/folder/${currentFolderId}`]
+        : ["/api/card-layout/cards/home"];
+      
+      // 진행 중인 쿼리 취소
+      await queryClient.cancelQueries({ queryKey });
+      
+      // 이전 데이터 백업
+      const previousCards = queryClient.getQueryData<CardItem[]>(queryKey);
+      
+      // Optimistic Update: 즉시 UI 업데이트
+      if (previousCards) {
+        const updatedCards = [...previousCards];
+        updates.forEach(({ id, position }) => {
+          const cardIndex = updatedCards.findIndex(c => c.id === id);
+          if (cardIndex !== -1) {
+            updatedCards[cardIndex] = { ...updatedCards[cardIndex], position };
+          }
+        });
+        updatedCards.sort((a, b) => a.position - b.position);
+        queryClient.setQueryData(queryKey, updatedCards);
+      }
+      
+      return { previousCards, queryKey };
+    },
+    onError: (err, updates, context) => {
+      // 에러 발생 시 이전 데이터로 롤백
+      if (context?.previousCards) {
+        queryClient.setQueryData(context.queryKey, context.previousCards);
+      }
+    },
+    onSettled: () => {
+      // 완료 후 최신 데이터로 갱신 (백그라운드)
+      const queryKey = currentFolderId 
+        ? [`/api/card-layout/cards/folder/${currentFolderId}`]
+        : ["/api/card-layout/cards/home"];
+      queryClient.invalidateQueries({ queryKey });
     },
   });
 

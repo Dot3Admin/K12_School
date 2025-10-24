@@ -191,8 +191,8 @@ cardLayoutRouter.put("/cards/:id", async (req: Request, res: Response) => {
   }
 });
 
-// 카드 위치 일괄 업데이트
-cardLayoutRouter.post("/cards/positions", async (req: Request, res: Response) => {
+// 카드 순서 일괄 업데이트 (드래그 앤 드롭용)
+cardLayoutRouter.patch("/cards/positions", async (req: Request, res: Response) => {
   try {
     const { updates } = req.body;
     
@@ -203,8 +203,8 @@ cardLayoutRouter.post("/cards/positions", async (req: Request, res: Response) =>
     await storage.updateCardPositions(updates);
     res.json({ success: true });
   } catch (error) {
-    console.error("[API] 카드 위치 업데이트 실패:", error);
-    res.status(500).json({ error: "카드 위치 업데이트에 실패했습니다" });
+    console.error("[API] 카드 순서 업데이트 실패:", error);
+    res.status(500).json({ error: "카드 순서 업데이트에 실패했습니다" });
   }
 });
 

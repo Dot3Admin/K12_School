@@ -1354,6 +1354,25 @@ export type ConversationAnalytics = typeof conversationAnalytics.$inferSelect;
 export type InsertConversationAnalytics = z.infer<typeof insertConversationAnalyticsSchema>;
 
 // 카드 레이아웃 시스템 테이블
+export const cardLayouts = pgTable("card_layouts", {
+  id: serial("id").primaryKey(),
+  cardType: varchar("card_type", { length: 20 }).notNull(), // 카드 타입
+  targetType: varchar("target_type", { length: 20 }), // 타겟 타입
+  targetId: integer("target_id"), // 타겟 ID
+  gridWidth: integer("grid_width").notNull().default(1), // 그리드 너비
+  gridHeight: integer("grid_height").notNull().default(1), // 그리드 높이
+  positionX: integer("position_x").notNull().default(0), // X 위치
+  positionY: integer("position_y").notNull().default(0), // Y 위치
+  title: varchar("title", { length: 200 }),
+  description: text("description"),
+  imageUrl: varchar("image_url", { length: 500 }),
+  backgroundColor: varchar("background_color", { length: 50 }),
+  priority: integer("priority").default(0),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 export const cardFolders = pgTable("card_folders", {
   id: serial("id").primaryKey(),
   title: varchar("title", { length: 100 }).notNull(),
@@ -1382,6 +1401,7 @@ export const cardItems = pgTable("card_items", {
   gridSizeY: integer("grid_size_y").notNull().default(1), // 세로 그리드 크기 (1-4)
   positionX: integer("position_x").notNull().default(0), // 그리드 X 위치
   positionY: integer("position_y").notNull().default(0), // 그리드 Y 위치
+  position: integer("position").notNull().default(0), // 표시 순서 (드래그 앤 드롭으로 변경)
   
   // 소속 정보 (홈 또는 폴더 내부)
   parentFolderId: integer("parent_folder_id").references(() => cardFolders.id), // null이면 홈 화면

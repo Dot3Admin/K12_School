@@ -2746,7 +2746,7 @@ export class DatabaseStorage implements IStorage {
         .select()
         .from(cardItems)
         .where(sql`${cardItems.parentFolderId} IS NULL`)
-        .orderBy(cardItems.positionY, cardItems.positionX);
+        .orderBy(cardItems.position, cardItems.createdAt);
       return cards as CardItem[];
     } catch (error) {
       console.error('[🎴 홈 카드 조회 실패]:', error);
@@ -2761,7 +2761,7 @@ export class DatabaseStorage implements IStorage {
         .select()
         .from(cardItems)
         .where(eq(cardItems.parentFolderId, folderId))
-        .orderBy(cardItems.positionY, cardItems.positionX);
+        .orderBy(cardItems.position, cardItems.createdAt);
       return cards as CardItem[];
     } catch (error) {
       console.error(`[🎴 폴더 카드 조회 실패] 폴더 ID: ${folderId}:`, error);
@@ -2796,20 +2796,16 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  // 여러 카드의 위치 일괄 업데이트
-  async updateCardPositions(updates: Array<{ id: number; positionX: number; positionY: number; gridSizeX?: number; gridSizeY?: number }>): Promise<void> {
+  // 여러 카드의 순서 일괄 업데이트 (드래그 앤 드롭용)
+  async updateCardPositions(updates: Array<{ id: number; position: number }>): Promise<void> {
     try {
       for (const update of updates) {
-        const { id, positionX, positionY, gridSizeX, gridSizeY } = update;
-        const setData: any = { positionX, positionY, updatedAt: new Date() };
-        if (gridSizeX !== undefined) setData.gridSizeX = gridSizeX;
-        if (gridSizeY !== undefined) setData.gridSizeY = gridSizeY;
-        
-        await db.update(cardItems).set(setData).where(eq(cardItems.id, id));
+        const { id, position } = update;
+        await db.update(cardItems).set({ position, updatedAt: new Date() }).where(eq(cardItems.id, id));
       }
-      console.log(`[🎴 카드 위치 일괄 업데이트] ${updates.length}개 카드 업데이트 완료`);
+      console.log(`[🎴 카드 순서 일괄 업데이트] ${updates.length}개 카드 업데이트 완료`);
     } catch (error) {
-      console.error('[🎴 카드 위치 업데이트 실패]:', error);
+      console.error('[🎴 카드 순서 업데이트 실패]:', error);
       throw error;
     }
   }
