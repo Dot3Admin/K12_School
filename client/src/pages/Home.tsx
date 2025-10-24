@@ -358,6 +358,9 @@ function Home() {
             />
           </div>
         )}
+        {activeTab === "card" && (
+          <CardHome />
+        )}
         {activeTab === "management" && (
           <div className="h-full overflow-y-auto">
             <div className="px-4 py-6 space-y-6 max-w-2xl mx-auto">
