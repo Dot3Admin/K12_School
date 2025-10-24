@@ -330,14 +330,37 @@ export default function CardLayoutEditor() {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-      {/* 헤더 - 취소/저장/완료만 표시 */}
+      {/* 헤더 - 모든 버튼을 한 줄에 배치 */}
       <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 py-3 sticky top-0 z-10">
         <div className="flex items-center justify-between max-w-7xl mx-auto">
-          <h1 className="text-xl font-bold text-gray-900 dark:text-white">
-            레이아웃 편집
-          </h1>
+          <div className="flex items-center gap-3">
+            <h1 className="text-xl font-bold text-gray-900 dark:text-white">
+              레이아웃 편집
+            </h1>
+            {currentFolderId !== null && (
+              <Button variant="ghost" size="sm" onClick={handleBack} className="flex items-center gap-1">
+                <ArrowLeft className="h-3 w-3" />
+                뒤로
+              </Button>
+            )}
+          </div>
 
           <div className="flex gap-2">
+            <Button size="sm" variant="outline" onClick={() => setFolderDialogOpen(true)}>
+              <FolderPlus className="h-4 w-4 mr-1" />
+              폴더
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                resetCardForm();
+                setEditDialogOpen(true);
+              }}
+            >
+              <Plus className="h-4 w-4 mr-1" />
+              카드
+            </Button>
             <Button 
               size="sm" 
               variant="outline" 
@@ -360,41 +383,6 @@ export default function CardLayoutEditor() {
               onClick={() => setLocation("/")}
             >
               완료
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      {/* 폴더 네비게이션 및 작업 버튼 */}
-      <div className="bg-gray-100 dark:bg-gray-800/50 border-b border-gray-200 dark:border-gray-700 px-4 py-2">
-        <div className="flex items-center justify-between max-w-7xl mx-auto">
-          <div className="flex items-center gap-2">
-            {currentFolderId !== null && (
-              <Button variant="ghost" size="sm" onClick={handleBack} className="flex items-center gap-1">
-                <ArrowLeft className="h-3 w-3" />
-                뒤로
-              </Button>
-            )}
-            <span className="text-sm text-gray-600 dark:text-gray-400">
-              {folderHistory[folderHistory.length - 1].title}
-            </span>
-          </div>
-
-          <div className="flex gap-2">
-            <Button size="sm" variant="outline" onClick={() => setFolderDialogOpen(true)}>
-              <FolderPlus className="h-4 w-4 mr-1" />
-              폴더
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                resetCardForm();
-                setEditDialogOpen(true);
-              }}
-            >
-              <Plus className="h-4 w-4 mr-1" />
-              카드
             </Button>
           </div>
         </div>
