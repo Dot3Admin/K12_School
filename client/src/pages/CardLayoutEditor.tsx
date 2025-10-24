@@ -9,6 +9,8 @@ import {
   useSensor,
   useSensors,
   DragEndEvent,
+  DragStartEvent,
+  DragOverlay,
 } from "@dnd-kit/core";
 import {
   arrayMove,
@@ -28,6 +30,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { CardItem, CardFolder } from "@shared/schema";
 
+// 공통 유틸리티 함수
+const getCardTypeLabel = (type: string) => {
+  switch (type) {
+    case "chat":
+      return "채팅방";
+    case "folder":
+      return "폴더";
+    case "link":
+      return "바로가기";
+    default:
+      return "";
+  }
+};
+
 interface SortableCardProps {
   card: CardItem;
   onEdit: (card: CardItem) => void;
@@ -45,19 +61,6 @@ function SortableCard({ card, onEdit, onDelete }: SortableCardProps) {
     opacity: isDragging ? 0.5 : 1,
     gridColumn: `span ${card.gridSizeX || 1}`,
     gridRow: `span ${card.gridSizeY || 1}`,
-  };
-
-  const getCardTypeLabel = (type: string) => {
-    switch (type) {
-      case "chat":
-        return "채팅방";
-      case "folder":
-        return "폴더";
-      case "link":
-        return "바로가기";
-      default:
-        return "";
-    }
   };
 
   return (
@@ -138,6 +141,7 @@ export default function CardLayoutEditor() {
   const [chatRoomSelectDialogOpen, setChatRoomSelectDialogOpen] = useState(false);
   const [editingCard, setEditingCard] = useState<CardItem | null>(null);
   const [chatRoomSearchQuery, setChatRoomSearchQuery] = useState("");
+  const [activeId, setActiveId] = useState<number | null>(null);
 
   // 폼 상태
   const [cardForm, setCardForm] = useState({
@@ -285,8 +289,14 @@ export default function CardLayoutEditor() {
     },
   });
 
+  const handleDragStart = (event: DragStartEvent) => {
+    setActiveId(event.active.id as number);
+  };
+
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
+    
+    setActiveId(null);
 
     if (over && active.id !== over.id) {
       const oldIndex = cards.findIndex((card) => card.id === active.id);
@@ -459,7 +469,12 @@ export default function CardLayoutEditor() {
             </Button>
           </div>
         ) : (
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+          <DndContext 
+            sensors={sensors} 
+            collisionDetection={closestCenter} 
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
+          >
             <SortableContext items={cards.map((c) => c.id)} strategy={rectSortingStrategy}>
               <div
                 className="grid gap-4"
@@ -478,6 +493,44 @@ export default function CardLayoutEditor() {
                 ))}
               </div>
             </SortableContext>
+            <DragOverlay>
+              {activeId ? (() => {
+                const card = cards.find(c => c.id === activeId);
+                if (!card) return null;
+                
+                return (
+                  <div
+                    className="rounded-lg overflow-hidden shadow-2xl bg-white dark:bg-gray-800 border-2 border-blue-500 opacity-90 relative"
+                    style={{
+                      width: `${(card.gridSizeX || 1) * 240}px`,
+                      height: `${(card.gridSizeY || 1) * 140}px`,
+                    }}
+                  >
+                    {card.image && (
+                      <div className="h-full w-full overflow-hidden opacity-60">
+                        <img src={card.image} alt={card.title} className="w-full h-full object-cover" />
+                      </div>
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent flex flex-col justify-end p-4">
+                      <div className="text-white">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="text-xs px-2 py-0.5 bg-white/20 rounded-full backdrop-blur-sm">
+                            {getCardTypeLabel(card.type)}
+                          </span>
+                          <span className="text-xs px-2 py-0.5 bg-blue-500/30 rounded-full backdrop-blur-sm">
+                            {card.gridSizeX}x{card.gridSizeY}
+                          </span>
+                        </div>
+                        <h3 className="font-bold text-lg mb-1">{card.title}</h3>
+                        {card.description && (
+                          <p className="text-sm text-gray-200 line-clamp-2">{card.description}</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })() : null}
+            </DragOverlay>
           </DndContext>
         )}
       </div>
