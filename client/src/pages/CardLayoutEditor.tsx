@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import {
@@ -48,20 +48,72 @@ interface SortableCardProps {
   card: CardItem;
   onEdit: (card: CardItem) => void;
   onDelete: (cardId: number) => void;
+  onResize: (cardId: number, gridSizeX: number, gridSizeY: number) => void;
 }
 
-function SortableCard({ card, onEdit, onDelete }: SortableCardProps) {
+function SortableCard({ card, onEdit, onDelete, onResize }: SortableCardProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: card.id,
   });
+  
+  const [isResizing, setIsResizing] = useState(false);
+  const [resizeStart, setResizeStart] = useState({ x: 0, y: 0, width: 0, height: 0 });
+  const [tempSize, setTempSize] = useState({ width: card.gridSizeX || 1, height: card.gridSizeY || 1 });
 
   const style = {
     transform: CSS.Transform.toString(transform),
-    transition,
+    transition: isResizing ? 'none' : transition,
     opacity: isDragging ? 0.5 : 1,
-    gridColumn: `span ${card.gridSizeX || 1}`,
-    gridRow: `span ${card.gridSizeY || 1}`,
+    gridColumn: `span ${isResizing ? tempSize.width : (card.gridSizeX || 1)}`,
+    gridRow: `span ${isResizing ? tempSize.height : (card.gridSizeY || 1)}`,
   };
+
+  const handleResizeStart = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    
+    setIsResizing(true);
+    setResizeStart({
+      x: e.clientX,
+      y: e.clientY,
+      width: card.gridSizeX || 1,
+      height: card.gridSizeY || 1,
+    });
+    setTempSize({ width: card.gridSizeX || 1, height: card.gridSizeY || 1 });
+  };
+
+  useEffect(() => {
+    if (!isResizing) return;
+
+    const handleMouseMove = (e: MouseEvent) => {
+      const deltaX = e.clientX - resizeStart.x;
+      const deltaY = e.clientY - resizeStart.y;
+      
+      // 그리드 단위로 변환 (240px = 1칸)
+      const newWidth = Math.max(1, Math.min(4, Math.round(resizeStart.width + deltaX / 240)));
+      const newHeight = Math.max(1, Math.min(4, Math.round(resizeStart.height + deltaY / 140)));
+      
+      // 임시 크기만 업데이트 (실시간 시각적 피드백)
+      setTempSize({ width: newWidth, height: newHeight });
+    };
+
+    const handleMouseUp = () => {
+      setIsResizing(false);
+      
+      // 리사이즈 완료 시 서버에 저장
+      if (tempSize.width !== card.gridSizeX || tempSize.height !== card.gridSizeY) {
+        onResize(card.id, tempSize.width, tempSize.height);
+      }
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isResizing, resizeStart, card.id, card.gridSizeX, card.gridSizeY, tempSize, onResize]);
 
   return (
     <div
@@ -124,6 +176,20 @@ function SortableCard({ card, onEdit, onDelete }: SortableCardProps) {
         >
           <Trash2 className="h-4 w-4" />
         </Button>
+      </div>
+
+      {/* 리사이즈 핸들 */}
+      <div
+        className={`
+          absolute bottom-0 right-0 w-6 h-6
+          bg-blue-500 rounded-tl-lg cursor-nwse-resize
+          opacity-0 group-hover:opacity-100 transition-opacity z-20
+          flex items-center justify-center
+          ${isResizing ? 'opacity-100' : ''}
+        `}
+        onMouseDown={handleResizeStart}
+      >
+        <div className="w-3 h-3 border-r-2 border-b-2 border-white"></div>
       </div>
     </div>
   );
@@ -297,6 +363,43 @@ export default function CardLayoutEditor() {
     },
   });
 
+  // 카드 크기 변경 mutation (Optimistic Update)
+  const resizeCardMutation = useMutation({
+    mutationFn: async ({ id, gridSizeX, gridSizeY }: { id: number; gridSizeX: number; gridSizeY: number }) => {
+      const res = await fetch(`/api/card-layout/cards/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gridSizeX, gridSizeY }),
+      });
+      if (!res.ok) throw new Error("Failed to resize card");
+      return res.json();
+    },
+    onMutate: async ({ id, gridSizeX, gridSizeY }) => {
+      const queryKey = currentFolderId 
+        ? [`/api/card-layout/cards/folder/${currentFolderId}`]
+        : ["/api/card-layout/cards/home"];
+      
+      await queryClient.cancelQueries({ queryKey });
+      
+      const previousCards = queryClient.getQueryData<CardItem[]>(queryKey);
+      
+      // Optimistic Update
+      if (previousCards) {
+        const updatedCards = previousCards.map(card => 
+          card.id === id ? { ...card, gridSizeX, gridSizeY } : card
+        );
+        queryClient.setQueryData(queryKey, updatedCards);
+      }
+      
+      return { previousCards, queryKey };
+    },
+    onError: (err, variables, context) => {
+      if (context?.queryKey) {
+        queryClient.invalidateQueries({ queryKey: context.queryKey });
+      }
+    },
+  });
+
   const handleDragStart = (event: DragStartEvent) => {
     setActiveId(event.active.id as number);
   };
@@ -350,6 +453,10 @@ export default function CardLayoutEditor() {
     if (confirm("정말로 이 카드를 삭제하시겠습니까?")) {
       deleteCardMutation.mutate(cardId);
     }
+  };
+
+  const handleCardResize = (cardId: number, gridSizeX: number, gridSizeY: number) => {
+    resizeCardMutation.mutate({ id: cardId, gridSizeX, gridSizeY });
   };
 
   const handleSaveCard = () => {
@@ -499,6 +606,7 @@ export default function CardLayoutEditor() {
                     card={card}
                     onEdit={handleEditCard}
                     onDelete={handleDeleteCard}
+                    onResize={handleCardResize}
                   />
                 ))}
               </div>
