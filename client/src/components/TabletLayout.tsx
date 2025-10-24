@@ -244,6 +244,19 @@ function TabletLayout() {
     );
   }
 
+  // If card tab is active, show CardHome in full screen
+  if (activeTab === "card") {
+    return (
+      <div className="h-screen bg-background">
+        <CardHome />
+        <AccountSettingsModal 
+          isOpen={showAccountModal}
+          onClose={() => setShowAccountModal(false)}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="h-screen bg-background">
       <PanelGroup direction="horizontal">
