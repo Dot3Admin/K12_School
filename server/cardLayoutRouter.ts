@@ -197,6 +197,8 @@ cardLayoutRouter.patch("/cards/:id", async (req: Request, res: Response) => {
     const id = parseInt(req.params.id);
     const updateData = req.body;
     
+    console.log(`[🎴 카드 업데이트 요청] ID: ${id}, 데이터:`, JSON.stringify(updateData, null, 2));
+    
     const updated = await storage.updateCardItem(id, updateData);
     res.json(updated);
   } catch (error) {

@@ -210,7 +210,11 @@ export default function CardLayoutEditor() {
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/card-layout/cards"] });
+      // 현재 보고 있는 폴더/홈 화면의 캐시 무효화
+      const queryKey = currentFolderId 
+        ? [`/api/card-layout/cards/folder/${currentFolderId}`]
+        : ["/api/card-layout/cards/home"];
+      queryClient.invalidateQueries({ queryKey });
       setEditDialogOpen(false);
       resetCardForm();
     },
@@ -223,7 +227,11 @@ export default function CardLayoutEditor() {
       if (!res.ok) throw new Error("Failed to delete card");
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/card-layout/cards"] });
+      // 현재 보고 있는 폴더/홈 화면의 캐시 무효화
+      const queryKey = currentFolderId 
+        ? [`/api/card-layout/cards/folder/${currentFolderId}`]
+        : ["/api/card-layout/cards/home"];
+      queryClient.invalidateQueries({ queryKey });
     },
   });
 
