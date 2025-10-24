@@ -18,13 +18,14 @@ import {
   rectSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowLeft, Plus, Save, Trash2, Edit2, FolderPlus, Link } from "lucide-react";
+import { ArrowLeft, Plus, Save, Trash2, Edit2, FolderPlus, Link, Search, MessageSquare, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import type { CardItem, CardFolder } from "@shared/schema";
 
 interface SortableCardProps {
@@ -132,7 +133,9 @@ export default function CardLayoutEditor() {
   ]);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [folderDialogOpen, setFolderDialogOpen] = useState(false);
+  const [chatRoomSelectDialogOpen, setChatRoomSelectDialogOpen] = useState(false);
   const [editingCard, setEditingCard] = useState<CardItem | null>(null);
+  const [chatRoomSearchQuery, setChatRoomSearchQuery] = useState("");
 
   // 폼 상태
   const [cardForm, setCardForm] = useState({
@@ -169,6 +172,21 @@ export default function CardLayoutEditor() {
   // 폴더 목록 조회 (링크 카드 생성 시 필요)
   const { data: folders = [] } = useQuery<CardFolder[]>({
     queryKey: ["/api/card-layout/folders"],
+  });
+
+  // 1:1 대화방 목록 조회
+  const { data: conversations = [] } = useQuery<any[]>({
+    queryKey: ["/api/conversations"],
+  });
+
+  // 그룹 채팅 목록 조회
+  const { data: groupChats = [] } = useQuery<any[]>({
+    queryKey: ["/api/group-chats"],
+  });
+
+  // 에이전트 목록 조회 (1:1 대화방 이름 표시용)
+  const { data: agents = [] } = useQuery<any[]>({
+    queryKey: ["/api/agents"],
   });
 
   // 카드 생성/수정 mutation
@@ -523,19 +541,33 @@ export default function CardLayoutEditor() {
 
             {cardForm.type === "chat" && (
               <div className="grid gap-2">
-                <Label htmlFor="chatRoomId">채팅방 ID</Label>
-                <Input
-                  id="chatRoomId"
-                  type="number"
-                  value={cardForm.chatRoomId || ""}
-                  onChange={(e) =>
-                    setCardForm({
-                      ...cardForm,
-                      chatRoomId: e.target.value ? parseInt(e.target.value) : null,
-                    })
-                  }
-                  placeholder="연결할 채팅방 ID"
-                />
+                <Label>대상 채팅방</Label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full justify-start"
+                  onClick={() => {
+                    setChatRoomSearchQuery("");
+                    setChatRoomSelectDialogOpen(true);
+                  }}
+                >
+                  {cardForm.chatRoomId ? (
+                    <>
+                      {(() => {
+                        const conv = conversations.find((c: any) => c.id === cardForm.chatRoomId);
+                        const group = groupChats.find((g: any) => g.id === cardForm.chatRoomId);
+                        if (conv) {
+                          const agent = agents.find((a: any) => a.id === conv.agentId);
+                          return agent ? agent.name : `대화방 #${cardForm.chatRoomId}`;
+                        }
+                        if (group) return group.title;
+                        return `채팅방 #${cardForm.chatRoomId}`;
+                      })()}
+                    </>
+                  ) : (
+                    "채팅방을 선택하세요"
+                  )}
+                </Button>
               </div>
             )}
 
@@ -625,6 +657,151 @@ export default function CardLayoutEditor() {
               취소
             </Button>
             <Button onClick={handleSaveFolder}>생성</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 채팅방 선택 다이얼로그 */}
+      <Dialog open={chatRoomSelectDialogOpen} onOpenChange={setChatRoomSelectDialogOpen}>
+        <DialogContent className="max-w-4xl max-h-[80vh]">
+          <DialogHeader>
+            <DialogTitle>채팅방 선택</DialogTitle>
+            <DialogDescription>
+              카드에 연결할 채팅방을 선택하세요.
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* 검색창 */}
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <Input
+              placeholder="채팅방 검색..."
+              value={chatRoomSearchQuery}
+              onChange={(e) => setChatRoomSearchQuery(e.target.value)}
+              className="pl-10"
+            />
+          </div>
+
+          <ScrollArea className="h-[500px] pr-4">
+            <div className="space-y-6">
+              {/* 1:1 대화방 섹션 */}
+              <div>
+                <h3 className="flex items-center gap-2 text-sm font-semibold mb-3 text-gray-700 dark:text-gray-300">
+                  <MessageSquare className="h-4 w-4" />
+                  1:1 대화방
+                </h3>
+                <div className="space-y-2">
+                  {conversations
+                    .filter((conv: any) => {
+                      if (!chatRoomSearchQuery) return true;
+                      const agent = agents.find((a: any) => a.id === conv.agentId);
+                      const agentName = agent?.name || "";
+                      return agentName.toLowerCase().includes(chatRoomSearchQuery.toLowerCase());
+                    })
+                    .map((conv: any) => {
+                      const agent = agents.find((a: any) => a.id === conv.agentId);
+                      return (
+                        <button
+                          key={conv.id}
+                          onClick={() => {
+                            setCardForm({ ...cardForm, chatRoomId: conv.id });
+                            setChatRoomSelectDialogOpen(false);
+                          }}
+                          className={`
+                            w-full text-left p-3 rounded-lg border transition-colors
+                            ${
+                              cardForm.chatRoomId === conv.id
+                                ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
+                                : "border-gray-200 dark:border-gray-700 hover:border-blue-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+                            }
+                          `}
+                        >
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <div className="font-medium">{agent?.name || `에이전트 #${conv.agentId}`}</div>
+                              <div className="text-xs text-gray-500 dark:text-gray-400">
+                                ID: {conv.id}
+                              </div>
+                            </div>
+                            <MessageSquare className="h-5 w-5 text-gray-400" />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  {conversations.filter((conv: any) => {
+                    if (!chatRoomSearchQuery) return true;
+                    const agent = agents.find((a: any) => a.id === conv.agentId);
+                    const agentName = agent?.name || "";
+                    return agentName.toLowerCase().includes(chatRoomSearchQuery.toLowerCase());
+                  }).length === 0 && (
+                    <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-4">
+                      검색 결과가 없습니다.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* 그룹 채팅 섹션 */}
+              <div>
+                <h3 className="flex items-center gap-2 text-sm font-semibold mb-3 text-gray-700 dark:text-gray-300">
+                  <Users className="h-4 w-4" />
+                  그룹 채팅
+                </h3>
+                <div className="space-y-2">
+                  {groupChats
+                    .filter((group: any) => {
+                      if (!chatRoomSearchQuery) return true;
+                      return group.title.toLowerCase().includes(chatRoomSearchQuery.toLowerCase());
+                    })
+                    .sort((a: any, b: any) => {
+                      // 최근 사용 순으로 정렬 (updatedAt 기준)
+                      return new Date(b.updatedAt || b.createdAt).getTime() - 
+                             new Date(a.updatedAt || a.createdAt).getTime();
+                    })
+                    .map((group: any) => (
+                      <button
+                        key={group.id}
+                        onClick={() => {
+                          setCardForm({ ...cardForm, chatRoomId: group.id });
+                          setChatRoomSelectDialogOpen(false);
+                        }}
+                        className={`
+                          w-full text-left p-3 rounded-lg border transition-colors
+                          ${
+                            cardForm.chatRoomId === group.id
+                              ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
+                              : "border-gray-200 dark:border-gray-700 hover:border-blue-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+                          }
+                        `}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <div className="font-medium">{group.title}</div>
+                            <div className="text-xs text-gray-500 dark:text-gray-400">
+                              ID: {group.id}
+                            </div>
+                          </div>
+                          <Users className="h-5 w-5 text-gray-400" />
+                        </div>
+                      </button>
+                    ))}
+                  {groupChats.filter((group: any) => {
+                    if (!chatRoomSearchQuery) return true;
+                    return group.title.toLowerCase().includes(chatRoomSearchQuery.toLowerCase());
+                  }).length === 0 && (
+                    <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-4">
+                      검색 결과가 없습니다.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </ScrollArea>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setChatRoomSelectDialogOpen(false)}>
+              닫기
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
