@@ -67,10 +67,9 @@ function SortableCard({ card, onEdit, onDelete }: SortableCardProps) {
       className={`
         relative group rounded-lg overflow-hidden shadow-md
         bg-white dark:bg-gray-800 border-2 border-dashed border-blue-400
-        transition-all duration-200 cursor-move
+        transition-all duration-200
       `}
       {...attributes}
-      {...listeners}
     >
       {/* 카드 이미지 */}
       {card.image && (
@@ -79,9 +78,12 @@ function SortableCard({ card, onEdit, onDelete }: SortableCardProps) {
         </div>
       )}
 
-      {/* 카드 정보 오버레이 */}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent flex flex-col justify-end p-4">
-        <div className="text-white">
+      {/* 드래그 핸들 영역 - 카드 정보 오버레이 */}
+      <div 
+        className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent flex flex-col justify-end p-4 cursor-move"
+        {...listeners}
+      >
+        <div className="text-white pointer-events-none">
           <div className="flex items-center gap-2 mb-1">
             <span className="text-xs px-2 py-0.5 bg-white/20 rounded-full backdrop-blur-sm">
               {getCardTypeLabel(card.type)}
@@ -98,7 +100,7 @@ function SortableCard({ card, onEdit, onDelete }: SortableCardProps) {
       </div>
 
       {/* 편집 버튼들 */}
-      <div className="absolute top-2 right-2 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+      <div className="absolute top-2 right-2 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity z-10">
         <Button
           size="sm"
           variant="secondary"
