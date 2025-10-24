@@ -191,6 +191,20 @@ cardLayoutRouter.put("/cards/:id", async (req: Request, res: Response) => {
   }
 });
 
+// 카드 업데이트 (PATCH도 지원)
+cardLayoutRouter.patch("/cards/:id", async (req: Request, res: Response) => {
+  try {
+    const id = parseInt(req.params.id);
+    const updateData = req.body;
+    
+    const updated = await storage.updateCardItem(id, updateData);
+    res.json(updated);
+  } catch (error) {
+    console.error("[API] 카드 업데이트 실패:", error);
+    res.status(500).json({ error: "카드 업데이트에 실패했습니다" });
+  }
+});
+
 // 카드 순서 일괄 업데이트 (드래그 앤 드롭용)
 cardLayoutRouter.patch("/cards/positions", async (req: Request, res: Response) => {
   try {
