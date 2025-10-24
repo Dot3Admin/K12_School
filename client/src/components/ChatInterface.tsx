@@ -1536,7 +1536,7 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
       {/* Chat Messages */}
       <div 
         ref={messagesContainerRef}
-        className={`flex-1 overflow-y-auto p-4 space-y-2 ${!isTablet ? 'pt-20 pb-20' : ''} max-w-4xl mx-auto w-full`}
+        className={`flex-1 overflow-y-auto p-4 space-y-2 ${!isTablet ? 'pt-20 pb-32' : ''} max-w-4xl mx-auto w-full`}
         style={{ minHeight: 0 }}
       >
           {messagesLoading ? (

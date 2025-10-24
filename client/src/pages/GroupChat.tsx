@@ -3465,7 +3465,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
           paddingTop: !isTablet ? '80px' : '16px',
           paddingLeft: '16px',
           paddingRight: '16px',
-          paddingBottom: !isTablet ? '92px' : '16px'
+          paddingBottom: !isTablet ? '120px' : '16px'
         }}
       >
         {/* ⚡ 메모이제이션된 메시지 컴포넌트 사용 (타이핑 시 리렌더링 차단) */}
