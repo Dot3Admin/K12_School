@@ -20,6 +20,8 @@ import {
   chatMessages,
   recommendedCharacters,
   conversationAnalytics,
+  cardFolders,
+  cardItems,
   type User,
   type UpsertUser,
   type Agent,
@@ -53,6 +55,10 @@ import {
   type InsertCharacterSpeakingPattern,
   type ConversationAnalytics,
   type InsertConversationAnalytics,
+  type CardFolder,
+  type InsertCardFolder,
+  type CardItem,
+  type InsertCardItem,
   insertGroupChatSchema,
   insertGroupChatMemberSchema,
   insertGroupChatAgentSchema,
@@ -63,6 +69,8 @@ import {
   insertChatMessageSchema,
   insertRecommendedCharacterSchema,
   insertConversationAnalyticsSchema,
+  insertCardFolderSchema,
+  insertCardItemSchema,
 } from "@shared/schema";
 import { db } from "./db";
 import { organizationCategories } from "@shared/schema";
@@ -2652,6 +2660,167 @@ export class DatabaseStorage implements IStorage {
       };
     } catch (error) {
       console.error(`[📊 메시지 조회 실패]:`, error);
+      throw error;
+    }
+  }
+
+  // ==================== 카드 레이아웃 시스템 ====================
+  
+  // 폴더 생성
+  async createCardFolder(data: InsertCardFolder): Promise<CardFolder> {
+    try {
+      const [folder] = await db.insert(cardFolders).values(data).returning();
+      console.log(`[📁 폴더 생성] ID: ${folder.id}, 제목: ${folder.title}`);
+      return folder as CardFolder;
+    } catch (error) {
+      console.error('[📁 폴더 생성 실패]:', error);
+      throw error;
+    }
+  }
+
+  // 모든 폴더 조회
+  async getAllCardFolders(): Promise<CardFolder[]> {
+    try {
+      const folders = await db.select().from(cardFolders).orderBy(desc(cardFolders.createdAt));
+      return folders as CardFolder[];
+    } catch (error) {
+      console.error('[📁 폴더 조회 실패]:', error);
+      throw error;
+    }
+  }
+
+  // 특정 폴더 조회
+  async getCardFolderById(id: number): Promise<CardFolder | undefined> {
+    try {
+      const [folder] = await db.select().from(cardFolders).where(eq(cardFolders.id, id));
+      return folder as CardFolder | undefined;
+    } catch (error) {
+      console.error(`[📁 폴더 조회 실패] ID: ${id}:`, error);
+      throw error;
+    }
+  }
+
+  // 폴더 업데이트
+  async updateCardFolder(id: number, data: Partial<InsertCardFolder>): Promise<CardFolder> {
+    try {
+      const [updated] = await db
+        .update(cardFolders)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(cardFolders.id, id))
+        .returning();
+      console.log(`[📁 폴더 업데이트] ID: ${id}`);
+      return updated as CardFolder;
+    } catch (error) {
+      console.error(`[📁 폴더 업데이트 실패] ID: ${id}:`, error);
+      throw error;
+    }
+  }
+
+  // 폴더 삭제
+  async deleteCardFolder(id: number): Promise<void> {
+    try {
+      await db.delete(cardFolders).where(eq(cardFolders.id, id));
+      console.log(`[📁 폴더 삭제] ID: ${id}`);
+    } catch (error) {
+      console.error(`[📁 폴더 삭제 실패] ID: ${id}:`, error);
+      throw error;
+    }
+  }
+
+  // 카드 생성
+  async createCardItem(data: InsertCardItem): Promise<CardItem> {
+    try {
+      const [card] = await db.insert(cardItems).values(data).returning();
+      console.log(`[🎴 카드 생성] ID: ${card.id}, 타입: ${card.type}, 제목: ${card.title}`);
+      return card as CardItem;
+    } catch (error) {
+      console.error('[🎴 카드 생성 실패]:', error);
+      throw error;
+    }
+  }
+
+  // 홈 화면 카드 조회 (parentFolderId가 null인 것들)
+  async getHomeCardItems(): Promise<CardItem[]> {
+    try {
+      const cards = await db
+        .select()
+        .from(cardItems)
+        .where(sql`${cardItems.parentFolderId} IS NULL`)
+        .orderBy(cardItems.positionY, cardItems.positionX);
+      return cards as CardItem[];
+    } catch (error) {
+      console.error('[🎴 홈 카드 조회 실패]:', error);
+      throw error;
+    }
+  }
+
+  // 특정 폴더 내 카드 조회
+  async getFolderCardItems(folderId: number): Promise<CardItem[]> {
+    try {
+      const cards = await db
+        .select()
+        .from(cardItems)
+        .where(eq(cardItems.parentFolderId, folderId))
+        .orderBy(cardItems.positionY, cardItems.positionX);
+      return cards as CardItem[];
+    } catch (error) {
+      console.error(`[🎴 폴더 카드 조회 실패] 폴더 ID: ${folderId}:`, error);
+      throw error;
+    }
+  }
+
+  // 특정 카드 조회
+  async getCardItemById(id: number): Promise<CardItem | undefined> {
+    try {
+      const [card] = await db.select().from(cardItems).where(eq(cardItems.id, id));
+      return card as CardItem | undefined;
+    } catch (error) {
+      console.error(`[🎴 카드 조회 실패] ID: ${id}:`, error);
+      throw error;
+    }
+  }
+
+  // 카드 업데이트
+  async updateCardItem(id: number, data: Partial<InsertCardItem>): Promise<CardItem> {
+    try {
+      const [updated] = await db
+        .update(cardItems)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(cardItems.id, id))
+        .returning();
+      console.log(`[🎴 카드 업데이트] ID: ${id}`);
+      return updated as CardItem;
+    } catch (error) {
+      console.error(`[🎴 카드 업데이트 실패] ID: ${id}:`, error);
+      throw error;
+    }
+  }
+
+  // 여러 카드의 위치 일괄 업데이트
+  async updateCardPositions(updates: Array<{ id: number; positionX: number; positionY: number; gridSizeX?: number; gridSizeY?: number }>): Promise<void> {
+    try {
+      for (const update of updates) {
+        const { id, positionX, positionY, gridSizeX, gridSizeY } = update;
+        const setData: any = { positionX, positionY, updatedAt: new Date() };
+        if (gridSizeX !== undefined) setData.gridSizeX = gridSizeX;
+        if (gridSizeY !== undefined) setData.gridSizeY = gridSizeY;
+        
+        await db.update(cardItems).set(setData).where(eq(cardItems.id, id));
+      }
+      console.log(`[🎴 카드 위치 일괄 업데이트] ${updates.length}개 카드 업데이트 완료`);
+    } catch (error) {
+      console.error('[🎴 카드 위치 업데이트 실패]:', error);
+      throw error;
+    }
+  }
+
+  // 카드 삭제
+  async deleteCardItem(id: number): Promise<void> {
+    try {
+      await db.delete(cardItems).where(eq(cardItems.id, id));
+      console.log(`[🎴 카드 삭제] ID: ${id}`);
+    } catch (error) {
+      console.error(`[🎴 카드 삭제 실패] ID: ${id}:`, error);
       throw error;
     }
   }

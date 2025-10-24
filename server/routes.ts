@@ -8,6 +8,7 @@ import { storage } from "./storage";
 import { cache } from "./cache";
 import { setupAuth, isAuthenticated } from "./auth";
 import { setupAdminRoutes } from "./admin";
+import { cardLayoutRouter } from "./cardLayoutRouter";
 import { generateChatResponse, analyzeDocument, extractTextFromFile, suggestCharacters, suggestCharacterVariations, getRecommendationHistory, saveRecommendationHistory, clearRecommendationHistory, selectAgentsForQuestion, removeRhythmTags } from "./openai";
 import { 
   summarizeText, 
@@ -2390,6 +2391,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Setup admin routes
   setupAdminRoutes(app);
+
+  // Setup card layout routes
+  app.use('/api/card-layout', isAuthenticated, cardLayoutRouter);
 
   const httpServer = createServer(app);
   // Message reaction endpoints
