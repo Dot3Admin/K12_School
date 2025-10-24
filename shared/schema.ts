@@ -1352,3 +1352,51 @@ export type InsertChatMessage = z.infer<typeof insertChatMessageSchema>;
 // 대화 분석 타입들
 export type ConversationAnalytics = typeof conversationAnalytics.$inferSelect;
 export type InsertConversationAnalytics = z.infer<typeof insertConversationAnalyticsSchema>;
+
+// 카드 레이아웃 시스템 테이블
+export const cardFolders = pgTable("card_folders", {
+  id: serial("id").primaryKey(),
+  title: varchar("title", { length: 100 }).notNull(),
+  description: text("description"),
+  image: varchar("image", { length: 500 }), // 폴더 커버 이미지 URL
+  createdBy: varchar("created_by").references(() => users.id).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const cardItems = pgTable("card_items", {
+  id: serial("id").primaryKey(),
+  type: varchar("type", { length: 20 }).notNull(), // 'chat', 'folder', 'link'
+  title: varchar("title", { length: 100 }).notNull(),
+  description: text("description"),
+  image: varchar("image", { length: 500 }), // 카드 이미지 URL
+  
+  // 타입별 참조 ID
+  chatRoomId: integer("chat_room_id").references(() => groupChats.id), // type='chat'일 때
+  folderId: integer("folder_id").references(() => cardFolders.id), // type='folder'일 때
+  targetChatRoomId: integer("target_chat_room_id").references(() => groupChats.id), // type='link'일 때
+  sourceFolderId: integer("source_folder_id").references(() => cardFolders.id), // type='link'일 때 (원본 폴더)
+  
+  // 레이아웃 정보
+  gridSizeX: integer("grid_size_x").notNull().default(1), // 가로 그리드 크기 (1-4)
+  gridSizeY: integer("grid_size_y").notNull().default(1), // 세로 그리드 크기 (1-4)
+  positionX: integer("position_x").notNull().default(0), // 그리드 X 위치
+  positionY: integer("position_y").notNull().default(0), // 그리드 Y 위치
+  
+  // 소속 정보 (홈 또는 폴더 내부)
+  parentFolderId: integer("parent_folder_id").references(() => cardFolders.id), // null이면 홈 화면
+  
+  createdBy: varchar("created_by").references(() => users.id).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Zod 스키마
+export const insertCardFolderSchema = createInsertSchema(cardFolders);
+export const insertCardItemSchema = createInsertSchema(cardItems);
+
+// 타입 정의
+export type CardFolder = typeof cardFolders.$inferSelect;
+export type InsertCardFolder = z.infer<typeof insertCardFolderSchema>;
+export type CardItem = typeof cardItems.$inferSelect;
+export type InsertCardItem = z.infer<typeof insertCardItemSchema>;
