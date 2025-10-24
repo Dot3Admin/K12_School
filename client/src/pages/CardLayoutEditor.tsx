@@ -330,25 +330,60 @@ export default function CardLayoutEditor() {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-      {/* 헤더 */}
+      {/* 헤더 - 취소/저장/완료만 표시 */}
       <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 py-3 sticky top-0 z-10">
         <div className="flex items-center justify-between max-w-7xl mx-auto">
-          <div className="flex items-center gap-3">
+          <h1 className="text-xl font-bold text-gray-900 dark:text-white">
+            레이아웃 편집
+          </h1>
+
+          <div className="flex gap-2">
+            <Button 
+              size="sm" 
+              variant="outline" 
+              onClick={() => setLocation("/")}
+            >
+              취소
+            </Button>
+            <Button 
+              size="sm" 
+              variant="outline"
+              onClick={() => {
+                // 저장 로직 (현재는 자동 저장되므로 사용자에게 피드백만 제공)
+                alert("변경사항이 저장되었습니다.");
+              }}
+            >
+              저장
+            </Button>
+            <Button 
+              size="sm" 
+              onClick={() => setLocation("/")}
+            >
+              완료
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* 폴더 네비게이션 및 작업 버튼 */}
+      <div className="bg-gray-100 dark:bg-gray-800/50 border-b border-gray-200 dark:border-gray-700 px-4 py-2">
+        <div className="flex items-center justify-between max-w-7xl mx-auto">
+          <div className="flex items-center gap-2">
             {currentFolderId !== null && (
-              <Button variant="ghost" size="sm" onClick={handleBack} className="flex items-center gap-2">
-                <ArrowLeft className="h-4 w-4" />
+              <Button variant="ghost" size="sm" onClick={handleBack} className="flex items-center gap-1">
+                <ArrowLeft className="h-3 w-3" />
                 뒤로
               </Button>
             )}
-            <h1 className="text-xl font-bold text-gray-900 dark:text-white">
-              레이아웃 편집기 - {folderHistory[folderHistory.length - 1].title}
-            </h1>
+            <span className="text-sm text-gray-600 dark:text-gray-400">
+              {folderHistory[folderHistory.length - 1].title}
+            </span>
           </div>
 
           <div className="flex gap-2">
             <Button size="sm" variant="outline" onClick={() => setFolderDialogOpen(true)}>
-              <FolderPlus className="h-4 w-4 mr-2" />
-              폴더 생성
+              <FolderPlus className="h-4 w-4 mr-1" />
+              폴더
             </Button>
             <Button
               size="sm"
@@ -358,12 +393,8 @@ export default function CardLayoutEditor() {
                 setEditDialogOpen(true);
               }}
             >
-              <Plus className="h-4 w-4 mr-2" />
-              카드 추가
-            </Button>
-            <Button size="sm" onClick={() => setLocation("/card-home")}>
-              <Save className="h-4 w-4 mr-2" />
-              완료
+              <Plus className="h-4 w-4 mr-1" />
+              카드
             </Button>
           </div>
         </div>
