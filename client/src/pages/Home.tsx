@@ -20,6 +20,7 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { eventBus, EVENTS } from "@/utils/eventBus";
 import { Link } from "wouter";
 import { performLogout } from "@/lib/logout";
+import CardHome from "@/pages/CardHome";
 
 interface User {
   id: string;
@@ -32,7 +33,7 @@ interface User {
 }
 
 function Home() {
-  const [activeTab, setActiveTab] = useState<"chat" | "management">("chat");
+  const [activeTab, setActiveTab] = useState<"chat" | "management" | "card">("chat");
   const [searchQuery, setSearchQuery] = useState("");
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
   const [selectedCategory, setSelectedCategory] = useState("전체");
@@ -306,6 +307,19 @@ function Home() {
               >
                 운영
                 {activeTab === "management" && (
+                  <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-500"></div>
+                )}
+              </button>
+              <button 
+                className={`flex-1 py-3 text-sm font-medium transition-colors relative korean-text ${
+                  activeTab === "card" 
+                    ? "text-blue-600 dark:text-blue-500" 
+                    : "text-gray-500 dark:text-gray-400"
+                }`}
+                onClick={() => setActiveTab("card")}
+              >
+                카드
+                {activeTab === "card" && (
                   <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-500"></div>
                 )}
               </button>
