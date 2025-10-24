@@ -230,6 +230,9 @@ export default function CardLayoutEditor() {
       });
       if (!res.ok) throw new Error("Failed to update positions");
     },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/card-layout/cards"] });
+    },
   });
 
   // 폴더 생성 mutation
