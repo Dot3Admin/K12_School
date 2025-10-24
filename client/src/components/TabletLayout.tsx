@@ -13,6 +13,7 @@ import ChatSettings from "@/pages/ChatSettings";
 import UserManagement from "@/pages/UserManagement";
 import PersonalizationSettings from "@/pages/PersonalizationSettings";
 import ConversationAnalytics from "@/pages/ConversationAnalytics";
+import CardHome from "@/pages/CardHome";
 import { useToast } from "@/hooks/use-toast";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -95,7 +96,7 @@ function getCategoryBadgeStyle(category: string) {
 function TabletLayout() {
   const [location, navigate] = useLocation();
   const params = useParams<{ agentId?: string; groupChatId?: string }>();
-  const [activeTab, setActiveTab] = useState<"chat" | "management">("chat");
+  const [activeTab, setActiveTab] = useState<"chat" | "management" | "card">("chat");
   const [selectedManagementMenu, setSelectedManagementMenu] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("전체");
@@ -350,6 +351,15 @@ function TabletLayout() {
                     }}
                   >
                     운영
+                  </div>
+                  <div 
+                    className={`apple-nav-tab ${activeTab === "card" ? "active" : ""}`}
+                    onClick={() => {
+                      setActiveTab("card");
+                      navigate("/");
+                    }}
+                  >
+                    카드
                   </div>
                 </div>
               )}
