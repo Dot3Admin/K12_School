@@ -263,13 +263,6 @@ export default function CardLayoutEditor() {
         queryClient.setQueryData(context.queryKey, context.previousCards);
       }
     },
-    onSettled: () => {
-      // 완료 후 최신 데이터로 갱신 (백그라운드)
-      const queryKey = currentFolderId 
-        ? [`/api/card-layout/cards/folder/${currentFolderId}`]
-        : ["/api/card-layout/cards/home"];
-      queryClient.invalidateQueries({ queryKey });
-    },
   });
 
   // 폴더 생성 mutation
