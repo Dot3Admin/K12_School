@@ -85,7 +85,7 @@ export default function CardHome({ isEditMode = false }: CardHomeProps) {
       <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 py-3 sticky top-0 z-10">
         <div className="flex items-center justify-between max-w-7xl mx-auto">
           <div className="flex items-center gap-3">
-            {currentFolderId !== null && (
+            {currentFolderId !== null ? (
               <Button
                 variant="ghost"
                 size="sm"
@@ -94,6 +94,16 @@ export default function CardHome({ isEditMode = false }: CardHomeProps) {
               >
                 <ArrowLeft className="h-4 w-4" />
                 뒤로
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setLocation("/")}
+                className="flex items-center gap-2"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                LoBo홈
               </Button>
             )}
             <h1 className="text-xl font-bold text-gray-900 dark:text-white">

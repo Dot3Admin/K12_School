@@ -123,6 +123,7 @@ function Router() {
               <Route path="/personalization" component={TabletLayout} />
               <Route path="/agent-management" component={TabletLayout} />
               <Route path="/conversation-analytics" component={TabletLayout} />
+              <Route path="/card-layout-editor" component={CardLayoutEditor} />
             </>
           ) : (
             <>

@@ -244,19 +244,6 @@ function TabletLayout() {
     );
   }
 
-  // If card tab is active, show CardHome in full screen
-  if (activeTab === "card") {
-    return (
-      <div className="h-screen bg-background">
-        <CardHome />
-        <AccountSettingsModal 
-          isOpen={showAccountModal}
-          onClose={() => setShowAccountModal(false)}
-        />
-      </div>
-    );
-  }
-
   return (
     <div className="h-screen bg-background">
       <PanelGroup direction="horizontal">
@@ -379,7 +366,10 @@ function TabletLayout() {
             </div>
 
             <div className="flex-1 overflow-y-auto">
-              {activeTab === "management" ? (
+              {activeTab === "card" ? (
+                // Card Home in left panel
+                <CardHome />
+              ) : activeTab === "management" ? (
                 // Management menu list in left panel
                 <div className="p-3 space-y-2">
                   {/* 에이전트 관리 섹션 */}

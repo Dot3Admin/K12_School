@@ -1127,7 +1127,7 @@
 /* Apple Messages 스타일 탭 네비게이션 */
 .apple-nav-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr;
   background: #f1f5f9;
   border-radius: 12px;
   padding: 4px;
