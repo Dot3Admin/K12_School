@@ -142,6 +142,7 @@ export default function CardLayoutEditor() {
   const [editingCard, setEditingCard] = useState<CardItem | null>(null);
   const [chatRoomSearchQuery, setChatRoomSearchQuery] = useState("");
   const [activeId, setActiveId] = useState<number | null>(null);
+  
 
   // 폼 상태
   const [cardForm, setCardForm] = useState({
@@ -226,7 +227,7 @@ export default function CardLayoutEditor() {
     },
   });
 
-  // 카드 위치 업데이트 mutation (Optimistic Update 적용)
+  // 카드 위치 업데이트 mutation (Optimistic Update만 사용)
   const updatePositionsMutation = useMutation({
     mutationFn: async (updates: Array<{ id: number; position: number }>) => {
       const res = await fetch("/api/card-layout/cards/positions", {
@@ -242,10 +243,9 @@ export default function CardLayoutEditor() {
         ? [`/api/card-layout/cards/folder/${currentFolderId}`]
         : ["/api/card-layout/cards/home"];
       
-      // 진행 중인 쿼리 취소
+      // 진행 중인 refetch 취소 (배경 refetch가 optimistic update를 덮어쓰는 것 방지)
       await queryClient.cancelQueries({ queryKey });
       
-      // 이전 데이터 백업
       const previousCards = queryClient.getQueryData<CardItem[]>(queryKey);
       
       // Optimistic Update: 즉시 UI 업데이트
@@ -264,9 +264,9 @@ export default function CardLayoutEditor() {
       return { previousCards, queryKey };
     },
     onError: (err, updates, context) => {
-      // 에러 발생 시 이전 데이터로 롤백
-      if (context?.previousCards) {
-        queryClient.setQueryData(context.queryKey, context.previousCards);
+      // 에러 발생 시 서버 상태와 동기화 (동시 드래그 시 롤백 충돌 방지)
+      if (context?.queryKey) {
+        queryClient.invalidateQueries({ queryKey: context.queryKey });
       }
     },
   });
@@ -303,11 +303,13 @@ export default function CardLayoutEditor() {
       const newIndex = cards.findIndex((card) => card.id === over.id);
 
       const newCards = arrayMove(cards, oldIndex, newIndex);
+      
+      // 서버에 position 업데이트 (onMutate에서 즉시 UI 업데이트)
       const updates = newCards.map((card, index) => ({
         id: card.id,
         position: index,
       }));
-
+      
       updatePositionsMutation.mutate(updates);
     }
   };
