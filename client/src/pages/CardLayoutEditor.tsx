@@ -3,23 +3,16 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import {
   DndContext,
-  closestCenter,
-  KeyboardSensor,
   PointerSensor,
   useSensor,
   useSensors,
   DragEndEvent,
   DragStartEvent,
+  DragOverEvent,
   DragOverlay,
+  useDraggable,
+  useDroppable,
 } from "@dnd-kit/core";
-import {
-  arrayMove,
-  SortableContext,
-  sortableKeyboardCoordinates,
-  useSortable,
-  rectSortingStrategy,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import { ArrowLeft, Plus, Save, Trash2, Edit2, FolderPlus, Link, Search, MessageSquare, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -29,6 +22,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { CardItem, CardFolder } from "@shared/schema";
+
+// 그리드 상수
+const GRID_COLS = 4;
+const GRID_ROWS = 20; // 충분한 세로 공간 (80칸)
 
 // 공통 유틸리티 함수
 const getCardTypeLabel = (type: string) => {
@@ -44,16 +41,96 @@ const getCardTypeLabel = (type: string) => {
   }
 };
 
-interface SortableCardProps {
+// 충돌 감지: 두 카드가 겹치는지 확인
+const isOverlapping = (
+  card1: { x: number; y: number; w: number; h: number },
+  card2: { x: number; y: number; w: number; h: number }
+): boolean => {
+  return !(
+    card1.x + card1.w <= card2.x ||
+    card2.x + card2.w <= card1.x ||
+    card1.y + card1.h <= card2.y ||
+    card2.y + card2.h <= card1.y
+  );
+};
+
+// 그리드 셀이 비어있는지 확인
+const isCellAvailable = (
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  cards: CardItem[],
+  excludeCardId?: number
+): boolean => {
+  // 그리드 범위 체크
+  if (x < 0 || y < 0 || x + width > GRID_COLS || y + height > GRID_ROWS) {
+    return false;
+  }
+
+  const newCard = { x, y, w: width, h: height };
+
+  // 다른 카드와 충돌하는지 확인
+  for (const card of cards) {
+    if (excludeCardId && card.id === excludeCardId) continue;
+
+    const existingCard = {
+      x: card.positionX || 0,
+      y: card.positionY || 0,
+      w: card.gridSizeX || 1,
+      h: card.gridSizeY || 1,
+    };
+
+    if (isOverlapping(newCard, existingCard)) {
+      return false;
+    }
+  }
+
+  return true;
+};
+
+interface GridCellProps {
+  x: number;
+  y: number;
+  isAvailable: boolean;
+}
+
+function GridCell({ x, y, isAvailable }: GridCellProps) {
+  const { setNodeRef, isOver } = useDroppable({
+    id: `cell-${x}-${y}`,
+    data: { x, y },
+  });
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={`border border-dashed ${
+        isAvailable
+          ? isOver
+            ? "bg-green-200 border-green-500"
+            : "bg-green-50 border-green-300"
+          : "bg-gray-50 border-gray-200"
+      }`}
+      style={{
+        gridColumn: x + 1,
+        gridRow: y + 1,
+        minHeight: "140px",
+      }}
+    />
+  );
+}
+
+interface DraggableCardProps {
   card: CardItem;
   onEdit: (card: CardItem) => void;
   onDelete: (cardId: number) => void;
   onResize: (cardId: number, gridSizeX: number, gridSizeY: number) => void;
 }
 
-function SortableCard({ card, onEdit, onDelete, onResize }: SortableCardProps) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+function DraggableCard({ card, onEdit, onDelete, onResize }: DraggableCardProps) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: card.id,
+    data: card,
   });
   
   const [isResizing, setIsResizing] = useState(false);
@@ -61,11 +138,11 @@ function SortableCard({ card, onEdit, onDelete, onResize }: SortableCardProps) {
   const [tempSize, setTempSize] = useState({ width: card.gridSizeX || 1, height: card.gridSizeY || 1 });
 
   const style = {
-    transform: CSS.Transform.toString(transform),
-    transition: isResizing ? 'none' : transition,
+    transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
     opacity: isDragging ? 0.5 : 1,
-    gridColumn: `span ${isResizing ? tempSize.width : (card.gridSizeX || 1)}`,
-    gridRow: `span ${isResizing ? tempSize.height : (card.gridSizeY || 1)}`,
+    gridColumn: `${(card.positionX || 0) + 1} / span ${isResizing ? tempSize.width : (card.gridSizeX || 1)}`,
+    gridRow: `${(card.positionY || 0) + 1} / span ${isResizing ? tempSize.height : (card.gridSizeY || 1)}`,
+    transition: isResizing ? 'none' : 'all 0.2s ease',
   };
 
   const handleResizeStart = (e: React.MouseEvent) => {
@@ -229,10 +306,7 @@ export default function CardLayoutEditor() {
   });
 
   const sensors = useSensors(
-    useSensor(PointerSensor),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    })
+    useSensor(PointerSensor)
   );
 
   // 현재 보고 있는 카드 조회
@@ -301,49 +375,6 @@ export default function CardLayoutEditor() {
     },
   });
 
-  // 카드 위치 업데이트 mutation (Optimistic Update만 사용)
-  const updatePositionsMutation = useMutation({
-    mutationFn: async (updates: Array<{ id: number; position: number }>) => {
-      const res = await fetch("/api/card-layout/cards/positions", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ updates }),
-      });
-      if (!res.ok) throw new Error("Failed to update positions");
-    },
-    onMutate: async (updates) => {
-      // 현재 쿼리 키 결정
-      const queryKey = currentFolderId 
-        ? [`/api/card-layout/cards/folder/${currentFolderId}`]
-        : ["/api/card-layout/cards/home"];
-      
-      // 진행 중인 refetch 취소 (배경 refetch가 optimistic update를 덮어쓰는 것 방지)
-      await queryClient.cancelQueries({ queryKey });
-      
-      const previousCards = queryClient.getQueryData<CardItem[]>(queryKey);
-      
-      // Optimistic Update: 즉시 UI 업데이트
-      if (previousCards) {
-        const updatedCards = [...previousCards];
-        updates.forEach(({ id, position }) => {
-          const cardIndex = updatedCards.findIndex(c => c.id === id);
-          if (cardIndex !== -1) {
-            updatedCards[cardIndex] = { ...updatedCards[cardIndex], position };
-          }
-        });
-        updatedCards.sort((a, b) => a.position - b.position);
-        queryClient.setQueryData(queryKey, updatedCards);
-      }
-      
-      return { previousCards, queryKey };
-    },
-    onError: (err, updates, context) => {
-      // 에러 발생 시 서버 상태와 동기화 (동시 드래그 시 롤백 충돌 방지)
-      if (context?.queryKey) {
-        queryClient.invalidateQueries({ queryKey: context.queryKey });
-      }
-    },
-  });
 
   // 폴더 생성 mutation
   const createFolderMutation = useMutation({
@@ -400,28 +431,89 @@ export default function CardLayoutEditor() {
     },
   });
 
+  // 카드 위치 변경 mutation (Optimistic Update)
+  const updateCardPositionMutation = useMutation({
+    mutationFn: async ({ id, positionX, positionY }: { id: number; positionX: number; positionY: number }) => {
+      const res = await fetch(`/api/card-layout/cards/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ positionX, positionY }),
+      });
+      if (!res.ok) throw new Error("Failed to update card position");
+      return res.json();
+    },
+    onMutate: async ({ id, positionX, positionY }) => {
+      const queryKey = currentFolderId 
+        ? [`/api/card-layout/cards/folder/${currentFolderId}`]
+        : ["/api/card-layout/cards/home"];
+      
+      await queryClient.cancelQueries({ queryKey });
+      
+      const previousCards = queryClient.getQueryData<CardItem[]>(queryKey);
+      
+      // Optimistic Update
+      if (previousCards) {
+        const updatedCards = previousCards.map(card => 
+          card.id === id ? { ...card, positionX, positionY } : card
+        );
+        queryClient.setQueryData(queryKey, updatedCards);
+      }
+      
+      return { previousCards, queryKey };
+    },
+    onError: (err, variables, context) => {
+      if (context?.queryKey) {
+        queryClient.invalidateQueries({ queryKey: context.queryKey });
+      }
+    },
+  });
+
+  const [dragOverCell, setDragOverCell] = useState<{ x: number; y: number } | null>(null);
+
   const handleDragStart = (event: DragStartEvent) => {
     setActiveId(event.active.id as number);
+  };
+
+  const handleDragOver = (event: DragOverEvent) => {
+    const { over, active } = event;
+    
+    if (over && over.id.toString().startsWith('cell-')) {
+      const cellData = over.data.current as { x: number; y: number };
+      setDragOverCell(cellData);
+    } else {
+      setDragOverCell(null);
+    }
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     
     setActiveId(null);
+    setDragOverCell(null);
 
-    if (over && active.id !== over.id) {
-      const oldIndex = cards.findIndex((card) => card.id === active.id);
-      const newIndex = cards.findIndex((card) => card.id === over.id);
+    if (over && over.id.toString().startsWith('cell-')) {
+      const cellData = over.data.current as { x: number; y: number };
+      const draggedCard = cards.find(c => c.id === active.id);
+      
+      if (draggedCard) {
+        const canPlace = isCellAvailable(
+          cellData.x,
+          cellData.y,
+          draggedCard.gridSizeX || 1,
+          draggedCard.gridSizeY || 1,
+          cards,
+          draggedCard.id
+        );
 
-      const newCards = arrayMove(cards, oldIndex, newIndex);
-      
-      // 서버에 position 업데이트 (onMutate에서 즉시 UI 업데이트)
-      const updates = newCards.map((card, index) => ({
-        id: card.id,
-        position: index,
-      }));
-      
-      updatePositionsMutation.mutate(updates);
+        if (canPlace) {
+          // 위치 업데이트 mutation 호출
+          updateCardPositionMutation.mutate({
+            id: draggedCard.id,
+            positionX: cellData.x,
+            positionY: cellData.y,
+          });
+        }
+      }
     }
   };
 
@@ -456,7 +548,26 @@ export default function CardLayoutEditor() {
   };
 
   const handleCardResize = (cardId: number, gridSizeX: number, gridSizeY: number) => {
-    resizeCardMutation.mutate({ id: cardId, gridSizeX, gridSizeY });
+    // 리사이즈하려는 카드 찾기
+    const card = cards.find(c => c.id === cardId);
+    if (!card) return;
+
+    // 충돌 감지: 새 크기로 리사이즈했을 때 다른 카드와 겹치는지 확인
+    const canResize = isCellAvailable(
+      card.positionX || 0,
+      card.positionY || 0,
+      gridSizeX,
+      gridSizeY,
+      cards,
+      cardId
+    );
+
+    if (canResize) {
+      resizeCardMutation.mutate({ id: cardId, gridSizeX, gridSizeY });
+    } else {
+      // 리사이즈 불가능 - 다른 카드와 겹침
+      alert("이 크기로 변경할 수 없습니다. 다른 카드와 겹칩니다.");
+    }
   };
 
   const handleSaveCard = () => {
@@ -588,29 +699,56 @@ export default function CardLayoutEditor() {
         ) : (
           <DndContext 
             sensors={sensors} 
-            collisionDetection={closestCenter} 
             onDragStart={handleDragStart}
+            onDragOver={handleDragOver}
             onDragEnd={handleDragEnd}
           >
-            <SortableContext items={cards.map((c) => c.id)} strategy={rectSortingStrategy}>
-              <div
-                className="grid gap-4"
-                style={{
-                  gridTemplateColumns: "repeat(4, 1fr)",
-                  gridAutoRows: "minmax(120px, auto)",
-                }}
-              >
-                {cards.map((card) => (
-                  <SortableCard
-                    key={card.id}
-                    card={card}
-                    onEdit={handleEditCard}
-                    onDelete={handleDeleteCard}
-                    onResize={handleCardResize}
-                  />
-                ))}
-              </div>
-            </SortableContext>
+            <div
+              className="relative"
+              style={{
+                display: "grid",
+                gridTemplateColumns: `repeat(${GRID_COLS}, 1fr)`,
+                gridTemplateRows: `repeat(${GRID_ROWS}, 140px)`,
+                gap: "8px",
+              }}
+            >
+              {/* 그리드 셀 렌더링 (드롭존) */}
+              {Array.from({ length: GRID_ROWS }, (_, y) =>
+                Array.from({ length: GRID_COLS }, (_, x) => {
+                  const draggedCard = activeId ? cards.find(c => c.id === activeId) : null;
+                  const isAvailable = draggedCard
+                    ? isCellAvailable(
+                        x,
+                        y,
+                        draggedCard.gridSizeX || 1,
+                        draggedCard.gridSizeY || 1,
+                        cards,
+                        draggedCard.id
+                      )
+                    : false;
+
+                  return (
+                    <GridCell
+                      key={`cell-${x}-${y}`}
+                      x={x}
+                      y={y}
+                      isAvailable={isAvailable}
+                    />
+                  );
+                })
+              )}
+
+              {/* 카드 렌더링 */}
+              {cards.map((card) => (
+                <DraggableCard
+                  key={card.id}
+                  card={card}
+                  onEdit={handleEditCard}
+                  onDelete={handleDeleteCard}
+                  onResize={handleCardResize}
+                />
+              ))}
+            </div>
             <DragOverlay>
               {activeId ? (() => {
                 const card = cards.find(c => c.id === activeId);
