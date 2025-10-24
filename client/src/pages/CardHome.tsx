@@ -101,12 +101,15 @@ export default function CardHome({ isEditMode = false }: CardHomeProps) {
             </h1>
           </div>
           
-          {isEditMode && (
-            <Button size="sm" variant="outline" className="flex items-center gap-2">
-              <Settings className="h-4 w-4" />
-              레이아웃 편집
-            </Button>
-          )}
+          <Button 
+            size="sm" 
+            variant="outline" 
+            className="flex items-center gap-2"
+            onClick={() => setLocation("/card-layout-editor")}
+          >
+            <Settings className="h-4 w-4" />
+            레이아웃 편집
+          </Button>
         </div>
       </div>
 

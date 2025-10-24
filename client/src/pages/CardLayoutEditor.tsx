@@ -1,0 +1,614 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useLocation } from "wouter";
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  rectSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { ArrowLeft, Plus, Save, Trash2, Edit2, FolderPlus, Link } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import type { CardItem, CardFolder } from "@shared/schema";
+
+interface SortableCardProps {
+  card: CardItem;
+  onEdit: (card: CardItem) => void;
+  onDelete: (cardId: number) => void;
+}
+
+function SortableCard({ card, onEdit, onDelete }: SortableCardProps) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: card.id,
+  });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+    gridColumn: `span ${card.gridSizeX || 1}`,
+    gridRow: `span ${card.gridSizeY || 1}`,
+  };
+
+  const getCardTypeLabel = (type: string) => {
+    switch (type) {
+      case "chat":
+        return "채팅방";
+      case "folder":
+        return "폴더";
+      case "link":
+        return "바로가기";
+      default:
+        return "";
+    }
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={`
+        relative group rounded-lg overflow-hidden shadow-md
+        bg-white dark:bg-gray-800 border-2 border-dashed border-blue-400
+        transition-all duration-200 cursor-move
+      `}
+      {...attributes}
+      {...listeners}
+    >
+      {/* 카드 이미지 */}
+      {card.image && (
+        <div className="h-full w-full overflow-hidden opacity-60">
+          <img src={card.image} alt={card.title} className="w-full h-full object-cover" />
+        </div>
+      )}
+
+      {/* 카드 정보 오버레이 */}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent flex flex-col justify-end p-4">
+        <div className="text-white">
+          <div className="flex items-center gap-2 mb-1">
+            <span className="text-xs px-2 py-0.5 bg-white/20 rounded-full backdrop-blur-sm">
+              {getCardTypeLabel(card.type)}
+            </span>
+            <span className="text-xs px-2 py-0.5 bg-blue-500/30 rounded-full backdrop-blur-sm">
+              {card.gridSizeX}x{card.gridSizeY}
+            </span>
+          </div>
+          <h3 className="font-bold text-lg mb-1">{card.title}</h3>
+          {card.description && (
+            <p className="text-sm text-gray-200 line-clamp-2">{card.description}</p>
+          )}
+        </div>
+      </div>
+
+      {/* 편집 버튼들 */}
+      <div className="absolute top-2 right-2 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={(e) => {
+            e.stopPropagation();
+            onEdit(card);
+          }}
+        >
+          <Edit2 className="h-4 w-4" />
+        </Button>
+        <Button
+          size="sm"
+          variant="destructive"
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete(card.id);
+          }}
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export default function CardLayoutEditor() {
+  const [, setLocation] = useLocation();
+  const queryClient = useQueryClient();
+  const [currentFolderId, setCurrentFolderId] = useState<number | null>(null);
+  const [folderHistory, setFolderHistory] = useState<Array<{ id: number | null; title: string }>>([
+    { id: null, title: "홈" },
+  ]);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [folderDialogOpen, setFolderDialogOpen] = useState(false);
+  const [editingCard, setEditingCard] = useState<CardItem | null>(null);
+
+  // 폼 상태
+  const [cardForm, setCardForm] = useState({
+    title: "",
+    description: "",
+    type: "chat" as "chat" | "folder" | "link",
+    gridSizeX: 1,
+    gridSizeY: 1,
+    chatRoomId: null as number | null,
+    folderId: null as number | null,
+    targetChatRoomId: null as number | null,
+    image: "",
+  });
+
+  const [folderForm, setFolderForm] = useState({
+    title: "",
+    description: "",
+  });
+
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
+
+  // 현재 보고 있는 카드 조회
+  const { data: cards = [], isLoading } = useQuery<CardItem[]>({
+    queryKey: currentFolderId
+      ? [`/api/card-layout/cards/folder/${currentFolderId}`]
+      : ["/api/card-layout/cards/home"],
+  });
+
+  // 폴더 목록 조회 (링크 카드 생성 시 필요)
+  const { data: folders = [] } = useQuery<CardFolder[]>({
+    queryKey: ["/api/card-layout/folders"],
+  });
+
+  // 카드 생성/수정 mutation
+  const saveCardMutation = useMutation({
+    mutationFn: async (card: Partial<CardItem>) => {
+      const url = card.id ? `/api/card-layout/cards/${card.id}` : "/api/card-layout/cards";
+      const method = card.id ? "PATCH" : "POST";
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(card),
+      });
+      if (!res.ok) throw new Error("Failed to save card");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/card-layout/cards"] });
+      setEditDialogOpen(false);
+      resetCardForm();
+    },
+  });
+
+  // 카드 삭제 mutation
+  const deleteCardMutation = useMutation({
+    mutationFn: async (cardId: number) => {
+      const res = await fetch(`/api/card-layout/cards/${cardId}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete card");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/card-layout/cards"] });
+    },
+  });
+
+  // 카드 위치 업데이트 mutation
+  const updatePositionsMutation = useMutation({
+    mutationFn: async (updates: Array<{ id: number; position: number }>) => {
+      const res = await fetch("/api/card-layout/cards/positions", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ updates }),
+      });
+      if (!res.ok) throw new Error("Failed to update positions");
+    },
+  });
+
+  // 폴더 생성 mutation
+  const createFolderMutation = useMutation({
+    mutationFn: async (folder: { title: string; description?: string }) => {
+      const res = await fetch("/api/card-layout/folders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(folder),
+      });
+      if (!res.ok) throw new Error("Failed to create folder");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/card-layout/folders"] });
+      setFolderDialogOpen(false);
+      resetFolderForm();
+    },
+  });
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+
+    if (over && active.id !== over.id) {
+      const oldIndex = cards.findIndex((card) => card.id === active.id);
+      const newIndex = cards.findIndex((card) => card.id === over.id);
+
+      const newCards = arrayMove(cards, oldIndex, newIndex);
+      const updates = newCards.map((card, index) => ({
+        id: card.id,
+        position: index,
+      }));
+
+      updatePositionsMutation.mutate(updates);
+    }
+  };
+
+  const handleBack = () => {
+    if (folderHistory.length > 1) {
+      const newHistory = folderHistory.slice(0, -1);
+      setFolderHistory(newHistory);
+      setCurrentFolderId(newHistory[newHistory.length - 1].id);
+    }
+  };
+
+  const handleEditCard = (card: CardItem) => {
+    setEditingCard(card);
+    setCardForm({
+      title: card.title,
+      description: card.description || "",
+      type: card.type as "chat" | "folder" | "link",
+      gridSizeX: card.gridSizeX,
+      gridSizeY: card.gridSizeY,
+      chatRoomId: card.chatRoomId,
+      folderId: card.folderId,
+      targetChatRoomId: card.targetChatRoomId,
+      image: card.image || "",
+    });
+    setEditDialogOpen(true);
+  };
+
+  const handleDeleteCard = (cardId: number) => {
+    if (confirm("정말로 이 카드를 삭제하시겠습니까?")) {
+      deleteCardMutation.mutate(cardId);
+    }
+  };
+
+  const handleSaveCard = () => {
+    const cardData: Partial<CardItem> = {
+      ...cardForm,
+      parentFolderId: currentFolderId,
+      positionX: editingCard ? editingCard.positionX : 0,
+      positionY: editingCard ? editingCard.positionY : 0,
+    };
+
+    if (editingCard) {
+      cardData.id = editingCard.id;
+    }
+
+    saveCardMutation.mutate(cardData);
+  };
+
+  const handleSaveFolder = () => {
+    createFolderMutation.mutate(folderForm);
+  };
+
+  const resetCardForm = () => {
+    setEditingCard(null);
+    setCardForm({
+      title: "",
+      description: "",
+      type: "chat",
+      gridSizeX: 1,
+      gridSizeY: 1,
+      chatRoomId: null,
+      folderId: null,
+      targetChatRoomId: null,
+      image: "",
+    });
+  };
+
+  const resetFolderForm = () => {
+    setFolderForm({
+      title: "",
+      description: "",
+    });
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+      {/* 헤더 */}
+      <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 py-3 sticky top-0 z-10">
+        <div className="flex items-center justify-between max-w-7xl mx-auto">
+          <div className="flex items-center gap-3">
+            {currentFolderId !== null && (
+              <Button variant="ghost" size="sm" onClick={handleBack} className="flex items-center gap-2">
+                <ArrowLeft className="h-4 w-4" />
+                뒤로
+              </Button>
+            )}
+            <h1 className="text-xl font-bold text-gray-900 dark:text-white">
+              레이아웃 편집기 - {folderHistory[folderHistory.length - 1].title}
+            </h1>
+          </div>
+
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" onClick={() => setFolderDialogOpen(true)}>
+              <FolderPlus className="h-4 w-4 mr-2" />
+              폴더 생성
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                resetCardForm();
+                setEditDialogOpen(true);
+              }}
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              카드 추가
+            </Button>
+            <Button size="sm" onClick={() => setLocation("/card-home")}>
+              <Save className="h-4 w-4 mr-2" />
+              완료
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* 카드 그리드 */}
+      <div className="max-w-7xl mx-auto p-4">
+        {cards.length === 0 ? (
+          <div className="text-center py-12">
+            <p className="text-gray-500 dark:text-gray-400">표시할 카드가 없습니다.</p>
+            <Button
+              className="mt-4"
+              variant="outline"
+              onClick={() => {
+                resetCardForm();
+                setEditDialogOpen(true);
+              }}
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              첫 번째 카드 추가
+            </Button>
+          </div>
+        ) : (
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+            <SortableContext items={cards.map((c) => c.id)} strategy={rectSortingStrategy}>
+              <div
+                className="grid gap-4"
+                style={{
+                  gridTemplateColumns: "repeat(4, 1fr)",
+                  gridAutoRows: "minmax(120px, auto)",
+                }}
+              >
+                {cards.map((card) => (
+                  <SortableCard
+                    key={card.id}
+                    card={card}
+                    onEdit={handleEditCard}
+                    onDelete={handleDeleteCard}
+                  />
+                ))}
+              </div>
+            </SortableContext>
+          </DndContext>
+        )}
+      </div>
+
+      {/* 카드 편집 다이얼로그 */}
+      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{editingCard ? "카드 편집" : "새 카드 추가"}</DialogTitle>
+            <DialogDescription>
+              카드의 정보를 입력하고 그리드 크기를 선택하세요.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+              <Label htmlFor="title">제목</Label>
+              <Input
+                id="title"
+                value={cardForm.title}
+                onChange={(e) => setCardForm({ ...cardForm, title: e.target.value })}
+                placeholder="카드 제목"
+              />
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="description">설명</Label>
+              <Textarea
+                id="description"
+                value={cardForm.description}
+                onChange={(e) => setCardForm({ ...cardForm, description: e.target.value })}
+                placeholder="카드 설명 (선택사항)"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="type">카드 타입</Label>
+                <Select
+                  value={cardForm.type}
+                  onValueChange={(value) =>
+                    setCardForm({ ...cardForm, type: value as "chat" | "folder" | "link" })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="chat">채팅방</SelectItem>
+                    <SelectItem value="folder">폴더</SelectItem>
+                    <SelectItem value="link">바로가기</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="grid gap-2">
+                <Label htmlFor="image">이미지 URL</Label>
+                <Input
+                  id="image"
+                  value={cardForm.image}
+                  onChange={(e) => setCardForm({ ...cardForm, image: e.target.value })}
+                  placeholder="https://..."
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="sizeX">가로 크기 (1-4)</Label>
+                <Input
+                  id="sizeX"
+                  type="number"
+                  min="1"
+                  max="4"
+                  value={cardForm.gridSizeX}
+                  onChange={(e) =>
+                    setCardForm({ ...cardForm, gridSizeX: parseInt(e.target.value) || 1 })
+                  }
+                />
+              </div>
+
+              <div className="grid gap-2">
+                <Label htmlFor="sizeY">세로 크기 (1-4)</Label>
+                <Input
+                  id="sizeY"
+                  type="number"
+                  min="1"
+                  max="4"
+                  value={cardForm.gridSizeY}
+                  onChange={(e) =>
+                    setCardForm({ ...cardForm, gridSizeY: parseInt(e.target.value) || 1 })
+                  }
+                />
+              </div>
+            </div>
+
+            {cardForm.type === "chat" && (
+              <div className="grid gap-2">
+                <Label htmlFor="chatRoomId">채팅방 ID</Label>
+                <Input
+                  id="chatRoomId"
+                  type="number"
+                  value={cardForm.chatRoomId || ""}
+                  onChange={(e) =>
+                    setCardForm({
+                      ...cardForm,
+                      chatRoomId: e.target.value ? parseInt(e.target.value) : null,
+                    })
+                  }
+                  placeholder="연결할 채팅방 ID"
+                />
+              </div>
+            )}
+
+            {cardForm.type === "folder" && (
+              <div className="grid gap-2">
+                <Label htmlFor="folderId">폴더 선택</Label>
+                <Select
+                  value={cardForm.folderId?.toString() || ""}
+                  onValueChange={(value) =>
+                    setCardForm({ ...cardForm, folderId: value ? parseInt(value) : null })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="폴더를 선택하세요" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {folders.map((folder) => (
+                      <SelectItem key={folder.id} value={folder.id.toString()}>
+                        {folder.title}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            {cardForm.type === "link" && (
+              <div className="grid gap-2">
+                <Label htmlFor="targetChatRoomId">대상 채팅방 ID</Label>
+                <Input
+                  id="targetChatRoomId"
+                  type="number"
+                  value={cardForm.targetChatRoomId || ""}
+                  onChange={(e) =>
+                    setCardForm({
+                      ...cardForm,
+                      targetChatRoomId: e.target.value ? parseInt(e.target.value) : null,
+                    })
+                  }
+                  placeholder="링크될 채팅방 ID"
+                />
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditDialogOpen(false)}>
+              취소
+            </Button>
+            <Button onClick={handleSaveCard}>저장</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 폴더 생성 다이얼로그 */}
+      <Dialog open={folderDialogOpen} onOpenChange={setFolderDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>새 폴더 생성</DialogTitle>
+            <DialogDescription>폴더 정보를 입력하세요.</DialogDescription>
+          </DialogHeader>
+
+          <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+              <Label htmlFor="folderTitle">폴더 이름</Label>
+              <Input
+                id="folderTitle"
+                value={folderForm.title}
+                onChange={(e) => setFolderForm({ ...folderForm, title: e.target.value })}
+                placeholder="폴더 이름"
+              />
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="folderDescription">설명</Label>
+              <Textarea
+                id="folderDescription"
+                value={folderForm.description}
+                onChange={(e) => setFolderForm({ ...folderForm, description: e.target.value })}
+                placeholder="폴더 설명 (선택사항)"
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setFolderDialogOpen(false)}>
+              취소
+            </Button>
+            <Button onClick={handleSaveFolder}>생성</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -26,6 +26,7 @@ import NotFound from "@/pages/not-found";
 import StyleDemo from "@/components/StyleDemo";
 import EmbedChat from "@/pages/EmbedChat";
 import CardHome from "@/pages/CardHome";
+import CardLayoutEditor from "@/pages/CardLayoutEditor";
 
 function Router() {
   const { isAuthenticated, isLoading, user } = useAuth();
@@ -127,6 +128,7 @@ function Router() {
             <>
               <Route path="/" component={Home} />
               <Route path="/card-home" component={CardHome} />
+              <Route path="/card-layout-editor" component={CardLayoutEditor} />
               <Route path="/management" component={Home} />
               <Route path="/management/:agentId" component={Management} />
               <Route path="/chat/:agentId" component={Chat} />
