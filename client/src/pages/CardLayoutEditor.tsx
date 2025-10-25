@@ -12,6 +12,8 @@ import {
   DragOverlay,
   useDraggable,
   useDroppable,
+  pointerWithin,
+  rectIntersection,
 } from "@dnd-kit/core";
 import { ArrowLeft, Plus, Save, Trash2, Edit2, FolderPlus, Link, Search, MessageSquare, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -987,7 +989,8 @@ export default function CardLayoutEditor({
           </div>
         ) : (
           <DndContext 
-            sensors={sensors} 
+            sensors={sensors}
+            collisionDetection={pointerWithin}
             onDragStart={handleDragStart}
             onDragOver={handleDragOver}
             onDragEnd={handleDragEnd}
