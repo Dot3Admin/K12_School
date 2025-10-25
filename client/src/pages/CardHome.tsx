@@ -54,8 +54,8 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
 
   const getGridItemStyle = (card: CardItem) => {
     return {
-      gridColumn: `span ${card.gridSizeX || 1}`,
-      gridRow: `span ${card.gridSizeY || 1}`,
+      gridColumn: `${(card.positionX || 0) + 1} / span ${card.gridSizeX || 1}`,
+      gridRow: `${(card.positionY || 0) + 1} / span ${card.gridSizeY || 1}`,
     };
   };
 
@@ -118,10 +118,11 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
           </div>
         ) : (
           <div 
-            className="grid gap-4"
+            className="grid"
             style={{
               gridTemplateColumns: "repeat(4, 1fr)",
-              gridAutoRows: "minmax(120px, auto)",
+              gridTemplateRows: "repeat(20, 140px)",
+              gap: "8px",
             }}
           >
             {cards.map((card) => (
