@@ -374,6 +374,7 @@ export default function CardLayoutEditor({
     chatRoomId: null as number | null,
     folderId: null as number | null,
     targetChatRoomId: null as number | null,
+    parentFolderId: null as number | null,
     image: "",
   });
 
@@ -675,6 +676,7 @@ export default function CardLayoutEditor({
       chatRoomId: card.chatRoomId,
       folderId: card.folderId,
       targetChatRoomId: card.targetChatRoomId,
+      parentFolderId: card.parentFolderId,
       image: card.image || "",
     });
     setEditDialogOpen(true);
@@ -733,7 +735,8 @@ export default function CardLayoutEditor({
   const handleSaveCard = () => {
     const cardData: Partial<CardItem> = {
       ...cardForm,
-      parentFolderId: currentFolderId,
+      // 편집 중이면 cardForm의 parentFolderId 사용, 새 카드면 현재 폴더 사용
+      parentFolderId: editingCard ? cardForm.parentFolderId : currentFolderId,
       positionX: editingCard ? editingCard.positionX : 0,
       positionY: editingCard ? editingCard.positionY : 0,
     };
@@ -760,6 +763,7 @@ export default function CardLayoutEditor({
       chatRoomId: null,
       folderId: null,
       targetChatRoomId: null,
+      parentFolderId: null,
       image: "",
     });
   };
@@ -1033,14 +1037,36 @@ export default function CardLayoutEditor({
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="image">이미지 URL</Label>
-                <Input
-                  id="image"
-                  value={cardForm.image}
-                  onChange={(e) => setCardForm({ ...cardForm, image: e.target.value })}
-                  placeholder="https://..."
-                />
+                <Label htmlFor="parentFolder">소속 폴더</Label>
+                <Select
+                  value={cardForm.parentFolderId?.toString() || "home"}
+                  onValueChange={(value) =>
+                    setCardForm({ ...cardForm, parentFolderId: value === "home" ? null : parseInt(value) })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="home">홈 화면</SelectItem>
+                    {folders.map((folder) => (
+                      <SelectItem key={folder.id} value={folder.id.toString()}>
+                        {folder.title}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="image">이미지 URL</Label>
+              <Input
+                id="image"
+                value={cardForm.image}
+                onChange={(e) => setCardForm({ ...cardForm, image: e.target.value })}
+                placeholder="https://..."
+              />
             </div>
 
             <div className="grid grid-cols-2 gap-4">
