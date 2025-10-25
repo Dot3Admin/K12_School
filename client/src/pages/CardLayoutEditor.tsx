@@ -205,12 +205,11 @@ function GridCell({ x, y, isAvailable, onClick, dragOverPosition, draggedCardSiz
 interface DraggableCardProps {
   card: CardItem;
   onEdit: (card: CardItem) => void;
-  onDelete: (cardId: number) => void;
   onResize: (cardId: number, gridSizeX: number, gridSizeY: number) => void;
   cellSize: { width: number; height: number };
 }
 
-function DraggableCard({ card, onEdit, onDelete, onResize, cellSize }: DraggableCardProps) {
+function DraggableCard({ card, onEdit, onResize, cellSize }: DraggableCardProps) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: card.id,
     data: card,
@@ -319,8 +318,8 @@ function DraggableCard({ card, onEdit, onDelete, onResize, cellSize }: Draggable
         </div>
       </div>
 
-      {/* 편집 버튼들 */}
-      <div className="absolute top-2 right-2 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+      {/* 편집 버튼 */}
+      <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity z-10">
         <Button
           size="sm"
           variant="secondary"
@@ -330,16 +329,6 @@ function DraggableCard({ card, onEdit, onDelete, onResize, cellSize }: Draggable
           }}
         >
           <Edit2 className="h-4 w-4" />
-        </Button>
-        <Button
-          size="sm"
-          variant="destructive"
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete(card.id);
-          }}
-        >
-          <Trash2 className="h-4 w-4" />
         </Button>
       </div>
 
@@ -964,7 +953,6 @@ export default function CardLayoutEditor({
                   key={card.id}
                   card={card}
                   onEdit={handleEditCard}
-                  onDelete={handleDeleteCard}
                   onResize={handleCardResize}
                   cellSize={cellSize}
                 />
@@ -1255,11 +1243,27 @@ export default function CardLayoutEditor({
             )}
           </div>
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setEditDialogOpen(false)}>
-              취소
-            </Button>
-            <Button onClick={handleSaveCard}>저장</Button>
+          <DialogFooter className="flex justify-between">
+            {editingCard && (
+              <Button 
+                variant="destructive" 
+                onClick={() => {
+                  if (confirm("정말로 이 카드를 삭제하시겠습니까?")) {
+                    handleDeleteCard(editingCard.id);
+                    setEditDialogOpen(false);
+                  }
+                }}
+              >
+                <Trash2 className="h-4 w-4 mr-2" />
+                삭제
+              </Button>
+            )}
+            <div className="flex gap-2 ml-auto">
+              <Button variant="outline" onClick={() => setEditDialogOpen(false)}>
+                취소
+              </Button>
+              <Button onClick={handleSaveCard}>저장</Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
