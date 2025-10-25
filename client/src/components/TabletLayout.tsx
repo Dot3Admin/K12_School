@@ -14,6 +14,7 @@ import UserManagement from "@/pages/UserManagement";
 import PersonalizationSettings from "@/pages/PersonalizationSettings";
 import ConversationAnalytics from "@/pages/ConversationAnalytics";
 import CardHome from "@/pages/CardHome";
+import CardLayoutEditor from "@/pages/CardLayoutEditor";
 import { useToast } from "@/hooks/use-toast";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -102,6 +103,7 @@ function TabletLayout() {
   const [selectedCategory, setSelectedCategory] = useState("전체");
   const [showAccountModal, setShowAccountModal] = useState(false);
   const [selectedAgentId, setSelectedAgentId] = useState<number | null>(null);
+  const [isCardEditMode, setIsCardEditMode] = useState(false);
   const { t } = useLanguage();
   const { toast } = useToast();
 
@@ -356,14 +358,15 @@ function TabletLayout() {
                     className={`apple-nav-tab ${activeTab === "card" ? "active" : ""}`}
                     onClick={() => {
                       if (activeTab === "card") {
-                        navigate("/card-layout-editor");
+                        setIsCardEditMode(!isCardEditMode);
                       } else {
                         setActiveTab("card");
+                        setIsCardEditMode(false);
                         navigate("/");
                       }
                     }}
                   >
-                    {activeTab === "card" ? "카드편집" : "카드"}
+                    {activeTab === "card" && isCardEditMode ? "카드편집" : "카드"}
                   </div>
                 </div>
               )}
@@ -371,8 +374,8 @@ function TabletLayout() {
 
             <div className="flex-1 overflow-y-auto">
               {activeTab === "card" ? (
-                // Card Home in left panel
-                <CardHome />
+                // Card Home or Edit mode in left panel
+                isCardEditMode ? <CardLayoutEditor /> : <CardHome />
               ) : activeTab === "management" ? (
                 // Management menu list in left panel
                 <div className="p-3 space-y-2">
