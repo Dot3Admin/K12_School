@@ -251,7 +251,7 @@ function TabletLayout() {
     <div className="h-screen bg-background">
       <PanelGroup direction="horizontal">
         {/* Left Panel - Agent List */}
-        <Panel defaultSize={35} minSize={30} maxSize={45}>
+        <Panel defaultSize={45} minSize={45} maxSize={45}>
           <div className="h-full border-r border-border bg-muted/50 flex flex-col">
             <div className="p-4 border-b border-border">
               {/* 카드편집 모드일 때 헤더 표시 */}
@@ -659,7 +659,7 @@ function TabletLayout() {
         </PanelResizeHandle>
         
         {/* Right Panel - Chat Interface */}
-        <Panel defaultSize={65} minSize={55} maxSize={70}>
+        <Panel defaultSize={55} minSize={55} maxSize={55}>
           <div className="h-full bg-white overflow-y-auto">
             {(() => {
               // More specific routes first
