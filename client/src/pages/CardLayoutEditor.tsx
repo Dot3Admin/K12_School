@@ -120,6 +120,23 @@ const isOverlapping = (
   );
 };
 
+// 가장 상단의 빈자리 찾기 (주어진 크기에 맞는)
+const findFirstAvailablePosition = (
+  width: number,
+  height: number,
+  cards: CardItem[]
+): { x: number; y: number } | null => {
+  // 위에서 아래로, 왼쪽에서 오른쪽으로 탐색
+  for (let y = 0; y < GRID_ROWS; y++) {
+    for (let x = 0; x < GRID_COLS; x++) {
+      if (isCellAvailable(x, y, width, height, cards)) {
+        return { x, y };
+      }
+    }
+  }
+  return null; // 빈자리 없음
+};
+
 // 그리드 셀이 비어있는지 확인
 const isCellAvailable = (
   x: number,
@@ -430,6 +447,8 @@ interface CardLayoutEditorProps {
   trigger?: 'folder' | 'card' | 'save' | null;
   onTriggerComplete?: () => void;
   initialFolderId?: number | null;
+  pendingCardForChat?: { chatRoomId: number; chatRoomTitle: string } | null;
+  onPendingCardProcessed?: () => void;
 }
 
 export default function CardLayoutEditor({ 
@@ -437,7 +456,9 @@ export default function CardLayoutEditor({
   onExitEdit,
   trigger,
   onTriggerComplete,
-  initialFolderId = null
+  initialFolderId = null,
+  pendingCardForChat = null,
+  onPendingCardProcessed
 }: CardLayoutEditorProps = {}) {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
@@ -907,12 +928,37 @@ export default function CardLayoutEditor({
   };
 
   const handleSaveCard = async () => {
+    // 새 카드 생성 시 가장 상단의 빈자리 찾기
+    let positionX = 0;
+    let positionY = 0;
+    
+    if (editingCard) {
+      // 기존 카드 편집: 기존 위치 유지
+      positionX = editingCard.positionX;
+      positionY = editingCard.positionY;
+    } else {
+      // 새 카드 생성: 가장 상단의 빈자리 찾기
+      const position = findFirstAvailablePosition(
+        cardForm.gridSizeX || 1,
+        cardForm.gridSizeY || 1,
+        cards
+      );
+      
+      if (!position) {
+        alert("더 이상 카드를 추가할 공간이 없습니다.");
+        return;
+      }
+      
+      positionX = position.x;
+      positionY = position.y;
+    }
+    
     const cardData: Partial<CardItem> = {
       ...cardForm,
       // 편집 중이면 cardForm의 parentFolderId 사용, 새 카드면 현재 폴더 사용
       parentFolderId: editingCard ? cardForm.parentFolderId : currentFolderId,
-      positionX: editingCard ? editingCard.positionX : 0,
-      positionY: editingCard ? editingCard.positionY : 0,
+      positionX,
+      positionY,
     };
 
     if (editingCard) {
@@ -982,6 +1028,48 @@ export default function CardLayoutEditor({
       description: "",
     });
   };
+
+  // pendingCardForChat 처리 - 채팅방 생성 후 카드 생성 다이얼로그 열기
+  useEffect(() => {
+    if (pendingCardForChat && cards) {
+      const { chatRoomId, chatRoomTitle } = pendingCardForChat;
+      
+      // 1. 카드 이름 중복 체크 및 넘버 붙이기
+      let cardTitle = chatRoomTitle;
+      const existingTitles = cards.map(c => c.title);
+      let counter = 1;
+      
+      while (existingTitles.includes(cardTitle)) {
+        counter++;
+        cardTitle = `${chatRoomTitle} (${counter})`;
+      }
+      
+      // 2. 카드 폼 초기화 및 다이얼로그 열기
+      setEditingCard(null); // 새 카드 생성 모드
+      setCardForm({
+        title: cardTitle,
+        description: "",
+        type: "chat",
+        gridSizeX: 1,
+        gridSizeY: 1,
+        chatRoomId: null,
+        folderId: null,
+        targetChatRoomId: chatRoomId,
+        targetRoute: "",
+        parentFolderId: currentFolderId,
+        image: "",
+        color: "",
+        icon: "",
+        customIcon: "",
+      });
+      setEditDialogOpen(true);
+      
+      // 3. pending 상태 초기화
+      if (onPendingCardProcessed) {
+        onPendingCardProcessed();
+      }
+    }
+  }, [pendingCardForChat, cards, currentFolderId, onPendingCardProcessed]);
 
   // TabletLayout trigger 감지
   useEffect(() => {
