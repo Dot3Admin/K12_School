@@ -3,6 +3,25 @@ import type { Config } from "tailwindcss";
 export default {
   darkMode: ["class"],
   content: ["./client/index.html", "./client/src/**/*.{js,jsx,ts,tsx}"],
+  safelist: [
+    // 카드 커스텀 색상 클래스 (동적으로 로드되므로 safelist에 추가 필요)
+    'bg-red-500',
+    'bg-orange-500',
+    'bg-yellow-500',
+    'bg-green-500',
+    'bg-blue-500',
+    'bg-purple-500',
+    'bg-pink-500',
+    'bg-gray-500',
+    'dark:bg-red-600',
+    'dark:bg-orange-600',
+    'dark:bg-yellow-600',
+    'dark:bg-green-600',
+    'dark:bg-blue-600',
+    'dark:bg-purple-600',
+    'dark:bg-pink-600',
+    'dark:bg-gray-600',
+  ],
   theme: {
     extend: {
       borderRadius: {
