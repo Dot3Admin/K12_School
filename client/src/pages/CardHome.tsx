@@ -81,7 +81,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
   }
 
   return (
-    <div className={`${isDesktopMode ? "h-full" : "min-h-screen pt-4"} bg-gray-50 dark:bg-gray-900`}>
+    <div className={`${isDesktopMode ? "h-full" : "min-h-screen"} bg-gray-50 dark:bg-gray-900`}>
       {/* 폴더 내부일 때만 뒤로 버튼 표시 */}
       {currentFolderId !== null && (
         <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 py-3 sticky top-0 z-10">
@@ -103,7 +103,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
       )}
 
       {/* 카드 그리드 */}
-      <div className={`${isDesktopMode ? "p-3" : "max-w-7xl mx-auto p-4 pt-6"}`}>
+      <div className={`${isDesktopMode ? "p-3" : "max-w-7xl mx-auto p-4 pt-2"}`}>
         {cards.length === 0 ? (
           <div className="text-center py-12">
             <p className="text-gray-500 dark:text-gray-400">
