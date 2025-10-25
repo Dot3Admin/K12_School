@@ -1039,9 +1039,23 @@ export default function CardLayoutEditor({
             </div>
 
             <div className="flex gap-2">
-              <Button size="sm" variant="outline" onClick={() => setFolderDialogOpen(true)}>
-                <FolderPlus className="h-4 w-4 mr-1" />
-                폴더
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  resetCardForm();
+                  setCardForm(prev => ({
+                    ...prev,
+                    type: "chat",
+                    title: "새 채팅방",
+                    gridSizeX: 1,
+                    gridSizeY: 1,
+                  }));
+                  setEditDialogOpen(true);
+                }}
+              >
+                <Plus className="h-4 w-4 mr-1" />
+                채팅방
               </Button>
               <Button
                 size="sm"
