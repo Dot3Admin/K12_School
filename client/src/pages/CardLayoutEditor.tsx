@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import {
@@ -546,6 +546,24 @@ export default function CardLayoutEditor({
   });
 
   const [dragOverCell, setDragOverCell] = useState<{ x: number; y: number } | null>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [cellSize, setCellSize] = useState({ width: 0, height: 140 });
+
+  // 그리드 셀 크기 계산
+  useEffect(() => {
+    const updateCellSize = () => {
+      if (gridRef.current) {
+        const gridWidth = gridRef.current.offsetWidth;
+        const gap = 8;
+        const cellWidth = (gridWidth - gap * (GRID_COLS - 1)) / GRID_COLS;
+        setCellSize({ width: cellWidth, height: 140 });
+      }
+    };
+
+    updateCellSize();
+    window.addEventListener('resize', updateCellSize);
+    return () => window.removeEventListener('resize', updateCellSize);
+  }, []);
 
   const handleDragStart = (event: DragStartEvent) => {
     setActiveId(event.active.id as number);
@@ -819,6 +837,7 @@ export default function CardLayoutEditor({
             onDragEnd={handleDragEnd}
           >
             <div
+              ref={gridRef}
               className="relative"
               style={{
                 display: "grid",
@@ -871,12 +890,16 @@ export default function CardLayoutEditor({
                 const card = cards.find(c => c.id === activeId);
                 if (!card) return null;
                 
+                const gap = 8;
+                const cardWidth = (cellSize.width * (card.gridSizeX || 1)) + (gap * ((card.gridSizeX || 1) - 1));
+                const cardHeight = (cellSize.height * (card.gridSizeY || 1)) + (gap * ((card.gridSizeY || 1) - 1));
+                
                 return (
                   <div
                     className="rounded-lg overflow-hidden shadow-2xl bg-white dark:bg-gray-800 border-2 border-blue-500 opacity-90 relative"
                     style={{
-                      width: `${(card.gridSizeX || 1) * 240}px`,
-                      height: `${(card.gridSizeY || 1) * 140}px`,
+                      width: `${cardWidth}px`,
+                      height: `${cardHeight}px`,
                     }}
                   >
                     {card.image && (
