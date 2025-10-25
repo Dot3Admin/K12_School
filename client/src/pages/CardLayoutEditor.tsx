@@ -14,6 +14,7 @@ import {
   useDroppable,
   pointerWithin,
   rectIntersection,
+  closestCenter,
 } from "@dnd-kit/core";
 import { ArrowLeft, Plus, Save, Trash2, Edit2, FolderPlus, Link, Search, MessageSquare, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -660,18 +661,34 @@ export default function CardLayoutEditor({
   const handleDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event;
     
+    console.log('🎯 handleDragEnd called:', { 
+      activeId: active.id, 
+      overId: over?.id,
+      overIdString: over?.id.toString()
+    });
+    
     setActiveId(null);
     setDragOverCell(null);
     setIsValidDrop(true);
 
-    if (!over) return;
+    if (!over) {
+      console.log('❌ No over target');
+      return;
+    }
 
     const draggedCard = cards.find(c => c.id === active.id);
-    if (!draggedCard) return;
+    if (!draggedCard) {
+      console.log('❌ Dragged card not found:', active.id);
+      return;
+    }
+
+    console.log('✅ Dragged card:', draggedCard);
 
     // 폴더 카드 위에 드롭한 경우
     if (!over.id.toString().startsWith('cell-')) {
+      console.log('🎯 Dropped on card, not cell');
       const targetCard = cards.find(c => c.id === over.id);
+      console.log('🎯 Target card:', targetCard);
       
       // 폴더 카드를 다른 폴더로 이동하려는 경우 막기 (중첩 폴더 미지원)
       if (draggedCard.type === 'folder') {
@@ -680,6 +697,7 @@ export default function CardLayoutEditor({
       }
       
       if (targetCard && targetCard.type === 'folder' && targetCard.folderId) {
+        console.log('✅ Moving to folder:', targetCard.folderId);
         // 드래그한 카드를 폴더로 이동
         try {
           const res = await fetch(`/api/card-layout/cards/${draggedCard.id}`, {
@@ -691,6 +709,7 @@ export default function CardLayoutEditor({
           });
 
           if (res.ok) {
+            console.log('✅ Card moved successfully');
             // 현재 폴더의 캐시 무효화 (카드가 사라짐)
             const queryKey = currentFolderId 
               ? [`/api/card-layout/cards/folder/${currentFolderId}`]
@@ -701,10 +720,14 @@ export default function CardLayoutEditor({
             queryClient.invalidateQueries({ 
               queryKey: [`/api/card-layout/cards/folder/${targetCard.folderId}`] 
             });
+          } else {
+            console.error('❌ Failed to move card:', await res.text());
           }
         } catch (error) {
-          console.error('카드 이동 실패:', error);
+          console.error('❌ 카드 이동 실패:', error);
         }
+      } else {
+        console.log('❌ Target is not a valid folder card');
       }
       return;
     }
@@ -990,7 +1013,7 @@ export default function CardLayoutEditor({
         ) : (
           <DndContext 
             sensors={sensors}
-            collisionDetection={pointerWithin}
+            collisionDetection={closestCenter}
             onDragStart={handleDragStart}
             onDragOver={handleDragOver}
             onDragEnd={handleDragEnd}
