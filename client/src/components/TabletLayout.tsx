@@ -107,6 +107,7 @@ function TabletLayout() {
   const [cardEditTrigger, setCardEditTrigger] = useState<'folder' | 'card' | 'save' | null>(null);
   const [currentCardFolderId, setCurrentCardFolderId] = useState<number | null>(null);
   const [showCreateGroupChat, setShowCreateGroupChat] = useState(false);
+  const [pendingCardForChat, setPendingCardForChat] = useState<{ chatRoomId: number; chatRoomTitle: string } | null>(null);
   const { t} = useLanguage();
   const { toast } = useToast();
 
@@ -489,6 +490,8 @@ function TabletLayout() {
                     trigger={cardEditTrigger}
                     onTriggerComplete={() => setCardEditTrigger(null)}
                     initialFolderId={currentCardFolderId}
+                    pendingCardForChat={pendingCardForChat}
+                    onPendingCardProcessed={() => setPendingCardForChat(null)}
                   />
                 ) : (
                   <CardHome isDesktopMode={true} />
@@ -744,7 +747,29 @@ function TabletLayout() {
             {(() => {
               // Show CreateGroupChat in right panel if triggered from card editor
               if (showCreateGroupChat && isCardEditMode) {
-                return <CreateGroupChat onBack={() => setShowCreateGroupChat(false)} />;
+                return <CreateGroupChat 
+                  onBack={() => setShowCreateGroupChat(false)}
+                  onCreateWithCard={(chatRoomId) => {
+                    // 채팅방 정보 조회
+                    fetch(`/api/group-chats/${chatRoomId}`)
+                      .then(res => res.json())
+                      .then(chatRoom => {
+                        setShowCreateGroupChat(false);
+                        setPendingCardForChat({
+                          chatRoomId: chatRoomId,
+                          chatRoomTitle: chatRoom.title || '새 채팅방'
+                        });
+                      })
+                      .catch(err => {
+                        console.error('Failed to fetch chat room:', err);
+                        setShowCreateGroupChat(false);
+                        setPendingCardForChat({
+                          chatRoomId: chatRoomId,
+                          chatRoomTitle: '새 채팅방'
+                        });
+                      });
+                  }}
+                />;
               }
               // More specific routes first
               if (location === "/conversation-analytics") {

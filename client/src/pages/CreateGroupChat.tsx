@@ -35,9 +35,10 @@ interface InviteUser {
 
 interface CreateGroupChatProps {
   onBack?: () => void;
+  onCreateWithCard?: (chatRoomId: number) => void;
 }
 
-export default function CreateGroupChat({ onBack }: CreateGroupChatProps = {}) {
+export default function CreateGroupChat({ onBack, onCreateWithCard }: CreateGroupChatProps = {}) {
   const [, setLocation] = useLocation();
   const { user } = useAuth();
   const { t } = useLanguage();
@@ -54,6 +55,7 @@ export default function CreateGroupChat({ onBack }: CreateGroupChatProps = {}) {
   const [emailInput, setEmailInput] = useState("");
   const [emailStatus, setEmailStatus] = useState<"idle" | "checking" | "valid" | "invalid">("idle");
   const [agentSearch, setAgentSearch] = useState("");
+  const [createAsCard, setCreateAsCard] = useState(false);
 
   const { data: agents = [], isLoading: agentsLoading } = useQuery<Agent[]>({
     queryKey: ['/api/agents/public'],
@@ -145,7 +147,13 @@ export default function CreateGroupChat({ onBack }: CreateGroupChatProps = {}) {
         description: t('chat.groupChat.createSuccess'),
       });
       queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
-      setLocation(`/group-chat/${data.id}`);
+      
+      // "새 카드로 만들기"로 생성했으면 카드 생성 콜백 호출
+      if (createAsCard && onCreateWithCard) {
+        onCreateWithCard(data.id);
+      } else {
+        setLocation(`/group-chat/${data.id}`);
+      }
     },
     onError: () => {
       toast({
@@ -196,7 +204,9 @@ export default function CreateGroupChat({ onBack }: CreateGroupChatProps = {}) {
     setAllowedDomains(prev => prev.filter(domain => domain !== domainToRemove));
   };
 
-  const handleCreateGroupChat = () => {
+  const handleCreateGroupChat = (asCard: boolean = false) => {
+    setCreateAsCard(asCard);
+    
     const data = {
       title: groupTitle.trim(),
       agentIds: selectedAgents.map(agent => agent.id),
@@ -654,15 +664,26 @@ export default function CreateGroupChat({ onBack }: CreateGroupChatProps = {}) {
           <Button
             variant="outline"
             className="flex-1"
-            onClick={() => setLocation("/")}
+            onClick={() => onBack ? onBack() : setLocation("/")}
             data-testid="button-cancel-create-group-chat"
           >
             {t('chat.groupChat.cancel')}
           </Button>
+          {onCreateWithCard && (
+            <Button
+              variant="outline"
+              className="flex-1"
+              disabled={!canCreate || createGroupChatMutation.isPending}
+              onClick={() => handleCreateGroupChat(true)}
+              data-testid="button-create-as-card"
+            >
+              새 카드로 만들기
+            </Button>
+          )}
           <Button
             className="flex-1"
             disabled={!canCreate || createGroupChatMutation.isPending}
-            onClick={handleCreateGroupChat}
+            onClick={() => handleCreateGroupChat(false)}
             data-testid="button-create-group-chat"
           >
             {createGroupChatMutation.isPending ? t('common.creating') : t('chat.groupChat.createButton')}
