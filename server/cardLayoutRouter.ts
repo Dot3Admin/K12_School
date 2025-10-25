@@ -306,3 +306,36 @@ cardLayoutRouter.delete("/cards/:id", async (req: Request, res: Response) => {
     res.status(500).json({ error: "카드 삭제에 실패했습니다" });
   }
 });
+
+// ==================== NEW 뱃지 관련 API ====================
+
+// 카드 조회 기록 (NEW 뱃지 제거용)
+cardLayoutRouter.post("/cards/:id/view", async (req: Request, res: Response) => {
+  try {
+    if (!req.user) {
+      return res.status(401).json({ error: "인증이 필요합니다" });
+    }
+
+    const cardId = parseInt(req.params.id);
+    const view = await storage.markCardAsViewed(req.user.id, cardId);
+    res.json({ success: true, view });
+  } catch (error) {
+    console.error("[API] 카드 조회 기록 실패:", error);
+    res.status(500).json({ error: "카드 조회 기록에 실패했습니다" });
+  }
+});
+
+// 사용자의 카드 조회 기록 조회 (NEW 뱃지 표시용)
+cardLayoutRouter.get("/card-views", async (req: Request, res: Response) => {
+  try {
+    if (!req.user) {
+      return res.status(401).json({ error: "인증이 필요합니다" });
+    }
+
+    const views = await storage.getUserCardViews(req.user.id);
+    res.json(views);
+  } catch (error) {
+    console.error("[API] 카드 조회 기록 조회 실패:", error);
+    res.status(500).json({ error: "카드 조회 기록 조회에 실패했습니다" });
+  }
+});

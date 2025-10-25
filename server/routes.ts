@@ -3527,6 +3527,9 @@ export async function setupDocumentFix(app: Express) {
         }
       }
 
+      // 💡 NEW 뱃지 제거: 사용자가 처음 채팅방을 열었을 때 firstViewedAt 설정
+      await storage.markGroupChatAsViewed(userId, groupChatId);
+
       // 멤버 정보에 사용자 세부 정보 포함
       const membersWithUserDetails = await Promise.all(
         members.map(async (member) => {

@@ -22,6 +22,7 @@ import {
   conversationAnalytics,
   cardFolders,
   cardItems,
+  userCardViews,
   type User,
   type UpsertUser,
   type Agent,
@@ -59,6 +60,8 @@ import {
   type InsertCardFolder,
   type CardItem,
   type InsertCardItem,
+  type UserCardView,
+  type InsertUserCardView,
   insertGroupChatSchema,
   insertGroupChatMemberSchema,
   insertGroupChatAgentSchema,
@@ -2889,6 +2892,78 @@ export class DatabaseStorage implements IStorage {
       console.log(`[🎴 카드 삭제] ID: ${id}`);
     } catch (error) {
       console.error(`[🎴 카드 삭제 실패] ID: ${id}:`, error);
+      throw error;
+    }
+  }
+
+  // ==================== NEW 뱃지 관련 ====================
+
+  // 카드를 "읽음" 상태로 표시 (처음 클릭 시)
+  async markCardAsViewed(userId: string, cardItemId: number): Promise<UserCardView> {
+    try {
+      // 이미 조회한 적이 있는지 확인
+      const [existing] = await db
+        .select()
+        .from(userCardViews)
+        .where(and(eq(userCardViews.userId, userId), eq(userCardViews.cardItemId, cardItemId)));
+
+      if (existing) {
+        return existing as UserCardView;
+      }
+
+      // 없으면 새로 생성
+      const [view] = await db
+        .insert(userCardViews)
+        .values({ userId, cardItemId })
+        .returning();
+      
+      console.log(`[🎴 카드 조회 기록] userId: ${userId}, cardItemId: ${cardItemId}`);
+      return view as UserCardView;
+    } catch (error) {
+      console.error('[🎴 카드 조회 기록 실패]:', error);
+      throw error;
+    }
+  }
+
+  // 사용자의 모든 카드 조회 기록 가져오기
+  async getUserCardViews(userId: string): Promise<UserCardView[]> {
+    try {
+      const views = await db
+        .select()
+        .from(userCardViews)
+        .where(eq(userCardViews.userId, userId));
+      return views as UserCardView[];
+    } catch (error) {
+      console.error('[🎴 카드 조회 기록 조회 실패]:', error);
+      throw error;
+    }
+  }
+
+  // 그룹 채팅을 "읽음" 상태로 표시 (처음 열 때)
+  async markGroupChatAsViewed(userId: string, groupChatId: number): Promise<void> {
+    try {
+      // 이미 firstViewedAt이 설정되어 있는지 확인
+      const [member] = await db
+        .select()
+        .from(groupChatMembers)
+        .where(and(eq(groupChatMembers.userId, userId), eq(groupChatMembers.groupChatId, groupChatId)));
+
+      if (!member) {
+        console.warn(`[⚠️ 그룹 채팅 멤버 없음] userId: ${userId}, groupChatId: ${groupChatId}`);
+        return;
+      }
+
+      // firstViewedAt이 null인 경우에만 업데이트
+      if (!member.firstViewedAt) {
+        await db
+          .update(groupChatMembers)
+          .set({ firstViewedAt: new Date() })
+          .where(and(eq(groupChatMembers.userId, userId), eq(groupChatMembers.groupChatId, groupChatId)));
+        
+        console.log(`[💬 그룹 채팅 조회 기록] userId: ${userId}, groupChatId: ${groupChatId}`);
+      }
+    } catch (error) {
+      console.error('[💬 그룹 채팅 조회 기록 실패]:', error);
       throw error;
     }
   }
