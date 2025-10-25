@@ -987,7 +987,15 @@ export default function CardLayoutEditor({
   useEffect(() => {
     if (trigger) {
       if (trigger === 'folder') {
-        setFolderDialogOpen(true);
+        resetCardForm();
+        setCardForm(prev => ({
+          ...prev,
+          type: "chat",
+          title: "새 채팅방",
+          gridSizeX: 1,
+          gridSizeY: 1,
+        }));
+        setEditDialogOpen(true);
       } else if (trigger === 'card') {
         resetCardForm();
         setEditDialogOpen(true);

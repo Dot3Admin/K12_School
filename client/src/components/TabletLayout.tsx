@@ -318,6 +318,22 @@ function TabletLayout() {
                     편집
                   </h1>
                   <div className="flex gap-2">
+                    <Button 
+                      size="sm" 
+                      variant="outline"
+                      onClick={() => setCardEditTrigger('folder')}
+                    >
+                      <Plus className="h-4 w-4 mr-1" />
+                      채팅방
+                    </Button>
+                    <Button 
+                      size="sm" 
+                      variant="outline"
+                      onClick={() => setCardEditTrigger('card')}
+                    >
+                      <Plus className="h-4 w-4 mr-1" />
+                      카드
+                    </Button>
                     <Button size="sm" variant="outline" onClick={exitCardEditMode}>
                       취소
                     </Button>
