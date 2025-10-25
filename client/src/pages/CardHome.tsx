@@ -89,6 +89,16 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
     }
   };
 
+  const getCardBackground = (card: CardItem) => {
+    if (card.image) {
+      return "bg-white dark:bg-gray-800";
+    }
+    if (card.color) {
+      return card.color;
+    }
+    return getCardTypeColor(card.type);
+  };
+
   if (isLoading) {
     return (
       <div className={`flex items-center justify-center ${isDesktopMode ? "h-full" : "min-h-screen"}`}>
@@ -151,7 +161,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
                   relative group rounded-lg overflow-hidden shadow-md
                   transition-all duration-200
                   ${!isEditMode ? "hover:shadow-xl hover:scale-105 cursor-pointer" : ""}
-                  ${card.image ? "bg-white dark:bg-gray-800" : getCardTypeColor(card.type)}
+                  ${getCardBackground(card)}
                 `}
               >
                 {/* 카드 이미지 */}

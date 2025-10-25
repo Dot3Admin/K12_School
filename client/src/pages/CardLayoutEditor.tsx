@@ -54,6 +54,16 @@ const getCardTypeColor = (type: string) => {
   }
 };
 
+const getCardBackground = (card: { image?: string | null; color?: string | null; type: string }) => {
+  if (card.image) {
+    return "bg-white dark:bg-gray-800";
+  }
+  if (card.color) {
+    return card.color;
+  }
+  return getCardTypeColor(card.type);
+};
+
 // 충돌 감지: 두 카드가 겹치는지 확인
 const isOverlapping = (
   card1: { x: number; y: number; w: number; h: number },
@@ -277,7 +287,7 @@ function DraggableCard({ card, onEdit, onDelete, onResize, cellSize }: Draggable
         relative group rounded-lg overflow-hidden shadow-md
         transition-all duration-200
         border-2 border-dashed border-blue-400
-        ${card.image ? "bg-white dark:bg-gray-800" : getCardTypeColor(card.type)}
+        ${getCardBackground(card)}
       `}
       {...attributes}
     >
@@ -391,6 +401,7 @@ export default function CardLayoutEditor({
     targetRoute: "" as string,
     parentFolderId: null as number | null,
     image: "",
+    color: "" as string,
   });
 
   const [folderForm, setFolderForm] = useState({
@@ -464,6 +475,7 @@ export default function CardLayoutEditor({
           parentFolderId: createdCard.parentFolderId || null,
           gridSizeX: createdCard.gridSizeX || 1,
           gridSizeY: createdCard.gridSizeY || 1,
+          color: createdCard.color || "",
         });
         setEditDialogOpen(true);
         setIsCreatingNewCard(false); // 플래그 리셋
@@ -696,6 +708,7 @@ export default function CardLayoutEditor({
       targetRoute: card.targetRoute || "",
       parentFolderId: card.parentFolderId,
       image: card.image || "",
+      color: card.color || "",
     });
     setEditDialogOpen(true);
   };
@@ -784,6 +797,7 @@ export default function CardLayoutEditor({
       targetRoute: "",
       parentFolderId: null,
       image: "",
+      color: "",
     });
   };
 
@@ -969,9 +983,7 @@ export default function CardLayoutEditor({
                   <div
                     className={`rounded-lg overflow-hidden shadow-2xl border-2 ${
                       isValidDrop ? "border-blue-500" : "border-red-500"
-                    } opacity-90 relative ${
-                      card.image ? "bg-white dark:bg-gray-800" : getCardTypeColor(card.type)
-                    }`}
+                    } opacity-90 relative ${getCardBackground(card)}`}
                     style={{
                       width: `${cardWidth}px`,
                       height: `${cardHeight}px`,
@@ -1088,6 +1100,38 @@ export default function CardLayoutEditor({
                 onChange={(e) => setCardForm({ ...cardForm, image: e.target.value })}
                 placeholder="https://..."
               />
+            </div>
+
+            <div className="grid gap-2">
+              <Label>카드 색상</Label>
+              <div className="grid grid-cols-8 gap-2">
+                {[
+                  { name: '기본', value: '', class: 'bg-gray-200 dark:bg-gray-700' },
+                  { name: '빨강', value: 'bg-red-500', class: 'bg-red-500' },
+                  { name: '주황', value: 'bg-orange-500', class: 'bg-orange-500' },
+                  { name: '노랑', value: 'bg-yellow-500', class: 'bg-yellow-500' },
+                  { name: '초록', value: 'bg-green-500', class: 'bg-green-500' },
+                  { name: '파랑', value: 'bg-blue-500', class: 'bg-blue-500' },
+                  { name: '보라', value: 'bg-purple-500', class: 'bg-purple-500' },
+                  { name: '분홍', value: 'bg-pink-500', class: 'bg-pink-500' },
+                ].map((color) => (
+                  <button
+                    key={color.value}
+                    type="button"
+                    onClick={() => setCardForm({ ...cardForm, color: color.value })}
+                    className={`
+                      w-10 h-10 rounded-md border-2 transition-all
+                      ${color.class}
+                      ${cardForm.color === color.value ? 'border-black dark:border-white ring-2 ring-offset-2 ring-blue-500' : 'border-gray-300 dark:border-gray-600'}
+                      hover:scale-110
+                    `}
+                    title={color.name}
+                  />
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {cardForm.image ? '이미지가 있으면 색상은 무시됩니다' : '카드의 배경 색상을 선택하세요'}
+              </p>
             </div>
 
             <div className="grid grid-cols-2 gap-4">

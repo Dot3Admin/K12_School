@@ -1389,6 +1389,7 @@ export const cardItems = pgTable("card_items", {
   title: varchar("title", { length: 100 }).notNull(),
   description: text("description"),
   image: varchar("image", { length: 500 }), // 카드 이미지 URL
+  color: varchar("color", { length: 50 }), // 커스텀 배경 색상 (Tailwind 클래스명)
   
   // 타입별 참조 ID
   chatRoomId: integer("chat_room_id").references(() => groupChats.id), // type='chat'일 때
