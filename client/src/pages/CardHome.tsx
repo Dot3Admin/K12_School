@@ -38,9 +38,13 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
     } else if (card.type === "chat" && card.chatRoomId) {
       // 채팅방으로 이동
       setLocation(`/group-chat/${card.chatRoomId}`);
-    } else if (card.type === "link" && card.targetChatRoomId) {
-      // 링크(shortcut) - 채팅방으로 이동
-      setLocation(`/group-chat/${card.targetChatRoomId}`);
+    } else if (card.type === "link") {
+      // 링크(shortcut) - 일반 라우트 또는 채팅방으로 이동
+      if (card.targetRoute) {
+        setLocation(card.targetRoute);
+      } else if (card.targetChatRoomId) {
+        setLocation(`/group-chat/${card.targetChatRoomId}`);
+      }
     }
   };
 

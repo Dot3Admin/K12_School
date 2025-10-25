@@ -374,6 +374,7 @@ export default function CardLayoutEditor({
     chatRoomId: null as number | null,
     folderId: null as number | null,
     targetChatRoomId: null as number | null,
+    targetRoute: "" as string,
     parentFolderId: null as number | null,
     image: "",
   });
@@ -676,6 +677,7 @@ export default function CardLayoutEditor({
       chatRoomId: card.chatRoomId,
       folderId: card.folderId,
       targetChatRoomId: card.targetChatRoomId,
+      targetRoute: card.targetRoute || "",
       parentFolderId: card.parentFolderId,
       image: card.image || "",
     });
@@ -763,6 +765,7 @@ export default function CardLayoutEditor({
       chatRoomId: null,
       folderId: null,
       targetChatRoomId: null,
+      targetRoute: "",
       parentFolderId: null,
       image: "",
     });
@@ -1156,7 +1159,20 @@ export default function CardLayoutEditor({
 
             {cardForm.type === "link" && (
               <div className="grid gap-2">
-                <Label htmlFor="targetChatRoomId">대상 채팅방 ID</Label>
+                <Label htmlFor="targetRoute">대상 페이지 경로 (라우트)</Label>
+                <Input
+                  id="targetRoute"
+                  type="text"
+                  value={cardForm.targetRoute || ""}
+                  onChange={(e) =>
+                    setCardForm({
+                      ...cardForm,
+                      targetRoute: e.target.value,
+                    })
+                  }
+                  placeholder="예: /management 또는 비워두고 채팅방 ID 입력"
+                />
+                <Label htmlFor="targetChatRoomId" className="mt-2">또는 대상 채팅방 ID</Label>
                 <Input
                   id="targetChatRoomId"
                   type="number"
@@ -1167,8 +1183,12 @@ export default function CardLayoutEditor({
                       targetChatRoomId: e.target.value ? parseInt(e.target.value) : null,
                     })
                   }
-                  placeholder="링크될 채팅방 ID"
+                  placeholder="채팅방 ID (라우트가 없을 때)"
+                  disabled={!!cardForm.targetRoute}
                 />
+                <p className="text-xs text-muted-foreground">
+                  페이지 경로를 입력하면 해당 페이지로, 채팅방 ID를 입력하면 채팅방으로 이동합니다.
+                </p>
               </div>
             )}
           </div>
