@@ -272,7 +272,7 @@ function DraggableCard({ card, onEdit, onResize, cellSize }: DraggableCardProps)
       const deltaY = clientY - resizeStart.y;
       
       // 그리드 단위로 변환 (동적 셀 크기 + gap 고려)
-      const gap = 8;
+      const gap = 10;
       const cellWidthWithGap = cellSize.width + gap;
       const cellHeightWithGap = cellSize.height + gap;
       
@@ -309,10 +309,13 @@ function DraggableCard({ card, onEdit, onResize, cellSize }: DraggableCardProps)
   return (
     <div
       ref={setNodeRef}
-      style={style}
+      style={{
+        ...style,
+        borderRadius: '4px',
+      }}
       className={`
-        relative group rounded-lg overflow-hidden shadow-md
-        transition-all duration-200
+        relative group overflow-hidden
+        transition-all duration-150
         border-2 border-dashed
         ${isOver && card.type === 'folder' ? 'border-green-500 border-4 ring-4 ring-green-200' : 'border-blue-400'}
         ${getCardBackground(card)}
@@ -328,21 +331,21 @@ function DraggableCard({ card, onEdit, onResize, cellSize }: DraggableCardProps)
 
       {/* 드래그 핸들 영역 - 카드 정보 오버레이 */}
       <div 
-        className={`absolute inset-0 flex flex-col justify-end p-4 cursor-move ${card.image ? "bg-black/50" : ""}`}
+        className={`absolute inset-0 flex flex-col justify-between p-3 cursor-move ${card.image ? "bg-black/40" : ""}`}
         {...listeners}
       >
+        <div className="flex items-center justify-between pointer-events-none">
+          <span className="live-tile-label text-white/90 bg-black/20 px-2 py-0.5 backdrop-blur-sm" style={{ borderRadius: '2px' }}>
+            {getCardTypeLabel(card.type)}
+          </span>
+          <span className="live-tile-label text-white/90 bg-blue-500/30 px-2 py-0.5 backdrop-blur-sm" style={{ borderRadius: '2px' }}>
+            {card.gridSizeX}×{card.gridSizeY}
+          </span>
+        </div>
         <div className="text-white pointer-events-none">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs px-2 py-0.5 bg-white/30 rounded-full backdrop-blur-sm">
-              {getCardTypeLabel(card.type)}
-            </span>
-            <span className="text-xs px-2 py-0.5 bg-blue-500/30 rounded-full backdrop-blur-sm">
-              {card.gridSizeX}x{card.gridSizeY}
-            </span>
-          </div>
-          <h3 className="font-bold text-lg mb-1">{card.title}</h3>
+          <h3 className="live-tile-title mb-1 line-clamp-2">{card.title}</h3>
           {card.description && (
-            <p className="text-sm text-gray-200 line-clamp-2">{card.description}</p>
+            <p className="live-tile-subtitle text-white/80 line-clamp-2">{card.description}</p>
           )}
         </div>
       </div>
@@ -640,7 +643,7 @@ export default function CardLayoutEditor({
     const updateCellSize = () => {
       if (gridRef.current) {
         const gridWidth = gridRef.current.offsetWidth;
-        const gap = 8;
+        const gap = 10;
         const cellWidth = (gridWidth - gap * (GRID_COLS - 1)) / GRID_COLS;
         setCellSize({ width: cellWidth, height: 70 });
       }
@@ -1063,7 +1066,7 @@ export default function CardLayoutEditor({
                 display: "grid",
                 gridTemplateColumns: `repeat(${GRID_COLS}, 1fr)`,
                 gridTemplateRows: `repeat(${GRID_ROWS}, 70px)`,
-                gap: "8px",
+                gap: "10px",
               }}
             >
               {/* 그리드 셀 렌더링 (드롭존) */}
@@ -1113,7 +1116,7 @@ export default function CardLayoutEditor({
                 const card = cards.find(c => c.id === activeId);
                 if (!card) return null;
                 
-                const gap = 8;
+                const gap = 10;
                 const cardWidth = (cellSize.width * (card.gridSizeX || 1)) + (gap * ((card.gridSizeX || 1) - 1));
                 const cardHeight = (cellSize.height * (card.gridSizeY || 1)) + (gap * ((card.gridSizeY || 1) - 1));
                 

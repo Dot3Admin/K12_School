@@ -190,20 +190,23 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
             style={{
               gridTemplateColumns: "repeat(4, 1fr)",
               gridTemplateRows: "repeat(20, 70px)",
-              gap: "8px",
+              gap: "10px",
             }}
           >
             {cards.map((card) => (
               <div
                 key={card.id}
-                style={getGridItemStyle(card)}
                 onClick={() => !isEditMode && handleCardClick(card)}
                 className={`
-                  relative group rounded-lg overflow-hidden shadow-md
-                  transition-all duration-200
-                  ${!isEditMode ? "hover:shadow-xl hover:scale-105 cursor-pointer" : ""}
+                  relative group overflow-hidden
+                  transition-all duration-150
+                  ${!isEditMode ? "hover:brightness-110 cursor-pointer active:brightness-95" : ""}
                   ${getCardBackground(card)}
                 `}
+                style={{
+                  ...getGridItemStyle(card),
+                  borderRadius: '4px',
+                }}
               >
                 {/* 카드 이미지 */}
                 {card.image && (
@@ -218,18 +221,18 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
 
                 {/* 카드 정보 오버레이 */}
                 <div className={`
-                  absolute inset-0 flex flex-col justify-end p-4
-                  ${card.image ? "bg-black/50" : ""}
+                  absolute inset-0 flex flex-col justify-between p-3
+                  ${card.image ? "bg-black/40" : ""}
                 `}>
+                  <div className="flex items-center justify-between">
+                    <span className="live-tile-label text-white/90 bg-black/20 px-2 py-0.5 backdrop-blur-sm" style={{ borderRadius: '2px' }}>
+                      {getCardTypeLabel(card.type)}
+                    </span>
+                  </div>
                   <div className="text-white">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-xs px-2 py-0.5 bg-white/30 rounded-full backdrop-blur-sm">
-                        {getCardTypeLabel(card.type)}
-                      </span>
-                    </div>
-                    <h3 className="font-bold text-lg mb-1">{card.title}</h3>
+                    <h3 className="live-tile-title mb-1 line-clamp-2">{card.title}</h3>
                     {card.description && (
-                      <p className="text-sm text-gray-200 line-clamp-2">
+                      <p className="live-tile-subtitle text-white/80 line-clamp-2">
                         {card.description}
                       </p>
                     )}

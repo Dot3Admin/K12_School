@@ -9,6 +9,37 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
+
+  .line-clamp-3 {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* Windows Phone Live Tile Typography */
+  .live-tile-title {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-weight: 300;
+    font-size: 1.125rem;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+  }
+
+  .live-tile-subtitle {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-weight: 300;
+    font-size: 0.875rem;
+    line-height: 1.3;
+  }
+
+  .live-tile-label {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-weight: 400;
+    font-size: 0.6875rem;
+    text-transform: lowercase;
+    letter-spacing: 0.02em;
+  }
 }
 
 /* Text Style Classes */
