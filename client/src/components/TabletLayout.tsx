@@ -207,6 +207,20 @@ function TabletLayout() {
 
   // URL에서 agentId 추출
   useEffect(() => {
+    // 운영 메뉴 관련 라우트 (activeTab을 변경하지 않음)
+    const managementRoutes = [
+      '/conversation-analytics',
+      '/agent-management',
+      '/user-management',
+      '/master-admin',
+      '/personalization',
+    ];
+    
+    // 운영 메뉴 관련 라우트는 activeTab을 변경하지 않음
+    if (managementRoutes.includes(location)) {
+      return;
+    }
+    
     if (location.startsWith("/chat/") || location.startsWith("/management/")) {
       const parts = location.split("/");
       const agentId = parseInt(parts[2]);
@@ -222,6 +236,9 @@ function TabletLayout() {
       setSelectedAgentId(null);
       if (location === "/management") {
         setActiveTab("management");
+      } else if (location === "/") {
+        // 홈 경로는 카드 탭으로 (이미 설정되어 있을 것)
+        // activeTab을 변경하지 않음
       } else {
         setActiveTab("chat");
       }
