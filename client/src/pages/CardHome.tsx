@@ -242,10 +242,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
                           </div>
                         )}
                         <div className={`absolute inset-0 flex flex-col justify-between p-3 ${card.image ? "bg-black/40" : ""}`}>
-                          <div className="flex items-center justify-between">
-                            <span className="live-tile-label text-white/90 bg-black/20 px-2 py-0.5 backdrop-blur-sm" style={{ borderRadius: '2px' }}>
-                              {getCardTypeLabel(card.type)}
-                            </span>
+                          <div className="flex items-center justify-end">
                             {/* 읽지 않은 메시지 배지 */}
                             {card.unreadCount && card.unreadCount > 0 && (
                               <div className="flex items-center justify-center min-w-[24px] h-[24px] px-1.5 bg-red-500 text-white live-tile-label font-bold" style={{ borderRadius: '12px' }}>
@@ -321,12 +318,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
                         />
                       </div>
                     )}
-                    <div className={`absolute inset-0 flex flex-col justify-between p-3 ${card.image ? "bg-black/40" : ""}`}>
-                      <div className="flex items-center justify-between">
-                        <span className="live-tile-label text-white/90 bg-black/20 px-2 py-0.5 backdrop-blur-sm" style={{ borderRadius: '2px' }}>
-                          {getCardTypeLabel(card.type)}
-                        </span>
-                      </div>
+                    <div className={`absolute inset-0 flex flex-col justify-end p-3 ${card.image ? "bg-black/40" : ""}`}>
                       <div className="text-white">
                         <h3 className="live-tile-title mb-1 line-clamp-2">{card.title}</h3>
                         {card.description && (
