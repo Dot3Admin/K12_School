@@ -184,9 +184,10 @@ interface DraggableCardProps {
   onEdit: (card: CardItem) => void;
   onDelete: (cardId: number) => void;
   onResize: (cardId: number, gridSizeX: number, gridSizeY: number) => void;
+  cellSize: { width: number; height: number };
 }
 
-function DraggableCard({ card, onEdit, onDelete, onResize }: DraggableCardProps) {
+function DraggableCard({ card, onEdit, onDelete, onResize, cellSize }: DraggableCardProps) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: card.id,
     data: card,
@@ -225,9 +226,13 @@ function DraggableCard({ card, onEdit, onDelete, onResize }: DraggableCardProps)
       const deltaX = e.clientX - resizeStart.x;
       const deltaY = e.clientY - resizeStart.y;
       
-      // 그리드 단위로 변환 (240px = 1칸)
-      const newWidth = Math.max(1, Math.min(4, Math.round(resizeStart.width + deltaX / 240)));
-      const newHeight = Math.max(1, Math.min(4, Math.round(resizeStart.height + deltaY / 140)));
+      // 그리드 단위로 변환 (동적 셀 크기 + gap 고려)
+      const gap = 8;
+      const cellWidthWithGap = cellSize.width + gap;
+      const cellHeightWithGap = cellSize.height + gap;
+      
+      const newWidth = Math.max(1, Math.min(4, Math.round(resizeStart.width + deltaX / cellWidthWithGap)));
+      const newHeight = Math.max(1, Math.min(4, Math.round(resizeStart.height + deltaY / cellHeightWithGap)));
       
       // 임시 크기만 업데이트 (실시간 시각적 피드백)
       setTempSize({ width: newWidth, height: newHeight });
@@ -249,7 +254,7 @@ function DraggableCard({ card, onEdit, onDelete, onResize }: DraggableCardProps)
       document.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [isResizing, resizeStart, card.id, card.gridSizeX, card.gridSizeY, tempSize, onResize]);
+  }, [isResizing, resizeStart, card.id, card.gridSizeX, card.gridSizeY, tempSize, onResize, cellSize]);
 
   return (
     <div
@@ -924,6 +929,7 @@ export default function CardLayoutEditor({
                   onEdit={handleEditCard}
                   onDelete={handleDeleteCard}
                   onResize={handleCardResize}
+                  cellSize={cellSize}
                 />
               ))}
             </div>
