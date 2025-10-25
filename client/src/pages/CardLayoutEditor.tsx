@@ -604,7 +604,7 @@ export default function CardLayoutEditor({
   const [dragOverCell, setDragOverCell] = useState<{ x: number; y: number } | null>(null);
   const [isValidDrop, setIsValidDrop] = useState<boolean>(true);
   const gridRef = useRef<HTMLDivElement>(null);
-  const [cellSize, setCellSize] = useState({ width: 0, height: 140 });
+  const [cellSize, setCellSize] = useState({ width: 0, height: 70 });
 
   // 그리드 셀 크기 계산
   useEffect(() => {
@@ -613,7 +613,7 @@ export default function CardLayoutEditor({
         const gridWidth = gridRef.current.offsetWidth;
         const gap = 8;
         const cellWidth = (gridWidth - gap * (GRID_COLS - 1)) / GRID_COLS;
-        setCellSize({ width: cellWidth, height: 140 });
+        setCellSize({ width: cellWidth, height: 70 });
       }
     };
 
