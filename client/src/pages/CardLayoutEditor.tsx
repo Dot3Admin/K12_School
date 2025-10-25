@@ -131,11 +131,17 @@ function GridCell({ x, y, isAvailable, onClick }: GridCellProps) {
     setPointerDownPos(null);
   };
 
+  const handlePointerCancel = () => {
+    // 터치 디바이스에서 포인터가 취소될 때 (스크롤 시작 등) 상태 초기화
+    setPointerDownPos(null);
+  };
+
   return (
     <div
       ref={setNodeRef}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
       className={`border border-dashed ${
         isAvailable
           ? isOver
