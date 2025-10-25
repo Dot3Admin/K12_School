@@ -103,7 +103,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
       )}
 
       {/* 카드 그리드 */}
-      <div className={`${isDesktopMode ? "p-3" : "max-w-7xl mx-auto px-4 py-4"}`}>
+      <div className={`${isDesktopMode ? "p-3" : "max-w-7xl mx-auto px-4 pt-2 pb-4"}`}>
         {cards.length === 0 ? (
           <div className="text-center py-12">
             <p className="text-gray-500 dark:text-gray-400">
