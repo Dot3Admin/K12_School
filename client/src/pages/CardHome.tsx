@@ -241,19 +241,18 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
                             />
                           </div>
                         )}
-                        <div className={`absolute inset-0 flex flex-col justify-between p-3 ${card.image ? "bg-black/40" : ""}`}>
-                          <div className="flex items-center justify-end">
-                            {/* 읽지 않은 메시지 배지 */}
-                            {card.unreadCount && card.unreadCount > 0 && (
-                              <div className="flex items-center justify-center min-w-[24px] h-[24px] px-1.5 bg-red-500 text-white live-tile-label font-bold" style={{ borderRadius: '12px' }}>
-                                {card.unreadCount > 99 ? '99+' : card.unreadCount}
-                              </div>
-                            )}
-                          </div>
-                          <div className="text-white">
-                            <h3 className="live-tile-title mb-1 line-clamp-2">{card.title}</h3>
+                        <div className={`absolute inset-0 flex flex-col p-3 ${card.image ? "bg-black/40" : ""}`}>
+                          {/* 읽지 않은 메시지 배지 - 우상단 고정 */}
+                          {card.unreadCount && card.unreadCount > 0 && (
+                            <div className="absolute top-3 right-3 flex items-center justify-center min-w-[24px] h-[24px] px-1.5 bg-red-500 text-white live-tile-label font-bold" style={{ borderRadius: '12px' }}>
+                              {card.unreadCount > 99 ? '99+' : card.unreadCount}
+                            </div>
+                          )}
+                          {/* 중앙 정렬된 텍스트 영역 */}
+                          <div className="flex-1 flex flex-col justify-center text-white">
+                            <h3 className="live-tile-title mb-1 line-clamp-1 truncate">{card.title}</h3>
                             {card.description && (
-                              <p className="live-tile-subtitle text-white/80 line-clamp-2">
+                              <p className="live-tile-subtitle text-white/80 line-clamp-1 truncate">
                                 {card.description}
                               </p>
                             )}
@@ -318,11 +317,11 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
                         />
                       </div>
                     )}
-                    <div className={`absolute inset-0 flex flex-col justify-end p-3 ${card.image ? "bg-black/40" : ""}`}>
+                    <div className={`absolute inset-0 flex flex-col justify-center p-3 ${card.image ? "bg-black/40" : ""}`}>
                       <div className="text-white">
-                        <h3 className="live-tile-title mb-1 line-clamp-2">{card.title}</h3>
+                        <h3 className="live-tile-title mb-1 line-clamp-1 truncate">{card.title}</h3>
                         {card.description && (
-                          <p className="live-tile-subtitle text-white/80 line-clamp-2">
+                          <p className="live-tile-subtitle text-white/80 line-clamp-1 truncate">
                             {card.description}
                           </p>
                         )}
