@@ -361,7 +361,8 @@ function TabletLayout() {
                 </div>
               )}
               
-              {(user?.role === 'agent_admin' || user?.role === 'master_admin') && (
+              {/* 카드편집 모드가 아닐 때만 탭 표시 */}
+              {(user?.role === 'agent_admin' || user?.role === 'master_admin') && !(activeTab === "card" && isCardEditMode) && (
                 <div className="apple-nav-tabs">
                   <div 
                     className={`apple-nav-tab ${activeTab === "chat" ? "active" : ""}`}
