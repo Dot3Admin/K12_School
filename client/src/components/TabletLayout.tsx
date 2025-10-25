@@ -231,7 +231,8 @@ function TabletLayout() {
   // 카드 홈에서 운영 탭 메뉴 클릭 이벤트 처리
   useEffect(() => {
     const handleNavigateToManagement = (data: { menu: string; route: string }) => {
-      setActiveTab("management");
+      // 카드 탭에서 클릭한 경우 activeTab은 변경하지 않음
+      // 단지 selectedManagementMenu만 설정하여 오른쪽 패널에 표시
       setSelectedManagementMenu(data.menu);
       navigate(data.route);
     };
@@ -707,6 +708,16 @@ function TabletLayout() {
                 const groupChatId = match ? match[1] : undefined;
                 return <GroupChat groupChatId={groupChatId} />;
               }
+              // Management menu selected - show management page (regardless of activeTab)
+              if (selectedManagementMenu) {
+                if (selectedManagementMenu === 'agents') {
+                  return <AgentManagement isOperationsMode={true} />;
+                } else if (selectedManagementMenu === 'analytics') {
+                  return <ConversationAnalytics />;
+                } else {
+                  return <MasterAdmin initialTab={selectedManagementMenu} />;
+                }
+              }
               if (selectedAgent) {
                 return activeTab === "chat" ? (
                   <ChatInterface agent={selectedAgent} isManagementMode={false} />
@@ -714,19 +725,8 @@ function TabletLayout() {
                   <ChatInterface agent={selectedAgent} isManagementMode={true} />
                 );
               }
-              // Management tab - show selected management page or placeholder
+              // Management tab - show placeholder when no menu selected
               if (activeTab === "management") {
-                if (selectedManagementMenu === 'agents') {
-                  // Show AgentManagement page for agent management
-                  return <AgentManagement isOperationsMode={true} />;
-                } else if (selectedManagementMenu === 'analytics') {
-                  // Show ConversationAnalytics page for analytics
-                  return <ConversationAnalytics />;
-                } else if (selectedManagementMenu) {
-                  // Show MasterAdmin page for other management menus
-                  return <MasterAdmin initialTab={selectedManagementMenu} />;
-                }
-                // Show placeholder when no menu selected
                 return (
                   <div className="flex items-center justify-center h-full bg-white dark:bg-gray-900">
                     <div className="text-center korean-text max-w-md mx-auto px-4">
