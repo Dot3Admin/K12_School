@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { ArrowLeft, Plus, Settings } from "lucide-react";
+import { ArrowLeft, Plus, Settings, MessageCircle, Folder, Link as LinkIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { CardItem, CardFolder } from "@shared/schema";
 import { eventBus, EVENTS } from "@/utils/eventBus";
@@ -110,6 +110,19 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
         return "바로가기";
       default:
         return "";
+    }
+  };
+
+  const getCardTypeIcon = (type: string) => {
+    switch (type) {
+      case "chat":
+        return MessageCircle;
+      case "folder":
+        return Folder;
+      case "link":
+        return LinkIcon;
+      default:
+        return MessageCircle;
     }
   };
 
@@ -241,23 +254,40 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
                             />
                           </div>
                         )}
-                        <div className={`absolute inset-0 flex flex-col p-3 ${card.image ? "bg-black/40" : ""}`}>
-                          {/* 읽지 않은 메시지 배지 - 우상단 고정 */}
-                          {card.unreadCount && card.unreadCount > 0 && (
-                            <div className="absolute top-3 right-3 flex items-center justify-center min-w-[24px] h-[24px] px-1.5 bg-red-500 text-white live-tile-label font-bold" style={{ borderRadius: '12px' }}>
-                              {card.unreadCount > 99 ? '99+' : card.unreadCount}
-                            </div>
-                          )}
-                          {/* 중앙 정렬된 텍스트 영역 */}
-                          <div className="flex-1 flex flex-col justify-center text-white">
-                            <h3 className="live-tile-title mb-1 line-clamp-1 truncate">{card.title}</h3>
-                            {card.description && (
-                              <p className="live-tile-subtitle text-white/80 line-clamp-1 truncate">
-                                {card.description}
-                              </p>
-                            )}
+                        {/* 읽지 않은 메시지 배지 - 우상단 고정 */}
+                        {card.unreadCount && card.unreadCount > 0 && (
+                          <div className="absolute top-3 right-3 flex items-center justify-center min-w-[24px] h-[24px] px-1.5 bg-red-500 text-white live-tile-label font-bold" style={{ borderRadius: '12px' }}>
+                            {card.unreadCount > 99 ? '99+' : card.unreadCount}
                           </div>
-                        </div>
+                        )}
+                        {/* 1x1 카드: 아이콘 중앙 + 제목 하단 */}
+                        {card.gridSizeX === 1 && card.gridSizeY === 1 ? (
+                          <div className={`absolute inset-0 flex flex-col items-center justify-center p-3 ${card.image ? "bg-black/40" : ""}`}>
+                            {/* 중앙 아이콘 */}
+                            <div className="flex-1 flex items-center justify-center">
+                              {(() => {
+                                const IconComponent = getCardTypeIcon(card.type);
+                                return <IconComponent className="w-10 h-10 text-white" strokeWidth={1.5} />;
+                              })()}
+                            </div>
+                            {/* 하단 제목 */}
+                            <div className="text-white text-center w-full">
+                              <h3 className="live-tile-subtitle line-clamp-1 truncate">{card.title}</h3>
+                            </div>
+                          </div>
+                        ) : (
+                          /* 일반 크기 카드: 중앙에 제목+설명 */
+                          <div className={`absolute inset-0 flex flex-col p-3 ${card.image ? "bg-black/40" : ""}`}>
+                            <div className="flex-1 flex flex-col justify-center text-white">
+                              <h3 className="live-tile-title mb-1 line-clamp-1 truncate">{card.title}</h3>
+                              {card.description && (
+                                <p className="live-tile-subtitle text-white/80 line-clamp-1 truncate">
+                                  {card.description}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        )}
                       </div>
 
                       {/* Back Face */}
@@ -317,16 +347,34 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
                         />
                       </div>
                     )}
-                    <div className={`absolute inset-0 flex flex-col justify-center p-3 ${card.image ? "bg-black/40" : ""}`}>
-                      <div className="text-white">
-                        <h3 className="live-tile-title mb-1 line-clamp-1 truncate">{card.title}</h3>
-                        {card.description && (
-                          <p className="live-tile-subtitle text-white/80 line-clamp-1 truncate">
-                            {card.description}
-                          </p>
-                        )}
+                    {/* 1x1 카드: 아이콘 중앙 + 제목 하단 */}
+                    {card.gridSizeX === 1 && card.gridSizeY === 1 ? (
+                      <div className={`absolute inset-0 flex flex-col items-center justify-center p-3 ${card.image ? "bg-black/40" : ""}`}>
+                        {/* 중앙 아이콘 */}
+                        <div className="flex-1 flex items-center justify-center">
+                          {(() => {
+                            const IconComponent = getCardTypeIcon(card.type);
+                            return <IconComponent className="w-10 h-10 text-white" strokeWidth={1.5} />;
+                          })()}
+                        </div>
+                        {/* 하단 제목 */}
+                        <div className="text-white text-center w-full">
+                          <h3 className="live-tile-subtitle line-clamp-1 truncate">{card.title}</h3>
+                        </div>
                       </div>
-                    </div>
+                    ) : (
+                      /* 일반 크기 카드: 중앙에 제목+설명 */
+                      <div className={`absolute inset-0 flex flex-col justify-center p-3 ${card.image ? "bg-black/40" : ""}`}>
+                        <div className="text-white">
+                          <h3 className="live-tile-title mb-1 line-clamp-1 truncate">{card.title}</h3>
+                          {card.description && (
+                            <p className="live-tile-subtitle text-white/80 line-clamp-1 truncate">
+                              {card.description}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </>
                 )}
 
