@@ -242,14 +242,18 @@ function DraggableCard({ card, onEdit, onResize, cellSize }: DraggableCardProps)
     transition: isResizing ? 'none' : 'all 0.2s ease',
   };
 
-  const handleResizeStart = (e: React.MouseEvent) => {
+  const handleResizeStart = (e: React.MouseEvent | React.TouchEvent) => {
     e.preventDefault();
     e.stopPropagation();
     
+    // 터치 또는 마우스 이벤트에서 좌표 추출
+    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+    
     setIsResizing(true);
     setResizeStart({
-      x: e.clientX,
-      y: e.clientY,
+      x: clientX,
+      y: clientY,
       width: card.gridSizeX || 1,
       height: card.gridSizeY || 1,
     });
@@ -259,9 +263,13 @@ function DraggableCard({ card, onEdit, onResize, cellSize }: DraggableCardProps)
   useEffect(() => {
     if (!isResizing) return;
 
-    const handleMouseMove = (e: MouseEvent) => {
-      const deltaX = e.clientX - resizeStart.x;
-      const deltaY = e.clientY - resizeStart.y;
+    const handleMove = (e: MouseEvent | TouchEvent) => {
+      // 터치 또는 마우스 이벤트에서 좌표 추출
+      const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+      const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+      
+      const deltaX = clientX - resizeStart.x;
+      const deltaY = clientY - resizeStart.y;
       
       // 그리드 단위로 변환 (동적 셀 크기 + gap 고려)
       const gap = 8;
@@ -275,7 +283,7 @@ function DraggableCard({ card, onEdit, onResize, cellSize }: DraggableCardProps)
       setTempSize({ width: newWidth, height: newHeight });
     };
 
-    const handleMouseUp = () => {
+    const handleEnd = () => {
       setIsResizing(false);
       
       // 리사이즈 완료 시 서버에 저장
@@ -284,12 +292,17 @@ function DraggableCard({ card, onEdit, onResize, cellSize }: DraggableCardProps)
       }
     };
 
-    document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', handleMouseUp);
+    // 마우스 및 터치 이벤트 모두 처리
+    document.addEventListener('mousemove', handleMove);
+    document.addEventListener('mouseup', handleEnd);
+    document.addEventListener('touchmove', handleMove, { passive: false });
+    document.addEventListener('touchend', handleEnd);
 
     return () => {
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
+      document.removeEventListener('mousemove', handleMove);
+      document.removeEventListener('mouseup', handleEnd);
+      document.removeEventListener('touchmove', handleMove);
+      document.removeEventListener('touchend', handleEnd);
     };
   }, [isResizing, resizeStart, card.id, card.gridSizeX, card.gridSizeY, tempSize, onResize, cellSize]);
 
@@ -355,11 +368,14 @@ function DraggableCard({ card, onEdit, onResize, cellSize }: DraggableCardProps)
           bg-blue-500 rounded-tl-lg cursor-nwse-resize
           opacity-0 group-hover:opacity-100 transition-opacity z-20
           flex items-center justify-center
+          select-none touch-none
           ${isResizing ? 'opacity-100' : ''}
         `}
         onMouseDown={handleResizeStart}
+        onTouchStart={handleResizeStart}
+        style={{ userSelect: 'none', touchAction: 'none' }}
       >
-        <div className="w-3 h-3 border-r-2 border-b-2 border-white"></div>
+        <div className="w-3 h-3 border-r-2 border-b-2 border-white pointer-events-none"></div>
       </div>
     </div>
   );
