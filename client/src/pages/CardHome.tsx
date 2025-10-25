@@ -20,7 +20,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
   const [flippedCards, setFlippedCards] = useState<Set<number>>(new Set());
 
   // 현재 보고 있는 카드 조회 (홈 또는 폴더 내부)
-  const { data: cards = [], isLoading } = useQuery<CardItem[]>({
+  const { data: cards = [], isLoading } = useQuery<(CardItem & { unreadCount?: number })[]>({
     queryKey: currentFolderId 
       ? [`/api/card-layout/cards/folder/${currentFolderId}`]
       : ["/api/card-layout/cards/home"],
@@ -246,6 +246,12 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
                             <span className="live-tile-label text-white/90 bg-black/20 px-2 py-0.5 backdrop-blur-sm" style={{ borderRadius: '2px' }}>
                               {getCardTypeLabel(card.type)}
                             </span>
+                            {/* 읽지 않은 메시지 배지 */}
+                            {card.unreadCount && card.unreadCount > 0 && (
+                              <div className="flex items-center justify-center min-w-[24px] h-[24px] px-1.5 bg-red-500 text-white live-tile-label font-bold" style={{ borderRadius: '12px' }}>
+                                {card.unreadCount > 99 ? '99+' : card.unreadCount}
+                              </div>
+                            )}
                           </div>
                           <div className="text-white">
                             <h3 className="live-tile-title mb-1 line-clamp-2">{card.title}</h3>

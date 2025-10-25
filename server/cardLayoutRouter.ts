@@ -93,7 +93,8 @@ cardLayoutRouter.delete("/folders/:id", async (req: Request, res: Response) => {
 // 홈 화면 카드 조회
 cardLayoutRouter.get("/cards/home", async (req: Request, res: Response) => {
   try {
-    const cards = await storage.getHomeCardItems();
+    const userId = req.user?.id;
+    const cards = await storage.getHomeCardItems(userId);
     res.json(cards);
   } catch (error) {
     console.error("[API] 홈 카드 조회 실패:", error);
@@ -105,7 +106,8 @@ cardLayoutRouter.get("/cards/home", async (req: Request, res: Response) => {
 cardLayoutRouter.get("/cards/folder/:folderId", async (req: Request, res: Response) => {
   try {
     const folderId = parseInt(req.params.folderId);
-    const cards = await storage.getFolderCardItems(folderId);
+    const userId = req.user?.id;
+    const cards = await storage.getFolderCardItems(folderId, userId);
     res.json(cards);
   } catch (error) {
     console.error("[API] 폴더 카드 조회 실패:", error);

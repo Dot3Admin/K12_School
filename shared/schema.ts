@@ -452,6 +452,7 @@ export const groupChatMembers = pgTable("group_chat_members", {
   userId: varchar("user_id").references(() => users.id).notNull(),
   joinedAt: timestamp("joined_at").defaultNow(),
   lastReadAt: timestamp("last_read_at"),
+  unreadCount: integer("unread_count").default(0),
 });
 
 // 그룹 채팅 참가자 테이블 (챗봇)

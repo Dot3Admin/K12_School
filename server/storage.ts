@@ -2740,13 +2740,36 @@ export class DatabaseStorage implements IStorage {
   }
 
   // 홈 화면 카드 조회 (parentFolderId가 null인 것들)
-  async getHomeCardItems(): Promise<CardItem[]> {
+  async getHomeCardItems(userId?: string): Promise<(CardItem & { unreadCount?: number })[]> {
     try {
       const cards = await db
         .select()
         .from(cardItems)
         .where(sql`${cardItems.parentFolderId} IS NULL`)
         .orderBy(cardItems.position, cardItems.createdAt);
+      
+      // userId가 있으면 각 채팅방 카드의 unreadCount를 가져옴
+      if (userId) {
+        const cardsWithUnread = await Promise.all(
+          cards.map(async (card) => {
+            if (card.type === 'chat' && card.chatRoomId) {
+              const [member] = await db
+                .select({ unreadCount: groupChatMembers.unreadCount })
+                .from(groupChatMembers)
+                .where(
+                  and(
+                    eq(groupChatMembers.groupChatId, card.chatRoomId),
+                    eq(groupChatMembers.userId, userId)
+                  )
+                );
+              return { ...card, unreadCount: member?.unreadCount || 0 };
+            }
+            return card;
+          })
+        );
+        return cardsWithUnread;
+      }
+      
       return cards as CardItem[];
     } catch (error) {
       console.error('[🎴 홈 카드 조회 실패]:', error);
@@ -2755,13 +2778,36 @@ export class DatabaseStorage implements IStorage {
   }
 
   // 특정 폴더 내 카드 조회
-  async getFolderCardItems(folderId: number): Promise<CardItem[]> {
+  async getFolderCardItems(folderId: number, userId?: string): Promise<(CardItem & { unreadCount?: number })[]> {
     try {
       const cards = await db
         .select()
         .from(cardItems)
         .where(eq(cardItems.parentFolderId, folderId))
         .orderBy(cardItems.position, cardItems.createdAt);
+      
+      // userId가 있으면 각 채팅방 카드의 unreadCount를 가져옴
+      if (userId) {
+        const cardsWithUnread = await Promise.all(
+          cards.map(async (card) => {
+            if (card.type === 'chat' && card.chatRoomId) {
+              const [member] = await db
+                .select({ unreadCount: groupChatMembers.unreadCount })
+                .from(groupChatMembers)
+                .where(
+                  and(
+                    eq(groupChatMembers.groupChatId, card.chatRoomId),
+                    eq(groupChatMembers.userId, userId)
+                  )
+                );
+              return { ...card, unreadCount: member?.unreadCount || 0 };
+            }
+            return card;
+          })
+        );
+        return cardsWithUnread;
+      }
+      
       return cards as CardItem[];
     } catch (error) {
       console.error(`[🎴 폴더 카드 조회 실패] 폴더 ID: ${folderId}:`, error);
