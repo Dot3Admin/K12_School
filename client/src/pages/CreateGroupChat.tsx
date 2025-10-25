@@ -55,7 +55,6 @@ export default function CreateGroupChat({ onBack, onCreateWithCard }: CreateGrou
   const [emailInput, setEmailInput] = useState("");
   const [emailStatus, setEmailStatus] = useState<"idle" | "checking" | "valid" | "invalid">("idle");
   const [agentSearch, setAgentSearch] = useState("");
-  const [createAsCard, setCreateAsCard] = useState(false);
 
   const { data: agents = [], isLoading: agentsLoading } = useQuery<Agent[]>({
     queryKey: ['/api/agents/public'],
@@ -130,6 +129,7 @@ export default function CreateGroupChat({ onBack, onCreateWithCard }: CreateGrou
       visibility: string;
       sharingMode: string;
       allowedDomains?: string[];
+      createAsCard?: boolean;
     }) => {
       const response = await fetch(`/api/group-chats`, {
         method: 'POST',
@@ -141,7 +141,7 @@ export default function CreateGroupChat({ onBack, onCreateWithCard }: CreateGrou
       }
       return response.json();
     },
-    onSuccess: (data: any) => {
+    onSuccess: (data: any, variables) => {
       toast({
         title: t('common.success'),
         description: t('chat.groupChat.createSuccess'),
@@ -149,7 +149,7 @@ export default function CreateGroupChat({ onBack, onCreateWithCard }: CreateGrou
       queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
       
       // "새 카드로 만들기"로 생성했으면 카드 생성 콜백 호출
-      if (createAsCard && onCreateWithCard) {
+      if (variables.createAsCard && onCreateWithCard) {
         onCreateWithCard(data.id);
       } else {
         setLocation(`/group-chat/${data.id}`);
@@ -205,8 +205,6 @@ export default function CreateGroupChat({ onBack, onCreateWithCard }: CreateGrou
   };
 
   const handleCreateGroupChat = (asCard: boolean = false) => {
-    setCreateAsCard(asCard);
-    
     const data = {
       title: groupTitle.trim(),
       agentIds: selectedAgents.map(agent => agent.id),
@@ -214,6 +212,7 @@ export default function CreateGroupChat({ onBack, onCreateWithCard }: CreateGrou
       visibility,
       sharingMode,
       allowedDomains: visibility === "embed" && allowedDomains.length > 0 ? allowedDomains : undefined,
+      createAsCard: asCard,
     };
 
     createGroupChatMutation.mutate(data);
