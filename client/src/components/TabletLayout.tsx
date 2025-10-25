@@ -261,10 +261,6 @@ function TabletLayout() {
                     편집
                   </h1>
                   <div className="flex gap-2">
-                    <Button size="sm" variant="outline" onClick={() => setCardEditTrigger('folder')}>
-                      <FolderPlus className="h-4 w-4 mr-1" />
-                      폴더
-                    </Button>
                     <Button size="sm" variant="outline" onClick={() => setCardEditTrigger('card')}>
                       <Plus className="h-4 w-4 mr-1" />
                       카드
