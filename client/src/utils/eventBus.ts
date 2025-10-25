@@ -27,5 +27,6 @@ export const EVENTS = {
   AGENT_ICON_CHANGED: 'agent_icon_changed',
   AGENT_UPDATED: 'agent_updated',
   FORCE_REFRESH_AGENTS: 'force_refresh_agents',
-  NAVIGATE_TO_MANAGEMENT: 'navigate_to_management'
+  NAVIGATE_TO_MANAGEMENT: 'navigate_to_management',
+  EDIT_CARD_FOLDER: 'edit_card_folder'
 } as const;

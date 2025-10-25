@@ -105,7 +105,8 @@ function TabletLayout() {
   const [selectedAgentId, setSelectedAgentId] = useState<number | null>(null);
   const [isCardEditMode, setIsCardEditMode] = useState(false);
   const [cardEditTrigger, setCardEditTrigger] = useState<'folder' | 'card' | 'save' | null>(null);
-  const { t } = useLanguage();
+  const [currentCardFolderId, setCurrentCardFolderId] = useState<number | null>(null);
+  const { t} = useLanguage();
   const { toast } = useToast();
 
   const { data: user } = useQuery<any>({ queryKey: ["/api/user"] });
@@ -185,6 +186,26 @@ function TabletLayout() {
       }
     });
   }, [filteredAgents, groupChats, conversations, activeTab]);
+
+  // Listen for folder edit events
+  useEffect(() => {
+    const handleEditCardFolder = (folderId: number | null) => {
+      setCurrentCardFolderId(folderId);
+      setIsCardEditMode(true);
+      setActiveTab("card");
+    };
+
+    eventBus.on(EVENTS.EDIT_CARD_FOLDER, handleEditCardFolder);
+    return () => {
+      eventBus.off(EVENTS.EDIT_CARD_FOLDER, handleEditCardFolder);
+    };
+  }, []);
+
+  // 편집 모드 종료 핸들러
+  const exitCardEditMode = () => {
+    setIsCardEditMode(false);
+    setCurrentCardFolderId(null);
+  };
 
   const categories = [
     { value: "전체", label: t('home.categories.all') },
@@ -294,7 +315,7 @@ function TabletLayout() {
                     편집
                   </h1>
                   <div className="flex gap-2">
-                    <Button size="sm" variant="outline" onClick={() => setIsCardEditMode(false)}>
+                    <Button size="sm" variant="outline" onClick={exitCardEditMode}>
                       취소
                     </Button>
                     <Button 
@@ -304,7 +325,7 @@ function TabletLayout() {
                     >
                       저장
                     </Button>
-                    <Button size="sm" onClick={() => setIsCardEditMode(false)}>
+                    <Button size="sm" onClick={exitCardEditMode}>
                       완료
                     </Button>
                   </div>
@@ -420,10 +441,14 @@ function TabletLayout() {
                     className={`apple-nav-tab ${activeTab === "card" ? "active" : ""}`}
                     onClick={() => {
                       if (activeTab === "card") {
-                        setIsCardEditMode(!isCardEditMode);
+                        if (isCardEditMode) {
+                          exitCardEditMode();
+                        } else {
+                          setIsCardEditMode(true);
+                        }
                       } else {
                         setActiveTab("card");
-                        setIsCardEditMode(false);
+                        exitCardEditMode();
                         navigate("/");
                       }
                     }}
@@ -440,9 +465,10 @@ function TabletLayout() {
                 isCardEditMode ? (
                   <CardLayoutEditor 
                     isDesktopMode={true}
-                    onExitEdit={() => setIsCardEditMode(false)}
+                    onExitEdit={exitCardEditMode}
                     trigger={cardEditTrigger}
                     onTriggerComplete={() => setCardEditTrigger(null)}
+                    initialFolderId={currentCardFolderId}
                   />
                 ) : (
                   <CardHome isDesktopMode={true} />

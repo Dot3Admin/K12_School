@@ -133,19 +133,30 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
       {/* 폴더 내부일 때만 뒤로 버튼 표시 */}
       {currentFolderId !== null && (
         <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 py-3 sticky top-0 z-10">
-          <div className={`flex items-center gap-3 ${isDesktopMode ? "" : "max-w-7xl mx-auto"}`}>
+          <div className={`flex items-center justify-between ${isDesktopMode ? "" : "max-w-7xl mx-auto"}`}>
+            <div className="flex items-center gap-3">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleBack}
+                className="flex items-center gap-2"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                뒤로
+              </Button>
+              <h1 className="text-xl font-bold text-gray-900 dark:text-white">
+                {currentFolder?.title}
+              </h1>
+            </div>
             <Button
               variant="ghost"
               size="sm"
-              onClick={handleBack}
+              onClick={() => eventBus.emit(EVENTS.EDIT_CARD_FOLDER, currentFolderId)}
               className="flex items-center gap-2"
             >
-              <ArrowLeft className="h-4 w-4" />
-              뒤로
+              <Settings className="h-4 w-4" />
+              편집
             </Button>
-            <h1 className="text-xl font-bold text-gray-900 dark:text-white">
-              {currentFolder?.title}
-            </h1>
           </div>
         </div>
       )}

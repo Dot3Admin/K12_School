@@ -370,17 +370,19 @@ interface CardLayoutEditorProps {
   onExitEdit?: () => void;
   trigger?: 'folder' | 'card' | 'save' | null;
   onTriggerComplete?: () => void;
+  initialFolderId?: number | null;
 }
 
 export default function CardLayoutEditor({ 
   isDesktopMode = false, 
   onExitEdit,
   trigger,
-  onTriggerComplete
+  onTriggerComplete,
+  initialFolderId = null
 }: CardLayoutEditorProps = {}) {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
-  const [currentFolderId, setCurrentFolderId] = useState<number | null>(null);
+  const [currentFolderId, setCurrentFolderId] = useState<number | null>(initialFolderId);
   const [folderHistory, setFolderHistory] = useState<Array<{ id: number | null; title: string }>>([
     { id: null, title: "홈" },
   ]);
@@ -922,6 +924,20 @@ export default function CardLayoutEditor({
       onTriggerComplete?.();
     }
   }, [trigger, onTriggerComplete]);
+
+  // initialFolderId 처리: 폴더 편집 모드로 진입
+  useEffect(() => {
+    if (initialFolderId !== null && folders.length > 0) {
+      const folder = folders.find(f => f.id === initialFolderId);
+      if (folder) {
+        setCurrentFolderId(initialFolderId);
+        setFolderHistory([
+          { id: null, title: "홈" },
+          { id: initialFolderId, title: folder.title }
+        ]);
+      }
+    }
+  }, [initialFolderId, folders]);
 
   if (isLoading) {
     return (
