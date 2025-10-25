@@ -24,7 +24,7 @@ import { AccountSettingsModal } from "@/components/AccountSettingsModal";
 import { useLanguage } from "@/contexts/LanguageContext";
 import IconChangeModal from "@/components/IconChangeModal";
 import MasterAdmin from "@/pages/MasterAdmin";
-import { Search, ChevronDown, LogOut, Settings, GraduationCap, Code, Bot, User, FlaskRound, Map, Languages, Dumbbell, Database, Lightbulb, Heart, Calendar, Pen, FileText, Files, Edit, Bell, BarChart3, MessageCircle, Plus, Users, CreditCard, Activity } from "lucide-react";
+import { Search, ChevronDown, LogOut, Settings, GraduationCap, Code, Bot, User, FlaskRound, Map, Languages, Dumbbell, Database, Lightbulb, Heart, Calendar, Pen, FileText, Files, Edit, Bell, BarChart3, MessageCircle, Plus, Users, CreditCard, Activity, FolderPlus, ArrowLeft } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -104,6 +104,7 @@ function TabletLayout() {
   const [showAccountModal, setShowAccountModal] = useState(false);
   const [selectedAgentId, setSelectedAgentId] = useState<number | null>(null);
   const [isCardEditMode, setIsCardEditMode] = useState(false);
+  const [cardEditTrigger, setCardEditTrigger] = useState<'folder' | 'card' | 'save' | null>(null);
   const { t } = useLanguage();
   const { toast } = useToast();
 
@@ -253,17 +254,51 @@ function TabletLayout() {
         <Panel defaultSize={35} minSize={30} maxSize={45}>
           <div className="h-full border-r border-border bg-muted/50 flex flex-col">
             <div className="p-4 border-b border-border">
-              <div className="flex items-center mb-4">
-                <div className="relative" style={{ width: 'calc(100% - 200px)' }}>
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
-                  <Input
-                    type="text"
-                    placeholder={t('home.searchPlaceholder')}
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="bg-muted border-none korean-text h-11 w-full pl-10 pr-3"
-                  />
+              {/* 카드편집 모드일 때 헤더 표시 */}
+              {activeTab === "card" && isCardEditMode && (
+                <div className="flex items-center justify-between mb-4">
+                  <h1 className="text-xl font-bold text-gray-900 dark:text-white">
+                    레이아웃 편집
+                  </h1>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" onClick={() => setCardEditTrigger('folder')}>
+                      <FolderPlus className="h-4 w-4 mr-1" />
+                      폴더
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => setCardEditTrigger('card')}>
+                      <Plus className="h-4 w-4 mr-1" />
+                      카드
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => setIsCardEditMode(false)}>
+                      취소
+                    </Button>
+                    <Button 
+                      size="sm" 
+                      variant="outline"
+                      onClick={() => setCardEditTrigger('save')}
+                    >
+                      저장
+                    </Button>
+                    <Button size="sm" onClick={() => setIsCardEditMode(false)}>
+                      완료
+                    </Button>
+                  </div>
                 </div>
+              )}
+              
+              {/* 카드편집 모드가 아닐 때만 검색 영역 표시 */}
+              {!(activeTab === "card" && isCardEditMode) && (
+                <div className="flex items-center mb-4">
+                  <div className="relative" style={{ width: 'calc(100% - 200px)' }}>
+                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+                    <Input
+                      type="text"
+                      placeholder={t('home.searchPlaceholder')}
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="bg-muted border-none korean-text h-11 w-full pl-10 pr-3"
+                    />
+                  </div>
                 
                 {/* Category Filter */}
                 <DropdownMenu>
@@ -331,7 +366,8 @@ function TabletLayout() {
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-              </div>
+                </div>
+              )}
               
               {(user?.role === 'agent_admin' || user?.role === 'master_admin') && (
                 <div className="apple-nav-tabs">
@@ -379,6 +415,8 @@ function TabletLayout() {
                   <CardLayoutEditor 
                     isDesktopMode={true}
                     onExitEdit={() => setIsCardEditMode(false)}
+                    trigger={cardEditTrigger}
+                    onTriggerComplete={() => setCardEditTrigger(null)}
                   />
                 ) : (
                   <CardHome isDesktopMode={true} />

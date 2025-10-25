@@ -313,9 +313,16 @@ function DraggableCard({ card, onEdit, onDelete, onResize }: DraggableCardProps)
 interface CardLayoutEditorProps {
   isDesktopMode?: boolean;
   onExitEdit?: () => void;
+  trigger?: 'folder' | 'card' | 'save' | null;
+  onTriggerComplete?: () => void;
 }
 
-export default function CardLayoutEditor({ isDesktopMode = false, onExitEdit }: CardLayoutEditorProps = {}) {
+export default function CardLayoutEditor({ 
+  isDesktopMode = false, 
+  onExitEdit,
+  trigger,
+  onTriggerComplete
+}: CardLayoutEditorProps = {}) {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const [currentFolderId, setCurrentFolderId] = useState<number | null>(null);
@@ -702,6 +709,21 @@ export default function CardLayoutEditor({ isDesktopMode = false, onExitEdit }: 
     });
   };
 
+  // TabletLayout trigger 감지
+  useEffect(() => {
+    if (trigger) {
+      if (trigger === 'folder') {
+        setFolderDialogOpen(true);
+      } else if (trigger === 'card') {
+        resetCardForm();
+        setEditDialogOpen(true);
+      } else if (trigger === 'save') {
+        alert("변경사항이 저장되었습니다.");
+      }
+      onTriggerComplete?.();
+    }
+  }, [trigger, onTriggerComplete]);
+
   if (isLoading) {
     return (
       <div className={`flex items-center justify-center ${isDesktopMode ? "h-full" : "min-h-screen"}`}>
@@ -712,75 +734,65 @@ export default function CardLayoutEditor({ isDesktopMode = false, onExitEdit }: 
 
   return (
     <div className={`${isDesktopMode ? "h-full overflow-hidden flex flex-col" : "min-h-screen"} bg-gray-50 dark:bg-gray-900`}>
-      {/* 헤더 - 모든 버튼을 한 줄에 배치 */}
-      <div className={`bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 py-3 ${isDesktopMode ? "" : "sticky top-0"} z-10 flex-shrink-0`}>
-        <div className={`flex items-center justify-between ${isDesktopMode ? "" : "max-w-7xl mx-auto"}`}>
-          <div className="flex items-center gap-3">
-            <h1 className="text-xl font-bold text-gray-900 dark:text-white">
-              레이아웃 편집
-            </h1>
-            {currentFolderId !== null && (
-              <Button variant="ghost" size="sm" onClick={handleBack} className="flex items-center gap-1">
-                <ArrowLeft className="h-4 w-4" />
-                뒤로
-              </Button>
-            )}
-          </div>
+      {/* 데스크탑 모드가 아닐 때만 헤더 표시 (TabletLayout에서 렌더링) */}
+      {!isDesktopMode && (
+        <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 py-3 sticky top-0 z-10 flex-shrink-0">
+          <div className="flex items-center justify-between max-w-7xl mx-auto">
+            <div className="flex items-center gap-3">
+              <h1 className="text-xl font-bold text-gray-900 dark:text-white">
+                레이아웃 편집
+              </h1>
+              {currentFolderId !== null && (
+                <Button variant="ghost" size="sm" onClick={handleBack} className="flex items-center gap-1">
+                  <ArrowLeft className="h-4 w-4" />
+                  뒤로
+                </Button>
+              )}
+            </div>
 
-          <div className="flex gap-2">
-            <Button size="sm" variant="outline" onClick={() => setFolderDialogOpen(true)}>
-              <FolderPlus className="h-4 w-4 mr-1" />
-              폴더
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                resetCardForm();
-                setEditDialogOpen(true);
-              }}
-            >
-              <Plus className="h-4 w-4 mr-1" />
-              카드
-            </Button>
-            <Button 
-              size="sm" 
-              variant="outline" 
-              onClick={() => {
-                if (isDesktopMode && onExitEdit) {
-                  onExitEdit();
-                } else {
-                  setLocation("/");
-                }
-              }}
-            >
-              취소
-            </Button>
-            <Button 
-              size="sm" 
-              variant="outline"
-              onClick={() => {
-                // 저장 로직 (현재는 자동 저장되므로 사용자에게 피드백만 제공)
-                alert("변경사항이 저장되었습니다.");
-              }}
-            >
-              저장
-            </Button>
-            <Button 
-              size="sm" 
-              onClick={() => {
-                if (isDesktopMode && onExitEdit) {
-                  onExitEdit();
-                } else {
-                  setLocation("/");
-                }
-              }}
-            >
-              완료
-            </Button>
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" onClick={() => setFolderDialogOpen(true)}>
+                <FolderPlus className="h-4 w-4 mr-1" />
+                폴더
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  resetCardForm();
+                  setEditDialogOpen(true);
+                }}
+              >
+                <Plus className="h-4 w-4 mr-1" />
+                카드
+              </Button>
+              <Button 
+                size="sm" 
+                variant="outline" 
+                onClick={() => setLocation("/")}
+              >
+                취소
+              </Button>
+              <Button 
+                size="sm" 
+                variant="outline"
+                onClick={() => {
+                  // 저장 로직 (현재는 자동 저장되므로 사용자에게 피드백만 제공)
+                  alert("변경사항이 저장되었습니다.");
+                }}
+              >
+                저장
+              </Button>
+              <Button 
+                size="sm" 
+                onClick={() => setLocation("/")}
+              >
+                완료
+              </Button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* 카드 그리드 */}
       <div className={`${isDesktopMode ? "p-4 flex-1 overflow-y-auto" : "max-w-7xl mx-auto p-4"}`}>
