@@ -127,7 +127,10 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
   };
 
   const getCardIcon = (card: CardItem) => {
-    // 우선순위: customIcon > icon > 기본 타입 아이콘
+    // 주의: 이 함수는 Lucide 아이콘 컴포넌트만 반환합니다
+    // customIcon (PNG 업로드)은 렌더링 로직에서 우선 처리됩니다
+    // 우선순위: customIcon (렌더링에서 처리) > icon (이 함수) > 기본 타입 아이콘 (이 함수)
+    
     if (card.icon && ICON_MAP[card.icon]) {
       return ICON_MAP[card.icon];
     }

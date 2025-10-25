@@ -266,6 +266,11 @@ cardLayoutRouter.patch("/cards/positions", async (req: Request, res: Response) =
 // 아이콘 업로드
 cardLayoutRouter.post("/upload-icon", iconUpload.single('file'), async (req: Request, res: Response) => {
   try {
+    // 인증 확인
+    if (!req.isAuthenticated || !req.isAuthenticated()) {
+      return res.status(401).json({ error: "인증이 필요합니다" });
+    }
+
     if (!req.file) {
       return res.status(400).json({ error: "파일이 업로드되지 않았습니다" });
     }
@@ -273,6 +278,7 @@ cardLayoutRouter.post("/upload-icon", iconUpload.single('file'), async (req: Req
     const iconUrl = `/uploads/icons/${req.file.filename}`;
     
     console.log("[아이콘 업로드] 성공:", {
+      userId: req.user?.id,
       filename: req.file.filename,
       url: iconUrl,
       size: req.file.size
