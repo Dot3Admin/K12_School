@@ -26,5 +26,6 @@ export const eventBus = new EventBus();
 export const EVENTS = {
   AGENT_ICON_CHANGED: 'agent_icon_changed',
   AGENT_UPDATED: 'agent_updated',
-  FORCE_REFRESH_AGENTS: 'force_refresh_agents'
+  FORCE_REFRESH_AGENTS: 'force_refresh_agents',
+  NAVIGATE_TO_MANAGEMENT: 'navigate_to_management'
 } as const;

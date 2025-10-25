@@ -228,6 +228,21 @@ function TabletLayout() {
     }
   }, [location]);
 
+  // 카드 홈에서 운영 탭 메뉴 클릭 이벤트 처리
+  useEffect(() => {
+    const handleNavigateToManagement = (data: { menu: string; route: string }) => {
+      setActiveTab("management");
+      setSelectedManagementMenu(data.menu);
+      navigate(data.route);
+    };
+
+    eventBus.on(EVENTS.NAVIGATE_TO_MANAGEMENT, handleNavigateToManagement);
+
+    return () => {
+      eventBus.off(EVENTS.NAVIGATE_TO_MANAGEMENT, handleNavigateToManagement);
+    };
+  }, [navigate]);
+
   const selectedAgent = selectedAgentId ? activeAgents.find(agent => agent.id === selectedAgentId) : null;
 
   const handleAgentSelect = (agentId: number) => {

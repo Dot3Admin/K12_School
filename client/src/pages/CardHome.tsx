@@ -4,6 +4,7 @@ import { useLocation } from "wouter";
 import { ArrowLeft, Plus, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { CardItem, CardFolder } from "@shared/schema";
+import { eventBus, EVENTS } from "@/utils/eventBus";
 
 interface CardHomeProps {
   isEditMode?: boolean;
@@ -41,7 +42,27 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
     } else if (card.type === "link") {
       // 링크(shortcut) - 일반 라우트 또는 채팅방으로 이동
       if (card.targetRoute) {
-        setLocation(card.targetRoute);
+        // 운영 탭 관련 라우트인지 확인
+        const managementRoutes: { [key: string]: string } = {
+          '/conversation-analytics': 'analytics',
+          '/agent-management': 'agents',
+          '/user-management': 'users',
+          '/master-admin': 'master',
+          '/personalization': 'personalization',
+        };
+
+        const managementMenu = managementRoutes[card.targetRoute];
+        
+        if (managementMenu && isDesktopMode) {
+          // 데스크탑 모드: eventBus로 TabletLayout에 알림
+          eventBus.emit(EVENTS.NAVIGATE_TO_MANAGEMENT, { 
+            menu: managementMenu,
+            route: card.targetRoute 
+          });
+        } else {
+          // 모바일 모드 또는 일반 라우트: 직접 이동
+          setLocation(card.targetRoute);
+        }
       } else if (card.targetChatRoomId) {
         setLocation(`/group-chat/${card.targetChatRoomId}`);
       }
