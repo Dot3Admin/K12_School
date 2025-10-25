@@ -713,23 +713,23 @@ export default function CardLayoutEditor({ isDesktopMode = false, onExitEdit }: 
   return (
     <div className={`${isDesktopMode ? "h-full overflow-hidden flex flex-col" : "min-h-screen"} bg-gray-50 dark:bg-gray-900`}>
       {/* 헤더 - 모든 버튼을 한 줄에 배치 */}
-      <div className={`bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 ${isDesktopMode ? "px-2 py-2" : "px-4 py-3"} ${isDesktopMode ? "" : "sticky top-0"} z-10 flex-shrink-0`}>
+      <div className={`bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 py-3 ${isDesktopMode ? "" : "sticky top-0"} z-10 flex-shrink-0`}>
         <div className={`flex items-center justify-between ${isDesktopMode ? "" : "max-w-7xl mx-auto"}`}>
-          <div className="flex items-center gap-2">
-            <h1 className={`${isDesktopMode ? "text-base" : "text-xl"} font-bold text-gray-900 dark:text-white`}>
-              {isDesktopMode ? "편집" : "레이아웃 편집"}
+          <div className="flex items-center gap-3">
+            <h1 className="text-xl font-bold text-gray-900 dark:text-white">
+              레이아웃 편집
             </h1>
             {currentFolderId !== null && (
               <Button variant="ghost" size="sm" onClick={handleBack} className="flex items-center gap-1">
-                <ArrowLeft className="h-3 w-3" />
+                <ArrowLeft className="h-4 w-4" />
                 뒤로
               </Button>
             )}
           </div>
 
-          <div className="flex gap-1">
+          <div className="flex gap-2">
             <Button size="sm" variant="outline" onClick={() => setFolderDialogOpen(true)}>
-              <FolderPlus className={`${isDesktopMode ? "h-3 w-3" : "h-4 w-4"} mr-1`} />
+              <FolderPlus className="h-4 w-4 mr-1" />
               폴더
             </Button>
             <Button
@@ -740,7 +740,7 @@ export default function CardLayoutEditor({ isDesktopMode = false, onExitEdit }: 
                 setEditDialogOpen(true);
               }}
             >
-              <Plus className={`${isDesktopMode ? "h-3 w-3" : "h-4 w-4"} mr-1`} />
+              <Plus className="h-4 w-4 mr-1" />
               카드
             </Button>
             <Button 
@@ -783,7 +783,7 @@ export default function CardLayoutEditor({ isDesktopMode = false, onExitEdit }: 
       </div>
 
       {/* 카드 그리드 */}
-      <div className={`${isDesktopMode ? "p-2 flex-1 overflow-y-auto" : "max-w-7xl mx-auto p-4"}`}>
+      <div className={`${isDesktopMode ? "p-4 flex-1 overflow-y-auto" : "max-w-7xl mx-auto p-4"}`}>
         {cards.length === 0 ? (
           <div className="text-center py-12">
             <p className="text-gray-500 dark:text-gray-400">표시할 카드가 없습니다.</p>
