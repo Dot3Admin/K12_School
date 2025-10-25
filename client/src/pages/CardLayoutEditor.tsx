@@ -312,9 +312,10 @@ function DraggableCard({ card, onEdit, onDelete, onResize }: DraggableCardProps)
 
 interface CardLayoutEditorProps {
   isDesktopMode?: boolean;
+  onExitEdit?: () => void;
 }
 
-export default function CardLayoutEditor({ isDesktopMode = false }: CardLayoutEditorProps = {}) {
+export default function CardLayoutEditor({ isDesktopMode = false, onExitEdit }: CardLayoutEditorProps = {}) {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const [currentFolderId, setCurrentFolderId] = useState<number | null>(null);
@@ -714,9 +715,9 @@ export default function CardLayoutEditor({ isDesktopMode = false }: CardLayoutEd
       {/* 헤더 - 모든 버튼을 한 줄에 배치 */}
       <div className={`bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 ${isDesktopMode ? "px-2 py-2" : "px-4 py-3"} ${isDesktopMode ? "" : "sticky top-0"} z-10 flex-shrink-0`}>
         <div className={`flex items-center justify-between ${isDesktopMode ? "" : "max-w-7xl mx-auto"}`}>
-          <div className="flex items-center gap-3">
-            <h1 className="text-xl font-bold text-gray-900 dark:text-white">
-              레이아웃 편집
+          <div className="flex items-center gap-2">
+            <h1 className={`${isDesktopMode ? "text-base" : "text-xl"} font-bold text-gray-900 dark:text-white`}>
+              {isDesktopMode ? "편집" : "레이아웃 편집"}
             </h1>
             {currentFolderId !== null && (
               <Button variant="ghost" size="sm" onClick={handleBack} className="flex items-center gap-1">
@@ -726,9 +727,9 @@ export default function CardLayoutEditor({ isDesktopMode = false }: CardLayoutEd
             )}
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex gap-1">
             <Button size="sm" variant="outline" onClick={() => setFolderDialogOpen(true)}>
-              <FolderPlus className="h-4 w-4 mr-1" />
+              <FolderPlus className={`${isDesktopMode ? "h-3 w-3" : "h-4 w-4"} mr-1`} />
               폴더
             </Button>
             <Button
@@ -739,13 +740,19 @@ export default function CardLayoutEditor({ isDesktopMode = false }: CardLayoutEd
                 setEditDialogOpen(true);
               }}
             >
-              <Plus className="h-4 w-4 mr-1" />
+              <Plus className={`${isDesktopMode ? "h-3 w-3" : "h-4 w-4"} mr-1`} />
               카드
             </Button>
             <Button 
               size="sm" 
               variant="outline" 
-              onClick={() => setLocation("/")}
+              onClick={() => {
+                if (isDesktopMode && onExitEdit) {
+                  onExitEdit();
+                } else {
+                  setLocation("/");
+                }
+              }}
             >
               취소
             </Button>
@@ -761,7 +768,13 @@ export default function CardLayoutEditor({ isDesktopMode = false }: CardLayoutEd
             </Button>
             <Button 
               size="sm" 
-              onClick={() => setLocation("/")}
+              onClick={() => {
+                if (isDesktopMode && onExitEdit) {
+                  onExitEdit();
+                } else {
+                  setLocation("/");
+                }
+              }}
             >
               완료
             </Button>
