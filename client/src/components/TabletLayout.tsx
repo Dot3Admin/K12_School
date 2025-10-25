@@ -381,10 +381,7 @@ function TabletLayout() {
                     onExitEdit={() => setIsCardEditMode(false)}
                   />
                 ) : (
-                  <CardHome 
-                    isDesktopMode={true} 
-                    onEditClick={() => setIsCardEditMode(true)}
-                  />
+                  <CardHome isDesktopMode={true} />
                 )
               ) : activeTab === "management" ? (
                 // Management menu list in left panel

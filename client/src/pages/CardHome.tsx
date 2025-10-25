@@ -8,10 +8,9 @@ import type { CardItem, CardFolder } from "@shared/schema";
 interface CardHomeProps {
   isEditMode?: boolean;
   isDesktopMode?: boolean;
-  onEditClick?: () => void;
 }
 
-export default function CardHome({ isEditMode = false, isDesktopMode = false, onEditClick }: CardHomeProps) {
+export default function CardHome({ isEditMode = false, isDesktopMode = false }: CardHomeProps) {
   const [, setLocation] = useLocation();
   const [currentFolderId, setCurrentFolderId] = useState<number | null>(null);
   const [folderHistory, setFolderHistory] = useState<Array<{ id: number | null; title: string }>>([
@@ -82,41 +81,11 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false, on
   }
 
   return (
-    <div className={`${isDesktopMode ? "h-full flex flex-col" : "min-h-screen"} bg-gray-50 dark:bg-gray-900`}>
-      {/* 데스크탑 모드에서 항상 헤더 표시 */}
-      {isDesktopMode && (
-        <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-3 py-2 flex-shrink-0">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              {currentFolderId !== null && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleBack}
-                  className="flex items-center gap-1"
-                >
-                  <ArrowLeft className="h-3 w-3" />
-                  뒤로
-                </Button>
-              )}
-              <h1 className="text-lg font-bold text-gray-900 dark:text-white">
-                {currentFolderId !== null ? currentFolder?.title : "카드"}
-              </h1>
-            </div>
-            {onEditClick && (
-              <Button size="sm" variant="outline" onClick={onEditClick}>
-                <Settings className="h-4 w-4 mr-1" />
-                카드 편집
-              </Button>
-            )}
-          </div>
-        </div>
-      )}
-      
-      {/* 모바일 모드에서 폴더 내부일 때만 뒤로 버튼 표시 */}
-      {!isDesktopMode && currentFolderId !== null && (
+    <div className={`${isDesktopMode ? "h-full" : "min-h-screen"} bg-gray-50 dark:bg-gray-900`}>
+      {/* 폴더 내부일 때만 뒤로 버튼 표시 */}
+      {currentFolderId !== null && (
         <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 py-3 sticky top-0 z-10">
-          <div className="flex items-center gap-3 max-w-7xl mx-auto">
+          <div className={`flex items-center gap-3 ${isDesktopMode ? "" : "max-w-7xl mx-auto"}`}>
             <Button
               variant="ghost"
               size="sm"
@@ -134,7 +103,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false, on
       )}
 
       {/* 카드 그리드 */}
-      <div className={`${isDesktopMode ? "p-3 flex-1 overflow-y-auto" : "max-w-7xl mx-auto p-4 pt-6"}`}>
+      <div className={`${isDesktopMode ? "p-3" : "max-w-7xl mx-auto p-4 pt-6"}`}>
         {cards.length === 0 ? (
           <div className="text-center py-12">
             <p className="text-gray-500 dark:text-gray-400">
