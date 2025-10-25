@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect } from "react";
+import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,6 +42,8 @@ function Home() {
   const { t } = useLanguage();
   const queryClient = useQueryClient();
   const [, setLocation] = useLocation();
+  const headerRef = useRef<HTMLElement>(null);
+  const [headerHeight, setHeaderHeight] = useState(80); // 기본값 80px
 
   const { data: user } = useQuery<User>({
     queryKey: ["/api/user"],
@@ -173,10 +175,34 @@ function Home() {
     await performLogout();
   }, []);
 
+  // 헤더 높이 동적 측정
+  useEffect(() => {
+    const updateHeaderHeight = () => {
+      if (headerRef.current) {
+        const height = headerRef.current.offsetHeight;
+        setHeaderHeight(height);
+      }
+    };
+
+    // 초기 측정
+    updateHeaderHeight();
+
+    // 리사이즈 이벤트 감지
+    window.addEventListener('resize', updateHeaderHeight);
+    
+    // 탭 변경 시에도 측정 (탭 바 유무로 높이 변경 가능)
+    const timer = setTimeout(updateHeaderHeight, 100);
+
+    return () => {
+      window.removeEventListener('resize', updateHeaderHeight);
+      clearTimeout(timer);
+    };
+  }, [activeTab, user]); // activeTab과 user 변경 시 재측정
+
   return (
     <div className="h-screen md:min-h-screen md:w-full bg-white flex flex-col overflow-hidden md:overflow-visible">
       {/* Minimal Flat UI Header */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800 md:static md:border-none flex-shrink-0">
+      <header ref={headerRef} className="fixed top-0 left-0 right-0 z-50 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800 md:static md:border-none flex-shrink-0">
         <div className="px-4 py-3 md:px-6 md:py-4">
           {/* Header with search and settings */}
           <div className="flex items-center mb-4 md:mb-6 gap-2 md:gap-3">
@@ -338,7 +364,10 @@ function Home() {
       </header>
 
       {/* Content */}
-      <main className="flex-1 main-content pt-20 md:pt-0 overflow-y-auto min-h-0">
+      <main 
+        className="flex-1 main-content md:pt-0 overflow-y-auto min-h-0"
+        style={{ paddingTop: `${headerHeight}px` }}
+      >
         {activeTab === "chat" && (
           <div className="agent-list-container">
             {/* 통합 대화방 목록 제목 */}
