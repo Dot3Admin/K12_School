@@ -1395,6 +1395,7 @@ export const cardItems = pgTable("card_items", {
   folderId: integer("folder_id").references(() => cardFolders.id), // type='folder'일 때
   targetChatRoomId: integer("target_chat_room_id").references(() => groupChats.id), // type='link'일 때
   sourceFolderId: integer("source_folder_id").references(() => cardFolders.id), // type='link'일 때 (원본 폴더)
+  targetRoute: varchar("target_route", { length: 200 }), // type='link'일 때 일반 라우트 경로 (/management, /analytics 등)
   
   // 레이아웃 정보
   gridSizeX: integer("grid_size_x").notNull().default(1), // 가로 그리드 크기 (1-4)
