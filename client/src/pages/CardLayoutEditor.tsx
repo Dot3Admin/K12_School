@@ -41,6 +41,19 @@ const getCardTypeLabel = (type: string) => {
   }
 };
 
+const getCardTypeColor = (type: string) => {
+  switch (type) {
+    case "chat":
+      return "bg-blue-500 dark:bg-blue-600";
+    case "folder":
+      return "bg-orange-500 dark:bg-orange-600";
+    case "link":
+      return "bg-green-500 dark:bg-green-600";
+    default:
+      return "bg-gray-500 dark:bg-gray-600";
+  }
+};
+
 // 충돌 감지: 두 카드가 겹치는지 확인
 const isOverlapping = (
   card1: { x: number; y: number; w: number; h: number },
@@ -262,8 +275,9 @@ function DraggableCard({ card, onEdit, onDelete, onResize, cellSize }: Draggable
       style={style}
       className={`
         relative group rounded-lg overflow-hidden shadow-md
-        bg-white dark:bg-gray-800 border-2 border-dashed border-blue-400
         transition-all duration-200
+        border-2 border-dashed border-blue-400
+        ${card.image ? "bg-white dark:bg-gray-800" : getCardTypeColor(card.type)}
       `}
       {...attributes}
     >
@@ -276,12 +290,12 @@ function DraggableCard({ card, onEdit, onDelete, onResize, cellSize }: Draggable
 
       {/* 드래그 핸들 영역 - 카드 정보 오버레이 */}
       <div 
-        className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent flex flex-col justify-end p-4 cursor-move"
+        className={`absolute inset-0 flex flex-col justify-end p-4 cursor-move ${card.image ? "bg-black/50" : ""}`}
         {...listeners}
       >
         <div className="text-white pointer-events-none">
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs px-2 py-0.5 bg-white/20 rounded-full backdrop-blur-sm">
+            <span className="text-xs px-2 py-0.5 bg-white/30 rounded-full backdrop-blur-sm">
               {getCardTypeLabel(card.type)}
             </span>
             <span className="text-xs px-2 py-0.5 bg-blue-500/30 rounded-full backdrop-blur-sm">
@@ -446,6 +460,8 @@ export default function CardLayoutEditor({
           chatRoomId: createdCard.chatRoomId || null,
           folderId: createdCard.folderId || null,
           targetChatRoomId: createdCard.targetChatRoomId || null,
+          targetRoute: createdCard.targetRoute || "",
+          parentFolderId: createdCard.parentFolderId || null,
           gridSizeX: createdCard.gridSizeX || 1,
           gridSizeY: createdCard.gridSizeY || 1,
         });
@@ -951,9 +967,11 @@ export default function CardLayoutEditor({
                 
                 return (
                   <div
-                    className={`rounded-lg overflow-hidden shadow-2xl bg-white dark:bg-gray-800 border-2 ${
+                    className={`rounded-lg overflow-hidden shadow-2xl border-2 ${
                       isValidDrop ? "border-blue-500" : "border-red-500"
-                    } opacity-90 relative`}
+                    } opacity-90 relative ${
+                      card.image ? "bg-white dark:bg-gray-800" : getCardTypeColor(card.type)
+                    }`}
                     style={{
                       width: `${cardWidth}px`,
                       height: `${cardHeight}px`,
@@ -964,10 +982,10 @@ export default function CardLayoutEditor({
                         <img src={card.image} alt={card.title} className="w-full h-full object-cover" />
                       </div>
                     )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent flex flex-col justify-end p-4">
+                    <div className={`absolute inset-0 flex flex-col justify-end p-4 ${card.image ? "bg-black/50" : ""}`}>
                       <div className="text-white">
                         <div className="flex items-center gap-2 mb-1">
-                          <span className="text-xs px-2 py-0.5 bg-white/20 rounded-full backdrop-blur-sm">
+                          <span className="text-xs px-2 py-0.5 bg-white/30 rounded-full backdrop-blur-sm">
                             {getCardTypeLabel(card.type)}
                           </span>
                           <span className="text-xs px-2 py-0.5 bg-blue-500/30 rounded-full backdrop-blur-sm">

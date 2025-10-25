@@ -76,6 +76,19 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
     }
   };
 
+  const getCardTypeColor = (type: string) => {
+    switch (type) {
+      case "chat":
+        return "bg-blue-500 dark:bg-blue-600";
+      case "folder":
+        return "bg-orange-500 dark:bg-orange-600";
+      case "link":
+        return "bg-green-500 dark:bg-green-600";
+      default:
+        return "bg-gray-500 dark:bg-gray-600";
+    }
+  };
+
   if (isLoading) {
     return (
       <div className={`flex items-center justify-center ${isDesktopMode ? "h-full" : "min-h-screen"}`}>
@@ -136,9 +149,9 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
                 onClick={() => !isEditMode && handleCardClick(card)}
                 className={`
                   relative group rounded-lg overflow-hidden shadow-md
-                  bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700
                   transition-all duration-200
                   ${!isEditMode ? "hover:shadow-xl hover:scale-105 cursor-pointer" : ""}
+                  ${card.image ? "bg-white dark:bg-gray-800" : getCardTypeColor(card.type)}
                 `}
               >
                 {/* 카드 이미지 */}
@@ -154,12 +167,12 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
 
                 {/* 카드 정보 오버레이 */}
                 <div className={`
-                  absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent
-                  flex flex-col justify-end p-4
+                  absolute inset-0 flex flex-col justify-end p-4
+                  ${card.image ? "bg-black/50" : ""}
                 `}>
                   <div className="text-white">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="text-xs px-2 py-0.5 bg-white/20 rounded-full backdrop-blur-sm">
+                      <span className="text-xs px-2 py-0.5 bg-white/30 rounded-full backdrop-blur-sm">
                         {getCardTypeLabel(card.type)}
                       </span>
                     </div>
