@@ -93,22 +93,31 @@ interface GridCellProps {
   x: number;
   y: number;
   isAvailable: boolean;
+  onClick?: (x: number, y: number) => void;
 }
 
-function GridCell({ x, y, isAvailable }: GridCellProps) {
+function GridCell({ x, y, isAvailable, onClick }: GridCellProps) {
   const { setNodeRef, isOver } = useDroppable({
     id: `cell-${x}-${y}`,
     data: { x, y },
   });
 
+  const handleClick = () => {
+    // 빈 셀이고 onClick 핸들러가 있을 때만 실행
+    if (isAvailable && onClick) {
+      onClick(x, y);
+    }
+  };
+
   return (
     <div
       ref={setNodeRef}
+      onClick={handleClick}
       className={`border border-dashed ${
         isAvailable
           ? isOver
             ? "bg-green-200 border-green-500"
-            : "bg-green-50 border-green-300"
+            : "bg-green-50 border-green-300 cursor-pointer hover:bg-green-100"
           : "bg-gray-50 border-gray-200"
       }`}
       style={{
@@ -570,6 +579,41 @@ export default function CardLayoutEditor() {
     }
   };
 
+  const handleCellClick = (x: number, y: number) => {
+    // 빈 셀 클릭 시 해당 위치에 1x1 새 카드 생성
+    const newCard: Partial<CardItem> = {
+      type: "chat",
+      title: "새 카드",
+      description: "",
+      image: null,
+      positionX: x,
+      positionY: y,
+      gridSizeX: 1,
+      gridSizeY: 1,
+      parentFolderId: currentFolderId,
+    };
+
+    // 카드 생성 후 편집 모드로 자동 전환
+    saveCardMutation.mutate(newCard, {
+      onSuccess: (createdCard) => {
+        // 생성된 카드를 편집 모드로 열기
+        setEditingCard(createdCard);
+        setCardForm({
+          type: createdCard.type,
+          title: createdCard.title,
+          description: createdCard.description || "",
+          image: createdCard.image || "",
+          chatRoomId: createdCard.chatRoomId || null,
+          folderId: createdCard.folderId || null,
+          targetChatRoomId: createdCard.targetChatRoomId || null,
+          gridSizeX: createdCard.gridSizeX || 1,
+          gridSizeY: createdCard.gridSizeY || 1,
+        });
+        setEditDialogOpen(true);
+      },
+    });
+  };
+
   const handleSaveCard = () => {
     const cardData: Partial<CardItem> = {
       ...cardForm,
@@ -733,6 +777,7 @@ export default function CardLayoutEditor() {
                       x={x}
                       y={y}
                       isAvailable={isAvailable}
+                      onClick={handleCellClick}
                     />
                   );
                 })
