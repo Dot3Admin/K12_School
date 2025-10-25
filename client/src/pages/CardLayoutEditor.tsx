@@ -102,17 +102,40 @@ function GridCell({ x, y, isAvailable, onClick }: GridCellProps) {
     data: { x, y },
   });
 
-  const handleClick = () => {
-    // 빈 셀이고 onClick 핸들러가 있을 때만 실행
-    if (isAvailable && onClick) {
-      onClick(x, y);
+  const [pointerDownPos, setPointerDownPos] = useState<{ x: number; y: number } | null>(null);
+
+  const handlePointerDown = (e: React.PointerEvent) => {
+    // 빈 셀에서만 포인터 다운 위치 기록
+    if (isAvailable) {
+      setPointerDownPos({ x: e.clientX, y: e.clientY });
     }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent) => {
+    // 빈 셀이고 onClick 핸들러가 있을 때만 실행
+    if (isAvailable && onClick && pointerDownPos) {
+      // 드래그 거리 계산
+      const deltaX = Math.abs(e.clientX - pointerDownPos.x);
+      const deltaY = Math.abs(e.clientY - pointerDownPos.y);
+      const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+
+      // 드래그 임계값: 5px 이하면 클릭으로 간주
+      const DRAG_THRESHOLD = 5;
+
+      if (distance <= DRAG_THRESHOLD) {
+        onClick(x, y);
+      }
+    }
+
+    // 포인터 다운 위치 초기화
+    setPointerDownPos(null);
   };
 
   return (
     <div
       ref={setNodeRef}
-      onClick={handleClick}
+      onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUp}
       className={`border border-dashed ${
         isAvailable
           ? isOver
