@@ -17,6 +17,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
   const [folderHistory, setFolderHistory] = useState<Array<{ id: number | null; title: string }>>([
     { id: null, title: "홈" }
   ]);
+  const [flippedCards, setFlippedCards] = useState<Set<number>>(new Set());
 
   // 현재 보고 있는 카드 조회 (홈 또는 폴더 내부)
   const { data: cards = [], isLoading } = useQuery<CardItem[]>({
@@ -31,14 +32,29 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
     enabled: currentFolderId !== null,
   });
 
-  const handleCardClick = (card: CardItem) => {
+  const handleCardClick = (card: CardItem, e: React.MouseEvent) => {
+    // 편집 모드에서는 아무 것도 하지 않음
+    if (isEditMode) return;
+
+    // 채팅방 카드는 flip 기능 (한 번 탭하면 뒤집기, 다시 탭하면 뒤집기 또는 더블 탭으로 진입)
+    if (card.type === "chat" && card.chatRoomId) {
+      const isFlipped = flippedCards.has(card.id);
+      
+      // 이미 flipped 상태면 채팅방으로 이동
+      if (isFlipped) {
+        setLocation(`/group-chat/${card.chatRoomId}`);
+      } else {
+        // 처음 탭하면 flip
+        setFlippedCards(prev => new Set(prev).add(card.id));
+      }
+      return;
+    }
+
+    // 폴더 카드는 진입
     if (card.type === "folder" && card.folderId) {
       // 폴더 진입
       setFolderHistory([...folderHistory, { id: card.folderId, title: card.title }]);
       setCurrentFolderId(card.folderId);
-    } else if (card.type === "chat" && card.chatRoomId) {
-      // 채팅방으로 이동
-      setLocation(`/group-chat/${card.chatRoomId}`);
     } else if (card.type === "link") {
       // 링크(shortcut) - 일반 라우트 또는 채팅방으로 이동
       if (card.targetRoute) {
@@ -193,62 +209,118 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
               gap: "10px",
             }}
           >
-            {cards.map((card) => (
+            {cards.map((card) => {
+              const isFlipped = flippedCards.has(card.id);
+              const canFlip = card.type === "chat" && !isEditMode;
+              
+              return (
               <div
                 key={card.id}
-                onClick={() => !isEditMode && handleCardClick(card)}
+                onClick={(e) => handleCardClick(card, e)}
                 className={`
                   relative group overflow-hidden
-                  transition-all duration-150
                   ${!isEditMode ? "hover:brightness-110 cursor-pointer active:brightness-95" : ""}
-                  ${getCardBackground(card)}
+                  ${!canFlip ? getCardBackground(card) : ""}
                 `}
                 style={{
                   ...getGridItemStyle(card),
                   borderRadius: '4px',
                 }}
               >
-                {/* 카드 이미지 */}
-                {card.image && (
-                  <div className="h-full w-full overflow-hidden">
-                    <img
-                      src={card.image}
-                      alt={card.title}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                )}
+                {canFlip ? (
+                  <div className="live-tile-flip-container">
+                    <div className={`live-tile-flipper ${isFlipped ? 'flipped' : ''}`}>
+                      {/* Front Face */}
+                      <div className={`live-tile-face live-tile-front ${getCardBackground(card)}`}>
+                        {card.image && (
+                          <div className="h-full w-full overflow-hidden">
+                            <img
+                              src={card.image}
+                              alt={card.title}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                        )}
+                        <div className={`absolute inset-0 flex flex-col justify-between p-3 ${card.image ? "bg-black/40" : ""}`}>
+                          <div className="flex items-center justify-between">
+                            <span className="live-tile-label text-white/90 bg-black/20 px-2 py-0.5 backdrop-blur-sm" style={{ borderRadius: '2px' }}>
+                              {getCardTypeLabel(card.type)}
+                            </span>
+                          </div>
+                          <div className="text-white">
+                            <h3 className="live-tile-title mb-1 line-clamp-2">{card.title}</h3>
+                            {card.description && (
+                              <p className="live-tile-subtitle text-white/80 line-clamp-2">
+                                {card.description}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
 
-                {/* 카드 정보 오버레이 */}
-                <div className={`
-                  absolute inset-0 flex flex-col justify-between p-3
-                  ${card.image ? "bg-black/40" : ""}
-                `}>
-                  <div className="flex items-center justify-between">
-                    <span className="live-tile-label text-white/90 bg-black/20 px-2 py-0.5 backdrop-blur-sm" style={{ borderRadius: '2px' }}>
-                      {getCardTypeLabel(card.type)}
-                    </span>
+                      {/* Back Face */}
+                      <div className={`live-tile-face live-tile-back ${getCardBackground(card)}`}>
+                        <div className="absolute inset-0 flex flex-col p-3 bg-gradient-to-br from-black/60 to-black/40">
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="live-tile-label text-white/90 bg-white/20 px-2 py-0.5 backdrop-blur-sm" style={{ borderRadius: '2px' }}>
+                              recent messages
+                            </span>
+                          </div>
+                          <div className="flex-1 overflow-hidden">
+                            <div className="space-y-1">
+                              <p className="live-tile-subtitle text-white/95 line-clamp-1">👤 Alice: 안녕하세요!</p>
+                              <p className="live-tile-subtitle text-white/90 line-clamp-1">👤 Bob: 오늘 회의 있나요?</p>
+                              <p className="live-tile-subtitle text-white/85 line-clamp-1">👤 Carol: 네, 3시에요</p>
+                            </div>
+                          </div>
+                          <div className="text-white/70 live-tile-label mt-auto">
+                            tap again to open
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                  <div className="text-white">
-                    <h3 className="live-tile-title mb-1 line-clamp-2">{card.title}</h3>
-                    {card.description && (
-                      <p className="live-tile-subtitle text-white/80 line-clamp-2">
-                        {card.description}
-                      </p>
+                ) : (
+                  /* Non-flippable cards (folders, links) */
+                  <>
+                    {card.image && (
+                      <div className="h-full w-full overflow-hidden absolute inset-0">
+                        <img
+                          src={card.image}
+                          alt={card.title}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
                     )}
-                  </div>
-                </div>
+                    <div className={`absolute inset-0 flex flex-col justify-between p-3 ${card.image ? "bg-black/40" : ""}`}>
+                      <div className="flex items-center justify-between">
+                        <span className="live-tile-label text-white/90 bg-black/20 px-2 py-0.5 backdrop-blur-sm" style={{ borderRadius: '2px' }}>
+                          {getCardTypeLabel(card.type)}
+                        </span>
+                      </div>
+                      <div className="text-white">
+                        <h3 className="live-tile-title mb-1 line-clamp-2">{card.title}</h3>
+                        {card.description && (
+                          <p className="live-tile-subtitle text-white/80 line-clamp-2">
+                            {card.description}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                )}
 
                 {/* 편집 모드 표시 */}
                 {isEditMode && (
-                  <div className="absolute top-2 right-2">
+                  <div className="absolute top-2 right-2 z-10">
                     <Button size="sm" variant="secondary" className="opacity-80">
                       편집
                     </Button>
                   </div>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
