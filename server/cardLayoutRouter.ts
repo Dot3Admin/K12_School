@@ -1,6 +1,39 @@
 import express, { Request, Response } from "express";
 import { storage } from "./storage";
 import { z } from "zod";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
+
+// 아이콘 업로드 디렉토리 설정
+const iconUploadDir = path.join(process.cwd(), 'uploads', 'icons');
+if (!fs.existsSync(iconUploadDir)) {
+  fs.mkdirSync(iconUploadDir, { recursive: true });
+}
+
+// 아이콘 업로드 multer 설정
+const iconUpload = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => {
+      cb(null, iconUploadDir);
+    },
+    filename: (req, file, cb) => {
+      const uniqueName = `icon-${Date.now()}-${Math.round(Math.random() * 1E9)}${path.extname(file.originalname)}`;
+      cb(null, uniqueName);
+    }
+  }),
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5MB 제한
+  },
+  fileFilter: (req, file, cb) => {
+    // PNG만 허용
+    if (file.mimetype === 'image/png') {
+      cb(null, true);
+    } else {
+      cb(new Error('PNG 파일만 업로드 가능합니다.') as any, false);
+    }
+  }
+});
 
 export const cardLayoutRouter = express.Router();
 

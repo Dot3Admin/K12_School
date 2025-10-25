@@ -16,7 +16,13 @@ import {
   rectIntersection,
   closestCenter,
 } from "@dnd-kit/core";
-import { ArrowLeft, Plus, Save, Trash2, Edit2, FolderPlus, Link, Search, MessageSquare, Users } from "lucide-react";
+import { 
+  ArrowLeft, Plus, Save, Trash2, Edit2, FolderPlus, Link, Search, MessageSquare, Users,
+  MessageCircle, Folder, Home, Settings, Bell, Star, Heart, Mail, Phone, Calendar,
+  Camera, Image, Music, Video, Book, FileText, Code, Database, Cloud, Lock,
+  User, UserPlus, Clock, Check, X, ChevronRight, Download, Upload, Share2,
+  LucideIcon
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -29,6 +35,40 @@ import type { CardItem, CardFolder } from "@shared/schema";
 // 그리드 상수
 const GRID_COLS = 4;
 const GRID_ROWS = 20; // 충분한 세로 공간 (80칸)
+
+// 아이콘 목록 정의
+const AVAILABLE_ICONS: { name: string; icon: LucideIcon; label: string }[] = [
+  { name: "MessageCircle", icon: MessageCircle, label: "메시지" },
+  { name: "Folder", icon: Folder, label: "폴더" },
+  { name: "Home", icon: Home, label: "홈" },
+  { name: "Settings", icon: Settings, label: "설정" },
+  { name: "Bell", icon: Bell, label: "알림" },
+  { name: "Star", icon: Star, label: "별" },
+  { name: "Heart", icon: Heart, label: "하트" },
+  { name: "Mail", icon: Mail, label: "메일" },
+  { name: "Phone", icon: Phone, label: "전화" },
+  { name: "Calendar", icon: Calendar, label: "캘린더" },
+  { name: "Camera", icon: Camera, label: "카메라" },
+  { name: "Image", icon: Image, label: "이미지" },
+  { name: "Music", icon: Music, label: "음악" },
+  { name: "Video", icon: Video, label: "비디오" },
+  { name: "Book", icon: Book, label: "책" },
+  { name: "FileText", icon: FileText, label: "문서" },
+  { name: "Code", icon: Code, label: "코드" },
+  { name: "Database", icon: Database, label: "데이터베이스" },
+  { name: "Cloud", icon: Cloud, label: "클라우드" },
+  { name: "Lock", icon: Lock, label: "잠금" },
+  { name: "User", icon: User, label: "사용자" },
+  { name: "UserPlus", icon: UserPlus, label: "사용자 추가" },
+  { name: "Clock", icon: Clock, label: "시계" },
+  { name: "Check", icon: Check, label: "체크" },
+  { name: "Download", icon: Download, label: "다운로드" },
+  { name: "Upload", icon: Upload, label: "업로드" },
+  { name: "Share2", icon: Share2, label: "공유" },
+  { name: "Link", icon: Link, label: "링크" },
+  { name: "Users", icon: Users, label: "그룹" },
+  { name: "MessageSquare", icon: MessageSquare, label: "채팅" },
+];
 
 // 공통 유틸리티 함수
 const getCardTypeLabel = (type: string) => {
@@ -434,6 +474,8 @@ export default function CardLayoutEditor({
     parentFolderId: null as number | null,
     image: "",
     color: "" as string,
+    icon: "" as string,
+    customIcon: "" as string,
   });
 
   const [folderForm, setFolderForm] = useState({
@@ -508,6 +550,8 @@ export default function CardLayoutEditor({
           gridSizeX: createdCard.gridSizeX || 1,
           gridSizeY: createdCard.gridSizeY || 1,
           color: createdCard.color || "",
+          icon: createdCard.icon || "",
+          customIcon: createdCard.customIcon || "",
         });
         setEditDialogOpen(true);
         setIsCreatingNewCard(false); // 플래그 리셋
@@ -806,6 +850,8 @@ export default function CardLayoutEditor({
       parentFolderId: card.parentFolderId,
       image: card.image || "",
       color: card.color || "",
+      icon: card.icon || "",
+      customIcon: card.customIcon || "",
     });
     setEditDialogOpen(true);
   };
@@ -925,6 +971,8 @@ export default function CardLayoutEditor({
       parentFolderId: null,
       image: "",
       color: "",
+      icon: "",
+      customIcon: "",
     });
   };
 
@@ -1272,6 +1320,95 @@ export default function CardLayoutEditor({
               </div>
               <p className="text-xs text-muted-foreground">
                 {cardForm.image ? '이미지가 있으면 색상은 무시됩니다' : '카드의 배경 색상을 선택하세요'}
+              </p>
+            </div>
+
+            <div className="grid gap-2">
+              <Label>카드 아이콘 (1x1 타일용)</Label>
+              <div className="grid grid-cols-10 gap-2 max-h-40 overflow-y-auto p-2 border rounded-md">
+                <button
+                  key="none"
+                  type="button"
+                  onClick={() => setCardForm({ ...cardForm, icon: "", customIcon: "" })}
+                  className={`
+                    w-10 h-10 rounded-md border-2 transition-all flex items-center justify-center
+                    bg-gray-100 dark:bg-gray-800
+                    ${!cardForm.icon && !cardForm.customIcon ? 'border-black dark:border-white ring-2 ring-offset-2 ring-blue-500' : 'border-gray-300 dark:border-gray-600'}
+                    hover:scale-110
+                  `}
+                  title="아이콘 없음"
+                >
+                  <X className="w-5 h-5 text-gray-400" />
+                </button>
+                {AVAILABLE_ICONS.map((iconData) => {
+                  const IconComponent = iconData.icon;
+                  return (
+                    <button
+                      key={iconData.name}
+                      type="button"
+                      onClick={() => setCardForm({ ...cardForm, icon: iconData.name, customIcon: "" })}
+                      className={`
+                        w-10 h-10 rounded-md border-2 transition-all flex items-center justify-center
+                        bg-white dark:bg-gray-800
+                        ${cardForm.icon === iconData.name ? 'border-black dark:border-white ring-2 ring-offset-2 ring-blue-500' : 'border-gray-300 dark:border-gray-600'}
+                        hover:scale-110
+                      `}
+                      title={iconData.label}
+                    >
+                      <IconComponent className="w-5 h-5" />
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="flex gap-2 items-center">
+                <Label htmlFor="customIconUpload" className="cursor-pointer">
+                  <div className="flex items-center gap-2 px-3 py-2 border rounded-md hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                    <Upload className="w-4 h-4" />
+                    <span className="text-sm">PNG 아이콘 업로드</span>
+                  </div>
+                </Label>
+                <input
+                  id="customIconUpload"
+                  type="file"
+                  accept="image/png"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      // TODO: 파일 업로드 구현
+                      const formData = new FormData();
+                      formData.append('file', file);
+                      try {
+                        const res = await fetch('/api/upload-icon', {
+                          method: 'POST',
+                          body: formData,
+                        });
+                        if (res.ok) {
+                          const data = await res.json();
+                          setCardForm({ ...cardForm, customIcon: data.url, icon: "" });
+                        }
+                      } catch (error) {
+                        console.error('Icon upload failed:', error);
+                        alert('아이콘 업로드에 실패했습니다.');
+                      }
+                    }
+                  }}
+                />
+                {cardForm.customIcon && (
+                  <div className="flex items-center gap-2">
+                    <img src={cardForm.customIcon} alt="Custom icon" className="w-10 h-10 border rounded" />
+                    <button
+                      type="button"
+                      onClick={() => setCardForm({ ...cardForm, customIcon: "" })}
+                      className="text-red-500 hover:text-red-700"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                1x1 타일에 표시될 아이콘입니다. 커스텀 PNG 업로드 또는 표준 아이콘을 선택하세요.
               </p>
             </div>
 

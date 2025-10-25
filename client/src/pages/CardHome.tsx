@@ -1,7 +1,12 @@
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { ArrowLeft, Plus, Settings, MessageCircle, Folder, Link as LinkIcon } from "lucide-react";
+import { 
+  ArrowLeft, Plus, Settings, MessageCircle, Folder, Link as LinkIcon,
+  Home, Bell, Star, Heart, Mail, Phone, Calendar, Camera, Image, Music,
+  Video, Book, FileText, Code, Database, Cloud, Lock, User, UserPlus,
+  Clock, Check, Download, Upload, Share2, Users, MessageSquare
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { CardItem, CardFolder } from "@shared/schema";
 import { eventBus, EVENTS } from "@/utils/eventBus";
@@ -10,6 +15,14 @@ interface CardHomeProps {
   isEditMode?: boolean;
   isDesktopMode?: boolean;
 }
+
+// 아이콘 이름을 아이콘 컴포넌트로 매핑
+const ICON_MAP: Record<string, any> = {
+  MessageCircle, Folder, Link: LinkIcon, Home, Settings, Bell, Star, Heart,
+  Mail, Phone, Calendar, Camera, Image, Music, Video, Book, FileText,
+  Code, Database, Cloud, Lock, User, UserPlus, Clock, Check, Download,
+  Upload, Share2, Users, MessageSquare
+};
 
 export default function CardHome({ isEditMode = false, isDesktopMode = false }: CardHomeProps) {
   const [, setLocation] = useLocation();
@@ -113,8 +126,14 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
     }
   };
 
-  const getCardTypeIcon = (type: string) => {
-    switch (type) {
+  const getCardIcon = (card: CardItem) => {
+    // 우선순위: customIcon > icon > 기본 타입 아이콘
+    if (card.icon && ICON_MAP[card.icon]) {
+      return ICON_MAP[card.icon];
+    }
+    
+    // 기본 타입별 아이콘
+    switch (card.type) {
       case "chat":
         return MessageCircle;
       case "folder":
@@ -265,8 +284,10 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
                           <div className={`absolute inset-0 flex flex-col items-center justify-center p-3 ${card.image ? "bg-black/40" : ""}`}>
                             {/* 중앙 아이콘 */}
                             <div className="flex-1 flex items-center justify-center">
-                              {(() => {
-                                const IconComponent = getCardTypeIcon(card.type);
+                              {card.customIcon ? (
+                                <img src={card.customIcon} alt="icon" className="w-10 h-10 object-contain" />
+                              ) : (() => {
+                                const IconComponent = getCardIcon(card);
                                 return <IconComponent className="w-10 h-10 text-white" strokeWidth={1.5} />;
                               })()}
                             </div>
@@ -352,8 +373,10 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
                       <div className={`absolute inset-0 flex flex-col items-center justify-center p-3 ${card.image ? "bg-black/40" : ""}`}>
                         {/* 중앙 아이콘 */}
                         <div className="flex-1 flex items-center justify-center">
-                          {(() => {
-                            const IconComponent = getCardTypeIcon(card.type);
+                          {card.customIcon ? (
+                            <img src={card.customIcon} alt="icon" className="w-10 h-10 object-contain" />
+                          ) : (() => {
+                            const IconComponent = getCardIcon(card);
                             return <IconComponent className="w-10 h-10 text-white" strokeWidth={1.5} />;
                           })()}
                         </div>
