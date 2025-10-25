@@ -321,7 +321,7 @@ function TabletLayout() {
                     <Button 
                       size="sm" 
                       variant="outline"
-                      onClick={() => setCardEditTrigger('folder')}
+                      onClick={() => navigate("/create-group-chat")}
                     >
                       <Plus className="h-4 w-4 mr-1" />
                       채팅방
