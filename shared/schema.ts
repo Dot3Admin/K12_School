@@ -453,6 +453,7 @@ export const groupChatMembers = pgTable("group_chat_members", {
   joinedAt: timestamp("joined_at").defaultNow(),
   lastReadAt: timestamp("last_read_at"),
   unreadCount: integer("unread_count").default(0),
+  firstViewedAt: timestamp("first_viewed_at"), // 사용자가 처음 채팅방을 연 시간 (null이면 NEW 뱃지 표시)
 });
 
 // 그룹 채팅 참가자 테이블 (챗봇)
@@ -1416,12 +1417,25 @@ export const cardItems = pgTable("card_items", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// 사용자별 카드 조회 기록 테이블 (NEW 뱃지 추적용)
+export const userCardViews = pgTable("user_card_views", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  cardItemId: integer("card_item_id").references(() => cardItems.id).notNull(),
+  firstViewedAt: timestamp("first_viewed_at").defaultNow(), // 사용자가 처음 카드를 클릭한 시간
+}, (table) => [
+  uniqueIndex("idx_user_card_views_unique").on(table.userId, table.cardItemId),
+]);
+
 // Zod 스키마
 export const insertCardFolderSchema = createInsertSchema(cardFolders);
 export const insertCardItemSchema = createInsertSchema(cardItems);
+export const insertUserCardViewSchema = createInsertSchema(userCardViews);
 
 // 타입 정의
 export type CardFolder = typeof cardFolders.$inferSelect;
 export type InsertCardFolder = z.infer<typeof insertCardFolderSchema>;
 export type CardItem = typeof cardItems.$inferSelect;
 export type InsertCardItem = z.infer<typeof insertCardItemSchema>;
+export type UserCardView = typeof userCardViews.$inferSelect;
+export type InsertUserCardView = z.infer<typeof insertUserCardViewSchema>;
