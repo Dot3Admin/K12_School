@@ -2740,7 +2740,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // 홈 화면 카드 조회 (parentFolderId가 null인 것들)
-  async getHomeCardItems(userId?: string): Promise<(CardItem & { unreadCount?: number })[]> {
+  async getHomeCardItems(userId?: string): Promise<(CardItem & { unreadCount?: number; recentMessages?: any[] })[]> {
     try {
       const cards = await db
         .select()
@@ -2748,11 +2748,12 @@ export class DatabaseStorage implements IStorage {
         .where(sql`${cardItems.parentFolderId} IS NULL`)
         .orderBy(cardItems.position, cardItems.createdAt);
       
-      // userId가 있으면 각 채팅방 카드의 unreadCount를 가져옴
+      // userId가 있으면 각 채팅방 카드의 unreadCount와 최근 메시지를 가져옴
       if (userId) {
-        const cardsWithUnread = await Promise.all(
+        const cardsWithData = await Promise.all(
           cards.map(async (card) => {
             if (card.type === 'chat' && card.chatRoomId) {
+              // unreadCount 조회
               const [member] = await db
                 .select({ unreadCount: groupChatMembers.unreadCount })
                 .from(groupChatMembers)
@@ -2762,12 +2763,24 @@ export class DatabaseStorage implements IStorage {
                     eq(groupChatMembers.userId, userId)
                   )
                 );
-              return { ...card, unreadCount: member?.unreadCount || 0 };
+              
+              // 최근 메시지 3개 조회 (DESC 정렬로 최신 메시지 먼저)
+              const allMessages = await this.getGroupChatMessages(card.chatRoomId, 10000);
+              const recentMessages = allMessages
+                .filter((msg: any) => msg.senderType !== 'system') // 시스템 메시지 제외
+                .slice(-3) // 마지막 3개 메시지
+                .reverse(); // 최신 메시지가 위로 오도록 역순
+              
+              return { 
+                ...card, 
+                unreadCount: member?.unreadCount || 0,
+                recentMessages
+              };
             }
             return card;
           })
         );
-        return cardsWithUnread;
+        return cardsWithData;
       }
       
       return cards as CardItem[];
@@ -2778,7 +2791,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // 특정 폴더 내 카드 조회
-  async getFolderCardItems(folderId: number, userId?: string): Promise<(CardItem & { unreadCount?: number })[]> {
+  async getFolderCardItems(folderId: number, userId?: string): Promise<(CardItem & { unreadCount?: number; recentMessages?: any[] })[]> {
     try {
       const cards = await db
         .select()
@@ -2786,11 +2799,12 @@ export class DatabaseStorage implements IStorage {
         .where(eq(cardItems.parentFolderId, folderId))
         .orderBy(cardItems.position, cardItems.createdAt);
       
-      // userId가 있으면 각 채팅방 카드의 unreadCount를 가져옴
+      // userId가 있으면 각 채팅방 카드의 unreadCount와 최근 메시지를 가져옴
       if (userId) {
-        const cardsWithUnread = await Promise.all(
+        const cardsWithData = await Promise.all(
           cards.map(async (card) => {
             if (card.type === 'chat' && card.chatRoomId) {
+              // unreadCount 조회
               const [member] = await db
                 .select({ unreadCount: groupChatMembers.unreadCount })
                 .from(groupChatMembers)
@@ -2800,12 +2814,24 @@ export class DatabaseStorage implements IStorage {
                     eq(groupChatMembers.userId, userId)
                   )
                 );
-              return { ...card, unreadCount: member?.unreadCount || 0 };
+              
+              // 최근 메시지 3개 조회 (DESC 정렬로 최신 메시지 먼저)
+              const allMessages = await this.getGroupChatMessages(card.chatRoomId, 10000);
+              const recentMessages = allMessages
+                .filter((msg: any) => msg.senderType !== 'system') // 시스템 메시지 제외
+                .slice(-3) // 마지막 3개 메시지
+                .reverse(); // 최신 메시지가 위로 오도록 역순
+              
+              return { 
+                ...card, 
+                unreadCount: member?.unreadCount || 0,
+                recentMessages
+              };
             }
             return card;
           })
         );
-        return cardsWithUnread;
+        return cardsWithData;
       }
       
       return cards as CardItem[];

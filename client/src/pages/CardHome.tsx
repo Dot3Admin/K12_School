@@ -20,7 +20,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
   const [flippedCards, setFlippedCards] = useState<Set<number>>(new Set());
 
   // 현재 보고 있는 카드 조회 (홈 또는 폴더 내부)
-  const { data: cards = [], isLoading } = useQuery<(CardItem & { unreadCount?: number })[]>({
+  const { data: cards = [], isLoading } = useQuery<(CardItem & { unreadCount?: number; recentMessages?: any[] })[]>({
     queryKey: currentFolderId 
       ? [`/api/card-layout/cards/folder/${currentFolderId}`]
       : ["/api/card-layout/cards/home"],
@@ -273,11 +273,34 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
                             </span>
                           </div>
                           <div className="flex-1 overflow-hidden">
-                            <div className="space-y-1">
-                              <p className="live-tile-subtitle text-white/95 line-clamp-1">👤 Alice: 안녕하세요!</p>
-                              <p className="live-tile-subtitle text-white/90 line-clamp-1">👤 Bob: 오늘 회의 있나요?</p>
-                              <p className="live-tile-subtitle text-white/85 line-clamp-1">👤 Carol: 네, 3시에요</p>
-                            </div>
+                            {card.recentMessages && card.recentMessages.length > 0 ? (
+                              <div className="space-y-1">
+                                {card.recentMessages.map((msg: any, idx: number) => {
+                                  const senderName = msg.sender 
+                                    ? (msg.sender.name || msg.sender.username || 'User')
+                                    : msg.agent
+                                      ? (msg.agent.name || 'Agent')
+                                      : 'Unknown';
+                                  const icon = msg.senderId ? '👤' : '🤖';
+                                  const opacityClass = idx === 0 
+                                    ? 'text-white/95' 
+                                    : idx === 1 
+                                      ? 'text-white/90' 
+                                      : 'text-white/85';
+                                  
+                                  return (
+                                    <p key={idx} className={`live-tile-subtitle ${opacityClass} line-clamp-1`}>
+                                      {icon} {senderName}: {msg.content}
+                                    </p>
+                                  );
+                                })}
+                              </div>
+                            ) : (
+                              <div className="space-y-1">
+                                <p className="live-tile-subtitle text-white/70 line-clamp-1">No messages yet</p>
+                                <p className="live-tile-subtitle text-white/60 line-clamp-1">Start a conversation!</p>
+                              </div>
+                            )}
                           </div>
                           <div className="text-white/70 live-tile-label mt-auto">
                             tap again to open
