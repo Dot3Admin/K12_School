@@ -375,7 +375,7 @@ function TabletLayout() {
             <div className="flex-1 overflow-y-auto">
               {activeTab === "card" ? (
                 // Card Home or Edit mode in left panel
-                isCardEditMode ? <CardLayoutEditor /> : <CardHome />
+                isCardEditMode ? <CardLayoutEditor isDesktopMode={true} /> : <CardHome isDesktopMode={true} />
               ) : activeTab === "management" ? (
                 // Management menu list in left panel
                 <div className="p-3 space-y-2">
