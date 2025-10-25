@@ -18,7 +18,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { ThemeSelector } from "@/components/ThemeSelector";
 import { useDebounce } from "@/hooks/useDebounce";
 import { eventBus, EVENTS } from "@/utils/eventBus";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { performLogout } from "@/lib/logout";
 import CardHome from "@/pages/CardHome";
 
@@ -41,6 +41,7 @@ function Home() {
   const [settingsDropdownOpen, setSettingsDropdownOpen] = useState(false);
   const { t } = useLanguage();
   const queryClient = useQueryClient();
+  const [, setLocation] = useLocation();
 
   const { data: user } = useQuery<User>({
     queryKey: ["/api/user"],
@@ -316,9 +317,15 @@ function Home() {
                     ? "text-blue-600 dark:text-blue-500" 
                     : "text-gray-500 dark:text-gray-400"
                 }`}
-                onClick={() => setActiveTab("card")}
+                onClick={() => {
+                  if (activeTab === "card") {
+                    setLocation("/card-layout-editor");
+                  } else {
+                    setActiveTab("card");
+                  }
+                }}
               >
-                카드
+                {activeTab === "card" ? "카드편집" : "카드"}
                 {activeTab === "card" && (
                   <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-500"></div>
                 )}
