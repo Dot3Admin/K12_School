@@ -94,9 +94,12 @@ interface GridCellProps {
   y: number;
   isAvailable: boolean;
   onClick?: (x: number, y: number) => void;
+  dragOverPosition: { x: number; y: number } | null;
+  draggedCardSize: { width: number; height: number } | null;
+  isValidDrop: boolean;
 }
 
-function GridCell({ x, y, isAvailable, onClick }: GridCellProps) {
+function GridCell({ x, y, isAvailable, onClick, dragOverPosition, draggedCardSize, isValidDrop }: GridCellProps) {
   const { setNodeRef, isOver } = useDroppable({
     id: `cell-${x}-${y}`,
     data: { x, y },
@@ -136,19 +139,37 @@ function GridCell({ x, y, isAvailable, onClick }: GridCellProps) {
     setPointerDownPos(null);
   };
 
+  // 드래그 중인 카드가 차지할 영역에 포함되는지 확인
+  const isInDragArea = dragOverPosition && draggedCardSize && 
+    x >= dragOverPosition.x && 
+    x < dragOverPosition.x + draggedCardSize.width &&
+    y >= dragOverPosition.y && 
+    y < dragOverPosition.y + draggedCardSize.height;
+
+  // 배경색과 border 스타일 결정
+  let cellStyle = "";
+  if (isInDragArea) {
+    // 드래그 영역에 포함된 셀
+    if (isValidDrop) {
+      cellStyle = "bg-blue-100 border-blue-500 border-2";
+    } else {
+      cellStyle = "bg-red-100 border-red-500 border-2";
+    }
+  } else if (isAvailable) {
+    cellStyle = isOver
+      ? "bg-green-200 border-green-500"
+      : "bg-green-50 border-green-300 cursor-pointer hover:bg-green-100";
+  } else {
+    cellStyle = "bg-gray-50 border-gray-200";
+  }
+
   return (
     <div
       ref={setNodeRef}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerCancel}
-      className={`border border-dashed ${
-        isAvailable
-          ? isOver
-            ? "bg-green-200 border-green-500"
-            : "bg-green-50 border-green-300 cursor-pointer hover:bg-green-100"
-          : "bg-gray-50 border-gray-200"
-      }`}
+      className={`border border-dashed ${cellStyle}`}
       style={{
         gridColumn: x + 1,
         gridRow: y + 1,
@@ -546,6 +567,7 @@ export default function CardLayoutEditor({
   });
 
   const [dragOverCell, setDragOverCell] = useState<{ x: number; y: number } | null>(null);
+  const [isValidDrop, setIsValidDrop] = useState<boolean>(true);
   const gridRef = useRef<HTMLDivElement>(null);
   const [cellSize, setCellSize] = useState({ width: 0, height: 140 });
 
@@ -575,8 +597,24 @@ export default function CardLayoutEditor({
     if (over && over.id.toString().startsWith('cell-')) {
       const cellData = over.data.current as { x: number; y: number };
       setDragOverCell(cellData);
+      
+      // 드래그 중인 카드 찾기
+      const draggedCard = cards.find(c => c.id === active.id);
+      if (draggedCard) {
+        // 배치 가능 여부 확인
+        const canPlace = isCellAvailable(
+          cellData.x,
+          cellData.y,
+          draggedCard.gridSizeX || 1,
+          draggedCard.gridSizeY || 1,
+          cards,
+          draggedCard.id
+        );
+        setIsValidDrop(canPlace);
+      }
     } else {
       setDragOverCell(null);
+      setIsValidDrop(true);
     }
   };
 
@@ -585,6 +623,7 @@ export default function CardLayoutEditor({
     
     setActiveId(null);
     setDragOverCell(null);
+    setIsValidDrop(true);
 
     if (over && over.id.toString().startsWith('cell-')) {
       const cellData = over.data.current as { x: number; y: number };
@@ -869,6 +908,9 @@ export default function CardLayoutEditor({
                       y={y}
                       isAvailable={isAvailable}
                       onClick={handleCellClick}
+                      dragOverPosition={dragOverCell}
+                      draggedCardSize={draggedCard ? { width: draggedCard.gridSizeX || 1, height: draggedCard.gridSizeY || 1 } : null}
+                      isValidDrop={isValidDrop}
                     />
                   );
                 })
@@ -896,7 +938,9 @@ export default function CardLayoutEditor({
                 
                 return (
                   <div
-                    className="rounded-lg overflow-hidden shadow-2xl bg-white dark:bg-gray-800 border-2 border-blue-500 opacity-90 relative"
+                    className={`rounded-lg overflow-hidden shadow-2xl bg-white dark:bg-gray-800 border-2 ${
+                      isValidDrop ? "border-blue-500" : "border-red-500"
+                    } opacity-90 relative`}
                     style={{
                       width: `${cardWidth}px`,
                       height: `${cardHeight}px`,
