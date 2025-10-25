@@ -355,11 +355,15 @@ function TabletLayout() {
                   <div 
                     className={`apple-nav-tab ${activeTab === "card" ? "active" : ""}`}
                     onClick={() => {
-                      setActiveTab("card");
-                      navigate("/");
+                      if (activeTab === "card") {
+                        navigate("/card-layout-editor");
+                      } else {
+                        setActiveTab("card");
+                        navigate("/");
+                      }
                     }}
                   >
-                    카드
+                    {activeTab === "card" ? "카드편집" : "카드"}
                   </div>
                 </div>
               )}
