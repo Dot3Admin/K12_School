@@ -190,13 +190,16 @@ function TabletLayout() {
   // Listen for folder edit events
   useEffect(() => {
     const handleEditCardFolder = (folderId: number | null) => {
+      console.log('[TabletLayout] EDIT_CARD_FOLDER 이벤트 받음, folderId:', folderId);
       setCurrentCardFolderId(folderId);
       setIsCardEditMode(true);
       setActiveTab("card");
     };
 
+    console.log('[TabletLayout] EDIT_CARD_FOLDER 리스너 등록');
     eventBus.on(EVENTS.EDIT_CARD_FOLDER, handleEditCardFolder);
     return () => {
+      console.log('[TabletLayout] EDIT_CARD_FOLDER 리스너 해제');
       eventBus.off(EVENTS.EDIT_CARD_FOLDER, handleEditCardFolder);
     };
   }, []);

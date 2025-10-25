@@ -151,7 +151,10 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => eventBus.emit(EVENTS.EDIT_CARD_FOLDER, currentFolderId)}
+              onClick={() => {
+                console.log('[CardHome] 편집 버튼 클릭, folderId:', currentFolderId);
+                eventBus.emit(EVENTS.EDIT_CARD_FOLDER, currentFolderId);
+              }}
               className="flex items-center gap-2"
             >
               <Settings className="h-4 w-4" />
