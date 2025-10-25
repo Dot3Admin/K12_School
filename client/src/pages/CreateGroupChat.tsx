@@ -44,6 +44,10 @@ export default function CreateGroupChat({ onBack, onCreateWithCard }: CreateGrou
   const { t } = useLanguage();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  
+  // URL에서 fromCardEditor 파라미터 확인 (모바일 모드용)
+  const urlParams = new URLSearchParams(window.location.search);
+  const fromCardEditor = urlParams.get('fromCardEditor') === 'true';
 
   const [groupTitle, setGroupTitle] = useState("");
   const [visibility, setVisibility] = useState<"public" | "private" | "embed">("private");
@@ -151,6 +155,9 @@ export default function CreateGroupChat({ onBack, onCreateWithCard }: CreateGrou
       // "새 카드로 만들기"로 생성했으면 카드 생성 콜백 호출
       if (variables.createAsCard && onCreateWithCard) {
         onCreateWithCard(data.id);
+      } else if (variables.createAsCard && fromCardEditor) {
+        // 모바일 모드: 카드 편집 화면으로 돌아가면서 채팅방 정보 전달
+        setLocation(`/card-layout-editor?pendingChatId=${data.id}&pendingChatTitle=${encodeURIComponent(groupTitle.trim())}`);
       } else {
         setLocation(`/group-chat/${data.id}`);
       }
@@ -668,7 +675,7 @@ export default function CreateGroupChat({ onBack, onCreateWithCard }: CreateGrou
           >
             {t('chat.groupChat.cancel')}
           </Button>
-          {onCreateWithCard && (
+          {(onCreateWithCard || fromCardEditor) && (
             <Button
               variant="outline"
               className="flex-1"

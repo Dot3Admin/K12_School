@@ -463,9 +463,11 @@ export default function CardLayoutEditor({
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   
-  // URL query string에서 folderId 읽기 (모바일)
+  // URL query string에서 파라미터 읽기 (모바일)
   const urlParams = new URLSearchParams(window.location.search);
   const folderIdFromUrl = urlParams.get('folderId');
+  const pendingChatIdFromUrl = urlParams.get('pendingChatId');
+  const pendingChatTitleFromUrl = urlParams.get('pendingChatTitle');
   const effectiveInitialFolderId = folderIdFromUrl ? parseInt(folderIdFromUrl, 10) : initialFolderId;
   
   const [currentFolderId, setCurrentFolderId] = useState<number | null>(effectiveInitialFolderId);
@@ -1029,7 +1031,7 @@ export default function CardLayoutEditor({
     });
   };
 
-  // pendingCardForChat 처리 - 채팅방 생성 후 카드 생성 다이얼로그 열기
+  // pendingCardForChat 처리 - 채팅방 생성 후 카드 생성 다이얼로그 열기 (데스크탑)
   useEffect(() => {
     if (pendingCardForChat && cards) {
       const { chatRoomId, chatRoomTitle } = pendingCardForChat;
@@ -1070,6 +1072,50 @@ export default function CardLayoutEditor({
       }
     }
   }, [pendingCardForChat, cards, currentFolderId, onPendingCardProcessed]);
+
+  // URL query parameter에서 pendingChat 처리 - 채팅방 생성 후 카드 생성 다이얼로그 열기 (모바일)
+  useEffect(() => {
+    if (pendingChatIdFromUrl && pendingChatTitleFromUrl && cards) {
+      const chatRoomId = parseInt(pendingChatIdFromUrl, 10);
+      const chatRoomTitle = decodeURIComponent(pendingChatTitleFromUrl);
+      
+      // 1. 카드 이름 중복 체크 및 넘버 붙이기
+      let cardTitle = chatRoomTitle;
+      const existingTitles = cards.map(c => c.title);
+      let counter = 1;
+      
+      while (existingTitles.includes(cardTitle)) {
+        counter++;
+        cardTitle = `${chatRoomTitle} (${counter})`;
+      }
+      
+      // 2. 카드 폼 초기화 및 다이얼로그 열기
+      setEditingCard(null); // 새 카드 생성 모드
+      setCardForm({
+        title: cardTitle,
+        description: "",
+        type: "chat",
+        gridSizeX: 1,
+        gridSizeY: 1,
+        chatRoomId: null,
+        folderId: null,
+        targetChatRoomId: chatRoomId,
+        targetRoute: "",
+        parentFolderId: currentFolderId,
+        image: "",
+        color: "",
+        icon: "",
+        customIcon: "",
+      });
+      setEditDialogOpen(true);
+      
+      // 3. URL에서 pending 파라미터 제거
+      const newUrl = new URL(window.location.href);
+      newUrl.searchParams.delete('pendingChatId');
+      newUrl.searchParams.delete('pendingChatTitle');
+      window.history.replaceState({}, '', newUrl.toString());
+    }
+  }, [pendingChatIdFromUrl, pendingChatTitleFromUrl, cards, currentFolderId]);
 
   // TabletLayout trigger 감지
   useEffect(() => {
@@ -1138,7 +1184,7 @@ export default function CardLayoutEditor({
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => setLocation("/create-group-chat")}
+                onClick={() => setLocation("/create-group-chat?fromCardEditor=true")}
               >
                 <Plus className="h-4 w-4 mr-1" />
                 채팅방
