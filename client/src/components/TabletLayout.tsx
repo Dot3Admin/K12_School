@@ -106,6 +106,7 @@ function TabletLayout() {
   const [isCardEditMode, setIsCardEditMode] = useState(false);
   const [cardEditTrigger, setCardEditTrigger] = useState<'folder' | 'card' | 'save' | null>(null);
   const [currentCardFolderId, setCurrentCardFolderId] = useState<number | null>(null);
+  const [showCreateGroupChat, setShowCreateGroupChat] = useState(false);
   const { t} = useLanguage();
   const { toast } = useToast();
 
@@ -321,7 +322,7 @@ function TabletLayout() {
                     <Button 
                       size="sm" 
                       variant="outline"
-                      onClick={() => navigate("/create-group-chat")}
+                      onClick={() => setShowCreateGroupChat(true)}
                     >
                       <Plus className="h-4 w-4 mr-1" />
                       채팅방
@@ -741,6 +742,10 @@ function TabletLayout() {
         <Panel defaultSize={55} minSize={55} maxSize={55}>
           <div className="h-full bg-white overflow-y-auto">
             {(() => {
+              // Show CreateGroupChat in right panel if triggered from card editor
+              if (showCreateGroupChat && isCardEditMode) {
+                return <CreateGroupChat onBack={() => setShowCreateGroupChat(false)} />;
+              }
               // More specific routes first
               if (location === "/conversation-analytics") {
                 return <ConversationAnalytics />;

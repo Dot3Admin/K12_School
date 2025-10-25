@@ -33,7 +33,11 @@ interface InviteUser {
   name?: string;
 }
 
-export default function CreateGroupChat() {
+interface CreateGroupChatProps {
+  onBack?: () => void;
+}
+
+export default function CreateGroupChat({ onBack }: CreateGroupChatProps = {}) {
   const [, setLocation] = useLocation();
   const { user } = useAuth();
   const { t } = useLanguage();
@@ -215,7 +219,7 @@ export default function CreateGroupChat() {
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => setLocation("/")}
+              onClick={() => onBack ? onBack() : setLocation("/")}
             >
               <ChevronLeft className="w-5 h-5" />
             </Button>
