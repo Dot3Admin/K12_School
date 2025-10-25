@@ -1243,22 +1243,24 @@ export default function CardLayoutEditor({
             )}
           </div>
 
-          <DialogFooter className="flex justify-between">
-            {editingCard && (
-              <Button 
-                variant="destructive" 
-                onClick={() => {
-                  if (confirm("정말로 이 카드를 삭제하시겠습니까?")) {
-                    handleDeleteCard(editingCard.id);
-                    setEditDialogOpen(false);
-                  }
-                }}
-              >
-                <Trash2 className="h-4 w-4 mr-2" />
-                삭제
-              </Button>
-            )}
-            <div className="flex gap-2 ml-auto">
+          <DialogFooter className="flex flex-row justify-between items-center">
+            <div>
+              {editingCard && (
+                <Button 
+                  variant="destructive" 
+                  onClick={() => {
+                    if (confirm("정말로 이 카드를 삭제하시겠습니까?")) {
+                      handleDeleteCard(editingCard.id);
+                      setEditDialogOpen(false);
+                    }
+                  }}
+                >
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  삭제
+                </Button>
+              )}
+            </div>
+            <div className="flex gap-2">
               <Button variant="outline" onClick={() => setEditDialogOpen(false)}>
                 취소
               </Button>
