@@ -294,6 +294,7 @@ export default function CardLayoutEditor() {
   const [editingCard, setEditingCard] = useState<CardItem | null>(null);
   const [chatRoomSearchQuery, setChatRoomSearchQuery] = useState("");
   const [activeId, setActiveId] = useState<number | null>(null);
+  const [isCreatingNewCard, setIsCreatingNewCard] = useState(false); // 빈 셀 클릭으로 새 카드 생성 중
   
 
   // 폼 상태
@@ -358,14 +359,40 @@ export default function CardLayoutEditor() {
       if (!res.ok) throw new Error("Failed to save card");
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (createdCard) => {
       // 현재 보고 있는 폴더/홈 화면의 캐시 무효화
       const queryKey = currentFolderId 
         ? [`/api/card-layout/cards/folder/${currentFolderId}`]
         : ["/api/card-layout/cards/home"];
       queryClient.invalidateQueries({ queryKey });
-      setEditDialogOpen(false);
-      resetCardForm();
+      
+      // 빈 셀 클릭으로 새 카드 생성 중이면 편집 모드로 전환
+      if (isCreatingNewCard) {
+        setEditingCard(createdCard);
+        setCardForm({
+          type: createdCard.type,
+          title: createdCard.title,
+          description: createdCard.description || "",
+          image: createdCard.image || "",
+          chatRoomId: createdCard.chatRoomId || null,
+          folderId: createdCard.folderId || null,
+          targetChatRoomId: createdCard.targetChatRoomId || null,
+          gridSizeX: createdCard.gridSizeX || 1,
+          gridSizeY: createdCard.gridSizeY || 1,
+        });
+        setEditDialogOpen(true);
+        setIsCreatingNewCard(false); // 플래그 리셋
+      } else {
+        // 일반 저장일 때는 다이얼로그 닫기
+        setEditDialogOpen(false);
+        resetCardForm();
+      }
+    },
+    onError: (error) => {
+      // 에러 발생 시 플래그 리셋 및 사용자 알림
+      setIsCreatingNewCard(false);
+      alert("카드 저장 중 오류가 발생했습니다. 다시 시도해주세요.");
+      console.error("Card save error:", error);
     },
   });
 
@@ -593,25 +620,11 @@ export default function CardLayoutEditor() {
       parentFolderId: currentFolderId,
     };
 
-    // 카드 생성 후 편집 모드로 자동 전환
-    saveCardMutation.mutate(newCard, {
-      onSuccess: (createdCard) => {
-        // 생성된 카드를 편집 모드로 열기
-        setEditingCard(createdCard);
-        setCardForm({
-          type: createdCard.type,
-          title: createdCard.title,
-          description: createdCard.description || "",
-          image: createdCard.image || "",
-          chatRoomId: createdCard.chatRoomId || null,
-          folderId: createdCard.folderId || null,
-          targetChatRoomId: createdCard.targetChatRoomId || null,
-          gridSizeX: createdCard.gridSizeX || 1,
-          gridSizeY: createdCard.gridSizeY || 1,
-        });
-        setEditDialogOpen(true);
-      },
-    });
+    // 플래그 설정: 새 카드 생성 중
+    setIsCreatingNewCard(true);
+    
+    // 카드 생성 (onSuccess는 saveCardMutation에서 처리)
+    saveCardMutation.mutate(newCard);
   };
 
   const handleSaveCard = () => {
@@ -760,16 +773,17 @@ export default function CardLayoutEditor() {
               {Array.from({ length: GRID_ROWS }, (_, y) =>
                 Array.from({ length: GRID_COLS }, (_, x) => {
                   const draggedCard = activeId ? cards.find(c => c.id === activeId) : null;
-                  const isAvailable = draggedCard
-                    ? isCellAvailable(
-                        x,
-                        y,
-                        draggedCard.gridSizeX || 1,
-                        draggedCard.gridSizeY || 1,
-                        cards,
-                        draggedCard.id
-                      )
-                    : false;
+                  
+                  // 빈 셀 여부: 1x1 크기로 해당 위치에 카드가 배치 가능한지 확인
+                  // 드래그 중이면 드래그 카드 크기로, 아니면 1x1로 체크
+                  const isAvailable = isCellAvailable(
+                    x,
+                    y,
+                    draggedCard ? (draggedCard.gridSizeX || 1) : 1,
+                    draggedCard ? (draggedCard.gridSizeY || 1) : 1,
+                    cards,
+                    draggedCard?.id // 드래그 중인 카드는 충돌 체크에서 제외
+                  );
 
                   return (
                     <GridCell
