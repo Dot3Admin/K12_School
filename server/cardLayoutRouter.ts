@@ -263,6 +263,32 @@ cardLayoutRouter.patch("/cards/positions", async (req: Request, res: Response) =
   }
 });
 
+// 아이콘 업로드
+cardLayoutRouter.post("/upload-icon", iconUpload.single('file'), async (req: Request, res: Response) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: "파일이 업로드되지 않았습니다" });
+    }
+
+    const iconUrl = `/uploads/icons/${req.file.filename}`;
+    
+    console.log("[아이콘 업로드] 성공:", {
+      filename: req.file.filename,
+      url: iconUrl,
+      size: req.file.size
+    });
+
+    res.json({
+      success: true,
+      url: iconUrl,
+      filename: req.file.filename
+    });
+  } catch (error) {
+    console.error("[API] 아이콘 업로드 실패:", error);
+    res.status(500).json({ error: "아이콘 업로드에 실패했습니다" });
+  }
+});
+
 // 카드 삭제
 cardLayoutRouter.delete("/cards/:id", async (req: Request, res: Response) => {
   try {

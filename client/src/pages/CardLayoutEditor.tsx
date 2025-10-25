@@ -1292,17 +1292,55 @@ export default function CardLayoutEditor({
             </div>
 
             <div className="grid gap-2">
-              <Label>카드 색상</Label>
-              <div className="grid grid-cols-8 gap-2">
+              <div className="flex items-center justify-between">
+                <Label>카드 색상</Label>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    const customColor = prompt('HEX 색상 코드를 입력하세요 (예: #A200FF 또는 A200FF):');
+                    if (customColor) {
+                      const hexColor = customColor.startsWith('#') ? customColor : `#${customColor}`;
+                      if (/^#[0-9A-F]{6}$/i.test(hexColor)) {
+                        setCardForm({ ...cardForm, color: hexColor });
+                      } else {
+                        alert('올바른 HEX 색상 코드를 입력하세요 (예: #A200FF)');
+                      }
+                    }
+                  }}
+                  className="h-8"
+                >
+                  <Plus className="w-4 h-4 mr-1" />
+                  커스텀 색상
+                </Button>
+              </div>
+              <div className="grid grid-cols-10 gap-2">
+                <button
+                  key="none"
+                  type="button"
+                  onClick={() => setCardForm({ ...cardForm, color: '' })}
+                  className={`
+                    w-10 h-10 rounded-md border-2 transition-all flex items-center justify-center
+                    bg-gray-200 dark:bg-gray-700
+                    ${cardForm.color === '' ? 'border-black dark:border-white ring-2 ring-offset-2 ring-blue-500' : 'border-gray-300 dark:border-gray-600'}
+                    hover:scale-110
+                  `}
+                  title="기본"
+                >
+                  <X className="w-5 h-5 text-gray-400" />
+                </button>
                 {[
-                  { name: '기본', value: '', class: 'bg-gray-200 dark:bg-gray-700' },
-                  { name: '빨강', value: 'bg-red-500', class: 'bg-red-500' },
-                  { name: '주황', value: 'bg-orange-500', class: 'bg-orange-500' },
-                  { name: '노랑', value: 'bg-yellow-500', class: 'bg-yellow-500' },
-                  { name: '초록', value: 'bg-green-500', class: 'bg-green-500' },
-                  { name: '파랑', value: 'bg-blue-500', class: 'bg-blue-500' },
-                  { name: '보라', value: 'bg-purple-500', class: 'bg-purple-500' },
-                  { name: '분홍', value: 'bg-pink-500', class: 'bg-pink-500' },
+                  { name: 'PURPLE', value: '#A200FF' },
+                  { name: 'MAGENTA', value: '#FF0097' },
+                  { name: 'TEAL', value: '#00ABA9' },
+                  { name: 'LIME', value: '#8CBF26' },
+                  { name: 'BROWN', value: '#A05000' },
+                  { name: 'PINK', value: '#E671B8' },
+                  { name: 'ORANGE', value: '#F09609' },
+                  { name: 'BLUE', value: '#1BA1E2' },
+                  { name: 'RED', value: '#E51400' },
+                  { name: 'GREEN', value: '#339933' },
                 ].map((color) => (
                   <button
                     key={color.value}
@@ -1310,14 +1348,23 @@ export default function CardLayoutEditor({
                     onClick={() => setCardForm({ ...cardForm, color: color.value })}
                     className={`
                       w-10 h-10 rounded-md border-2 transition-all
-                      ${color.class}
                       ${cardForm.color === color.value ? 'border-black dark:border-white ring-2 ring-offset-2 ring-blue-500' : 'border-gray-300 dark:border-gray-600'}
                       hover:scale-110
                     `}
+                    style={{ backgroundColor: color.value }}
                     title={color.name}
                   />
                 ))}
               </div>
+              {cardForm.color && !cardForm.color.startsWith('bg-') && (
+                <div className="flex items-center gap-2 p-2 bg-gray-50 dark:bg-gray-800 rounded border">
+                  <div 
+                    className="w-6 h-6 rounded border border-gray-300" 
+                    style={{ backgroundColor: cardForm.color }}
+                  />
+                  <span className="text-sm font-mono">{cardForm.color}</span>
+                </div>
+              )}
               <p className="text-xs text-muted-foreground">
                 {cardForm.image ? '이미지가 있으면 색상은 무시됩니다' : '카드의 배경 색상을 선택하세요'}
               </p>
@@ -1375,17 +1422,19 @@ export default function CardLayoutEditor({
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
                     if (file) {
-                      // TODO: 파일 업로드 구현
                       const formData = new FormData();
                       formData.append('file', file);
                       try {
-                        const res = await fetch('/api/upload-icon', {
+                        const res = await fetch('/api/card-layout/upload-icon', {
                           method: 'POST',
                           body: formData,
                         });
                         if (res.ok) {
                           const data = await res.json();
                           setCardForm({ ...cardForm, customIcon: data.url, icon: "" });
+                        } else {
+                          const error = await res.json();
+                          alert(error.error || '아이콘 업로드에 실패했습니다.');
                         }
                       } catch (error) {
                         console.error('Icon upload failed:', error);

@@ -163,9 +163,21 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
       return "bg-white dark:bg-gray-800";
     }
     if (card.color) {
+      // HEX 색상인 경우 인라인 스타일로 처리하기 위해 클래스 반환하지 않음
+      if (card.color.startsWith('#')) {
+        return "";
+      }
+      // Tailwind 클래스인 경우
       return card.color;
     }
     return getCardTypeColor(card.type);
+  };
+
+  const getCardBackgroundStyle = (card: CardItem) => {
+    if (card.color && card.color.startsWith('#')) {
+      return { backgroundColor: card.color };
+    }
+    return {};
   };
 
   if (isLoading) {
@@ -256,6 +268,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
                 `}
                 style={{
                   ...getGridItemStyle(card),
+                  ...(!canFlip ? getCardBackgroundStyle(card) : {}),
                   borderRadius: '4px',
                 }}
               >
@@ -263,7 +276,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
                   <div className="live-tile-flip-container">
                     <div className={`live-tile-flipper ${isFlipped ? 'flipped' : ''}`}>
                       {/* Front Face */}
-                      <div className={`live-tile-face live-tile-front ${getCardBackground(card)}`}>
+                      <div className={`live-tile-face live-tile-front ${getCardBackground(card)}`} style={getCardBackgroundStyle(card)}>
                         {card.image && (
                           <div className="h-full w-full overflow-hidden">
                             <img
@@ -312,7 +325,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
                       </div>
 
                       {/* Back Face */}
-                      <div className={`live-tile-face live-tile-back ${getCardBackground(card)}`}>
+                      <div className={`live-tile-face live-tile-back ${getCardBackground(card)}`} style={getCardBackgroundStyle(card)}>
                         <div className="absolute inset-0 flex flex-col p-3 bg-gradient-to-br from-black/60 to-black/40">
                           <div className="flex items-center justify-between mb-2">
                             <span className="live-tile-label text-white/90 bg-white/20 px-2 py-0.5 backdrop-blur-sm" style={{ borderRadius: '2px' }}>
