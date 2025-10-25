@@ -3215,6 +3215,18 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
+  // 사용자의 그룹 채팅방 조회 기록 조회 (NEW 뱃지용)
+  app.get('/api/group-chat-views', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const views = await storage.getUserGroupChatViews(userId);
+      res.json(views);
+    } catch (error) {
+      console.error("Error fetching group chat views:", error);
+      res.status(500).json({ message: "Failed to fetch group chat views" });
+    }
+  });
+
   // 그룹 채팅 생성
   app.post('/api/group-chats', isAuthenticated, async (req: any, res) => {
     try {

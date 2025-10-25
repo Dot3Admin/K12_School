@@ -119,9 +119,21 @@ function TabletLayout() {
   });
   const { data: conversations = [] } = useQuery<(Conversation & { agent: Agent; lastMessage?: any })[]>({ queryKey: ["/api/conversations"] });
   const { data: groupChats = [] } = useQuery<any[]>({ queryKey: ["/api/group-chats"] });
+  
+  // 그룹 채팅방 조회 기록 조회 (firstViewedAt 체크용)
+  const { data: groupChatViews = [] } = useQuery<Array<{ groupChatId: number; firstViewedAt: string }>>({
+    queryKey: ["/api/group-chat-views"],
+    enabled: !!user,
+  });
 
   // Use different agent lists based on active tab
   const activeAgents = activeTab === "management" ? managedAgents : agents;
+  
+  // 그룹 채팅방이 새로운지 확인하는 헬퍼 함수
+  const isGroupChatNew = (groupChatId: number): boolean => {
+    const view = groupChatViews.find(v => v.groupChatId === groupChatId);
+    return !view || !view.firstViewedAt;
+  };
   
   // Filter agents based on search and category
   const filteredAgents = activeAgents.filter((agent: Agent) => {
@@ -636,6 +648,11 @@ function TabletLayout() {
                                     <h3 className="font-medium text-foreground truncate korean-text chat-list-title">
                                       {chat.title}
                                     </h3>
+                                    {isGroupChatNew(chat.id) && (
+                                      <span className="px-2 py-0.5 bg-gradient-to-r from-yellow-400 to-orange-500 text-white text-xs font-bold shadow-lg" style={{ borderRadius: '4px' }}>
+                                        NEW
+                                      </span>
+                                    )}
                                   </div>
                                   {chat.lastMessageAt && (
                                     <span className="text-xs text-muted-foreground korean-text">

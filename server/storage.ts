@@ -179,6 +179,7 @@ export interface IStorage {
   createGroupChat(groupChat: any): Promise<any>;
   getGroupChat(id: number): Promise<any>;
   getUserGroupChats(userId: string): Promise<any[]>;
+  getUserGroupChatViews(userId: string): Promise<Array<{ groupChatId: number; firstViewedAt: string }>>;
   getPublicGroupChats(): Promise<any[]>;
   updateGroupChat(id: number, updates: any): Promise<any>;
   deleteGroupChat(id: number): Promise<void>;
@@ -859,6 +860,28 @@ export class DatabaseStorage implements IStorage {
       return sortedResults;
     } catch (error) {
       console.error('Error getting user group chats:', error);
+      return [];
+    }
+  }
+
+  async getUserGroupChatViews(userId: string): Promise<Array<{ groupChatId: number; firstViewedAt: string }>> {
+    try {
+      const views = await db
+        .select({
+          groupChatId: groupChatMembers.groupChatId,
+          firstViewedAt: groupChatMembers.firstViewedAt
+        })
+        .from(groupChatMembers)
+        .where(eq(groupChatMembers.userId, userId));
+      
+      return views
+        .filter(v => v.firstViewedAt !== null)
+        .map(v => ({
+          groupChatId: v.groupChatId,
+          firstViewedAt: v.firstViewedAt!.toISOString()
+        }));
+    } catch (error) {
+      console.error('Error getting user group chat views:', error);
       return [];
     }
   }
