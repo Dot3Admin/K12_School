@@ -152,8 +152,14 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
               variant="ghost"
               size="sm"
               onClick={() => {
-                console.log('[CardHome] 편집 버튼 클릭, folderId:', currentFolderId);
-                eventBus.emit(EVENTS.EDIT_CARD_FOLDER, currentFolderId);
+                console.log('[CardHome] 편집 버튼 클릭, folderId:', currentFolderId, 'isDesktopMode:', isDesktopMode);
+                if (isDesktopMode) {
+                  // 데스크탑: eventBus로 TabletLayout에 알림
+                  eventBus.emit(EVENTS.EDIT_CARD_FOLDER, currentFolderId);
+                } else {
+                  // 모바일: 직접 편집 페이지로 이동
+                  setLocation(`/card-layout-editor?folderId=${currentFolderId}`);
+                }
               }}
               className="flex items-center gap-2"
             >

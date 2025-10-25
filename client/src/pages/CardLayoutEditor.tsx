@@ -382,7 +382,13 @@ export default function CardLayoutEditor({
 }: CardLayoutEditorProps = {}) {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
-  const [currentFolderId, setCurrentFolderId] = useState<number | null>(initialFolderId);
+  
+  // URL query string에서 folderId 읽기 (모바일)
+  const urlParams = new URLSearchParams(window.location.search);
+  const folderIdFromUrl = urlParams.get('folderId');
+  const effectiveInitialFolderId = folderIdFromUrl ? parseInt(folderIdFromUrl, 10) : initialFolderId;
+  
+  const [currentFolderId, setCurrentFolderId] = useState<number | null>(effectiveInitialFolderId);
   const [folderHistory, setFolderHistory] = useState<Array<{ id: number | null; title: string }>>([
     { id: null, title: "홈" },
   ]);
@@ -927,17 +933,17 @@ export default function CardLayoutEditor({
 
   // initialFolderId 처리: 폴더 편집 모드로 진입
   useEffect(() => {
-    if (initialFolderId !== null && folders.length > 0) {
-      const folder = folders.find(f => f.id === initialFolderId);
+    if (effectiveInitialFolderId !== null && folders.length > 0) {
+      const folder = folders.find(f => f.id === effectiveInitialFolderId);
       if (folder) {
-        setCurrentFolderId(initialFolderId);
+        setCurrentFolderId(effectiveInitialFolderId);
         setFolderHistory([
           { id: null, title: "홈" },
-          { id: initialFolderId, title: folder.title }
+          { id: effectiveInitialFolderId, title: folder.title }
         ]);
       }
     }
-  }, [initialFolderId, folders]);
+  }, [effectiveInitialFolderId, folders]);
 
   if (isLoading) {
     return (
