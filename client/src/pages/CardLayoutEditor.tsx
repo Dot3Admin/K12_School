@@ -740,7 +740,7 @@ export default function CardLayoutEditor({
           <div className="flex items-center justify-between max-w-7xl mx-auto">
             <div className="flex items-center gap-3">
               <h1 className="text-xl font-bold text-gray-900 dark:text-white">
-                레이아웃 편집
+                편집
               </h1>
               {currentFolderId !== null && (
                 <Button variant="ghost" size="sm" onClick={handleBack} className="flex items-center gap-1">
