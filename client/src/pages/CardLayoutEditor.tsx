@@ -923,7 +923,7 @@ export default function CardLayoutEditor({
               style={{
                 display: "grid",
                 gridTemplateColumns: `repeat(${GRID_COLS}, 1fr)`,
-                gridTemplateRows: `repeat(${GRID_ROWS}, 140px)`,
+                gridTemplateRows: `repeat(${GRID_ROWS}, 70px)`,
                 gap: "8px",
               }}
             >

@@ -169,7 +169,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
             className="grid"
             style={{
               gridTemplateColumns: "repeat(4, 1fr)",
-              gridTemplateRows: "repeat(20, 140px)",
+              gridTemplateRows: "repeat(20, 70px)",
               gap: "8px",
             }}
           >
