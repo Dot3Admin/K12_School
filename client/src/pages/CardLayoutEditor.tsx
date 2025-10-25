@@ -210,14 +210,26 @@ interface DraggableCardProps {
 }
 
 function DraggableCard({ card, onEdit, onResize, cellSize }: DraggableCardProps) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+  const { attributes, listeners, setNodeRef: setDraggableRef, transform, isDragging } = useDraggable({
     id: card.id,
     data: card,
+  });
+  
+  // 폴더 카드는 droppable로도 동작
+  const { setNodeRef: setDroppableRef, isOver } = useDroppable({
+    id: card.id,
+    disabled: card.type !== 'folder' || !card.folderId,
   });
   
   const [isResizing, setIsResizing] = useState(false);
   const [resizeStart, setResizeStart] = useState({ x: 0, y: 0, width: 0, height: 0 });
   const [tempSize, setTempSize] = useState({ width: card.gridSizeX || 1, height: card.gridSizeY || 1 });
+
+  // 두 ref를 병합
+  const setNodeRef = (node: HTMLElement | null) => {
+    setDraggableRef(node);
+    setDroppableRef(node);
+  };
 
   const style = {
     transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
@@ -285,7 +297,8 @@ function DraggableCard({ card, onEdit, onResize, cellSize }: DraggableCardProps)
       className={`
         relative group rounded-lg overflow-hidden shadow-md
         transition-all duration-200
-        border-2 border-dashed border-blue-400
+        border-2 border-dashed
+        ${isOver && card.type === 'folder' ? 'border-green-500 border-4 ring-4 ring-green-200' : 'border-blue-400'}
         ${getCardBackground(card)}
       `}
       {...attributes}
@@ -642,35 +655,72 @@ export default function CardLayoutEditor({
     }
   };
 
-  const handleDragEnd = (event: DragEndEvent) => {
+  const handleDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event;
     
     setActiveId(null);
     setDragOverCell(null);
     setIsValidDrop(true);
 
-    if (over && over.id.toString().startsWith('cell-')) {
-      const cellData = over.data.current as { x: number; y: number };
-      const draggedCard = cards.find(c => c.id === active.id);
-      
-      if (draggedCard) {
-        const canPlace = isCellAvailable(
-          cellData.x,
-          cellData.y,
-          draggedCard.gridSizeX || 1,
-          draggedCard.gridSizeY || 1,
-          cards,
-          draggedCard.id
-        );
+    if (!over) return;
 
-        if (canPlace) {
-          // 위치 업데이트 mutation 호출
-          updateCardPositionMutation.mutate({
-            id: draggedCard.id,
-            positionX: cellData.x,
-            positionY: cellData.y,
+    const draggedCard = cards.find(c => c.id === active.id);
+    if (!draggedCard) return;
+
+    // 폴더 카드 위에 드롭한 경우
+    if (!over.id.toString().startsWith('cell-')) {
+      const targetCard = cards.find(c => c.id === over.id);
+      
+      if (targetCard && targetCard.type === 'folder' && targetCard.folderId) {
+        // 드래그한 카드를 폴더로 이동
+        try {
+          const res = await fetch(`/api/card-layout/cards/${draggedCard.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              parentFolderId: targetCard.folderId,
+            }),
           });
+
+          if (res.ok) {
+            // 현재 폴더의 캐시 무효화 (카드가 사라짐)
+            const queryKey = currentFolderId 
+              ? [`/api/card-layout/cards/folder/${currentFolderId}`]
+              : ["/api/card-layout/cards/home"];
+            queryClient.invalidateQueries({ queryKey });
+            
+            // 타겟 폴더의 캐시도 무효화
+            queryClient.invalidateQueries({ 
+              queryKey: [`/api/card-layout/cards/folder/${targetCard.folderId}`] 
+            });
+          }
+        } catch (error) {
+          console.error('카드 이동 실패:', error);
         }
+      }
+      return;
+    }
+
+    // 빈 셀에 드롭한 경우 (기존 로직)
+    if (over.id.toString().startsWith('cell-')) {
+      const cellData = over.data.current as { x: number; y: number };
+      
+      const canPlace = isCellAvailable(
+        cellData.x,
+        cellData.y,
+        draggedCard.gridSizeX || 1,
+        draggedCard.gridSizeY || 1,
+        cards,
+        draggedCard.id
+      );
+
+      if (canPlace) {
+        // 위치 업데이트 mutation 호출
+        updateCardPositionMutation.mutate({
+          id: draggedCard.id,
+          positionX: cellData.x,
+          positionY: cellData.y,
+        });
       }
     }
   };
@@ -752,7 +802,7 @@ export default function CardLayoutEditor({
     saveCardMutation.mutate(newCard);
   };
 
-  const handleSaveCard = () => {
+  const handleSaveCard = async () => {
     const cardData: Partial<CardItem> = {
       ...cardForm,
       // 편집 중이면 cardForm의 parentFolderId 사용, 새 카드면 현재 폴더 사용
@@ -763,6 +813,36 @@ export default function CardLayoutEditor({
 
     if (editingCard) {
       cardData.id = editingCard.id;
+    }
+
+    // 폴더 타입 카드인데 folderId가 없으면 자동으로 새 폴더 생성
+    if (cardForm.type === "folder" && !cardForm.folderId) {
+      try {
+        const res = await fetch("/api/card-layout/folders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: cardForm.title || "새 폴더",
+            description: cardForm.description || "",
+          }),
+        });
+        
+        if (!res.ok) {
+          const errorText = await res.text();
+          console.error("폴더 생성 실패:", errorText);
+          alert("폴더 생성에 실패했습니다.");
+          return;
+        }
+        
+        const newFolder = await res.json();
+        cardData.folderId = newFolder.id;
+        // 폴더 목록 캐시 무효화
+        queryClient.invalidateQueries({ queryKey: ["/api/card-layout/folders"] });
+      } catch (error) {
+        console.error("폴더 생성 실패:", error);
+        alert("폴더 생성에 실패했습니다.");
+        return;
+      }
     }
 
     saveCardMutation.mutate(cardData);
