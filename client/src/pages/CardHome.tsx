@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { 
   ArrowLeft, Plus, Settings, MessageCircle, Folder, Link as LinkIcon,
@@ -26,6 +26,7 @@ const ICON_MAP: Record<string, any> = {
 
 export default function CardHome({ isEditMode = false, isDesktopMode = false }: CardHomeProps) {
   const [, setLocation] = useLocation();
+  const queryClient = useQueryClient();
   const [currentFolderId, setCurrentFolderId] = useState<number | null>(null);
   const [folderHistory, setFolderHistory] = useState<Array<{ id: number | null; title: string }>>([
     { id: null, title: "홈" }
@@ -39,15 +40,39 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
       : ["/api/card-layout/cards/home"],
   });
 
+  // 사용자의 카드 조회 기록 (NEW 뱃지 판별용)
+  const { data: cardViews = [] } = useQuery<Array<{ id: number; userId: string; cardItemId: number; firstViewedAt: Date }>>({
+    queryKey: ["/api/card-layout/card-views"],
+  });
+
   // 폴더 정보 조회 (폴더 내부일 때)
   const { data: currentFolder } = useQuery<CardFolder>({
     queryKey: currentFolderId ? [`/api/card-layout/folders/${currentFolderId}`] : [],
     enabled: currentFolderId !== null,
   });
 
-  const handleCardClick = (card: CardItem, e: React.MouseEvent) => {
+  // 카드가 NEW인지 확인하는 함수
+  const isCardNew = (cardId: number): boolean => {
+    return !cardViews.some(view => view.cardItemId === cardId);
+  };
+
+  const handleCardClick = async (card: CardItem, e: React.MouseEvent) => {
     // 편집 모드에서는 아무 것도 하지 않음
     if (isEditMode) return;
+
+    // 💡 카드를 "읽음" 상태로 표시 (NEW 뱃지 제거용)
+    if (isCardNew(card.id)) {
+      try {
+        await fetch(`/api/card-layout/cards/${card.id}/view`, {
+          method: "POST",
+          credentials: "include",
+        });
+        // 카드 조회 기록 쿼리 무효화하여 NEW 뱃지 즉시 제거
+        queryClient.invalidateQueries({ queryKey: ["/api/card-layout/card-views"] });
+      } catch (error) {
+        console.error("[카드 조회 기록 실패]", error);
+      }
+    }
 
     // 채팅방 카드는 flip 기능 (한 번 탭하면 뒤집기, 다시 탭하면 뒤집기 또는 더블 탭으로 진입)
     if (card.type === "chat" && card.chatRoomId) {
@@ -295,6 +320,12 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
                             {card.unreadCount > 99 ? '99+' : card.unreadCount}
                           </div>
                         )}
+                        {/* NEW 뱃지 - 좌상단 고정 */}
+                        {isCardNew(card.id) && (
+                          <div className="absolute top-3 left-3 flex items-center justify-center px-2 py-1 bg-gradient-to-r from-yellow-400 to-orange-500 text-white live-tile-label font-bold shadow-lg" style={{ borderRadius: '4px' }}>
+                            NEW
+                          </div>
+                        )}
                         {/* 1x1 카드: 아이콘 중앙 + 제목 하단 */}
                         {card.gridSizeX === 1 && card.gridSizeY === 1 ? (
                           <div className={`absolute inset-0 flex flex-col items-center justify-center p-3 ${card.image ? "bg-black/40" : ""}`}>
@@ -382,6 +413,12 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
                           alt={card.title}
                           className="w-full h-full object-cover"
                         />
+                      </div>
+                    )}
+                    {/* NEW 뱃지 - 좌상단 고정 */}
+                    {isCardNew(card.id) && (
+                      <div className="absolute top-3 left-3 flex items-center justify-center px-2 py-1 bg-gradient-to-r from-yellow-400 to-orange-500 text-white live-tile-label font-bold shadow-lg z-10" style={{ borderRadius: '4px' }}>
+                        NEW
                       </div>
                     )}
                     {/* 1x1 카드: 아이콘 중앙 + 제목 하단 */}
