@@ -671,6 +671,12 @@ export default function CardLayoutEditor({
     if (!over.id.toString().startsWith('cell-')) {
       const targetCard = cards.find(c => c.id === over.id);
       
+      // 폴더 카드를 다른 폴더로 이동하려는 경우 막기 (중첩 폴더 미지원)
+      if (draggedCard.type === 'folder') {
+        alert('폴더는 다른 폴더 안에 넣을 수 없습니다.');
+        return;
+      }
+      
       if (targetCard && targetCard.type === 'folder' && targetCard.folderId) {
         // 드래그한 카드를 폴더로 이동
         try {
