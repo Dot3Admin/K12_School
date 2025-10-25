@@ -258,7 +258,7 @@ function TabletLayout() {
               {activeTab === "card" && isCardEditMode && (
                 <div className="flex items-center justify-between mb-4">
                   <h1 className="text-xl font-bold text-gray-900 dark:text-white">
-                    레이아웃 편집
+                    편집
                   </h1>
                   <div className="flex gap-2">
                     <Button size="sm" variant="outline" onClick={() => setCardEditTrigger('folder')}>
