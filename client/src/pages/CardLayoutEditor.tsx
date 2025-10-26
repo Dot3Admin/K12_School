@@ -1163,7 +1163,7 @@ export default function CardLayoutEditor({
   }
 
   return (
-    <div className={`${isDesktopMode ? "h-full flex flex-col" : "h-screen flex flex-col"} bg-gray-50 dark:bg-gray-900`}>
+    <div className={`${isDesktopMode ? "h-full flex flex-col" : "fixed inset-0 flex flex-col"} bg-gray-50 dark:bg-gray-900`}>
       {/* 데스크탑 모드가 아닐 때만 헤더 표시 (TabletLayout에서 렌더링) */}
       {!isDesktopMode && (
         <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 py-3 flex-shrink-0">
