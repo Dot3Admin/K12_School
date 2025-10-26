@@ -203,10 +203,6 @@ export function ImageLayoutEditor({
       return;
     }
     
-    // 실제 DOM 요소들의 위치를 기준으로 계산
-    const containerRect = container.getBoundingClientRect();
-    const imgRect = img.getBoundingClientRect();
-
     // Canvas 생성
     const canvas = document.createElement('canvas');
     canvas.width = cardPixelWidth;
@@ -218,20 +214,46 @@ export function ImageLayoutEditor({
       return;
     }
 
-    // 카드 영역 (컨테이너 중앙에 위치)
-    const cardLeft = containerRect.left + (containerRect.width - cardPixelWidth) / 2;
-    const cardTop = containerRect.top + (containerRect.height - cardPixelHeight) / 2;
-
-    // 이미지 좌표계에서 크롭 영역 계산
-    // (카드 영역의 절대 위치 - 이미지의 절대 위치) = 이미지 내에서의 카드 위치
-    const offsetX = cardLeft - imgRect.left;
-    const offsetY = cardTop - imgRect.top;
-
-    // 스케일을 고려하여 원본 이미지 좌표로 변환
-    const cropX = offsetX / transform.scale;
-    const cropY = offsetY / transform.scale;
+    // 현재 transform 상태를 기반으로 원본 이미지에서 크롭할 영역 계산
+    // transform.x, transform.y는 렌더링된 이미지의 중심점 오프셋 (픽셀)
+    // transform.scale은 원본 대비 렌더링 배율
+    
+    // 컨테이너 중앙이 기준점
+    const containerRect = container.getBoundingClientRect();
+    const containerCenterX = containerRect.width / 2;
+    const containerCenterY = containerRect.height / 2;
+    
+    // 카드가 컨테이너 중앙에 위치
+    const cardCenterX = containerCenterX;
+    const cardCenterY = containerCenterY;
+    
+    // 렌더링된 이미지의 중심점 (컨테이너 좌표계)
+    const renderedImgCenterX = containerCenterX + transform.x;
+    const renderedImgCenterY = containerCenterY + transform.y;
+    
+    // 카드 영역의 좌상단 (컨테이너 좌표계)
+    const cardLeft = cardCenterX - cardPixelWidth / 2;
+    const cardTop = cardCenterY - cardPixelHeight / 2;
+    
+    // 카드 영역의 좌상단이 렌더링된 이미지에서 어디에 위치하는지
+    const offsetXInRendered = cardLeft - (renderedImgCenterX - (img.naturalWidth * transform.scale) / 2);
+    const offsetYInRendered = cardTop - (renderedImgCenterY - (img.naturalHeight * transform.scale) / 2);
+    
+    // 원본 이미지 좌표로 변환
+    const cropX = offsetXInRendered / transform.scale;
+    const cropY = offsetYInRendered / transform.scale;
     const cropWidth = cardPixelWidth / transform.scale;
     const cropHeight = cardPixelHeight / transform.scale;
+
+    console.log('Crop calculation:', {
+      containerSize: { width: containerRect.width, height: containerRect.height },
+      containerCenter: { x: containerCenterX, y: containerCenterY },
+      transform,
+      renderedImgCenter: { x: renderedImgCenterX, y: renderedImgCenterY },
+      cardArea: { left: cardLeft, top: cardTop, width: cardPixelWidth, height: cardPixelHeight },
+      naturalImageSize: { width: img.naturalWidth, height: img.naturalHeight },
+      cropArea: { x: cropX, y: cropY, width: cropWidth, height: cropHeight },
+    });
 
     // Canvas에 크롭된 이미지 그리기
     ctx.drawImage(
@@ -249,6 +271,10 @@ export function ImageLayoutEditor({
     // Blob으로 변환
     canvas.toBlob((blob) => {
       if (blob) {
+        console.log('크롭 완료:', {
+          originalImage: imageUrl,
+          croppedImage: 'generated blob',
+        });
         onSave(blob);
       } else {
         console.error('Failed to create blob');
