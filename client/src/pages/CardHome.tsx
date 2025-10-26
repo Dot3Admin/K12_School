@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { 
@@ -32,6 +32,43 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
     { id: null, title: "홈" }
   ]);
   const [flippedCards, setFlippedCards] = useState<Set<number>>(new Set());
+  
+  // 🔄 브라우저 뒤로가기 감지를 위한 popstate 이벤트 핸들러
+  useEffect(() => {
+    // 초기 마운트 시 홈 state 설정 (이미 state가 없는 경우에만)
+    if (!window.history.state?.cardFolderId) {
+      window.history.replaceState(
+        { cardFolderId: null, cardFolderTitle: "카드 홈" },
+        '',
+        window.location.pathname + window.location.search
+      );
+      console.log(`[HISTORY] 초기 홈 state 설정`);
+    }
+
+    const handlePopState = (event: PopStateEvent) => {
+      if (event.state?.cardFolderId !== undefined) {
+        // 브라우저 뒤로가기로 폴더 히스토리 복원
+        const folderId = event.state.cardFolderId;
+        const folderTitle = event.state.cardFolderTitle || "폴더";
+        
+        console.log(`[POPSTATE] 폴더 복원: ID=${folderId}, 제목=${folderTitle}`);
+        
+        if (folderId === null) {
+          // 홈으로 돌아감
+          setFolderHistory([{ id: null, title: "홈" }]);
+          setCurrentFolderId(null);
+        } else {
+          // 특정 폴더로 돌아감 (히스토리 재구성)
+          setCurrentFolderId(folderId);
+          // 히스토리 재구성은 복잡하므로 간단히 현재 폴더만 설정
+          setFolderHistory([{ id: null, title: "홈" }, { id: folderId, title: folderTitle }]);
+        }
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   // 현재 사용자 정보
   const { data: user } = useQuery<any>({ queryKey: ["/api/user"] });
@@ -145,9 +182,21 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
 
     // 폴더 카드는 진입
     if (card.type === "folder" && card.folderId) {
-      // 폴더 진입
-      setFolderHistory([...folderHistory, { id: card.folderId, title: card.title }]);
+      // 폴더 진입 - 브라우저 히스토리에 추가
+      const newHistory = [...folderHistory, { id: card.folderId, title: card.title }];
+      setFolderHistory(newHistory);
       setCurrentFolderId(card.folderId);
+      
+      // 🔄 브라우저 히스토리에 폴더 state 추가 (뒤로가기 지원)
+      window.history.pushState(
+        { 
+          cardFolderId: card.folderId, 
+          cardFolderTitle: card.title 
+        },
+        '',
+        window.location.pathname + window.location.search
+      );
+      console.log(`[HISTORY] 폴더 진입: ID=${card.folderId}, 제목=${card.title}`);
     } else if (card.type === "link") {
       // 링크(shortcut) - 일반 라우트 또는 채팅방으로 이동
       if (card.targetRoute) {
@@ -186,14 +235,6 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
           console.error(`채팅방 ID ${card.targetChatRoomId}를 찾을 수 없습니다.`);
         }
       }
-    }
-  };
-
-  const handleBack = () => {
-    if (folderHistory.length > 1) {
-      const newHistory = folderHistory.slice(0, -1);
-      setFolderHistory(newHistory);
-      setCurrentFolderId(newHistory[newHistory.length - 1].id);
     }
   };
 
@@ -292,7 +333,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={currentFolderId !== null ? handleBack : () => window.history.back()}
+                onClick={() => window.history.back()}
                 className="flex items-center gap-2"
               >
                 <ArrowLeft className="h-4 w-4" />
