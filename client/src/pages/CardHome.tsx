@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { 
@@ -39,6 +39,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
     { id: null, title: "홈" }
   ]);
   const [flippedCards, setFlippedCards] = useState<Set<number>>(new Set());
+  const isNavigatingRef = useRef(false);
   
   // 🔄 폴더 또는 location 변경 시 flip 상태 초기화
   useEffect(() => {
@@ -84,6 +85,23 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
   const { data: conversations = [] } = useQuery<any[]>({
     queryKey: ["/api/conversations"],
   });
+
+  // 뒤로가기 핸들러 (중복 실행 방지)
+  const handleBack = useCallback(() => {
+    if (isNavigatingRef.current) {
+      console.log('[뒤로가기] 이미 실행 중 - 무시');
+      return;
+    }
+    
+    isNavigatingRef.current = true;
+    console.log('[뒤로가기] 실행');
+    window.history.back();
+    
+    // 500ms 후 플래그 초기화
+    setTimeout(() => {
+      isNavigatingRef.current = false;
+    }, 500);
+  }, []);
 
   // 카드가 NEW인지 확인하는 함수
   const isCardNew = (card: CardItem): boolean => {
@@ -306,7 +324,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => window.history.back()}
+                onClick={handleBack}
                 className="flex items-center gap-2"
               >
                 <ArrowLeft className="h-4 w-4" />
