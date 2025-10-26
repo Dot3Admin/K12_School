@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { 
@@ -32,36 +32,6 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
     { id: null, title: "홈" }
   ]);
   const [flippedCards, setFlippedCards] = useState<Set<number>>(new Set());
-  const gridContainerRef = useRef<HTMLDivElement>(null);
-  
-  // 그리드 컨테이너 크기 측정 (ImageLayoutEditor 비율 계산용)
-  useEffect(() => {
-    const measureGrid = () => {
-      const container = gridContainerRef.current;
-      if (!container) return;
-      
-      const containerWidth = container.offsetWidth;
-      const availableWidth = containerWidth - (3 * 10); // 3개 gap
-      const cellWidth = availableWidth / 4;
-      const cellHeight = 70;
-      
-      console.log('📐 [CardHome] Grid cell size:', {
-        containerWidth,
-        cellWidth: cellWidth.toFixed(2),
-        cellHeight,
-        ratio: (cellWidth / cellHeight).toFixed(2),
-      });
-    };
-    
-    // 초기 측정 및 리사이즈 시 재측정
-    const timer = setTimeout(measureGrid, 100);
-    window.addEventListener('resize', measureGrid);
-    
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('resize', measureGrid);
-    };
-  }, []);
 
   // 현재 보고 있는 카드 조회 (홈 또는 폴더 내부)
   const { data: cards = [], isLoading } = useQuery<(CardItem & { unreadCount?: number; recentMessages?: any[] })[]>({
@@ -337,7 +307,6 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
           </div>
         ) : (
           <div 
-            ref={gridContainerRef}
             className="grid"
             style={{
               gridTemplateColumns: "repeat(4, 1fr)",
