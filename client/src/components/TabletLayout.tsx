@@ -259,14 +259,15 @@ function TabletLayout() {
       return;
     }
     
-    if (location.startsWith("/chat/") || location.startsWith("/management/")) {
+    if (location.startsWith("/chat/") || location.startsWith("/management/") || location.startsWith("/group-chat/")) {
       const parts = location.split("/");
       const agentId = parseInt(parts[2]);
       if (!isNaN(agentId)) {
         setSelectedAgentId(agentId);
         if (location.startsWith("/management/")) {
           setActiveTab("management");
-        } else {
+        } else if (activeTab !== "card") {
+          // 카드 탭에서 채팅방으로 이동하는 경우 카드 탭 유지
           setActiveTab("chat");
         }
       }
@@ -277,11 +278,11 @@ function TabletLayout() {
       } else if (location === "/") {
         // 홈 경로는 카드 탭으로 (이미 설정되어 있을 것)
         // activeTab을 변경하지 않음
-      } else {
+      } else if (activeTab !== "card") {
         setActiveTab("chat");
       }
     }
-  }, [location]);
+  }, [location, activeTab]);
 
   // 카드 홈에서 운영 탭 메뉴 클릭 이벤트 처리
   useEffect(() => {
