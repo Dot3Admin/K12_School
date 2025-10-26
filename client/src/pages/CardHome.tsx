@@ -396,12 +396,13 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
             }}
           >
             {cards.map((card) => {
-              // 카드 크기 계산 (작은 카드: 1×1, 1×2, 2×1, 2×2 / 큰 카드: 그 외 모두)
+              // 카드 크기 계산
               const cardWidth = card.gridSizeX || 1;
               const cardHeight = card.gridSizeY || 1;
-              // 작은 카드: 가로 AND 세로 모두 2 이하 → 메시지 숫자 뱃지만
-              // 큰 카드: 작은 카드가 아닌 모든 카드 → 마지막 메시지 미리보기 + 숫자 뱃지
+              // 작은 카드 (1×1, 1×2, 2×1, 2×2): 메시지 숫자 뱃지만
               const isSmallCard = cardWidth <= 2 && cardHeight <= 2;
+              // 세로로 긴 카드 (1×3, 1×4, 2×3, 2×4): 제목 + 메시지만 (2행 제한)
+              const isTallCard = cardHeight >= 3 && cardWidth <= 2;
               
               return (
               <div
@@ -468,7 +469,8 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
                   <div className={`absolute inset-0 flex flex-col p-3 ${card.image ? "bg-black/40" : ""}`}>
                     <div className="flex-1 flex flex-col justify-center text-white">
                       <h3 className="live-tile-title mb-1 line-clamp-1 truncate">{card.title}</h3>
-                      {card.description && (
+                      {/* 세로로 긴 채팅 카드는 설명 제거 (제목 + 메시지만 2행 표시) */}
+                      {!(isTallCard && card.type === "chat") && card.description && (
                         <p className="live-tile-subtitle text-white/80 line-clamp-1 truncate">
                           {card.description}
                         </p>
