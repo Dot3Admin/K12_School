@@ -23,6 +23,8 @@ import {
   cardFolders,
   cardItems,
   userCardViews,
+  boards,
+  boardPosts,
   type User,
   type UpsertUser,
   type Agent,
@@ -62,6 +64,10 @@ import {
   type InsertCardItem,
   type UserCardView,
   type InsertUserCardView,
+  type Board,
+  type InsertBoard,
+  type BoardPost,
+  type InsertBoardPost,
   insertGroupChatSchema,
   insertGroupChatMemberSchema,
   insertGroupChatAgentSchema,
@@ -2991,6 +2997,154 @@ export class DatabaseStorage implements IStorage {
       }
     } catch (error) {
       console.error('[💬 그룹 채팅 조회 기록 실패]:', error);
+      throw error;
+    }
+  }
+
+  // ==================== 게시판 관련 ====================
+
+  // 모든 활성화된 게시판 목록 조회 (order 순으로 정렬)
+  async getBoards(): Promise<Board[]> {
+    try {
+      const result = await db
+        .select()
+        .from(boards)
+        .where(eq(boards.isActive, true))
+        .orderBy(boards.order);
+      return result as Board[];
+    } catch (error) {
+      console.error('[📋 게시판 목록 조회 실패]:', error);
+      throw error;
+    }
+  }
+
+  // 특정 게시판 조회
+  async getBoardById(id: number): Promise<Board | null> {
+    try {
+      const [result] = await db
+        .select()
+        .from(boards)
+        .where(eq(boards.id, id));
+      return result ? (result as Board) : null;
+    } catch (error) {
+      console.error(`[📋 게시판 조회 실패] ID: ${id}:`, error);
+      throw error;
+    }
+  }
+
+  // 게시판 생성 (운영자 전용)
+  async createBoard(data: InsertBoard): Promise<Board> {
+    try {
+      const [result] = await db
+        .insert(boards)
+        .values(data)
+        .returning();
+      console.log(`[📋 게시판 생성] 제목: ${data.title}`);
+      return result as Board;
+    } catch (error) {
+      console.error('[📋 게시판 생성 실패]:', error);
+      throw error;
+    }
+  }
+
+  // 게시판 업데이트
+  async updateBoard(id: number, data: Partial<InsertBoard>): Promise<Board> {
+    try {
+      const [result] = await db
+        .update(boards)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(boards.id, id))
+        .returning();
+      console.log(`[📋 게시판 업데이트] ID: ${id}`);
+      return result as Board;
+    } catch (error) {
+      console.error(`[📋 게시판 업데이트 실패] ID: ${id}:`, error);
+      throw error;
+    }
+  }
+
+  // 게시판의 게시물 목록 조회 (고정 게시물 우선, 최신순)
+  async getBoardPosts(boardId: number): Promise<BoardPost[]> {
+    try {
+      const result = await db
+        .select()
+        .from(boardPosts)
+        .where(eq(boardPosts.boardId, boardId))
+        .orderBy(desc(boardPosts.isPinned), desc(boardPosts.createdAt));
+      return result as BoardPost[];
+    } catch (error) {
+      console.error(`[📝 게시물 목록 조회 실패] boardId: ${boardId}:`, error);
+      throw error;
+    }
+  }
+
+  // 특정 게시물 조회
+  async getBoardPostById(id: number): Promise<BoardPost | null> {
+    try {
+      const [result] = await db
+        .select()
+        .from(boardPosts)
+        .where(eq(boardPosts.id, id));
+      return result ? (result as BoardPost) : null;
+    } catch (error) {
+      console.error(`[📝 게시물 조회 실패] ID: ${id}:`, error);
+      throw error;
+    }
+  }
+
+  // 게시물 작성 (운영자 전용)
+  async createBoardPost(data: InsertBoardPost): Promise<BoardPost> {
+    try {
+      const [result] = await db
+        .insert(boardPosts)
+        .values(data)
+        .returning();
+      console.log(`[📝 게시물 작성] 제목: ${data.title}`);
+      return result as BoardPost;
+    } catch (error) {
+      console.error('[📝 게시물 작성 실패]:', error);
+      throw error;
+    }
+  }
+
+  // 게시물 수정
+  async updateBoardPost(id: number, data: Partial<InsertBoardPost>): Promise<BoardPost> {
+    try {
+      const [result] = await db
+        .update(boardPosts)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(boardPosts.id, id))
+        .returning();
+      console.log(`[📝 게시물 업데이트] ID: ${id}`);
+      return result as BoardPost;
+    } catch (error) {
+      console.error(`[📝 게시물 업데이트 실패] ID: ${id}:`, error);
+      throw error;
+    }
+  }
+
+  // 게시물 삭제
+  async deleteBoardPost(id: number): Promise<void> {
+    try {
+      await db
+        .delete(boardPosts)
+        .where(eq(boardPosts.id, id));
+      console.log(`[📝 게시물 삭제] ID: ${id}`);
+    } catch (error) {
+      console.error(`[📝 게시물 삭제 실패] ID: ${id}:`, error);
+      throw error;
+    }
+  }
+
+  // 게시물 조회수 증가
+  async incrementPostViewCount(id: number): Promise<void> {
+    try {
+      await db
+        .update(boardPosts)
+        .set({ viewCount: sql`${boardPosts.viewCount} + 1` })
+        .where(eq(boardPosts.id, id));
+    } catch (error) {
+      console.error(`[📝 조회수 증가 실패] ID: ${id}:`, error);
       throw error;
     }
   }
