@@ -40,6 +40,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
   ]);
   const [flippedCards, setFlippedCards] = useState<Set<number>>(new Set());
   const isNavigatingRef = useRef(false);
+  const lastCardClickRef = useRef<{ cardId: number; timestamp: number } | null>(null);
   
   // 🔄 폴더 또는 location 변경 시 flip 상태 초기화
   useEffect(() => {
@@ -115,6 +116,16 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
   const handleCardClick = async (card: CardItem, e: React.MouseEvent) => {
     // 편집 모드에서는 아무 것도 하지 않음
     if (isEditMode) return;
+
+    // 🚨 중복 클릭 방지 (300ms 내 같은 카드 재클릭 무시)
+    const now = Date.now();
+    if (lastCardClickRef.current && 
+        lastCardClickRef.current.cardId === card.id && 
+        now - lastCardClickRef.current.timestamp < 300) {
+      console.log(`[카드 클릭 무시] 중복 클릭 감지 (${now - lastCardClickRef.current.timestamp}ms 이내)`);
+      return;
+    }
+    lastCardClickRef.current = { cardId: card.id, timestamp: now };
 
     console.log(`[카드 클릭] ID: ${card.id}, 타입: ${card.type}, NEW: ${isCardNew(card)}`);
 
@@ -387,7 +398,10 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
               return (
               <div
                 key={card.id}
-                onClick={(e) => handleCardClick(card, e)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleCardClick(card, e);
+                }}
                 className={`
                   relative group overflow-hidden
                   ${!isEditMode ? "hover:brightness-110 cursor-pointer active:brightness-95" : ""}
