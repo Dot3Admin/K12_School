@@ -70,12 +70,17 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
     if (isEditMode) return;
 
     // 💡 카드를 "읽음" 상태로 표시 (NEW 뱃지 제거용)
-    if (isCardNew(card.id)) {
+    const cardIsNew = isCardNew(card.id);
+    console.log(`[CardHome] 카드 클릭 - ID: ${card.id}, 타입: ${card.type}, NEW: ${cardIsNew}`);
+    
+    if (cardIsNew) {
       try {
-        await fetch(`/api/card-layout/cards/${card.id}/view`, {
+        console.log(`[CardHome] 조회 기록 API 호출 시작 - 카드 ID: ${card.id}`);
+        const response = await fetch(`/api/card-layout/cards/${card.id}/view`, {
           method: "POST",
           credentials: "include",
         });
+        console.log(`[CardHome] 조회 기록 API 완료 - 카드 ID: ${card.id}, 상태: ${response.status}`);
         // 카드 조회 기록 쿼리 무효화하여 NEW 뱃지 즉시 제거
         queryClient.invalidateQueries({ queryKey: ["/api/card-layout/card-views"] });
       } catch (error) {
