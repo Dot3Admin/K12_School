@@ -65,43 +65,52 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
 
   // 카드가 NEW인지 확인하는 함수
   const isCardNew = (cardId: number): boolean => {
-    return !cardViews.some(view => view.cardItemId === cardId);
+    const isNew = !cardViews.some(view => view.cardItemId === cardId);
+    console.log(`[NEW 체크] 카드 ${cardId}: ${isNew}, cardViews 개수: ${cardViews.length}`);
+    return isNew;
   };
 
   const handleCardClick = async (card: CardItem, e: React.MouseEvent) => {
     // 편집 모드에서는 아무 것도 하지 않음
     if (isEditMode) return;
 
+    console.log(`[카드 클릭] ID: ${card.id}, 타입: ${card.type}, NEW: ${isCardNew(card.id)}`);
+
     // 💡 카드를 "읽음" 상태로 표시 (NEW 뱃지 제거용)
     if (isCardNew(card.id)) {
-      try {
-        // 1. 먼저 캐시를 즉시 업데이트 (화면 즉시 반영)
-        queryClient.setQueryData(
-          ["/api/card-layout/card-views"],
-          (old: any[] = []) => [
+      console.log(`[NEW 처리 시작] 카드 ${card.id}`);
+      
+      // 1. 먼저 캐시를 즉시 업데이트 (화면 즉시 반영)
+      queryClient.setQueryData(
+        ["/api/card-layout/card-views"],
+        (old: any[] = []) => {
+          const newViews = [
             ...old,
             {
-              id: Date.now(), // 임시 ID
-              userId: user?.id || "", // 현재 사용자
+              id: Date.now(),
+              userId: user?.id || "",
               cardItemId: card.id,
               firstViewedAt: new Date(),
             },
-          ]
-        );
+          ];
+          console.log(`[캐시 업데이트] 카드 ${card.id} 추가, 총 ${newViews.length}개`);
+          return newViews;
+        }
+      );
 
-        // 2. 서버에 기록 (백그라운드)
-        await fetch(`/api/card-layout/cards/${card.id}/view`, {
-          method: "POST",
-          credentials: "include",
-        });
-
-        // 3. 서버 데이터로 동기화 (백그라운드)
+      // 2. 서버에 기록 (백그라운드, await 제거)
+      fetch(`/api/card-layout/cards/${card.id}/view`, {
+        method: "POST",
+        credentials: "include",
+      }).then(() => {
+        console.log(`[서버 기록 완료] 카드 ${card.id}`);
+        // 3. 서버 기록 완료 후 재동기화
         queryClient.refetchQueries({ queryKey: ["/api/card-layout/card-views"] });
-      } catch (error) {
+      }).catch((error) => {
         console.error("[카드 조회 기록 실패]", error);
         // 실패 시 롤백
         queryClient.invalidateQueries({ queryKey: ["/api/card-layout/card-views"] });
-      }
+      });
     }
 
     // 채팅방 카드는 flip 기능 (한 번 탭하면 뒤집기, 다시 탭하면 뒤집기 또는 더블 탭으로 진입)
