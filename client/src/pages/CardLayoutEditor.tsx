@@ -450,10 +450,6 @@ interface CardLayoutEditorProps {
   initialFolderId?: number | null;
   pendingCardForChat?: { chatRoomId: number; chatRoomTitle: string } | null;
   onPendingCardProcessed?: () => void;
-  onCardEditRequest?: (card: CardItem | null, mode: 'create' | 'edit' | 'image') => void;
-  externalEditingCard?: CardItem | null;
-  externalCardForm?: any;
-  onExternalCardFormChange?: (form: any) => void;
 }
 
 export default function CardLayoutEditor({ 
@@ -463,11 +459,7 @@ export default function CardLayoutEditor({
   onTriggerComplete,
   initialFolderId = null,
   pendingCardForChat = null,
-  onPendingCardProcessed,
-  onCardEditRequest,
-  externalEditingCard,
-  externalCardForm,
-  onExternalCardFormChange
+  onPendingCardProcessed
 }: CardLayoutEditorProps = {}) {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
@@ -1201,14 +1193,6 @@ export default function CardLayoutEditor({
     }
   }, [trigger, onTriggerComplete]);
 
-  // 데스크탑 모드: 다이얼로그 대신 오른쪽 패널로 카드 편집 전달
-  useEffect(() => {
-    if (isDesktopMode && editDialogOpen && onCardEditRequest) {
-      onCardEditRequest(editingCard, 'edit');
-      // setEditDialogOpen(false); // 다이얼로그는 닫지 않음 (데스크탑에서는 표시 안 함)
-    }
-  }, [isDesktopMode, editDialogOpen, editingCard, onCardEditRequest]);
-
   // initialFolderId 처리: 폴더 편집 모드로 진입
   useEffect(() => {
     if (effectiveInitialFolderId !== null && folders.length > 0) {
@@ -1422,8 +1406,7 @@ export default function CardLayoutEditor({
         )}
       </div>
 
-      {/* 카드 편집 다이얼로그 (데스크탑 모드에서는 표시 안 함) */}
-      {!isDesktopMode && (
+      {/* 카드 편집 다이얼로그 */}
       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
         <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col">
           <DialogHeader className="flex-shrink-0">
@@ -1903,7 +1886,6 @@ export default function CardLayoutEditor({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      )}
 
       {/* 폴더 생성 다이얼로그 */}
       <Dialog open={folderDialogOpen} onOpenChange={setFolderDialogOpen}>
