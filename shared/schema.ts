@@ -1396,9 +1396,9 @@ export const cardItems = pgTable("card_items", {
   customIcon: varchar("custom_icon", { length: 500 }), // 업로드된 커스텀 아이콘 이미지 URL
   
   // 타입별 참조 ID
-  chatRoomId: integer("chat_room_id").references(() => groupChats.id), // type='chat'일 때
+  chatRoomId: integer("chat_room_id"), // type='chat'일 때 - 그룹 채팅 또는 1:1 대화 ID
   folderId: integer("folder_id").references(() => cardFolders.id), // type='folder'일 때
-  targetChatRoomId: integer("target_chat_room_id").references(() => groupChats.id), // type='link'일 때
+  targetChatRoomId: integer("target_chat_room_id"), // type='link'일 때 - 그룹 채팅 또는 1:1 대화 ID
   sourceFolderId: integer("source_folder_id").references(() => cardFolders.id), // type='link'일 때 (원본 폴더)
   targetRoute: varchar("target_route", { length: 200 }), // type='link'일 때 일반 라우트 경로 (/management, /analytics 등)
   
