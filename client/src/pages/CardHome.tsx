@@ -36,16 +36,20 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
   // 🔄 브라우저 뒤로가기 감지를 위한 popstate 이벤트 핸들러
   useEffect(() => {
     // 초기 마운트 시 홈 state 설정 (이미 state가 없는 경우에만)
-    if (!window.history.state?.cardFolderId) {
+    if (!window.history.state?.cardFolderId && window.history.state?.cardFolderId !== null) {
       window.history.replaceState(
         { cardFolderId: null, cardFolderTitle: "카드 홈" },
         '',
         window.location.pathname + window.location.search
       );
       console.log(`[HISTORY] 초기 홈 state 설정`);
+    } else {
+      console.log(`[HISTORY] 기존 state 존재:`, window.history.state);
     }
 
     const handlePopState = (event: PopStateEvent) => {
+      console.log(`[POPSTATE] 이벤트 발생! state:`, event.state, `현재 경로:`, window.location.pathname);
+      
       if (event.state?.cardFolderId !== undefined) {
         // 브라우저 뒤로가기로 폴더 히스토리 복원
         const folderId = event.state.cardFolderId;
@@ -63,11 +67,17 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
           // 히스토리 재구성은 복잡하므로 간단히 현재 폴더만 설정
           setFolderHistory([{ id: null, title: "홈" }, { id: folderId, title: folderTitle }]);
         }
+      } else {
+        console.log(`[POPSTATE] cardFolderId 없음, state:`, event.state);
       }
     };
 
+    console.log(`[HISTORY] popstate 리스너 등록`);
     window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    return () => {
+      console.log(`[HISTORY] popstate 리스너 해제`);
+      window.removeEventListener('popstate', handlePopState);
+    };
   }, []);
 
   // 현재 사용자 정보
