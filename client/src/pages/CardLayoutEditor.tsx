@@ -473,6 +473,9 @@ export default function CardLayoutEditor({
   const folderIdFromUrl = urlParams.get('folderId');
   const pendingChatIdFromUrl = urlParams.get('pendingChatId');
   const pendingChatTitleFromUrl = urlParams.get('pendingChatTitle');
+  const createBoardCard = urlParams.get('createBoardCard') === 'true';
+  const boardId = urlParams.get('boardId');
+  const boardTitle = urlParams.get('boardTitle');
   const effectiveInitialFolderId = folderIdFromUrl ? parseInt(folderIdFromUrl, 10) : initialFolderId;
   
   const [currentFolderId, setCurrentFolderId] = useState<number | null>(effectiveInitialFolderId);
@@ -1178,6 +1181,53 @@ export default function CardLayoutEditor({
       window.history.replaceState({}, '', newUrl.toString());
     }
   }, [pendingChatIdFromUrl, pendingChatTitleFromUrl, cards, currentFolderId]);
+
+  // 게시판 카드 자동 생성 - 게시판 생성 후 카드 생성 다이얼로그 열기
+  useEffect(() => {
+    if (createBoardCard && boardId && boardTitle && cards) {
+      const title = decodeURIComponent(boardTitle);
+      const targetBoardId = parseInt(boardId, 10);
+      
+      // 1. 카드 이름 중복 체크 및 넘버 붙이기
+      let cardTitle = title;
+      const existingTitles = cards.map(c => c.title);
+      let counter = 1;
+      
+      while (existingTitles.includes(cardTitle)) {
+        counter++;
+        cardTitle = `${title} (${counter})`;
+      }
+      
+      // 2. 게시판 카드 폼 설정
+      resetCardForm();
+      setCardForm({
+        title: cardTitle,
+        description: "",
+        type: "board",
+        gridSizeX: 2,
+        gridSizeY: 2,
+        chatRoomId: null,
+        folderId: null,
+        targetChatRoomId: null,
+        targetRoute: `/boards/${targetBoardId}`,
+        parentFolderId: currentFolderId,
+        image: "",
+        originalImage: "",
+        imageTransform: null,
+        color: "",
+        icon: "",
+        customIcon: "",
+      });
+      setEditDialogOpen(true);
+      
+      // 3. URL에서 파라미터 제거
+      const newUrl = new URL(window.location.href);
+      newUrl.searchParams.delete('createBoardCard');
+      newUrl.searchParams.delete('boardId');
+      newUrl.searchParams.delete('boardTitle');
+      window.history.replaceState({}, '', newUrl.toString());
+    }
+  }, [createBoardCard, boardId, boardTitle, cards, currentFolderId]);
 
   // TabletLayout trigger 감지
   useEffect(() => {

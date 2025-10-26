@@ -27,6 +27,7 @@ Performance optimization priority: Fast startup and responsive UI.
     - **Document Processing**: AI summarization, key point extraction, full-text indexing, and agent-linked contextual responses.
     - **Authentication & Authorization**: Role-based access control and secure session management.
     - **Master Admin System**: Dashboard for system monitoring, user/agent/document/organization management, QA logs, and bulk operations.
+    - **Bulletin Board System**: Full bulletin board with role-based permissions (agent_admin, operation_admin, master_admin can create/edit/delete; regular users read-only). Integrated with card layout system for seamless board-to-card workflow.
     - **Internationalization**: Full multilingual support for UI and AI responses with intelligent language detection.
     - **Group Chat Management**: Participant notifications, user removal, and leave functionality.
     - **AI Response Enhancement**: Advanced conversational diversity, context-aware personalized interactions, and robust handling of incomplete responses.

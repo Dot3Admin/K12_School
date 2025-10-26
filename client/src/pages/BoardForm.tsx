@@ -8,6 +8,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "../hooks/useAuth";
 
+interface CreatedBoard {
+  id: number;
+  title: string;
+  description: string;
+}
+
 export default function BoardForm() {
   const [, setLocation] = useLocation();
   const { user } = useAuth();
@@ -17,6 +23,8 @@ export default function BoardForm() {
     title: "",
     description: "",
   });
+  
+  const [createdBoard, setCreatedBoard] = useState<CreatedBoard | null>(null);
 
   const isAdmin = user?.role === "master_admin" || user?.role === "operation_admin" || user?.role === "agent_admin";
 
@@ -36,9 +44,9 @@ export default function BoardForm() {
       
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (data: CreatedBoard) => {
       queryClient.invalidateQueries({ queryKey: ["/api/boards"] });
-      setLocation("/boards");
+      setCreatedBoard(data);
     },
     onError: (error: Error) => {
       alert(error.message);
@@ -54,6 +62,10 @@ export default function BoardForm() {
     }
     
     createBoardMutation.mutate(form);
+  };
+  
+  const handleCreateCard = () => {
+    setLocation(`/card-layout-editor?createBoardCard=true&boardId=${createdBoard?.id}&boardTitle=${encodeURIComponent(createdBoard?.title || "")}`);
   };
 
   if (!isAdmin) {
@@ -118,21 +130,53 @@ export default function BoardForm() {
               />
             </div>
 
-            <div className="flex gap-3 justify-end">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setLocation("/boards")}
-              >
-                취소
-              </Button>
-              <Button
-                type="submit"
-                disabled={createBoardMutation.isPending}
-              >
-                {createBoardMutation.isPending ? "생성 중..." : "게시판 만들기"}
-              </Button>
-            </div>
+            {!createdBoard ? (
+              <div className="flex gap-3 justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setLocation("/boards")}
+                >
+                  취소
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={createBoardMutation.isPending}
+                >
+                  {createBoardMutation.isPending ? "생성 중..." : "게시판 만들기"}
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg">
+                  <p className="text-green-800 dark:text-green-200 font-medium">
+                    ✓ 게시판 "{createdBoard.title}"이(가) 성공적으로 생성되었습니다!
+                  </p>
+                </div>
+                <div className="flex gap-3 justify-end">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setLocation("/boards")}
+                  >
+                    취소
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleCreateCard}
+                  >
+                    새 카드로 만들기
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => setLocation(`/boards/${createdBoard.id}`)}
+                  >
+                    게시판 보기
+                  </Button>
+                </div>
+              </div>
+            )}
           </form>
         </div>
       </div>
