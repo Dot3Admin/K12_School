@@ -33,6 +33,9 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
   ]);
   const [flippedCards, setFlippedCards] = useState<Set<number>>(new Set());
 
+  // 현재 사용자 정보
+  const { data: user } = useQuery<any>({ queryKey: ["/api/user"] });
+
   // 현재 보고 있는 카드 조회 (홈 또는 폴더 내부)
   const { data: cards = [], isLoading } = useQuery<(CardItem & { unreadCount?: number; recentMessages?: any[] })[]>({
     queryKey: currentFolderId 
@@ -72,14 +75,32 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
     // 💡 카드를 "읽음" 상태로 표시 (NEW 뱃지 제거용)
     if (isCardNew(card.id)) {
       try {
+        // 1. 먼저 캐시를 즉시 업데이트 (화면 즉시 반영)
+        queryClient.setQueryData(
+          ["/api/card-layout/card-views"],
+          (old: any[] = []) => [
+            ...old,
+            {
+              id: Date.now(), // 임시 ID
+              userId: user?.id || "", // 현재 사용자
+              cardItemId: card.id,
+              firstViewedAt: new Date(),
+            },
+          ]
+        );
+
+        // 2. 서버에 기록 (백그라운드)
         await fetch(`/api/card-layout/cards/${card.id}/view`, {
           method: "POST",
           credentials: "include",
         });
-        // 카드 조회 기록 쿼리 즉시 재요청하여 NEW 뱃지 제거
-        await queryClient.refetchQueries({ queryKey: ["/api/card-layout/card-views"] });
+
+        // 3. 서버 데이터로 동기화 (백그라운드)
+        queryClient.refetchQueries({ queryKey: ["/api/card-layout/card-views"] });
       } catch (error) {
         console.error("[카드 조회 기록 실패]", error);
+        // 실패 시 롤백
+        queryClient.invalidateQueries({ queryKey: ["/api/card-layout/card-views"] });
       }
     }
 
