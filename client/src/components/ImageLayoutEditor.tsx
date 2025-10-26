@@ -2,8 +2,6 @@ import { useState, useRef, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
-const GRID_SIZE = 70; // CardLayoutEditor와 동일
-
 interface ImageLayoutEditorProps {
   imageUrl: string;
   cardWidth: number; // 그리드 단위
@@ -47,14 +45,53 @@ export function ImageLayoutEditor({
   const containerRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
 
-  // 카드 픽셀 크기
-  const cardPixelWidth = cardWidth * GRID_SIZE;
-  const cardPixelHeight = cardHeight * GRID_SIZE;
+  // CardHome과 동일한 그리드 설정
+  // - 높이: 70px 고정
+  // - 너비: 화면 너비에 맞춰 자동 조정 (1fr)
+  // - 모바일에서 가로가 더 넓은 직사각형이 됨
+  const [actualGridCellWidth, setActualGridCellWidth] = useState(70); // 초기값
+  const GRID_CELL_HEIGHT = 70;
+  
+  // 실제 그리드 셀 크기 계산 (containerRef 크기 기반)
+  useEffect(() => {
+    if (!containerRef.current) return;
+    
+    const updateGridSize = () => {
+      const container = containerRef.current;
+      if (!container) return;
+      
+      const containerWidth = container.offsetWidth;
+      // CardHome과 동일: 4열 그리드, gap 10px
+      // 실제 가용 너비 = containerWidth - (3 gaps × 10px)
+      const availableWidth = containerWidth - (3 * 10);
+      const cellWidth = availableWidth / 4;
+      
+      console.log('📏 Grid cell size calculation:', {
+        containerWidth,
+        availableWidth,
+        cellWidth,
+        cellHeight: GRID_CELL_HEIGHT,
+        ratio: (cellWidth / GRID_CELL_HEIGHT).toFixed(2),
+      });
+      
+      setActualGridCellWidth(cellWidth);
+    };
+    
+    updateGridSize();
+    
+    window.addEventListener('resize', updateGridSize);
+    return () => window.removeEventListener('resize', updateGridSize);
+  }, []);
+  
+  // 카드 픽셀 크기 (CardHome과 동일한 비율)
+  const cardPixelWidth = cardWidth * actualGridCellWidth;
+  const cardPixelHeight = cardHeight * GRID_CELL_HEIGHT;
   
   console.log('📐 Card dimensions:', {
     cardWidth,
     cardHeight,
-    GRID_SIZE,
+    actualGridCellWidth,
+    GRID_CELL_HEIGHT,
     cardPixelWidth,
     cardPixelHeight,
     isSquare: cardPixelWidth === cardPixelHeight,
@@ -399,9 +436,9 @@ export function ImageLayoutEditor({
                   {Array.from({ length: cardWidth }).map((_, i) => (
                     <line
                       key={`v-${i}`}
-                      x1={i * GRID_SIZE}
+                      x1={i * actualGridCellWidth}
                       y1={0}
-                      x2={i * GRID_SIZE}
+                      x2={i * actualGridCellWidth}
                       y2={cardPixelHeight}
                       stroke="rgba(156,163,175,0.3)"
                       strokeWidth="1"
@@ -412,9 +449,9 @@ export function ImageLayoutEditor({
                     <line
                       key={`h-${i}`}
                       x1={0}
-                      y1={i * GRID_SIZE}
+                      y1={i * GRID_CELL_HEIGHT}
                       x2={cardPixelWidth}
-                      y2={i * GRID_SIZE}
+                      y2={i * GRID_CELL_HEIGHT}
                       stroke="rgba(156,163,175,0.3)"
                       strokeWidth="1"
                     />
