@@ -477,10 +477,31 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const isTablet = useIsTablet();
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
 
   // ✅ groupChatId 유효성 플래그 계산
   const isValidGroupChatId = !!(groupChatId && groupChatId !== 'undefined' && groupChatId !== 'null');
+
+  // 🔙 채팅방 진입 전 위치 저장 (채팅방 내부 이동은 저장하지 않음)
+  useEffect(() => {
+    // 현재 위치가 채팅방이 아닐 때만 referrer 저장
+    if (location && !location.startsWith('/group-chat/')) {
+      sessionStorage.setItem(`groupChatReferrer_${groupChatId}`, location);
+    }
+  }, []); // 컴포넌트 마운트 시 한 번만 실행
+
+  // 🔙 뒤로가기 핸들러 (채팅방 진입 전 위치로 복귀)
+  const handleGoBack = useCallback(() => {
+    const referrer = sessionStorage.getItem(`groupChatReferrer_${groupChatId}`);
+    sessionStorage.removeItem(`groupChatReferrer_${groupChatId}`);
+    
+    if (referrer && referrer !== location) {
+      setLocation(referrer);
+    } else {
+      // referrer가 없으면 카드 홈으로
+      setLocation('/card-home');
+    }
+  }, [groupChatId, location, setLocation]);
 
   // groupChatId가 없으면 홈으로 리다이렉트 (hooks 이후에 실행)
   useEffect(() => {
@@ -3314,7 +3335,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
           <h2 className="text-xl font-semibold mb-2">접근 제한</h2>
           <p className="text-muted-foreground mb-4">{errorMessage}</p>
           <button
-            onClick={() => window.history.back()}
+            onClick={() => setLocation('/card-home')}
             className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90"
           >
             돌아가기
@@ -3333,7 +3354,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
             <Button 
               variant="ghost" 
               size="icon"
-              onClick={() => window.history.back()}
+              onClick={handleGoBack}
             >
               <ChevronLeft className="w-5 h-5" />
             </Button>

@@ -93,7 +93,7 @@ interface ChatInterfaceProps {
 const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagementMode = false }, ref) => {
   const isTablet = useIsTablet();
   const { t, language } = useLanguage();
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   const [message, setMessage] = useState("");
   const [showMenu, setShowMenu] = useState(false);
   const [showFileModal, setShowFileModal] = useState(false);
@@ -111,6 +111,27 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
   const [showBasicInfoModal, setShowBasicInfoModal] = useState(false);
 
   const [conversation, setConversation] = useState<Conversation | null>(null);
+  
+  // 🔙 채팅방 진입 전 위치 저장 (채팅방 내부 이동은 저장하지 않음)
+  useEffect(() => {
+    // 현재 위치가 채팅방이 아닐 때만 referrer 저장
+    if (location && !location.startsWith('/chat/')) {
+      sessionStorage.setItem(`chatReferrer_${agent.id}`, location);
+    }
+  }, []); // 컴포넌트 마운트 시 한 번만 실행
+
+  // 🔙 뒤로가기 핸들러 (채팅방 진입 전 위치로 복귀)
+  const handleGoBack = () => {
+    const referrer = sessionStorage.getItem(`chatReferrer_${agent.id}`);
+    sessionStorage.removeItem(`chatReferrer_${agent.id}`);
+    
+    if (referrer && referrer !== location) {
+      setLocation(referrer);
+    } else {
+      // referrer가 없으면 카드 홈으로
+      setLocation('/card-home');
+    }
+  };
   const [optimisticMessages, setOptimisticMessages] = useState<Message[]>([]);
   const [isTyping, setIsTyping] = useState(false);
   const [notificationState, setNotificationState] = useState<"idle" | "waiting_input" | "waiting_approval">("idle");
@@ -1239,7 +1260,7 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
                   variant="ghost"
                   size="sm"
                   className="p-1"
-                  onClick={() => window.history.back()}
+                  onClick={handleGoBack}
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </Button>
