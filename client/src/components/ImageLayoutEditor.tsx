@@ -51,12 +51,14 @@ export function ImageLayoutEditor({
     setCroppedAreaPixels(croppedAreaPixels);
   }, []);
 
+  // react-easy-crop 공식 getCroppedImg 헬퍼 함수 기반 (rotation 지원)
   const createCroppedImage = async (): Promise<Blob> => {
     if (!croppedAreaPixels) {
       throw new Error('No crop area defined');
     }
 
     const image = new Image();
+    image.crossOrigin = 'anonymous'; // CORS 이슈 방지
     image.src = imageUrl;
     await new Promise((resolve, reject) => {
       image.onload = resolve;
@@ -70,25 +72,60 @@ export function ImageLayoutEditor({
       throw new Error('Failed to get canvas context');
     }
 
-    // 카드 크기 (픽셀)
-    canvas.width = cardWidth * GRID_SIZE;
-    canvas.height = cardHeight * GRID_SIZE;
+    const rotRad = (rotation * Math.PI) / 180;
 
-    // 크롭 영역을 canvas에 그리기
-    ctx.drawImage(
-      image,
+    // Calculate bounding box of the rotated image
+    const bBoxWidth =
+      Math.abs(Math.cos(rotRad) * image.width) + Math.abs(Math.sin(rotRad) * image.height);
+    const bBoxHeight =
+      Math.abs(Math.sin(rotRad) * image.width) + Math.abs(Math.cos(rotRad) * image.height);
+
+    // Set canvas size to match the bounding box
+    canvas.width = bBoxWidth;
+    canvas.height = bBoxHeight;
+
+    // Translate canvas context to the center
+    ctx.translate(bBoxWidth / 2, bBoxHeight / 2);
+    ctx.rotate(rotRad);
+    ctx.translate(-image.width / 2, -image.height / 2);
+
+    // Draw rotated image
+    ctx.drawImage(image, 0, 0);
+
+    // croppedAreaPixels is already in the rotated coordinate system
+    // Extract the cropped area using getImageData
+    const data = ctx.getImageData(
       croppedAreaPixels.x,
       croppedAreaPixels.y,
       croppedAreaPixels.width,
-      croppedAreaPixels.height,
-      0,
-      0,
-      canvas.width,
-      canvas.height
+      croppedAreaPixels.height
     );
 
+    // Set canvas width to the cropped size temporarily
+    canvas.width = croppedAreaPixels.width;
+    canvas.height = croppedAreaPixels.height;
+
+    // Clear any transforms and paste the cropped image
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.putImageData(data, 0, 0);
+
+    // Now scale to final card dimensions
+    const outputWidth = cardWidth * GRID_SIZE;
+    const outputHeight = cardHeight * GRID_SIZE;
+
+    const finalCanvas = document.createElement('canvas');
+    const finalCtx = finalCanvas.getContext('2d');
+
+    if (!finalCtx) {
+      throw new Error('Failed to get final canvas context');
+    }
+
+    finalCanvas.width = outputWidth;
+    finalCanvas.height = outputHeight;
+    finalCtx.drawImage(canvas, 0, 0, outputWidth, outputHeight);
+
     return new Promise((resolve, reject) => {
-      canvas.toBlob((blob) => {
+      finalCanvas.toBlob((blob) => {
         if (blob) {
           resolve(blob);
         } else {

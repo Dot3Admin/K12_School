@@ -939,6 +939,42 @@ export default function CardLayoutEditor({
     saveCardMutation.mutate(newCard);
   };
 
+  // 이미지 레이아웃 편집 완료 후 처리
+  const handleCropComplete = async (croppedImageBlob: Blob, transform: { x: number; y: number; scale: number; rotation: number }) => {
+    try {
+      // 크롭된 이미지를 서버에 업로드
+      const formData = new FormData();
+      formData.append('file', croppedImageBlob, 'cropped-card-image.png');
+      
+      const res = await fetch('/api/card-layout/crop-image', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!res.ok) {
+        throw new Error('Failed to upload cropped image');
+      }
+
+      const data = await res.json();
+      
+      // cardForm 업데이트: 함수형 업데이트로 동시 편집 시 데이터 손실 방지
+      setCardForm(prev => ({
+        ...prev,
+        image: data.url, // 크롭된 최종 이미지
+        imageTransform: transform, // 변환 정보 (재편집용)
+      }));
+
+      console.log('크롭 완료:', {
+        originalImage: cardForm.originalImage,
+        croppedImage: data.url,
+        transform,
+      });
+    } catch (error) {
+      console.error('Failed to process cropped image:', error);
+      alert('이미지 처리에 실패했습니다.');
+    }
+  };
+
   const handleSaveCard = async () => {
     // 새 카드 생성 시 가장 상단의 빈자리 찾기
     let positionX = 0;
@@ -1452,7 +1488,7 @@ export default function CardLayoutEditor({
                   onChange={(e) => setCardForm({ ...cardForm, image: e.target.value })}
                   placeholder="https://..."
                 />
-                <div className="flex gap-2 items-center">
+                <div className="flex gap-2 items-center flex-wrap">
                   <Label htmlFor="imageFileUpload" className="cursor-pointer">
                     <div className="flex items-center gap-2 px-3 py-2 border rounded-md hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
                       <Upload className="w-4 h-4" />
@@ -1476,7 +1512,13 @@ export default function CardLayoutEditor({
                           });
                           if (res.ok) {
                             const data = await res.json();
-                            setCardForm({ ...cardForm, image: data.url });
+                            // 원본 이미지로 저장 (크롭 전)
+                            setCardForm({ 
+                              ...cardForm, 
+                              originalImage: data.url,
+                              image: "", // 크롭 전에는 최종 이미지 비우기
+                              imageTransform: null
+                            });
                           } else {
                             const error = await res.json();
                             alert(error.error || '이미지 업로드에 실패했습니다.');
@@ -1489,18 +1531,39 @@ export default function CardLayoutEditor({
                       e.target.value = '';
                     }}
                   />
-                  {cardForm.image && (
-                    <button
-                      type="button"
-                      onClick={() => setCardForm({ ...cardForm, image: "" })}
-                      className="text-red-500 hover:text-red-700 px-2 py-1 text-sm"
-                    >
-                      이미지 제거
-                    </button>
+                  {(cardForm.originalImage || cardForm.image) && (
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setLayoutEditorOpen(true)}
+                        disabled={!cardForm.originalImage && !cardForm.image}
+                      >
+                        레이아웃
+                      </Button>
+                      <button
+                        type="button"
+                        onClick={() => setCardForm({ 
+                          ...cardForm, 
+                          image: "", 
+                          originalImage: "",
+                          imageTransform: null
+                        })}
+                        className="text-red-500 hover:text-red-700 px-2 py-1 text-sm"
+                      >
+                        이미지 제거
+                      </button>
+                    </>
                   )}
                 </div>
                 <p className="text-xs text-muted-foreground">
                   GIF, JPG, JPEG, PNG 파일을 업로드하거나 이미지 URL을 직접 입력하세요.
+                  {cardForm.originalImage && !cardForm.image && (
+                    <span className="text-orange-600 dark:text-orange-400 block mt-1">
+                      ⚠️ "레이아웃" 버튼을 눌러 이미지를 카드에 맞게 배치하세요.
+                    </span>
+                  )}
                 </p>
               </div>
 
@@ -2006,6 +2069,19 @@ export default function CardLayoutEditor({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* 이미지 레이아웃 편집 모달 */}
+      {(cardForm.originalImage || cardForm.image) && (
+        <ImageLayoutEditor
+          open={layoutEditorOpen}
+          onClose={() => setLayoutEditorOpen(false)}
+          imageUrl={cardForm.originalImage || cardForm.image}
+          cardWidth={cardForm.gridSizeX}
+          cardHeight={cardForm.gridSizeY}
+          initialTransform={cardForm.imageTransform || undefined}
+          onSave={handleCropComplete}
+        />
+      )}
     </div>
   );
 }
