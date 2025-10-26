@@ -51,6 +51,15 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
     enabled: currentFolderId !== null,
   });
 
+  // 그룹 채팅 및 1:1 대화 목록 (채팅 타입 구분용)
+  const { data: groupChats = [] } = useQuery<any[]>({
+    queryKey: ["/api/group-chats"],
+  });
+
+  const { data: conversations = [] } = useQuery<any[]>({
+    queryKey: ["/api/conversations"],
+  });
+
   // 카드가 NEW인지 확인하는 함수
   const isCardNew = (cardId: number): boolean => {
     return !cardViews.some(view => view.cardItemId === cardId);
@@ -80,7 +89,18 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
       
       // 이미 flipped 상태면 채팅방으로 이동
       if (isFlipped) {
-        setLocation(`/group-chat/${card.chatRoomId}`);
+        // chatRoomId가 그룹 채팅인지 1:1 대화인지 확인
+        const isGroupChat = groupChats.some((gc: any) => gc.id === card.chatRoomId);
+        const isConversation = conversations.some((conv: any) => conv.id === card.chatRoomId);
+        
+        if (isGroupChat) {
+          setLocation(`/group-chat/${card.chatRoomId}`);
+        } else if (isConversation) {
+          setLocation(`/conversation/${card.chatRoomId}`);
+        } else {
+          // 채팅방을 찾을 수 없는 경우 (데이터 불일치)
+          console.error(`채팅방 ID ${card.chatRoomId}를 찾을 수 없습니다.`);
+        }
       } else {
         // 처음 탭하면 flip
         setFlippedCards(prev => new Set(prev).add(card.id));
@@ -118,7 +138,17 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
           setLocation(card.targetRoute);
         }
       } else if (card.targetChatRoomId) {
-        setLocation(`/group-chat/${card.targetChatRoomId}`);
+        // targetChatRoomId가 그룹 채팅인지 1:1 대화인지 확인
+        const isGroupChat = groupChats.some((gc: any) => gc.id === card.targetChatRoomId);
+        const isConversation = conversations.some((conv: any) => conv.id === card.targetChatRoomId);
+        
+        if (isGroupChat) {
+          setLocation(`/group-chat/${card.targetChatRoomId}`);
+        } else if (isConversation) {
+          setLocation(`/conversation/${card.targetChatRoomId}`);
+        } else {
+          console.error(`채팅방 ID ${card.targetChatRoomId}를 찾을 수 없습니다.`);
+        }
       }
     }
   };
