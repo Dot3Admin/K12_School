@@ -50,6 +50,15 @@ export function ImageLayoutEditor({
   // 카드 픽셀 크기
   const cardPixelWidth = cardWidth * GRID_SIZE;
   const cardPixelHeight = cardHeight * GRID_SIZE;
+  
+  console.log('📐 Card dimensions:', {
+    cardWidth,
+    cardHeight,
+    GRID_SIZE,
+    cardPixelWidth,
+    cardPixelHeight,
+    isSquare: cardPixelWidth === cardPixelHeight,
+  });
 
   // 외부 이미지 URL을 프록시를 통해 로드
   const proxiedImageUrl = imageUrl.startsWith('http://') || imageUrl.startsWith('https://')
