@@ -3330,11 +3330,13 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       <div className={`bg-white border-b border-gray-200 px-4 py-3 flex-shrink-0 ${!isTablet ? "fixed top-0 left-0 right-0 z-50" : ""}`}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Link href="/">
-              <Button variant="ghost" size="icon">
-                <ChevronLeft className="w-5 h-5" />
-              </Button>
-            </Link>
+            <Button 
+              variant="ghost" 
+              size="icon"
+              onClick={() => window.history.back()}
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </Button>
             <div className="flex flex-col">
               <h1 className="text-lg font-semibold">{groupChat.title}</h1>
               <div className="flex items-center gap-1 text-sm text-gray-500">

@@ -1239,7 +1239,7 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
                   variant="ghost"
                   size="sm"
                   className="p-1"
-                  onClick={() => setLocation('/')}
+                  onClick={() => window.history.back()}
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </Button>
