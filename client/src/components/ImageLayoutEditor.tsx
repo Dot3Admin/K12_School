@@ -10,7 +10,8 @@ interface ImageLayoutEditorProps {
   cardHeight: number; // 그리드 단위
   cardX: number; // 그리드 단위
   cardY: number; // 그리드 단위
-  onSave: (croppedBlob: Blob) => void;
+  initialTransform?: { x: number; y: number; scale: number }; // 기존 transform 정보
+  onSave: (croppedBlob: Blob, transform: { x: number; y: number; scale: number }) => void;
   onCancel: () => void;
 }
 
@@ -20,15 +21,19 @@ export function ImageLayoutEditor({
   cardHeight,
   cardX,
   cardY,
+  initialTransform,
   onSave,
   onCancel,
 }: ImageLayoutEditorProps) {
   // 이미지 변환 상태 (translate + scale)
-  const [transform, setTransform] = useState({
-    x: 0,
-    y: 0,
-    scale: 1,
-  });
+  // 기존 transform이 있으면 그것을 사용, 없으면 초기값
+  const [transform, setTransform] = useState(
+    initialTransform || {
+      x: 0,
+      y: 0,
+      scale: 1,
+    }
+  );
 
   // 터치/드래그 상태
   const [isDragging, setIsDragging] = useState(false);
@@ -59,12 +64,18 @@ export function ImageLayoutEditor({
         return;
       }
 
+      // initialTransform이 있으면 초기 스케일 설정을 건너뜀 (이미 저장된 상태 사용)
+      if (initialTransform) {
+        console.log('Using saved transform:', initialTransform);
+        return;
+      }
+
       // 이미지를 카드 크기에 맞게 초기 스케일 설정
       const scaleX = cardPixelWidth / img.naturalWidth;
       const scaleY = cardPixelHeight / img.naturalHeight;
       const initialScale = Math.max(scaleX, scaleY); // 카드를 완전히 채우도록
 
-      console.log('Image loaded:', {
+      console.log('Image loaded - setting initial scale:', {
         naturalWidth: img.naturalWidth,
         naturalHeight: img.naturalHeight,
         cardPixelWidth,
@@ -99,7 +110,7 @@ export function ImageLayoutEditor({
       img.removeEventListener('load', handleLoad);
       img.removeEventListener('error', handleError);
     };
-  }, [imageUrl, cardPixelWidth, cardPixelHeight]);
+  }, [imageUrl, cardPixelWidth, cardPixelHeight, initialTransform]);
 
   // 두 터치 포인트 사이 거리 계산
   const getDistance = (touches: React.TouchList) => {
@@ -304,8 +315,9 @@ export function ImageLayoutEditor({
     // Blob으로 변환
     canvas.toBlob((blob) => {
       if (blob) {
-        console.log('✅ 크롭 완료!');
-        onSave(blob);
+        console.log('✅ 크롭 완료!', { transform });
+        // Blob과 transform 정보를 함께 전달
+        onSave(blob, transform);
       } else {
         console.error('Failed to create blob');
       }

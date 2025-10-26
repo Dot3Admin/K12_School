@@ -940,7 +940,10 @@ export default function CardLayoutEditor({
   };
 
   // 이미지 레이아웃 편집 완료 후 처리
-  const handleCropComplete = async (croppedImageBlob: Blob) => {
+  const handleCropComplete = async (
+    croppedImageBlob: Blob,
+    transform: { x: number; y: number; scale: number }
+  ) => {
     try {
       // 크롭된 이미지를 서버에 업로드
       const formData = new FormData();
@@ -957,15 +960,17 @@ export default function CardLayoutEditor({
 
       const data = await res.json();
       
-      // cardForm 업데이트: 함수형 업데이트로 동시 편집 시 데이터 손실 방지
+      // cardForm 업데이트: 크롭된 이미지와 transform 정보 저장
       setCardForm(prev => ({
         ...prev,
         image: data.url, // 크롭된 최종 이미지
+        imageTransform: transform, // transform 정보 저장
       }));
 
       console.log('크롭 완료:', {
         originalImage: cardForm.originalImage,
         croppedImage: data.url,
+        transform,
       });
       
       // 레이아웃 편집기 닫기
@@ -2079,6 +2084,7 @@ export default function CardLayoutEditor({
           cardHeight={cardForm.gridSizeY}
           cardX={editingCard?.positionX || 0}
           cardY={editingCard?.positionY || 0}
+          initialTransform={cardForm.imageTransform || undefined}
           onSave={handleCropComplete}
           onCancel={() => setLayoutEditorOpen(false)}
         />
