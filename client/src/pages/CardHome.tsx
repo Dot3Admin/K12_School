@@ -28,12 +28,12 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
   const [location, setLocation] = useLocation();
   const queryClient = useQueryClient();
   
-  // 🔄 URL 쿼리 파라미터에서 folderId 읽기 (location 변경 시 자동 업데이트)
-  const currentFolderId = useMemo(() => {
+  // 🔄 window.location.search에서 직접 folderId를 읽어 state로 관리
+  const [currentFolderId, setCurrentFolderId] = useState<number | null>(() => {
     const searchParams = new URLSearchParams(window.location.search);
     const urlFolderId = searchParams.get('folderId');
     return urlFolderId ? parseInt(urlFolderId, 10) : null;
-  }, [location]);
+  });
   
   const [folderHistory, setFolderHistory] = useState<Array<{ id: number | null; title: string }>>([
     { id: null, title: "홈" }
@@ -41,6 +41,20 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
   const [flippedCards, setFlippedCards] = useState<Set<number>>(new Set());
   const isNavigatingRef = useRef(false);
   const lastCardClickRef = useRef<{ cardId: number; timestamp: number } | null>(null);
+  
+  // 🔄 window popstate 이벤트 (뒤로가기/앞으로가기) 감지하여 folderId 업데이트
+  useEffect(() => {
+    const handlePopState = () => {
+      const searchParams = new URLSearchParams(window.location.search);
+      const urlFolderId = searchParams.get('folderId');
+      const newFolderId = urlFolderId ? parseInt(urlFolderId, 10) : null;
+      console.log('[popstate] folderId 업데이트:', newFolderId);
+      setCurrentFolderId(newFolderId);
+    };
+    
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
   
   // 🔄 폴더 또는 location 변경 시 flip 상태 초기화
   useEffect(() => {
@@ -198,6 +212,8 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
     if (card.type === "folder" && card.folderId) {
       // 🔄 URL 쿼리 파라미터로 폴더 진입 (히스토리 기반 뒤로가기 지원)
       setLocation(`/card-home?folderId=${card.folderId}`);
+      // 🚀 즉시 currentFolderId 업데이트 (wouter의 location은 pathname만 반환하므로)
+      setCurrentFolderId(card.folderId);
       console.log(`[폴더 진입] ID=${card.folderId}, 제목=${card.title}`);
     } else if (card.type === "link") {
       // 링크(shortcut) - 일반 라우트 또는 채팅방으로 이동
