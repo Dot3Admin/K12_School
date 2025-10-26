@@ -1,8 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { MessageCircle, Users, Clock } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import { useLocation } from "wouter";
-import { formatDistanceToNow } from "date-fns";
-import { ko } from "date-fns/locale";
 
 interface BoardCardProps {
   width: number;
@@ -10,25 +8,23 @@ interface BoardCardProps {
   title?: string;
 }
 
-interface GroupChat {
+interface Board {
   id: number;
   title: string;
-  description?: string;
-  createdAt: string;
-  participantCount?: number;
-  lastMessageAt?: string;
-  unreadCount?: number;
+  description: string | null;
+  icon: string | null;
+  color: string | null;
 }
 
 export default function BoardCard({ width, height, title = "게시판" }: BoardCardProps) {
   const [, setLocation] = useLocation();
 
-  const { data: groupChats = [], isLoading } = useQuery<GroupChat[]>({
-    queryKey: ["/api/group-chats"],
+  const { data: boards = [], isLoading } = useQuery<Board[]>({
+    queryKey: ["/api/boards"],
   });
 
-  const handleChatClick = (chatId: number) => {
-    setLocation(`/group-chat/${chatId}`);
+  const handleBoardClick = (boardId: number) => {
+    setLocation(`/boards/${boardId}`);
   };
 
   // 2x2 미만 카드는 게시판 목록을 표시하지 않음
@@ -64,54 +60,37 @@ export default function BoardCard({ width, height, title = "게시판" }: BoardC
               </div>
             ))}
           </div>
-        ) : groupChats.length === 0 ? (
+        ) : boards.length === 0 ? (
           <div className="p-8 text-center text-gray-500">
             <MessageCircle className="w-12 h-12 mx-auto mb-2 opacity-30" />
             <p className="text-sm">게시판이 없습니다</p>
           </div>
         ) : (
           <div className="divide-y divide-gray-100">
-            {groupChats.map((chat) => (
+            {boards.map((board) => (
               <button
-                key={chat.id}
-                onClick={() => handleChatClick(chat.id)}
+                key={board.id}
+                onClick={() => handleBoardClick(board.id)}
                 className="w-full px-4 py-3 text-left hover:bg-gray-50 active:bg-gray-100 transition-colors"
               >
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex items-start gap-3">
+                  <div
+                    className={`flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center ${
+                      board.color || "bg-purple-500"
+                    }`}
+                  >
+                    <MessageCircle className="w-4 h-4 text-white" />
+                  </div>
                   <div className="flex-1 min-w-0">
                     <h4 className="font-medium text-gray-900 truncate mb-1">
-                      {chat.title}
+                      {board.title}
                     </h4>
-                    {chat.description && (
-                      <p className="text-xs text-gray-500 truncate mb-1">
-                        {chat.description}
+                    {board.description && (
+                      <p className="text-xs text-gray-500 line-clamp-2">
+                        {board.description}
                       </p>
                     )}
-                    <div className="flex items-center gap-3 text-xs text-gray-400">
-                      {chat.participantCount !== undefined && (
-                        <span className="flex items-center gap-1">
-                          <Users className="w-3 h-3" />
-                          {chat.participantCount}
-                        </span>
-                      )}
-                      {chat.lastMessageAt && (
-                        <span className="flex items-center gap-1">
-                          <Clock className="w-3 h-3" />
-                          {formatDistanceToNow(new Date(chat.lastMessageAt), {
-                            addSuffix: true,
-                            locale: ko,
-                          })}
-                        </span>
-                      )}
-                    </div>
                   </div>
-                  {chat.unreadCount !== undefined && chat.unreadCount > 0 && (
-                    <div className="flex-shrink-0">
-                      <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 bg-red-500 text-white text-xs font-medium rounded-full">
-                        {chat.unreadCount > 99 ? "99+" : chat.unreadCount}
-                      </span>
-                    </div>
-                  )}
                 </div>
               </button>
             ))}

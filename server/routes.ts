@@ -7,6 +7,7 @@ import sharp from "sharp";
 import { storage } from "./storage";
 import { cache } from "./cache";
 import { setupAuth, isAuthenticated } from "./auth";
+import { isAdmin } from "./middleware/isAdmin";
 import { setupAdminRoutes } from "./admin";
 import { cardLayoutRouter } from "./cardLayoutRouter";
 import { generateChatResponse, analyzeDocument, extractTextFromFile, suggestCharacters, suggestCharacterVariations, getRecommendationHistory, saveRecommendationHistory, clearRecommendationHistory, selectAgentsForQuestion, removeRhythmTags } from "./openai";
@@ -8287,6 +8288,173 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         message: "대화 분석 조회 중 오류가 발생했습니다.",
         error: process.env.NODE_ENV === 'development' ? String(error) : undefined
       });
+    }
+  });
+
+  // ==================== 게시판 API ====================
+  
+  // 모든 활성화된 게시판 목록 조회
+  app.get("/api/boards", isAuthenticated, async (req, res) => {
+    try {
+      const boards = await storage.getBoards();
+      res.json(boards);
+    } catch (error) {
+      console.error('[📋 게시판 목록 조회 실패]:', error);
+      res.status(500).json({ message: "게시판 목록 조회 중 오류가 발생했습니다." });
+    }
+  });
+
+  // 특정 게시판 조회
+  app.get("/api/boards/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const board = await storage.getBoardById(id);
+      
+      if (!board) {
+        return res.status(404).json({ message: "게시판을 찾을 수 없습니다." });
+      }
+      
+      res.json(board);
+    } catch (error) {
+      console.error('[📋 게시판 조회 실패]:', error);
+      res.status(500).json({ message: "게시판 조회 중 오류가 발생했습니다." });
+    }
+  });
+
+  // 게시판의 게시물 목록 조회
+  app.get("/api/boards/:id/posts", isAuthenticated, async (req, res) => {
+    try {
+      const boardId = parseInt(req.params.id);
+      const posts = await storage.getBoardPosts(boardId);
+      res.json(posts);
+    } catch (error) {
+      console.error('[📝 게시물 목록 조회 실패]:', error);
+      res.status(500).json({ message: "게시물 목록 조회 중 오류가 발생했습니다." });
+    }
+  });
+
+  // 특정 게시물 조회 (조회수 증가)
+  app.get("/api/boards/posts/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const post = await storage.getBoardPostById(id);
+      
+      if (!post) {
+        return res.status(404).json({ message: "게시물을 찾을 수 없습니다." });
+      }
+      
+      // 조회수 증가
+      await storage.incrementPostViewCount(id);
+      
+      res.json(post);
+    } catch (error) {
+      console.error('[📝 게시물 조회 실패]:', error);
+      res.status(500).json({ message: "게시물 조회 중 오류가 발생했습니다." });
+    }
+  });
+
+  // ==================== 게시판 운영자 API ====================
+
+  // 게시판 생성 (운영자 전용)
+  app.post("/api/boards", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const { title, description, icon, color, order } = req.body;
+      
+      if (!title) {
+        return res.status(400).json({ message: "게시판 제목은 필수입니다." });
+      }
+      
+      const board = await storage.createBoard({
+        title,
+        description,
+        icon,
+        color,
+        order: order ?? 0,
+      });
+      
+      res.status(201).json(board);
+    } catch (error) {
+      console.error('[📋 게시판 생성 실패]:', error);
+      res.status(500).json({ message: "게시판 생성 중 오류가 발생했습니다." });
+    }
+  });
+
+  // 게시판 업데이트 (운영자 전용)
+  app.put("/api/boards/:id", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { title, description, icon, color, isActive, order } = req.body;
+      
+      const board = await storage.updateBoard(id, {
+        title,
+        description,
+        icon,
+        color,
+        isActive,
+        order,
+      });
+      
+      res.json(board);
+    } catch (error) {
+      console.error('[📋 게시판 업데이트 실패]:', error);
+      res.status(500).json({ message: "게시판 업데이트 중 오류가 발생했습니다." });
+    }
+  });
+
+  // 게시물 작성 (운영자 전용)
+  app.post("/api/boards/:id/posts", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const boardId = parseInt(req.params.id);
+      const { title, content, isPinned } = req.body;
+      const authorId = req.user!.id;
+      
+      if (!title || !content) {
+        return res.status(400).json({ message: "제목과 내용은 필수입니다." });
+      }
+      
+      const post = await storage.createBoardPost({
+        boardId,
+        title,
+        content,
+        authorId,
+        isPinned: isPinned ?? false,
+      });
+      
+      res.status(201).json(post);
+    } catch (error) {
+      console.error('[📝 게시물 작성 실패]:', error);
+      res.status(500).json({ message: "게시물 작성 중 오류가 발생했습니다." });
+    }
+  });
+
+  // 게시물 수정 (운영자 전용)
+  app.put("/api/boards/posts/:id", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { title, content, isPinned } = req.body;
+      
+      const post = await storage.updateBoardPost(id, {
+        title,
+        content,
+        isPinned,
+      });
+      
+      res.json(post);
+    } catch (error) {
+      console.error('[📝 게시물 수정 실패]:', error);
+      res.status(500).json({ message: "게시물 수정 중 오류가 발생했습니다." });
+    }
+  });
+
+  // 게시물 삭제 (운영자 전용)
+  app.delete("/api/boards/posts/:id", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteBoardPost(id);
+      res.json({ message: "게시물이 삭제되었습니다." });
+    } catch (error) {
+      console.error('[📝 게시물 삭제 실패]:', error);
+      res.status(500).json({ message: "게시물 삭제 중 오류가 발생했습니다." });
     }
   });
 

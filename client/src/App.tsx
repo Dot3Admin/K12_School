@@ -27,6 +27,10 @@ import StyleDemo from "@/components/StyleDemo";
 import EmbedChat from "@/pages/EmbedChat";
 import CardHome from "@/pages/CardHome";
 import CardLayoutEditor from "@/pages/CardLayoutEditor";
+import BoardList from "@/pages/BoardList";
+import BoardDetail from "@/pages/BoardDetail";
+import BoardPostDetail from "@/pages/BoardPostDetail";
+import BoardPostForm from "@/pages/BoardPostForm";
 
 function Router() {
   const { isAuthenticated, isLoading, user } = useAuth();
@@ -130,6 +134,11 @@ function Router() {
               <Route path="/" component={Home} />
               <Route path="/card-home" component={CardHome} />
               <Route path="/card-layout-editor" component={CardLayoutEditor} />
+              <Route path="/boards" component={BoardList} />
+              <Route path="/boards/:id" component={BoardDetail} />
+              <Route path="/boards/:boardId/new-post" component={BoardPostForm} />
+              <Route path="/boards/posts/:id" component={BoardPostDetail} />
+              <Route path="/boards/posts/:id/edit" component={BoardPostForm} />
               <Route path="/management" component={Home} />
               <Route path="/management/:agentId" component={Management} />
               <Route path="/chat/:agentId" component={Chat} />
