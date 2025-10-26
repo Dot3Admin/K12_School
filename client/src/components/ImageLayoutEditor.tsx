@@ -1,11 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import type { CardItem } from '@shared/schema';
 
 const GRID_SIZE = 70; // CardLayoutEditor와 동일
-const GRID_COLS = 7; // 전체 그리드 열 수
-const GRID_ROWS = 12; // 전체 그리드 행 수
 
 interface ImageLayoutEditorProps {
   imageUrl: string;
@@ -13,8 +10,6 @@ interface ImageLayoutEditorProps {
   cardHeight: number; // 그리드 단위
   cardX: number; // 그리드 단위
   cardY: number; // 그리드 단위
-  allCards?: CardItem[]; // 전체 카드 레이아웃
-  editingCardId?: number; // 현재 편집 중인 카드 ID
   onSave: (croppedBlob: Blob) => void;
   onCancel: () => void;
 }
@@ -25,8 +20,6 @@ export function ImageLayoutEditor({
   cardHeight,
   cardX,
   cardY,
-  allCards = [],
-  editingCardId,
   onSave,
   onCancel,
 }: ImageLayoutEditorProps) {
@@ -49,11 +42,7 @@ export function ImageLayoutEditor({
   const cardPixelWidth = cardWidth * GRID_SIZE;
   const cardPixelHeight = cardHeight * GRID_SIZE;
 
-  // 전체 그리드 크기
-  const gridPixelWidth = GRID_COLS * GRID_SIZE;
-  const gridPixelHeight = GRID_ROWS * GRID_SIZE;
-
-  // 이미지 로드 시 초기 위치 설정 (편집 중인 카드 위치에 맞춤)
+  // 이미지 로드 시 초기 위치 설정 (카드 중앙에 맞춤)
   useEffect(() => {
     if (!imageRef.current || !containerRef.current) return;
     
@@ -64,14 +53,12 @@ export function ImageLayoutEditor({
       const scaleY = cardPixelHeight / img.naturalHeight;
       const initialScale = Math.max(scaleX, scaleY); // 카드를 완전히 채우도록
 
-      // 이미지를 편집 중인 카드 위치로 이동
-      // 그리드 중앙이 컨테이너 중앙이므로, 카드 위치를 그리드 중앙 기준으로 계산
-      const cardCenterX = (cardX + cardWidth / 2) * GRID_SIZE - gridPixelWidth / 2;
-      const cardCenterY = (cardY + cardHeight / 2) * GRID_SIZE - gridPixelHeight / 2;
-
+      // 이미지를 카드 중앙에 정렬
+      // transform.x/y = 0일 때 이미지는 컨테이너의 중앙에 위치하도록 설정
+      // (CSS transform-origin: center 덕분에 이미 중앙 기준)
       setTransform({
-        x: cardCenterX,
-        y: cardCenterY,
+        x: 0,
+        y: 0,
         scale: initialScale,
       });
     };
@@ -82,7 +69,7 @@ export function ImageLayoutEditor({
       img.addEventListener('load', handleLoad);
       return () => img.removeEventListener('load', handleLoad);
     }
-  }, [imageUrl, cardPixelWidth, cardPixelHeight, cardX, cardY, cardWidth, cardHeight, gridPixelWidth, gridPixelHeight]);
+  }, [imageUrl, cardPixelWidth, cardPixelHeight]);
 
   // 두 터치 포인트 사이 거리 계산
   const getDistance = (touches: React.TouchList) => {
@@ -95,12 +82,17 @@ export function ImageLayoutEditor({
   // 터치 시작
   const handleTouchStart = (e: React.TouchEvent) => {
     if (e.touches.length === 1) {
-      // 단일 터치: 드래그 시작
+      // 단일 터치 - 드래그 시작
       setIsDragging(true);
-      setStartPos({ x: e.touches[0].clientX, y: e.touches[0].clientY });
+      setStartPos({
+        x: e.touches[0].clientX - transform.x,
+        y: e.touches[0].clientY - transform.y,
+      });
     } else if (e.touches.length === 2) {
-      // 두 손가락: 핀치 줌 시작
-      setLastDistance(getDistance(e.touches));
+      // 두 손가락 터치 - 핀치 시작
+      setIsDragging(false);
+      const distance = getDistance(e.touches);
+      setLastDistance(distance);
     }
   };
 
@@ -110,24 +102,21 @@ export function ImageLayoutEditor({
 
     if (e.touches.length === 1 && isDragging) {
       // 드래그
-      const dx = e.touches[0].clientX - startPos.x;
-      const dy = e.touches[0].clientY - startPos.y;
-      setTransform(prev => ({
+      setTransform((prev) => ({
         ...prev,
-        x: prev.x + dx,
-        y: prev.y + dy,
+        x: e.touches[0].clientX - startPos.x,
+        y: e.touches[0].clientY - startPos.y,
       }));
-      setStartPos({ x: e.touches[0].clientX, y: e.touches[0].clientY });
-    } else if (e.touches.length === 2 && lastDistance) {
+    } else if (e.touches.length === 2) {
       // 핀치 줌
-      const newDistance = getDistance(e.touches);
-      if (newDistance) {
-        const delta = newDistance / lastDistance;
-        setTransform(prev => ({
+      const distance = getDistance(e.touches);
+      if (distance && lastDistance) {
+        const scaleDelta = distance / lastDistance;
+        setTransform((prev) => ({
           ...prev,
-          scale: Math.max(0.5, Math.min(prev.scale * delta, 5)),
+          scale: Math.max(0.5, Math.min(prev.scale * scaleDelta, 5)),
         }));
-        setLastDistance(newDistance);
+        setLastDistance(distance);
       }
     }
   };
@@ -138,34 +127,33 @@ export function ImageLayoutEditor({
     setLastDistance(null);
   };
 
-  // 마우스 드래그
+  // 마우스 이벤트 (데스크톱용)
   const handleMouseDown = (e: React.MouseEvent) => {
     setIsDragging(true);
-    setStartPos({ x: e.clientX, y: e.clientY });
+    setStartPos({
+      x: e.clientX - transform.x,
+      y: e.clientY - transform.y,
+    });
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
-    if (isDragging) {
-      const dx = e.clientX - startPos.x;
-      const dy = e.clientY - startPos.y;
-      setTransform(prev => ({
-        ...prev,
-        x: prev.x + dx,
-        y: prev.y + dy,
-      }));
-      setStartPos({ x: e.clientX, y: e.clientY });
-    }
+    if (!isDragging) return;
+    setTransform((prev) => ({
+      ...prev,
+      x: e.clientX - startPos.x,
+      y: e.clientY - startPos.y,
+    }));
   };
 
   const handleMouseUp = () => {
     setIsDragging(false);
   };
 
-  // 마우스 휠로 줌
+  // 마우스 휠로 줌 (데스크톱용)
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
     const delta = e.deltaY > 0 ? 0.9 : 1.1;
-    setTransform(prev => ({
+    setTransform((prev) => ({
       ...prev,
       scale: Math.max(0.5, Math.min(prev.scale * delta, 5)),
     }));
@@ -176,6 +164,7 @@ export function ImageLayoutEditor({
     if (!imageRef.current || !containerRef.current) return;
 
     const img = imageRef.current;
+    const container = containerRef.current;
     
     // 이미지가 제대로 로드되었는지 확인
     if (!img.complete || img.naturalWidth === 0) {
@@ -185,7 +174,7 @@ export function ImageLayoutEditor({
     }
     
     // 실제 DOM 요소들의 위치를 기준으로 계산
-    const containerRect = containerRef.current.getBoundingClientRect();
+    const containerRect = container.getBoundingClientRect();
     const imgRect = img.getBoundingClientRect();
 
     // Canvas 생성
@@ -199,11 +188,12 @@ export function ImageLayoutEditor({
       return;
     }
 
-    // 편집 중인 카드 영역 (전체 그리드 내 위치)
-    const cardLeft = containerRect.left + (containerRect.width - gridPixelWidth) / 2 + cardX * GRID_SIZE;
-    const cardTop = containerRect.top + (containerRect.height - gridPixelHeight) / 2 + cardY * GRID_SIZE;
+    // 카드 영역 (컨테이너 중앙에 위치)
+    const cardLeft = containerRect.left + (containerRect.width - cardPixelWidth) / 2;
+    const cardTop = containerRect.top + (containerRect.height - cardPixelHeight) / 2;
 
     // 이미지 좌표계에서 크롭 영역 계산
+    // (카드 영역의 절대 위치 - 이미지의 절대 위치) = 이미지 내에서의 카드 위치
     const offsetX = cardLeft - imgRect.left;
     const offsetY = cardTop - imgRect.top;
 
@@ -238,7 +228,7 @@ export function ImageLayoutEditor({
 
   return (
     <Dialog open={true} onOpenChange={(open) => !open && onCancel?.()}>
-      <DialogContent className="max-w-[95vw] max-h-[95vh] p-0 gap-0 flex flex-col">
+      <DialogContent className="max-w-[95vw] max-h-[95vh] p-0 gap-0">
         <DialogHeader className="px-6 py-4 border-b">
           <DialogTitle>이미지 레이아웃 편집</DialogTitle>
           <p className="text-sm text-muted-foreground mt-1">
@@ -247,7 +237,7 @@ export function ImageLayoutEditor({
         </DialogHeader>
 
         {/* 편집 영역 */}
-        <div className="flex-1 overflow-hidden relative bg-gray-100 dark:bg-gray-900" style={{ minHeight: '500px' }}>
+        <div className="flex-1 overflow-hidden relative bg-gray-100 dark:bg-gray-900">
           <div
             ref={containerRef}
             className="absolute inset-0 flex items-center justify-center overflow-hidden touch-none"
@@ -260,69 +250,43 @@ export function ImageLayoutEditor({
             onMouseLeave={handleMouseUp}
             onWheel={handleWheel}
           >
-            {/* 전체 그리드 배경 */}
+            {/* 그리드 배경 */}
             <div className="absolute inset-0 flex items-center justify-center">
               <div
                 className="relative bg-white dark:bg-gray-800"
                 style={{
-                  width: `${gridPixelWidth}px`,
-                  height: `${gridPixelHeight}px`,
+                  width: `${cardPixelWidth}px`,
+                  height: `${cardPixelHeight}px`,
+                  border: '3px solid #3b82f6',
+                  boxShadow: '0 0 0 2000px rgba(0,0,0,0.5)',
                 }}
               >
-                {/* 다른 카드들 표시 (반투명) */}
-                {allCards.map((card) => {
-                  const isEditing = card.id === editingCardId;
-                  return (
-                    <div
-                      key={card.id}
-                      className="absolute border"
-                      style={{
-                        left: `${card.positionX * GRID_SIZE}px`,
-                        top: `${card.positionY * GRID_SIZE}px`,
-                        width: `${card.gridSizeX * GRID_SIZE}px`,
-                        height: `${card.gridSizeY * GRID_SIZE}px`,
-                        backgroundColor: isEditing ? 'transparent' : card.color || '#3b82f6',
-                        opacity: isEditing ? 1 : 0.2,
-                        borderColor: isEditing ? '#3b82f6' : '#9ca3af',
-                        borderWidth: isEditing ? '3px' : '1px',
-                        pointerEvents: 'none',
-                      }}
-                    >
-                      {!isEditing && (
-                        <div className="flex items-center justify-center h-full text-white text-xs font-medium opacity-70">
-                          {card.title}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-
                 {/* 그리드 선 */}
                 <svg
                   className="absolute inset-0 pointer-events-none"
                   style={{ width: '100%', height: '100%' }}
                 >
                   {/* 세로 선 */}
-                  {Array.from({ length: GRID_COLS + 1 }).map((_, i) => (
+                  {Array.from({ length: cardWidth }).map((_, i) => (
                     <line
                       key={`v-${i}`}
                       x1={i * GRID_SIZE}
                       y1={0}
                       x2={i * GRID_SIZE}
-                      y2={gridPixelHeight}
-                      stroke="rgba(156,163,175,0.2)"
+                      y2={cardPixelHeight}
+                      stroke="rgba(156,163,175,0.3)"
                       strokeWidth="1"
                     />
                   ))}
                   {/* 가로 선 */}
-                  {Array.from({ length: GRID_ROWS + 1 }).map((_, i) => (
+                  {Array.from({ length: cardHeight }).map((_, i) => (
                     <line
                       key={`h-${i}`}
                       x1={0}
                       y1={i * GRID_SIZE}
-                      x2={gridPixelWidth}
+                      x2={cardPixelWidth}
                       y2={i * GRID_SIZE}
-                      stroke="rgba(156,163,175,0.2)"
+                      stroke="rgba(156,163,175,0.3)"
                       strokeWidth="1"
                     />
                   ))}
@@ -344,7 +308,6 @@ export function ImageLayoutEditor({
                 transform: `translate(calc(-50% + ${transform.x}px), calc(-50% + ${transform.y}px)) scale(${transform.scale})`,
                 transformOrigin: 'center',
                 cursor: isDragging ? 'grabbing' : 'grab',
-                zIndex: 10,
               }}
             />
           </div>

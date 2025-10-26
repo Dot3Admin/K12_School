@@ -2079,8 +2079,6 @@ export default function CardLayoutEditor({
           cardHeight={cardForm.gridSizeY}
           cardX={editingCard?.positionX || 0}
           cardY={editingCard?.positionY || 0}
-          allCards={cards}
-          editingCardId={editingCard?.id}
           onSave={handleCropComplete}
           onCancel={() => setLayoutEditorOpen(false)}
         />
