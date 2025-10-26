@@ -27,6 +27,8 @@ export function ImageLayoutEditor({
 }: ImageLayoutEditorProps) {
   // 이미지 변환 상태 (translate + scale)
   // 기존 transform이 있으면 그것을 사용, 없으면 초기값
+  console.log('🔧 ImageLayoutEditor initialized with initialTransform:', initialTransform);
+  
   const [transform, setTransform] = useState(
     initialTransform || {
       x: 0,
@@ -34,6 +36,8 @@ export function ImageLayoutEditor({
       scale: 1,
     }
   );
+  
+  console.log('🔧 Initial transform state:', transform);
 
   // 터치/드래그 상태
   const [isDragging, setIsDragging] = useState(false);
