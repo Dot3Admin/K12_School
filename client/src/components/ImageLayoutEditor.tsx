@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
@@ -53,12 +53,14 @@ export function ImageLayoutEditor({
   const GRID_CELL_HEIGHT = 70;
   
   // 실제 그리드 셀 크기 계산 (containerRef 크기 기반)
-  useEffect(() => {
-    if (!containerRef.current) return;
-    
+  // useLayoutEffect 사용: DOM이 준비된 직후 즉시 실행 (렌더링 전)
+  useLayoutEffect(() => {
     const updateGridSize = () => {
       const container = containerRef.current;
-      if (!container) return;
+      if (!container) {
+        console.log('📏 Container not ready yet');
+        return;
+      }
       
       const containerWidth = container.offsetWidth;
       // CardHome과 동일: 4열 그리드, gap 10px
@@ -77,10 +79,14 @@ export function ImageLayoutEditor({
       setActualGridCellWidth(cellWidth);
     };
     
-    updateGridSize();
+    // 약간의 지연을 두고 실행 (Dialog가 완전히 열린 후)
+    const timer = setTimeout(updateGridSize, 50);
     
     window.addEventListener('resize', updateGridSize);
-    return () => window.removeEventListener('resize', updateGridSize);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('resize', updateGridSize);
+    };
   }, []);
   
   // 카드 픽셀 크기 (CardHome과 동일한 비율)
