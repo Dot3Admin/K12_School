@@ -2911,6 +2911,10 @@ export class DatabaseStorage implements IStorage {
   // 카드 삭제
   async deleteCardItem(id: number): Promise<void> {
     try {
+      // 외래 키 제약을 피하기 위해 먼저 user_card_views 삭제
+      await db.delete(userCardViews).where(eq(userCardViews.cardItemId, id));
+      
+      // 카드 아이템 삭제
       await db.delete(cardItems).where(eq(cardItems.id, id));
       console.log(`[🎴 카드 삭제] ID: ${id}`);
     } catch (error) {
