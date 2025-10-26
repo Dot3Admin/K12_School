@@ -228,7 +228,7 @@ export function ImageLayoutEditor({
 
   return (
     <Dialog open={true} onOpenChange={(open) => !open && onCancel?.()}>
-      <DialogContent className="max-w-[95vw] max-h-[95vh] p-0 gap-0">
+      <DialogContent className="max-w-[95vw] max-h-[95vh] p-0 gap-0 flex flex-col">
         <DialogHeader className="px-6 py-4 border-b">
           <DialogTitle>이미지 레이아웃 편집</DialogTitle>
           <p className="text-sm text-muted-foreground mt-1">
@@ -237,7 +237,7 @@ export function ImageLayoutEditor({
         </DialogHeader>
 
         {/* 편집 영역 */}
-        <div className="flex-1 overflow-hidden relative bg-gray-100 dark:bg-gray-900">
+        <div className="flex-1 overflow-hidden relative bg-gray-100 dark:bg-gray-900" style={{ minHeight: '400px' }}>
           <div
             ref={containerRef}
             className="absolute inset-0 flex items-center justify-center overflow-hidden touch-none"
