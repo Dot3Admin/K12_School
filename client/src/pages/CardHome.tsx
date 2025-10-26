@@ -90,13 +90,14 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
       // 이미 flipped 상태면 채팅방으로 이동
       if (isFlipped) {
         // chatRoomId가 그룹 채팅인지 1:1 대화인지 확인
-        const isGroupChat = groupChats.some((gc: any) => gc.id === card.chatRoomId);
-        const isConversation = conversations.some((conv: any) => conv.id === card.chatRoomId);
+        const groupChat = groupChats.find((gc: any) => gc.id === card.chatRoomId);
+        const conversation = conversations.find((conv: any) => conv.id === card.chatRoomId);
         
-        if (isGroupChat) {
+        if (groupChat) {
           setLocation(`/group-chat/${card.chatRoomId}`);
-        } else if (isConversation) {
-          setLocation(`/conversation/${card.chatRoomId}`);
+        } else if (conversation) {
+          // 1:1 대화는 /chat/:agentId 경로 사용
+          setLocation(`/chat/${conversation.agentId}`);
         } else {
           // 채팅방을 찾을 수 없는 경우 (데이터 불일치)
           console.error(`채팅방 ID ${card.chatRoomId}를 찾을 수 없습니다.`);
@@ -139,13 +140,14 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
         }
       } else if (card.targetChatRoomId) {
         // targetChatRoomId가 그룹 채팅인지 1:1 대화인지 확인
-        const isGroupChat = groupChats.some((gc: any) => gc.id === card.targetChatRoomId);
-        const isConversation = conversations.some((conv: any) => conv.id === card.targetChatRoomId);
+        const groupChat = groupChats.find((gc: any) => gc.id === card.targetChatRoomId);
+        const conversation = conversations.find((conv: any) => conv.id === card.targetChatRoomId);
         
-        if (isGroupChat) {
+        if (groupChat) {
           setLocation(`/group-chat/${card.targetChatRoomId}`);
-        } else if (isConversation) {
-          setLocation(`/conversation/${card.targetChatRoomId}`);
+        } else if (conversation) {
+          // 1:1 대화는 /chat/:agentId 경로 사용
+          setLocation(`/chat/${conversation.agentId}`);
         } else {
           console.error(`채팅방 ID ${card.targetChatRoomId}를 찾을 수 없습니다.`);
         }
