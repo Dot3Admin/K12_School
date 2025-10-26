@@ -344,10 +344,10 @@ function TabletLayout() {
                     <Button 
                       size="sm" 
                       variant="outline"
-                      onClick={() => setCardEditTrigger('card')}
+                      onClick={() => navigate('/boards/new')}
                     >
                       <Plus className="h-4 w-4 mr-1" />
-                      카드
+                      게시판
                     </Button>
                     <Button size="sm" variant="outline" onClick={exitCardEditMode}>
                       취소
