@@ -35,6 +35,37 @@ const iconUpload = multer({
   }
 });
 
+// 배경 이미지 업로드 디렉토리 설정
+const imageUploadDir = path.join(process.cwd(), 'uploads', 'card-images');
+if (!fs.existsSync(imageUploadDir)) {
+  fs.mkdirSync(imageUploadDir, { recursive: true });
+}
+
+// 배경 이미지 업로드 multer 설정
+const imageUpload = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => {
+      cb(null, imageUploadDir);
+    },
+    filename: (req, file, cb) => {
+      const uniqueName = `card-bg-${Date.now()}-${Math.round(Math.random() * 1E9)}${path.extname(file.originalname)}`;
+      cb(null, uniqueName);
+    }
+  }),
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5MB 제한
+  },
+  fileFilter: (req, file, cb) => {
+    // GIF, JPG, JPEG, PNG 허용
+    const allowedTypes = ['image/gif', 'image/jpeg', 'image/jpg', 'image/png'];
+    if (allowedTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('GIF, JPG, JPEG, PNG 파일만 업로드 가능합니다.') as any, false);
+    }
+  }
+});
+
 export const cardLayoutRouter = express.Router();
 
 // ==================== 폴더 API ====================
@@ -292,6 +323,39 @@ cardLayoutRouter.post("/upload-icon", iconUpload.single('file'), async (req: Req
   } catch (error) {
     console.error("[API] 아이콘 업로드 실패:", error);
     res.status(500).json({ error: "아이콘 업로드에 실패했습니다" });
+  }
+});
+
+// 배경 이미지 업로드
+cardLayoutRouter.post("/upload-image", imageUpload.single('file'), async (req: Request, res: Response) => {
+  try {
+    // 인증 확인
+    if (!req.isAuthenticated || !req.isAuthenticated()) {
+      return res.status(401).json({ error: "인증이 필요합니다" });
+    }
+
+    if (!req.file) {
+      return res.status(400).json({ error: "파일이 업로드되지 않았습니다" });
+    }
+
+    const imageUrl = `/uploads/card-images/${req.file.filename}`;
+    
+    console.log("[배경 이미지 업로드] 성공:", {
+      userId: req.user?.id,
+      filename: req.file.filename,
+      url: imageUrl,
+      size: req.file.size,
+      type: req.file.mimetype
+    });
+
+    res.json({
+      success: true,
+      url: imageUrl,
+      filename: req.file.filename
+    });
+  } catch (error) {
+    console.error("[API] 배경 이미지 업로드 실패:", error);
+    res.status(500).json({ error: "배경 이미지 업로드에 실패했습니다" });
   }
 });
 

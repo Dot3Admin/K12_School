@@ -1436,6 +1436,56 @@ export default function CardLayoutEditor({
                   onChange={(e) => setCardForm({ ...cardForm, image: e.target.value })}
                   placeholder="https://..."
                 />
+                <div className="flex gap-2 items-center">
+                  <Label htmlFor="imageFileUpload" className="cursor-pointer">
+                    <div className="flex items-center gap-2 px-3 py-2 border rounded-md hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                      <Upload className="w-4 h-4" />
+                      <span className="text-sm">이미지 파일 업로드</span>
+                    </div>
+                  </Label>
+                  <input
+                    id="imageFileUpload"
+                    type="file"
+                    accept="image/gif,image/jpeg,image/jpg,image/png"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        const formData = new FormData();
+                        formData.append('file', file);
+                        try {
+                          const res = await fetch('/api/card-layout/upload-image', {
+                            method: 'POST',
+                            body: formData,
+                          });
+                          if (res.ok) {
+                            const data = await res.json();
+                            setCardForm({ ...cardForm, image: data.url });
+                          } else {
+                            const error = await res.json();
+                            alert(error.error || '이미지 업로드에 실패했습니다.');
+                          }
+                        } catch (error) {
+                          console.error('Image upload failed:', error);
+                          alert('이미지 업로드에 실패했습니다.');
+                        }
+                      }
+                      e.target.value = '';
+                    }}
+                  />
+                  {cardForm.image && (
+                    <button
+                      type="button"
+                      onClick={() => setCardForm({ ...cardForm, image: "" })}
+                      className="text-red-500 hover:text-red-700 px-2 py-1 text-sm"
+                    >
+                      이미지 제거
+                    </button>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  GIF, JPG, JPEG, PNG 파일을 업로드하거나 이미지 URL을 직접 입력하세요.
+                </p>
               </div>
 
               <div className="grid gap-2">
