@@ -31,6 +31,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { CardItem, CardFolder } from "@shared/schema";
+import { ImageLayoutEditor } from "@/components/ImageLayoutEditor";
 
 // 그리드 상수
 const GRID_COLS = 4;
@@ -496,10 +497,15 @@ export default function CardLayoutEditor({
     targetRoute: "" as string,
     parentFolderId: null as number | null,
     image: "",
+    originalImage: "" as string, // 원본 이미지 URL (크롭 전)
+    imageTransform: null as { x: number; y: number; scale: number; rotation?: number } | null, // 이미지 변환 정보
     color: "" as string,
     icon: "" as string,
     customIcon: "" as string,
   });
+  
+  // 이미지 레이아웃 편집 모달 상태
+  const [layoutEditorOpen, setLayoutEditorOpen] = useState(false);
 
   const [folderForm, setFolderForm] = useState({
     title: "",
@@ -565,6 +571,8 @@ export default function CardLayoutEditor({
           title: createdCard.title,
           description: createdCard.description || "",
           image: createdCard.image || "",
+          originalImage: createdCard.originalImage || "",
+          imageTransform: createdCard.imageTransform || null,
           chatRoomId: createdCard.chatRoomId || null,
           folderId: createdCard.folderId || null,
           targetChatRoomId: createdCard.targetChatRoomId || null,
@@ -872,6 +880,8 @@ export default function CardLayoutEditor({
       targetRoute: card.targetRoute || "",
       parentFolderId: card.parentFolderId,
       image: card.image || "",
+      originalImage: card.originalImage || "",
+      imageTransform: card.imageTransform || null,
       color: card.color || "",
       icon: card.icon || "",
       customIcon: card.customIcon || "",
@@ -1018,6 +1028,8 @@ export default function CardLayoutEditor({
       targetRoute: "",
       parentFolderId: null,
       image: "",
+      originalImage: "",
+      imageTransform: null,
       color: "",
       icon: "",
       customIcon: "",
@@ -1060,6 +1072,8 @@ export default function CardLayoutEditor({
         targetRoute: "",
         parentFolderId: currentFolderId,
         image: "",
+        originalImage: "",
+        imageTransform: null,
         color: "",
         icon: "",
         customIcon: "",
@@ -1103,6 +1117,8 @@ export default function CardLayoutEditor({
         targetRoute: "",
         parentFolderId: currentFolderId,
         image: "",
+        originalImage: "",
+        imageTransform: null,
         color: "",
         icon: "",
         customIcon: "",

@@ -1390,7 +1390,9 @@ export const cardItems = pgTable("card_items", {
   type: varchar("type", { length: 20 }).notNull(), // 'chat', 'folder', 'link'
   title: varchar("title", { length: 100 }).notNull(),
   description: text("description"),
-  image: varchar("image", { length: 500 }), // 카드 배경 이미지 URL
+  image: varchar("image", { length: 500 }), // 카드 배경 이미지 URL (크롭된 최종 이미지)
+  originalImage: varchar("original_image", { length: 500 }), // 원본 이미지 URL (레이아웃 편집용)
+  imageTransform: jsonb("image_transform").$type<{ x: number; y: number; scale: number; rotation?: number }>(), // 이미지 변환 정보
   color: varchar("color", { length: 50 }), // 커스텀 배경 색상 (Tailwind 클래스명)
   icon: varchar("icon", { length: 50 }), // Lucide 아이콘 이름 (예: "MessageCircle", "Star")
   customIcon: varchar("custom_icon", { length: 500 }), // 업로드된 커스텀 아이콘 이미지 URL

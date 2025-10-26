@@ -359,6 +359,39 @@ cardLayoutRouter.post("/upload-image", imageUpload.single('file'), async (req: R
   }
 });
 
+// 크롭된 이미지 업로드 (클라이언트 Canvas에서 생성된 Blob)
+cardLayoutRouter.post("/crop-image", imageUpload.single('file'), async (req: Request, res: Response) => {
+  try {
+    // 인증 확인
+    if (!req.isAuthenticated || !req.isAuthenticated()) {
+      return res.status(401).json({ error: "인증이 필요합니다" });
+    }
+
+    if (!req.file) {
+      return res.status(400).json({ error: "파일이 업로드되지 않았습니다" });
+    }
+
+    const croppedImageUrl = `/uploads/card-images/${req.file.filename}`;
+    
+    console.log("[크롭된 이미지 업로드] 성공:", {
+      userId: req.user?.id,
+      filename: req.file.filename,
+      url: croppedImageUrl,
+      size: req.file.size,
+      type: req.file.mimetype
+    });
+
+    res.json({
+      success: true,
+      url: croppedImageUrl,
+      filename: req.file.filename
+    });
+  } catch (error) {
+    console.error("[API] 크롭된 이미지 업로드 실패:", error);
+    res.status(500).json({ error: "크롭된 이미지 업로드에 실패했습니다" });
+  }
+});
+
 // 카드 삭제
 cardLayoutRouter.delete("/cards/:id", async (req: Request, res: Response) => {
   try {
