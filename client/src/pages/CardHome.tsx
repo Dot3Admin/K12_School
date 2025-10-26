@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { 
@@ -29,9 +29,11 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
   const queryClient = useQueryClient();
   
   // 🔄 URL 쿼리 파라미터에서 folderId 읽기 (location 변경 시 자동 업데이트)
-  const searchParams = new URLSearchParams(window.location.search);
-  const urlFolderId = searchParams.get('folderId');
-  const currentFolderId = urlFolderId ? parseInt(urlFolderId, 10) : null;
+  const currentFolderId = useMemo(() => {
+    const searchParams = new URLSearchParams(window.location.search);
+    const urlFolderId = searchParams.get('folderId');
+    return urlFolderId ? parseInt(urlFolderId, 10) : null;
+  }, [location]);
   
   const [folderHistory, setFolderHistory] = useState<Array<{ id: number | null; title: string }>>([
     { id: null, title: "홈" }
