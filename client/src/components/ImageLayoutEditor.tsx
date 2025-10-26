@@ -45,62 +45,25 @@ export function ImageLayoutEditor({
   const containerRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
 
-  // CardHome과 동일한 그리드 설정
-  // - 높이: 70px 고정
-  // - 너비: 화면 너비에 맞춰 자동 조정 (1fr)
-  // - 모바일에서 가로가 더 넓은 직사각형이 됨
-  const [actualGridCellWidth, setActualGridCellWidth] = useState(70); // 초기값
+  // CardHome의 실제 그리드 셀 크기 (모바일 기준 고정값)
+  // 모바일 화면 390px 기준: (390 - 30) / 4 = 90px
+  // 높이: 70px 고정
+  // 비율: 90:70 = 1.29:1 (가로로 약간 더 넓은 직사각형)
+  const GRID_CELL_WIDTH = 90;
   const GRID_CELL_HEIGHT = 70;
   
-  // 실제 그리드 셀 크기 계산 (containerRef 크기 기반)
-  // useLayoutEffect 사용: DOM이 준비된 직후 즉시 실행 (렌더링 전)
-  useLayoutEffect(() => {
-    const updateGridSize = () => {
-      const container = containerRef.current;
-      if (!container) {
-        console.log('📏 Container not ready yet');
-        return;
-      }
-      
-      const containerWidth = container.offsetWidth;
-      // CardHome과 동일: 4열 그리드, gap 10px
-      // 실제 가용 너비 = containerWidth - (3 gaps × 10px)
-      const availableWidth = containerWidth - (3 * 10);
-      const cellWidth = availableWidth / 4;
-      
-      console.log('📏 Grid cell size calculation:', {
-        containerWidth,
-        availableWidth,
-        cellWidth,
-        cellHeight: GRID_CELL_HEIGHT,
-        ratio: (cellWidth / GRID_CELL_HEIGHT).toFixed(2),
-      });
-      
-      setActualGridCellWidth(cellWidth);
-    };
-    
-    // 약간의 지연을 두고 실행 (Dialog가 완전히 열린 후)
-    const timer = setTimeout(updateGridSize, 50);
-    
-    window.addEventListener('resize', updateGridSize);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('resize', updateGridSize);
-    };
-  }, []);
-  
   // 카드 픽셀 크기 (CardHome과 동일한 비율)
-  const cardPixelWidth = cardWidth * actualGridCellWidth;
+  const cardPixelWidth = cardWidth * GRID_CELL_WIDTH;
   const cardPixelHeight = cardHeight * GRID_CELL_HEIGHT;
   
   console.log('📐 Card dimensions:', {
     cardWidth,
     cardHeight,
-    actualGridCellWidth,
+    GRID_CELL_WIDTH,
     GRID_CELL_HEIGHT,
     cardPixelWidth,
     cardPixelHeight,
-    isSquare: cardPixelWidth === cardPixelHeight,
+    ratio: (cardPixelWidth / cardPixelHeight).toFixed(2),
   });
 
   // 외부 이미지 URL을 프록시를 통해 로드
@@ -442,9 +405,9 @@ export function ImageLayoutEditor({
                   {Array.from({ length: cardWidth }).map((_, i) => (
                     <line
                       key={`v-${i}`}
-                      x1={i * actualGridCellWidth}
+                      x1={i * GRID_CELL_WIDTH}
                       y1={0}
-                      x2={i * actualGridCellWidth}
+                      x2={i * GRID_CELL_WIDTH}
                       y2={cardPixelHeight}
                       stroke="rgba(156,163,175,0.3)"
                       strokeWidth="1"
