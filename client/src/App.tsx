@@ -129,6 +129,12 @@ function Router() {
               <Route path="/agent-management" component={TabletLayout} />
               <Route path="/conversation-analytics" component={TabletLayout} />
               <Route path="/card-layout-editor" component={CardLayoutEditor} />
+              <Route path="/boards" component={BoardList} />
+              <Route path="/boards/new" component={BoardForm} />
+              <Route path="/boards/:id" component={BoardDetail} />
+              <Route path="/boards/:boardId/new-post" component={BoardPostForm} />
+              <Route path="/boards/posts/:id" component={BoardPostDetail} />
+              <Route path="/boards/posts/:id/edit" component={BoardPostForm} />
             </>
           ) : (
             <>
