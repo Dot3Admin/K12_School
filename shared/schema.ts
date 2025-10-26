@@ -1441,3 +1441,55 @@ export type CardItem = typeof cardItems.$inferSelect;
 export type InsertCardItem = z.infer<typeof insertCardItemSchema>;
 export type UserCardView = typeof userCardViews.$inferSelect;
 export type InsertUserCardView = z.infer<typeof insertUserCardViewSchema>;
+
+// 게시판 테이블
+export const boards = pgTable("boards", {
+  id: serial("id").primaryKey(),
+  title: varchar("title", { length: 100 }).notNull(),
+  description: text("description"),
+  icon: varchar("icon", { length: 50 }), // Lucide 아이콘 이름
+  color: varchar("color", { length: 50 }), // Tailwind 색상 클래스
+  isActive: boolean("is_active").notNull().default(true),
+  order: integer("order").notNull().default(0), // 정렬 순서
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// 게시물 테이블
+export const boardPosts = pgTable("board_posts", {
+  id: serial("id").primaryKey(),
+  boardId: integer("board_id").references(() => boards.id).notNull(),
+  title: varchar("title", { length: 200 }).notNull(),
+  content: text("content").notNull(),
+  authorId: varchar("author_id").references(() => users.id).notNull(),
+  isPinned: boolean("is_pinned").notNull().default(false), // 상단 고정
+  viewCount: integer("view_count").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// 게시판 관계
+export const boardsRelations = relations(boards, ({ many }) => ({
+  posts: many(boardPosts),
+}));
+
+export const boardPostsRelations = relations(boardPosts, ({ one }) => ({
+  board: one(boards, {
+    fields: [boardPosts.boardId],
+    references: [boards.id],
+  }),
+  author: one(users, {
+    fields: [boardPosts.authorId],
+    references: [users.id],
+  }),
+}));
+
+// Zod 스키마
+export const insertBoardSchema = createInsertSchema(boards);
+export const insertBoardPostSchema = createInsertSchema(boardPosts);
+
+// 타입 정의
+export type Board = typeof boards.$inferSelect;
+export type InsertBoard = z.infer<typeof insertBoardSchema>;
+export type BoardPost = typeof boardPosts.$inferSelect;
+export type InsertBoardPost = z.infer<typeof insertBoardPostSchema>;
