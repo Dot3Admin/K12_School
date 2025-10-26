@@ -18,7 +18,7 @@ export default function BoardForm() {
     description: "",
   });
 
-  const isAdmin = user?.role === "master_admin" || user?.role === "operation_admin";
+  const isAdmin = user?.role === "master_admin" || user?.role === "operation_admin" || user?.role === "agent_admin";
 
   const createBoardMutation = useMutation({
     mutationFn: async (data: { title: string; description: string }) => {
