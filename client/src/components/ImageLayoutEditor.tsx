@@ -214,45 +214,78 @@ export function ImageLayoutEditor({
       return;
     }
 
-    // 현재 transform 상태를 기반으로 원본 이미지에서 크롭할 영역 계산
-    // transform.x, transform.y는 렌더링된 이미지의 중심점 오프셋 (픽셀)
-    // transform.scale은 원본 대비 렌더링 배율
-    
-    // 컨테이너 중앙이 기준점
+    // 실제 렌더링된 요소들의 화면 좌표 가져오기
     const containerRect = container.getBoundingClientRect();
-    const containerCenterX = containerRect.width / 2;
-    const containerCenterY = containerRect.height / 2;
+    const imgRect = img.getBoundingClientRect();
     
-    // 카드가 컨테이너 중앙에 위치
-    const cardCenterX = containerCenterX;
-    const cardCenterY = containerCenterY;
+    // 카드 영역 (컨테이너 중앙에 위치, 절대 좌표)
+    const cardLeft = containerRect.left + (containerRect.width - cardPixelWidth) / 2;
+    const cardTop = containerRect.top + (containerRect.height - cardPixelHeight) / 2;
+    const cardRight = cardLeft + cardPixelWidth;
+    const cardBottom = cardTop + cardPixelHeight;
     
-    // 렌더링된 이미지의 중심점 (컨테이너 좌표계)
-    const renderedImgCenterX = containerCenterX + transform.x;
-    const renderedImgCenterY = containerCenterY + transform.y;
+    // 카드 영역이 렌더링된 이미지 내에서 어디에 있는지 (픽셀 단위, 스케일 적용된 좌표)
+    const offsetXInScaledImg = cardLeft - imgRect.left;
+    const offsetYInScaledImg = cardTop - imgRect.top;
     
-    // 카드 영역의 좌상단 (컨테이너 좌표계)
-    const cardLeft = cardCenterX - cardPixelWidth / 2;
-    const cardTop = cardCenterY - cardPixelHeight / 2;
+    // 스케일된 이미지 크기
+    const scaledImgWidth = imgRect.width;
+    const scaledImgHeight = imgRect.height;
     
-    // 카드 영역의 좌상단이 렌더링된 이미지에서 어디에 위치하는지
-    const offsetXInRendered = cardLeft - (renderedImgCenterX - (img.naturalWidth * transform.scale) / 2);
-    const offsetYInRendered = cardTop - (renderedImgCenterY - (img.naturalHeight * transform.scale) / 2);
+    // 원본 이미지와 렌더링된 이미지의 비율 계산
+    // (getBoundingClientRect는 CSS transform 후의 크기를 반환함)
+    const scaleRatioX = img.naturalWidth / scaledImgWidth;
+    const scaleRatioY = img.naturalHeight / scaledImgHeight;
     
     // 원본 이미지 좌표로 변환
-    const cropX = offsetXInRendered / transform.scale;
-    const cropY = offsetYInRendered / transform.scale;
-    const cropWidth = cardPixelWidth / transform.scale;
-    const cropHeight = cardPixelHeight / transform.scale;
+    const cropX = offsetXInScaledImg * scaleRatioX;
+    const cropY = offsetYInScaledImg * scaleRatioY;
+    const cropWidth = cardPixelWidth * scaleRatioX;
+    const cropHeight = cardPixelHeight * scaleRatioY;
 
-    console.log('Crop calculation:', {
-      containerSize: { width: containerRect.width, height: containerRect.height },
-      containerCenter: { x: containerCenterX, y: containerCenterY },
-      transform,
-      renderedImgCenter: { x: renderedImgCenterX, y: renderedImgCenterY },
-      cardArea: { left: cardLeft, top: cardTop, width: cardPixelWidth, height: cardPixelHeight },
-      naturalImageSize: { width: img.naturalWidth, height: img.naturalHeight },
-      cropArea: { x: cropX, y: cropY, width: cropWidth, height: cropHeight },
+    console.log('🎯 Crop calculation (DOM-based):', {
+      containerRect: {
+        left: containerRect.left,
+        top: containerRect.top,
+        width: containerRect.width,
+        height: containerRect.height,
+      },
+      imgRect: {
+        left: imgRect.left,
+        top: imgRect.top,
+        width: imgRect.width,
+        height: imgRect.height,
+      },
+      cardArea: {
+        left: cardLeft,
+        top: cardTop,
+        right: cardRight,
+        bottom: cardBottom,
+        width: cardPixelWidth,
+        height: cardPixelHeight,
+      },
+      offsetInScaledImg: {
+        x: offsetXInScaledImg,
+        y: offsetYInScaledImg,
+      },
+      scaledImgSize: {
+        width: scaledImgWidth,
+        height: scaledImgHeight,
+      },
+      naturalImgSize: {
+        width: img.naturalWidth,
+        height: img.naturalHeight,
+      },
+      scaleRatio: {
+        x: scaleRatioX,
+        y: scaleRatioY,
+      },
+      cropArea: {
+        x: cropX,
+        y: cropY,
+        width: cropWidth,
+        height: cropHeight,
+      },
     });
 
     // Canvas에 크롭된 이미지 그리기
@@ -271,10 +304,7 @@ export function ImageLayoutEditor({
     // Blob으로 변환
     canvas.toBlob((blob) => {
       if (blob) {
-        console.log('크롭 완료:', {
-          originalImage: imageUrl,
-          croppedImage: 'generated blob',
-        });
+        console.log('✅ 크롭 완료!');
         onSave(blob);
       } else {
         console.error('Failed to create blob');
