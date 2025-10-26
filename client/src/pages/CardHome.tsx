@@ -64,9 +64,11 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
   });
 
   // 카드가 NEW인지 확인하는 함수
-  const isCardNew = (cardId: number): boolean => {
-    const isNew = !cardViews.some(view => view.cardItemId === cardId);
-    console.log(`[NEW 체크] 카드 ${cardId}: ${isNew}, cardViews 개수: ${cardViews.length}`);
+  const isCardNew = (card: CardItem): boolean => {
+    // 폴더 타입은 folderId로 체크, 나머지는 card.id로 체크
+    const checkId = card.type === 'folder' && card.folderId ? card.folderId : card.id;
+    const isNew = !cardViews.some(view => view.cardItemId === checkId);
+    console.log(`[NEW 체크] 카드 ${card.id} (타입: ${card.type}, 체크ID: ${checkId}): ${isNew}, cardViews 개수: ${cardViews.length}`);
     return isNew;
   };
 
@@ -74,11 +76,13 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
     // 편집 모드에서는 아무 것도 하지 않음
     if (isEditMode) return;
 
-    console.log(`[카드 클릭] ID: ${card.id}, 타입: ${card.type}, NEW: ${isCardNew(card.id)}`);
+    console.log(`[카드 클릭] ID: ${card.id}, 타입: ${card.type}, NEW: ${isCardNew(card)}`);
 
     // 💡 카드를 "읽음" 상태로 표시 (NEW 뱃지 제거용)
-    if (isCardNew(card.id)) {
-      console.log(`[NEW 처리 시작] 카드 ${card.id}`);
+    if (isCardNew(card)) {
+      // 폴더 타입은 folderId로, 나머지는 card.id로 저장
+      const viewCardId = card.type === 'folder' && card.folderId ? card.folderId : card.id;
+      console.log(`[NEW 처리 시작] 카드 ${card.id} (체크ID: ${viewCardId})`);
       
       // 1. 먼저 캐시를 즉시 업데이트 (화면 즉시 반영)
       queryClient.setQueryData(
@@ -89,11 +93,11 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
             {
               id: Date.now(),
               userId: user?.id || "",
-              cardItemId: card.id,
+              cardItemId: viewCardId,
               firstViewedAt: new Date(),
             },
           ];
-          console.log(`[캐시 업데이트] 카드 ${card.id} 추가, 총 ${newViews.length}개`);
+          console.log(`[캐시 업데이트] 카드 ${card.id} (체크ID: ${viewCardId}) 추가, 총 ${newViews.length}개`);
           return newViews;
         }
       );
@@ -384,7 +388,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
                           </div>
                         )}
                         {/* NEW 뱃지 - 좌상단 고정 */}
-                        {isCardNew(card.id) && (
+                        {isCardNew(card) && (
                           <div className="absolute top-3 left-3 flex items-center justify-center px-2 py-1 bg-gradient-to-r from-yellow-400 to-orange-500 text-white live-tile-label font-bold shadow-lg" style={{ borderRadius: '4px' }}>
                             NEW
                           </div>
@@ -479,7 +483,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
                       </div>
                     )}
                     {/* NEW 뱃지 - 좌상단 고정 */}
-                    {isCardNew(card.id) && (
+                    {isCardNew(card) && (
                       <div className="absolute top-3 left-3 flex items-center justify-center px-2 py-1 bg-gradient-to-r from-yellow-400 to-orange-500 text-white live-tile-label font-bold shadow-lg z-10" style={{ borderRadius: '4px' }}>
                         NEW
                       </div>
