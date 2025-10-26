@@ -31,10 +31,18 @@ export default function BoardCard({ width, height, title = "게시판" }: BoardC
     setLocation(`/group-chat/${chatId}`);
   };
 
-  const isSmallCard = width <= 2 && height <= 2;
+  // 2x2 미만 카드는 게시판 목록을 표시하지 않음
+  const isTooSmall = width < 2 || height < 2;
 
-  if (isSmallCard) {
-    return null;
+  if (isTooSmall) {
+    return (
+      <div className="w-full h-full bg-purple-500 rounded-2xl flex items-center justify-center">
+        <div className="text-center text-white p-4">
+          <MessageCircle className="w-8 h-8 mx-auto mb-2 opacity-80" />
+          <p className="text-xs opacity-80">2×2 이상 크기 필요</p>
+        </div>
+      </div>
+    );
   }
 
   return (

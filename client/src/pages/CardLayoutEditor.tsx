@@ -80,6 +80,8 @@ const getCardTypeLabel = (type: string) => {
       return "폴더";
     case "link":
       return "바로가기";
+    case "board":
+      return "게시판";
     default:
       return "";
   }
@@ -93,6 +95,8 @@ const getCardTypeColor = (type: string) => {
       return "bg-orange-500 dark:bg-orange-600";
     case "link":
       return "bg-green-500 dark:bg-green-600";
+    case "board":
+      return "bg-purple-500 dark:bg-purple-600";
     default:
       return "bg-gray-500 dark:bg-gray-600";
   }
@@ -488,7 +492,7 @@ export default function CardLayoutEditor({
   const [cardForm, setCardForm] = useState({
     title: "",
     description: "",
-    type: "chat" as "chat" | "folder" | "link",
+    type: "chat" as "chat" | "folder" | "link" | "board",
     gridSizeX: 1,
     gridSizeY: 1,
     chatRoomId: null as number | null,
@@ -1449,7 +1453,7 @@ export default function CardLayoutEditor({
                   <Select
                     value={cardForm.type}
                     onValueChange={(value) =>
-                      setCardForm({ ...cardForm, type: value as "chat" | "folder" | "link" })
+                      setCardForm({ ...cardForm, type: value as "chat" | "folder" | "link" | "board" })
                     }
                   >
                     <SelectTrigger>
@@ -1459,6 +1463,7 @@ export default function CardLayoutEditor({
                       <SelectItem value="chat">채팅방</SelectItem>
                       <SelectItem value="folder">폴더</SelectItem>
                       <SelectItem value="link">바로가기</SelectItem>
+                      <SelectItem value="board">게시판</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

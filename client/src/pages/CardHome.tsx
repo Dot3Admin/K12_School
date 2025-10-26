@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import type { CardItem, CardFolder } from "@shared/schema";
 import { eventBus, EVENTS } from "@/utils/eventBus";
+import BoardCard from "@/components/BoardCard";
 
 interface CardHomeProps {
   isEditMode?: boolean;
@@ -403,6 +404,25 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
               const isSmallCard = cardWidth <= 2 && cardHeight <= 2;
               // 세로로 긴 카드 (1×3, 1×4, 2×3, 2×4): 제목 + 메시지만 (2행 제한)
               const isTallCard = cardHeight >= 3 && cardWidth <= 2;
+              
+              // 게시판 타입 카드는 BoardCard 컴포넌트 렌더링
+              if (card.type === "board") {
+                return (
+                  <div
+                    key={card.id}
+                    style={{
+                      ...getGridItemStyle(card),
+                      borderRadius: '4px',
+                    }}
+                  >
+                    <BoardCard 
+                      width={cardWidth} 
+                      height={cardHeight} 
+                      title={card.title}
+                    />
+                  </div>
+                );
+              }
               
               return (
               <div
