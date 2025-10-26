@@ -53,7 +53,7 @@ export function ImageLayoutEditor({
   const gridPixelWidth = GRID_COLS * GRID_SIZE;
   const gridPixelHeight = GRID_ROWS * GRID_SIZE;
 
-  // 이미지 로드 시 초기 위치 설정 (카드 중앙에 맞춤)
+  // 이미지 로드 시 초기 위치 설정 (편집 중인 카드 위치에 맞춤)
   useEffect(() => {
     if (!imageRef.current || !containerRef.current) return;
     
@@ -64,9 +64,14 @@ export function ImageLayoutEditor({
       const scaleY = cardPixelHeight / img.naturalHeight;
       const initialScale = Math.max(scaleX, scaleY); // 카드를 완전히 채우도록
 
+      // 이미지를 편집 중인 카드 위치로 이동
+      // 그리드 중앙이 컨테이너 중앙이므로, 카드 위치를 그리드 중앙 기준으로 계산
+      const cardCenterX = (cardX + cardWidth / 2) * GRID_SIZE - gridPixelWidth / 2;
+      const cardCenterY = (cardY + cardHeight / 2) * GRID_SIZE - gridPixelHeight / 2;
+
       setTransform({
-        x: 0,
-        y: 0,
+        x: cardCenterX,
+        y: cardCenterY,
         scale: initialScale,
       });
     };
@@ -77,7 +82,7 @@ export function ImageLayoutEditor({
       img.addEventListener('load', handleLoad);
       return () => img.removeEventListener('load', handleLoad);
     }
-  }, [imageUrl, cardPixelWidth, cardPixelHeight]);
+  }, [imageUrl, cardPixelWidth, cardPixelHeight, cardX, cardY, cardWidth, cardHeight, gridPixelWidth, gridPixelHeight]);
 
   // 두 터치 포인트 사이 거리 계산
   const getDistance = (touches: React.TouchList) => {
