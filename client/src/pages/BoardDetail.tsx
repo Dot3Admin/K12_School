@@ -55,7 +55,7 @@ export default function BoardDetail() {
 
   // 운영자 권한 체크
   const isAdmin =
-    user?.role === "master_admin" || user?.role === "operation_admin";
+    user?.role === "master_admin" || user?.role === "operation_admin" || user?.role === "agent_admin";
 
   if (isLoading) {
     return (
