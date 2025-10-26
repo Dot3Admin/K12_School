@@ -31,6 +31,7 @@ import BoardList from "@/pages/BoardList";
 import BoardDetail from "@/pages/BoardDetail";
 import BoardPostDetail from "@/pages/BoardPostDetail";
 import BoardPostForm from "@/pages/BoardPostForm";
+import BoardForm from "@/pages/BoardForm";
 
 function Router() {
   const { isAuthenticated, isLoading, user } = useAuth();
@@ -135,6 +136,7 @@ function Router() {
               <Route path="/card-home" component={CardHome} />
               <Route path="/card-layout-editor" component={CardLayoutEditor} />
               <Route path="/boards" component={BoardList} />
+              <Route path="/boards/new" component={BoardForm} />
               <Route path="/boards/:id" component={BoardDetail} />
               <Route path="/boards/:boardId/new-post" component={BoardPostForm} />
               <Route path="/boards/posts/:id" component={BoardPostDetail} />

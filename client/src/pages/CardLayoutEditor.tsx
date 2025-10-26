@@ -1254,13 +1254,10 @@ export default function CardLayoutEditor({
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => {
-                  resetCardForm();
-                  setEditDialogOpen(true);
-                }}
+                onClick={() => setLocation("/boards/new")}
               >
                 <Plus className="h-4 w-4 mr-1" />
-                카드
+                게시판
               </Button>
               <Button 
                 size="sm" 
