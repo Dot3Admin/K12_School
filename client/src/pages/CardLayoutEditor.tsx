@@ -940,7 +940,7 @@ export default function CardLayoutEditor({
   };
 
   // 이미지 레이아웃 편집 완료 후 처리
-  const handleCropComplete = async (croppedImageBlob: Blob, transform: { x: number; y: number; scale: number; rotation: number }) => {
+  const handleCropComplete = async (croppedImageBlob: Blob) => {
     try {
       // 크롭된 이미지를 서버에 업로드
       const formData = new FormData();
@@ -961,14 +961,15 @@ export default function CardLayoutEditor({
       setCardForm(prev => ({
         ...prev,
         image: data.url, // 크롭된 최종 이미지
-        imageTransform: transform, // 변환 정보 (재편집용)
       }));
 
       console.log('크롭 완료:', {
         originalImage: cardForm.originalImage,
         croppedImage: data.url,
-        transform,
       });
+      
+      // 레이아웃 편집기 닫기
+      setLayoutEditorOpen(false);
     } catch (error) {
       console.error('Failed to process cropped image:', error);
       alert('이미지 처리에 실패했습니다.');
@@ -2071,15 +2072,15 @@ export default function CardLayoutEditor({
       </Dialog>
 
       {/* 이미지 레이아웃 편집 모달 */}
-      {(cardForm.originalImage || cardForm.image) && (
+      {layoutEditorOpen && (cardForm.originalImage || cardForm.image) && (
         <ImageLayoutEditor
-          open={layoutEditorOpen}
-          onClose={() => setLayoutEditorOpen(false)}
           imageUrl={cardForm.originalImage || cardForm.image}
           cardWidth={cardForm.gridSizeX}
           cardHeight={cardForm.gridSizeY}
-          initialTransform={cardForm.imageTransform || undefined}
+          cardX={editingCard?.positionX || 0}
+          cardY={editingCard?.positionY || 0}
           onSave={handleCropComplete}
+          onCancel={() => setLayoutEditorOpen(false)}
         />
       )}
     </div>

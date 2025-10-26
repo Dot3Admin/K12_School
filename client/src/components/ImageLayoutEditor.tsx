@@ -1,230 +1,319 @@
-import { useState, useCallback } from 'react';
-import Cropper from 'react-easy-crop';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from './ui/dialog';
-import { Button } from './ui/button';
-import { Slider } from './ui/slider';
+import { useState, useRef, useEffect } from 'react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
-interface Point {
-  x: number;
-  y: number;
-}
-
-interface CroppedArea {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
+const GRID_SIZE = 70; // CardLayoutEditor와 동일
 
 interface ImageLayoutEditorProps {
-  open: boolean;
-  onClose: () => void;
   imageUrl: string;
-  cardWidth: number; // 카드 가로 크기 (그리드 단위)
-  cardHeight: number; // 카드 세로 크기 (그리드 단위)
-  initialTransform?: {
-    x: number;
-    y: number;
-    scale: number;
-    rotation?: number;
-  };
-  onSave: (croppedImageBlob: Blob, transform: { x: number; y: number; scale: number; rotation: number }) => void;
+  cardWidth: number; // 그리드 단위
+  cardHeight: number; // 그리드 단위
+  cardX: number; // 그리드 단위
+  cardY: number; // 그리드 단위
+  onSave: (croppedBlob: Blob) => void;
+  onCancel: () => void;
 }
 
-const GRID_SIZE = 70; // 70px per grid unit
-
 export function ImageLayoutEditor({
-  open,
-  onClose,
   imageUrl,
   cardWidth,
   cardHeight,
-  initialTransform,
+  cardX,
+  cardY,
   onSave,
+  onCancel,
 }: ImageLayoutEditorProps) {
-  const [crop, setCrop] = useState<Point>(initialTransform || { x: 0, y: 0 });
-  const [zoom, setZoom] = useState(initialTransform?.scale || 1);
-  const [rotation, setRotation] = useState(initialTransform?.rotation || 0);
-  const [croppedAreaPixels, setCroppedAreaPixels] = useState<CroppedArea | null>(null);
+  // 이미지 변환 상태 (translate + scale)
+  const [transform, setTransform] = useState({
+    x: 0,
+    y: 0,
+    scale: 1,
+  });
 
-  const onCropComplete = useCallback((croppedArea: CroppedArea, croppedAreaPixels: CroppedArea) => {
-    setCroppedAreaPixels(croppedAreaPixels);
-  }, []);
+  // 터치/드래그 상태
+  const [isDragging, setIsDragging] = useState(false);
+  const [startPos, setStartPos] = useState({ x: 0, y: 0 });
+  const [lastDistance, setLastDistance] = useState<number | null>(null);
 
-  // react-easy-crop 공식 getCroppedImg 헬퍼 함수 기반 (rotation 지원)
-  const createCroppedImage = async (): Promise<Blob> => {
-    if (!croppedAreaPixels) {
-      throw new Error('No crop area defined');
+  const containerRef = useRef<HTMLDivElement>(null);
+  const imageRef = useRef<HTMLImageElement>(null);
+
+  // 카드 픽셀 크기
+  const cardPixelWidth = cardWidth * GRID_SIZE;
+  const cardPixelHeight = cardHeight * GRID_SIZE;
+
+  // 이미지 로드 시 초기 위치 설정 (중앙)
+  useEffect(() => {
+    if (!imageRef.current) return;
+    
+    const img = imageRef.current;
+    const handleLoad = () => {
+      // 이미지를 카드 크기에 맞게 초기 스케일 설정
+      const scaleX = cardPixelWidth / img.naturalWidth;
+      const scaleY = cardPixelHeight / img.naturalHeight;
+      const initialScale = Math.max(scaleX, scaleY); // 카드를 완전히 채우도록
+
+      setTransform({
+        x: 0,
+        y: 0,
+        scale: initialScale,
+      });
+    };
+
+    if (img.complete) {
+      handleLoad();
+    } else {
+      img.addEventListener('load', handleLoad);
+      return () => img.removeEventListener('load', handleLoad);
     }
+  }, [imageUrl, cardPixelWidth, cardPixelHeight]);
 
-    const image = new Image();
-    image.crossOrigin = 'anonymous'; // CORS 이슈 방지
-    image.src = imageUrl;
-    await new Promise((resolve, reject) => {
-      image.onload = resolve;
-      image.onerror = reject;
+  // 두 터치 포인트 사이 거리 계산
+  const getDistance = (touches: React.TouchList) => {
+    if (touches.length < 2) return null;
+    const dx = touches[0].clientX - touches[1].clientX;
+    const dy = touches[0].clientY - touches[1].clientY;
+    return Math.sqrt(dx * dx + dy * dy);
+  };
+
+  // 터치 시작
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 1) {
+      // 단일 터치 - 드래그 시작
+      setIsDragging(true);
+      setStartPos({
+        x: e.touches[0].clientX - transform.x,
+        y: e.touches[0].clientY - transform.y,
+      });
+    } else if (e.touches.length === 2) {
+      // 두 손가락 터치 - 핀치 시작
+      setIsDragging(false);
+      const distance = getDistance(e.touches);
+      setLastDistance(distance);
+    }
+  };
+
+  // 터치 이동
+  const handleTouchMove = (e: React.TouchEvent) => {
+    e.preventDefault();
+
+    if (e.touches.length === 1 && isDragging) {
+      // 드래그
+      setTransform((prev) => ({
+        ...prev,
+        x: e.touches[0].clientX - startPos.x,
+        y: e.touches[0].clientY - startPos.y,
+      }));
+    } else if (e.touches.length === 2) {
+      // 핀치 줌
+      const distance = getDistance(e.touches);
+      if (distance && lastDistance) {
+        const scaleDelta = distance / lastDistance;
+        setTransform((prev) => ({
+          ...prev,
+          scale: Math.max(0.5, Math.min(prev.scale * scaleDelta, 5)),
+        }));
+        setLastDistance(distance);
+      }
+    }
+  };
+
+  // 터치 종료
+  const handleTouchEnd = () => {
+    setIsDragging(false);
+    setLastDistance(null);
+  };
+
+  // 마우스 이벤트 (데스크톱용)
+  const handleMouseDown = (e: React.MouseEvent) => {
+    setIsDragging(true);
+    setStartPos({
+      x: e.clientX - transform.x,
+      y: e.clientY - transform.y,
     });
+  };
 
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!isDragging) return;
+    setTransform((prev) => ({
+      ...prev,
+      x: e.clientX - startPos.x,
+      y: e.clientY - startPos.y,
+    }));
+  };
+
+  const handleMouseUp = () => {
+    setIsDragging(false);
+  };
+
+  // 마우스 휠로 줌 (데스크톱용)
+  const handleWheel = (e: React.WheelEvent) => {
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? 0.9 : 1.1;
+    setTransform((prev) => ({
+      ...prev,
+      scale: Math.max(0.5, Math.min(prev.scale * delta, 5)),
+    }));
+  };
+
+  // 저장: 현재 보이는 부분을 크롭하여 Blob 생성
+  const handleSave = async () => {
+    if (!imageRef.current || !containerRef.current) return;
+
+    const img = imageRef.current;
+    const container = containerRef.current;
+    const containerRect = container.getBoundingClientRect();
+
+    // Canvas 생성
     const canvas = document.createElement('canvas');
+    canvas.width = cardPixelWidth;
+    canvas.height = cardPixelHeight;
     const ctx = canvas.getContext('2d');
 
     if (!ctx) {
-      throw new Error('Failed to get canvas context');
+      console.error('Failed to get canvas context');
+      return;
     }
 
-    const rotRad = (rotation * Math.PI) / 180;
+    // 변환된 이미지 위치 계산
+    const scaledWidth = img.naturalWidth * transform.scale;
+    const scaledHeight = img.naturalHeight * transform.scale;
 
-    // Calculate bounding box of the rotated image
-    const bBoxWidth =
-      Math.abs(Math.cos(rotRad) * image.width) + Math.abs(Math.sin(rotRad) * image.height);
-    const bBoxHeight =
-      Math.abs(Math.sin(rotRad) * image.width) + Math.abs(Math.cos(rotRad) * image.height);
+    // 컨테이너 중심에서 이미지 위치 계산
+    const imgX = containerRect.width / 2 + transform.x - scaledWidth / 2;
+    const imgY = containerRect.height / 2 + transform.y - scaledHeight / 2;
 
-    // Set canvas size to match the bounding box
-    canvas.width = bBoxWidth;
-    canvas.height = bBoxHeight;
+    // 카드 영역만 크롭하기 위해, 이미지의 어느 부분이 보이는지 계산
+    // 카드 영역은 컨테이너 중앙에 위치
+    const cardLeft = (containerRect.width - cardPixelWidth) / 2;
+    const cardTop = (containerRect.height - cardPixelHeight) / 2;
 
-    // Translate canvas context to the center
-    ctx.translate(bBoxWidth / 2, bBoxHeight / 2);
-    ctx.rotate(rotRad);
-    ctx.translate(-image.width / 2, -image.height / 2);
+    // 이미지 좌표계에서 크롭 영역 계산
+    const cropX = (cardLeft - imgX) / transform.scale;
+    const cropY = (cardTop - imgY) / transform.scale;
+    const cropWidth = cardPixelWidth / transform.scale;
+    const cropHeight = cardPixelHeight / transform.scale;
 
-    // Draw rotated image
-    ctx.drawImage(image, 0, 0);
-
-    // croppedAreaPixels is already in the rotated coordinate system
-    // Extract the cropped area using getImageData
-    const data = ctx.getImageData(
-      croppedAreaPixels.x,
-      croppedAreaPixels.y,
-      croppedAreaPixels.width,
-      croppedAreaPixels.height
+    // Canvas에 크롭된 이미지 그리기
+    ctx.drawImage(
+      img,
+      cropX,
+      cropY,
+      cropWidth,
+      cropHeight,
+      0,
+      0,
+      cardPixelWidth,
+      cardPixelHeight
     );
 
-    // Set canvas width to the cropped size temporarily
-    canvas.width = croppedAreaPixels.width;
-    canvas.height = croppedAreaPixels.height;
-
-    // Clear any transforms and paste the cropped image
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.putImageData(data, 0, 0);
-
-    // Now scale to final card dimensions
-    const outputWidth = cardWidth * GRID_SIZE;
-    const outputHeight = cardHeight * GRID_SIZE;
-
-    const finalCanvas = document.createElement('canvas');
-    const finalCtx = finalCanvas.getContext('2d');
-
-    if (!finalCtx) {
-      throw new Error('Failed to get final canvas context');
-    }
-
-    finalCanvas.width = outputWidth;
-    finalCanvas.height = outputHeight;
-    finalCtx.drawImage(canvas, 0, 0, outputWidth, outputHeight);
-
-    return new Promise((resolve, reject) => {
-      finalCanvas.toBlob((blob) => {
-        if (blob) {
-          resolve(blob);
-        } else {
-          reject(new Error('Failed to create blob'));
-        }
-      }, 'image/png');
-    });
+    // Blob으로 변환
+    canvas.toBlob((blob) => {
+      if (blob) {
+        onSave(blob);
+      } else {
+        console.error('Failed to create blob');
+      }
+    }, 'image/png');
   };
-
-  const handleSave = async () => {
-    try {
-      const croppedBlob = await createCroppedImage();
-      const transform = {
-        x: crop.x,
-        y: crop.y,
-        scale: zoom,
-        rotation,
-      };
-      onSave(croppedBlob, transform);
-      onClose();
-    } catch (error) {
-      console.error('Failed to crop image:', error);
-      alert('이미지 크롭에 실패했습니다.');
-    }
-  };
-
-  // 카드 크기 (픽셀)
-  const cropWidth = cardWidth * GRID_SIZE;
-  const cropHeight = cardHeight * GRID_SIZE;
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col">
-        <DialogHeader className="flex-shrink-0">
+    <Dialog open={true} onOpenChange={(open) => !open && onCancel?.()}>
+      <DialogContent className="max-w-[95vw] max-h-[95vh] p-0 gap-0">
+        <DialogHeader className="px-6 py-4 border-b">
           <DialogTitle>이미지 레이아웃 편집</DialogTitle>
-          <p className="text-sm text-muted-foreground">
-            이미지를 드래그하고 확대/축소하여 카드에 맞게 배치하세요. 
-            카드 크기: {cardWidth}×{cardHeight} ({cropWidth}×{cropHeight}px)
+          <p className="text-sm text-muted-foreground mt-1">
+            이미지를 드래그하고 확대/축소하여 카드에 맞게 배치하세요. 카드 크기: {cardWidth}×{cardHeight} ({cardPixelWidth}×{cardPixelHeight}px)
           </p>
         </DialogHeader>
 
-        <div className="flex-1 min-h-0 overflow-hidden">
-          <div className="relative w-full h-96 bg-gray-100 dark:bg-gray-800 rounded-lg overflow-hidden">
-            <Cropper
-              image={imageUrl}
-              crop={crop}
-              zoom={zoom}
-              rotation={rotation}
-              aspect={cardWidth / cardHeight}
-              onCropChange={setCrop}
-              onCropComplete={onCropComplete}
-              onZoomChange={setZoom}
-              onRotationChange={setRotation}
+        {/* 편집 영역 */}
+        <div className="flex-1 overflow-hidden relative bg-gray-100 dark:bg-gray-900">
+          <div
+            ref={containerRef}
+            className="absolute inset-0 flex items-center justify-center overflow-hidden touch-none"
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+            onMouseDown={handleMouseDown}
+            onMouseMove={handleMouseMove}
+            onMouseUp={handleMouseUp}
+            onMouseLeave={handleMouseUp}
+            onWheel={handleWheel}
+          >
+            {/* 그리드 배경 */}
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div
+                className="relative bg-white dark:bg-gray-800"
+                style={{
+                  width: `${cardPixelWidth}px`,
+                  height: `${cardPixelHeight}px`,
+                  border: '3px solid #3b82f6',
+                  boxShadow: '0 0 0 2000px rgba(0,0,0,0.5)',
+                }}
+              >
+                {/* 그리드 선 */}
+                <svg
+                  className="absolute inset-0 pointer-events-none"
+                  style={{ width: '100%', height: '100%' }}
+                >
+                  {/* 세로 선 */}
+                  {Array.from({ length: cardWidth }).map((_, i) => (
+                    <line
+                      key={`v-${i}`}
+                      x1={i * GRID_SIZE}
+                      y1={0}
+                      x2={i * GRID_SIZE}
+                      y2={cardPixelHeight}
+                      stroke="rgba(156,163,175,0.3)"
+                      strokeWidth="1"
+                    />
+                  ))}
+                  {/* 가로 선 */}
+                  {Array.from({ length: cardHeight }).map((_, i) => (
+                    <line
+                      key={`h-${i}`}
+                      x1={0}
+                      y1={i * GRID_SIZE}
+                      x2={cardPixelWidth}
+                      y2={i * GRID_SIZE}
+                      stroke="rgba(156,163,175,0.3)"
+                      strokeWidth="1"
+                    />
+                  ))}
+                </svg>
+              </div>
+            </div>
+
+            {/* 이미지 */}
+            <img
+              ref={imageRef}
+              src={imageUrl}
+              alt="편집 중인 이미지"
+              crossOrigin="anonymous"
+              className="absolute select-none"
+              draggable={false}
               style={{
-                containerStyle: {
-                  width: '100%',
-                  height: '100%',
-                },
+                transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`,
+                transformOrigin: 'center',
+                cursor: isDragging ? 'grabbing' : 'grab',
               }}
             />
           </div>
-
-          <div className="mt-4 space-y-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium">확대/축소</label>
-              <Slider
-                value={[zoom]}
-                onValueChange={(value) => setZoom(value[0])}
-                min={1}
-                max={3}
-                step={0.1}
-                className="w-full"
-              />
-              <div className="text-xs text-muted-foreground text-right">{zoom.toFixed(1)}x</div>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium">회전</label>
-              <Slider
-                value={[rotation]}
-                onValueChange={(value) => setRotation(value[0])}
-                min={0}
-                max={360}
-                step={1}
-                className="w-full"
-              />
-              <div className="text-xs text-muted-foreground text-right">{rotation}°</div>
-            </div>
-          </div>
         </div>
 
-        <DialogFooter className="flex-shrink-0">
-          <Button variant="outline" onClick={onClose}>
-            취소
-          </Button>
-          <Button onClick={handleSave}>
-            완료
-          </Button>
-        </DialogFooter>
+        {/* 하단 버튼 */}
+        <div className="flex justify-between items-center px-6 py-4 border-t bg-white dark:bg-gray-950">
+          <div className="text-sm text-muted-foreground">
+            줌: {(transform.scale * 100).toFixed(0)}%
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={onCancel}>
+              취소
+            </Button>
+            <Button onClick={handleSave}>저장</Button>
+          </div>
+        </div>
       </DialogContent>
     </Dialog>
   );
