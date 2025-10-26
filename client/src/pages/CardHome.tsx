@@ -25,60 +25,30 @@ const ICON_MAP: Record<string, any> = {
 };
 
 export default function CardHome({ isEditMode = false, isDesktopMode = false }: CardHomeProps) {
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   const queryClient = useQueryClient();
-  const [currentFolderId, setCurrentFolderId] = useState<number | null>(null);
+  
+  // 🔄 URL 쿼리 파라미터에서 folderId 읽기 (location 변경 시 자동 업데이트)
+  const searchParams = new URLSearchParams(window.location.search);
+  const urlFolderId = searchParams.get('folderId');
+  const currentFolderId = urlFolderId ? parseInt(urlFolderId, 10) : null;
+  
   const [folderHistory, setFolderHistory] = useState<Array<{ id: number | null; title: string }>>([
     { id: null, title: "홈" }
   ]);
   const [flippedCards, setFlippedCards] = useState<Set<number>>(new Set());
   
-  // 🔄 브라우저 뒤로가기 감지를 위한 popstate 이벤트 핸들러
+  // 🔄 폴더 제목 업데이트 (folderId 변경 시)
   useEffect(() => {
-    // 초기 마운트 시 홈 state 설정 (이미 state가 없는 경우에만)
-    if (!window.history.state?.cardFolderId && window.history.state?.cardFolderId !== null) {
-      window.history.replaceState(
-        { cardFolderId: null, cardFolderTitle: "카드 홈" },
-        '',
-        window.location.pathname + window.location.search
-      );
-      console.log(`[HISTORY] 초기 홈 state 설정`);
+    console.log(`[URL 감지] location=${location}, folderId=${currentFolderId}`);
+    
+    if (currentFolderId === null) {
+      setFolderHistory([{ id: null, title: "홈" }]);
     } else {
-      console.log(`[HISTORY] 기존 state 존재:`, window.history.state);
+      // 폴더 제목은 currentFolder 데이터에서 가져옴
+      setFolderHistory([{ id: null, title: "홈" }, { id: currentFolderId, title: "폴더" }]);
     }
-
-    const handlePopState = (event: PopStateEvent) => {
-      console.log(`[POPSTATE] 이벤트 발생! state:`, event.state, `현재 경로:`, window.location.pathname);
-      
-      if (event.state?.cardFolderId !== undefined) {
-        // 브라우저 뒤로가기로 폴더 히스토리 복원
-        const folderId = event.state.cardFolderId;
-        const folderTitle = event.state.cardFolderTitle || "폴더";
-        
-        console.log(`[POPSTATE] 폴더 복원: ID=${folderId}, 제목=${folderTitle}`);
-        
-        if (folderId === null) {
-          // 홈으로 돌아감
-          setFolderHistory([{ id: null, title: "홈" }]);
-          setCurrentFolderId(null);
-        } else {
-          // 특정 폴더로 돌아감 (히스토리 재구성)
-          setCurrentFolderId(folderId);
-          // 히스토리 재구성은 복잡하므로 간단히 현재 폴더만 설정
-          setFolderHistory([{ id: null, title: "홈" }, { id: folderId, title: folderTitle }]);
-        }
-      } else {
-        console.log(`[POPSTATE] cardFolderId 없음, state:`, event.state);
-      }
-    };
-
-    console.log(`[HISTORY] popstate 리스너 등록`);
-    window.addEventListener('popstate', handlePopState);
-    return () => {
-      console.log(`[HISTORY] popstate 리스너 해제`);
-      window.removeEventListener('popstate', handlePopState);
-    };
-  }, []);
+  }, [location, currentFolderId]);
 
   // 현재 사용자 정보
   const { data: user } = useQuery<any>({ queryKey: ["/api/user"] });
@@ -192,21 +162,9 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
 
     // 폴더 카드는 진입
     if (card.type === "folder" && card.folderId) {
-      // 폴더 진입 - 브라우저 히스토리에 추가
-      const newHistory = [...folderHistory, { id: card.folderId, title: card.title }];
-      setFolderHistory(newHistory);
-      setCurrentFolderId(card.folderId);
-      
-      // 🔄 브라우저 히스토리에 폴더 state 추가 (뒤로가기 지원)
-      window.history.pushState(
-        { 
-          cardFolderId: card.folderId, 
-          cardFolderTitle: card.title 
-        },
-        '',
-        window.location.pathname + window.location.search
-      );
-      console.log(`[HISTORY] 폴더 진입: ID=${card.folderId}, 제목=${card.title}`);
+      // 🔄 URL 쿼리 파라미터로 폴더 진입 (히스토리 기반 뒤로가기 지원)
+      setLocation(`/card-home?folderId=${card.folderId}`);
+      console.log(`[폴더 진입] ID=${card.folderId}, 제목=${card.title}`);
     } else if (card.type === "link") {
       // 링크(shortcut) - 일반 라우트 또는 채팅방으로 이동
       if (card.targetRoute) {
