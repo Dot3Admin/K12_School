@@ -166,6 +166,13 @@ export function ImageLayoutEditor({
     const img = imageRef.current;
     const container = containerRef.current;
     
+    // 이미지가 제대로 로드되었는지 확인
+    if (!img.complete || img.naturalWidth === 0) {
+      console.error('Image not loaded yet');
+      alert('이미지가 아직 로드되지 않았습니다. 잠시 후 다시 시도해주세요.');
+      return;
+    }
+    
     // 실제 DOM 요소들의 위치를 기준으로 계산
     const containerRect = container.getBoundingClientRect();
     const imgRect = img.getBoundingClientRect();
