@@ -38,7 +38,6 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
   const [folderHistory, setFolderHistory] = useState<Array<{ id: number | null; title: string }>>([
     { id: null, title: "홈" }
   ]);
-  const [flippedCards, setFlippedCards] = useState<Set<number>>(new Set());
   const isNavigatingRef = useRef(false);
   const lastCardClickRef = useRef<{ cardId: number; timestamp: number } | null>(null);
   
@@ -56,12 +55,9 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
   
-  // 🔄 폴더 또는 location 변경 시 flip 상태 초기화
+  // 🔄 폴더 변경 시 폴더 히스토리 업데이트
   useEffect(() => {
     console.log(`[URL 감지] location=${location}, folderId=${currentFolderId}`);
-    
-    // flip 상태 초기화 (폴더 변경 시 모든 카드를 unflip)
-    setFlippedCards(new Set());
     
     if (currentFolderId === null) {
       setFolderHistory([{ id: null, title: "홈" }]);
@@ -182,28 +178,20 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
       });
     }
 
-    // 채팅방 카드는 flip 기능 (한 번 탭하면 뒤집기, 다시 탭하면 뒤집기 또는 더블 탭으로 진입)
+    // 채팅방 카드는 바로 진입
     if (card.type === "chat" && card.chatRoomId) {
-      const isFlipped = flippedCards.has(card.id);
+      // chatRoomId가 그룹 채팅인지 1:1 대화인지 확인
+      const groupChat = groupChats.find((gc: any) => gc.id === card.chatRoomId);
+      const conversation = conversations.find((conv: any) => conv.id === card.chatRoomId);
       
-      // 이미 flipped 상태면 채팅방으로 이동
-      if (isFlipped) {
-        // chatRoomId가 그룹 채팅인지 1:1 대화인지 확인
-        const groupChat = groupChats.find((gc: any) => gc.id === card.chatRoomId);
-        const conversation = conversations.find((conv: any) => conv.id === card.chatRoomId);
-        
-        if (groupChat) {
-          setLocation(`/group-chat/${card.chatRoomId}`);
-        } else if (conversation) {
-          // 1:1 대화는 /chat/:agentId 경로 사용
-          setLocation(`/chat/${conversation.agentId}`);
-        } else {
-          // 채팅방을 찾을 수 없는 경우 (데이터 불일치)
-          console.error(`채팅방 ID ${card.chatRoomId}를 찾을 수 없습니다.`);
-        }
+      if (groupChat) {
+        setLocation(`/group-chat/${card.chatRoomId}`);
+      } else if (conversation) {
+        // 1:1 대화는 /chat/:agentId 경로 사용
+        setLocation(`/chat/${conversation.agentId}`);
       } else {
-        // 처음 탭하면 flip
-        setFlippedCards(prev => new Set(prev).add(card.id));
+        // 채팅방을 찾을 수 없는 경우 (데이터 불일치)
+        console.error(`채팅방 ID ${card.chatRoomId}를 찾을 수 없습니다.`);
       }
       return;
     }
@@ -408,8 +396,12 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
             }}
           >
             {cards.map((card) => {
-              const isFlipped = flippedCards.has(card.id);
-              const canFlip = card.type === "chat" && !isEditMode;
+              // 카드 크기 계산 (작은 카드: 1×1, 1×2, 2×1, 2×2 / 큰 카드: 그 외 모두)
+              const cardWidth = card.gridSizeX || 1;
+              const cardHeight = card.gridSizeY || 1;
+              // 작은 카드: 가로 AND 세로 모두 2 이하 → 메시지 숫자 뱃지만
+              // 큰 카드: 작은 카드가 아닌 모든 카드 → 마지막 메시지 미리보기 + 숫자 뱃지
+              const isSmallCard = cardWidth <= 2 && cardHeight <= 2;
               
               return (
               <div
@@ -421,166 +413,89 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
                 className={`
                   relative group overflow-hidden
                   ${!isEditMode ? "hover:brightness-110 cursor-pointer active:brightness-95" : ""}
-                  ${!canFlip ? getCardBackground(card) : ""}
+                  ${getCardBackground(card)}
                 `}
                 style={{
                   ...getGridItemStyle(card),
-                  ...(!canFlip ? getCardBackgroundStyle(card) : {}),
+                  ...getCardBackgroundStyle(card),
                   borderRadius: '4px',
                 }}
               >
-                {canFlip ? (
-                  <div className="live-tile-flip-container">
-                    <div className={`live-tile-flipper ${isFlipped ? 'flipped' : ''}`}>
-                      {/* Front Face */}
-                      <div className={`live-tile-face live-tile-front ${getCardBackground(card)}`} style={getCardBackgroundStyle(card)}>
-                        {card.image && (
-                          <div className="h-full w-full overflow-hidden">
-                            <img
-                              src={card.image}
-                              alt={card.title}
-                              className="w-full h-full object-cover"
-                            />
-                          </div>
-                        )}
-                        {/* 읽지 않은 메시지 배지 - 우상단 고정 */}
-                        {card.unreadCount && card.unreadCount > 0 && (
-                          <div className="absolute top-3 right-3 flex items-center justify-center min-w-[24px] h-[24px] px-1.5 bg-red-500 text-white live-tile-label font-bold" style={{ borderRadius: '12px' }}>
-                            {card.unreadCount > 99 ? '99+' : card.unreadCount}
-                          </div>
-                        )}
-                        {/* NEW 뱃지 - 좌상단 고정 */}
-                        {isCardNew(card) && (
-                          <div className="absolute top-3 left-3 flex items-center justify-center px-2 py-1 bg-gradient-to-r from-yellow-400 to-orange-500 text-white live-tile-label font-bold shadow-lg" style={{ borderRadius: '4px' }}>
-                            NEW
-                          </div>
-                        )}
-                        {/* 1x1 카드: 아이콘 중앙 + 제목 하단 */}
-                        {card.gridSizeX === 1 && card.gridSizeY === 1 ? (
-                          <div className={`absolute inset-0 flex flex-col items-center justify-center p-3 ${card.image ? "bg-black/40" : ""}`}>
-                            {/* 중앙 아이콘 */}
-                            <div className="flex-1 flex items-center justify-center">
-                              {card.customIcon ? (
-                                <img src={card.customIcon} alt="icon" className="w-10 h-10 object-contain" />
-                              ) : (() => {
-                                const IconComponent = getCardIcon(card);
-                                return <IconComponent className="w-10 h-10 text-white" strokeWidth={1.5} />;
-                              })()}
-                            </div>
-                            {/* 하단 제목 */}
-                            <div className="text-white text-center w-full">
-                              <h3 className="live-tile-subtitle line-clamp-1 truncate">{card.title}</h3>
-                            </div>
-                          </div>
-                        ) : (
-                          /* 일반 크기 카드: 중앙에 제목+설명 */
-                          <div className={`absolute inset-0 flex flex-col p-3 ${card.image ? "bg-black/40" : ""}`}>
-                            <div className="flex-1 flex flex-col justify-center text-white">
-                              <h3 className="live-tile-title mb-1 line-clamp-1 truncate">{card.title}</h3>
-                              {card.description && (
-                                <p className="live-tile-subtitle text-white/80 line-clamp-1 truncate">
-                                  {card.description}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                        )}
-                      </div>
+                {/* 배경 이미지 */}
+                {card.image && (
+                  <div className="h-full w-full overflow-hidden absolute inset-0">
+                    <img
+                      src={card.image}
+                      alt={card.title}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                )}
 
-                      {/* Back Face */}
-                      <div className={`live-tile-face live-tile-back ${getCardBackground(card)}`} style={getCardBackgroundStyle(card)}>
-                        <div className="absolute inset-0 flex flex-col p-3 bg-gradient-to-br from-black/60 to-black/40">
-                          <div className="flex items-center justify-between mb-2">
-                            <span className="live-tile-label text-white/90 bg-white/20 px-2 py-0.5 backdrop-blur-sm" style={{ borderRadius: '2px' }}>
-                              recent messages
-                            </span>
-                          </div>
-                          <div className="flex-1 overflow-hidden">
-                            {card.recentMessages && card.recentMessages.length > 0 ? (
-                              <div className="space-y-1">
-                                {card.recentMessages.map((msg: any, idx: number) => {
-                                  const senderName = msg.sender 
-                                    ? (msg.sender.name || msg.sender.username || 'User')
-                                    : msg.agent
-                                      ? (msg.agent.name || 'Agent')
-                                      : 'Unknown';
-                                  const icon = msg.senderId ? '👤' : '🤖';
-                                  const opacityClass = idx === 0 
-                                    ? 'text-white/95' 
-                                    : idx === 1 
-                                      ? 'text-white/90' 
-                                      : 'text-white/85';
-                                  
-                                  return (
-                                    <p key={idx} className={`live-tile-subtitle ${opacityClass} line-clamp-1`}>
-                                      {icon} {senderName}: {msg.content}
-                                    </p>
-                                  );
-                                })}
-                              </div>
-                            ) : (
-                              <div className="space-y-1">
-                                <p className="live-tile-subtitle text-white/70 line-clamp-1">No messages yet</p>
-                                <p className="live-tile-subtitle text-white/60 line-clamp-1">Start a conversation!</p>
-                              </div>
-                            )}
-                          </div>
-                          <div className="text-white/70 live-tile-label mt-auto">
-                            tap again to open
-                          </div>
-                        </div>
-                      </div>
+                {/* NEW 뱃지 - 좌상단 고정 */}
+                {isCardNew(card) && (
+                  <div className="absolute top-3 left-3 flex items-center justify-center px-2 py-1 bg-gradient-to-r from-yellow-400 to-orange-500 text-white live-tile-label font-bold shadow-lg z-10" style={{ borderRadius: '4px' }}>
+                    NEW
+                  </div>
+                )}
+
+                {/* 읽지 않은 메시지 배지 - 우상단 고정 (채팅 카드만) */}
+                {card.type === "chat" && card.unreadCount && card.unreadCount > 0 && (
+                  <div className="absolute top-3 right-3 flex items-center justify-center min-w-[24px] h-[24px] px-1.5 bg-red-500 text-white live-tile-label font-bold z-10" style={{ borderRadius: '12px' }}>
+                    {card.unreadCount > 99 ? '99+' : card.unreadCount}
+                  </div>
+                )}
+
+                {/* 1x1 카드: 아이콘 중앙 + 제목 하단 */}
+                {card.gridSizeX === 1 && card.gridSizeY === 1 ? (
+                  <div className={`absolute inset-0 flex flex-col items-center justify-center p-3 ${card.image ? "bg-black/40" : ""}`}>
+                    {/* 중앙 아이콘 */}
+                    <div className="flex-1 flex items-center justify-center">
+                      {card.customIcon ? (
+                        <img src={card.customIcon} alt="icon" className="w-10 h-10 object-contain" />
+                      ) : (() => {
+                        const IconComponent = getCardIcon(card);
+                        return <IconComponent className="w-10 h-10 text-white" strokeWidth={1.5} />;
+                      })()}
+                    </div>
+                    {/* 하단 제목 */}
+                    <div className="text-white text-center w-full">
+                      <h3 className="live-tile-subtitle line-clamp-1 truncate">{card.title}</h3>
                     </div>
                   </div>
                 ) : (
-                  /* Non-flippable cards (folders, links) */
-                  <>
-                    {card.image && (
-                      <div className="h-full w-full overflow-hidden absolute inset-0">
-                        <img
-                          src={card.image}
-                          alt={card.title}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                    )}
-                    {/* NEW 뱃지 - 좌상단 고정 */}
-                    {isCardNew(card) && (
-                      <div className="absolute top-3 left-3 flex items-center justify-center px-2 py-1 bg-gradient-to-r from-yellow-400 to-orange-500 text-white live-tile-label font-bold shadow-lg z-10" style={{ borderRadius: '4px' }}>
-                        NEW
-                      </div>
-                    )}
-                    {/* 1x1 카드: 아이콘 중앙 + 제목 하단 */}
-                    {card.gridSizeX === 1 && card.gridSizeY === 1 ? (
-                      <div className={`absolute inset-0 flex flex-col items-center justify-center p-3 ${card.image ? "bg-black/40" : ""}`}>
-                        {/* 중앙 아이콘 */}
-                        <div className="flex-1 flex items-center justify-center">
-                          {card.customIcon ? (
-                            <img src={card.customIcon} alt="icon" className="w-10 h-10 object-contain" />
-                          ) : (() => {
-                            const IconComponent = getCardIcon(card);
-                            return <IconComponent className="w-10 h-10 text-white" strokeWidth={1.5} />;
-                          })()}
-                        </div>
-                        {/* 하단 제목 */}
-                        <div className="text-white text-center w-full">
-                          <h3 className="live-tile-subtitle line-clamp-1 truncate">{card.title}</h3>
-                        </div>
-                      </div>
-                    ) : (
-                      /* 일반 크기 카드: 중앙에 제목+설명 */
-                      <div className={`absolute inset-0 flex flex-col justify-center p-3 ${card.image ? "bg-black/40" : ""}`}>
-                        <div className="text-white">
-                          <h3 className="live-tile-title mb-1 line-clamp-1 truncate">{card.title}</h3>
-                          {card.description && (
+                  /* 일반 크기 카드: 제목 + 설명 또는 메시지 미리보기 */
+                  <div className={`absolute inset-0 flex flex-col p-3 ${card.image ? "bg-black/40" : ""}`}>
+                    <div className="flex-1 flex flex-col justify-center text-white">
+                      <h3 className="live-tile-title mb-1 line-clamp-1 truncate">{card.title}</h3>
+                      {card.description && (
+                        <p className="live-tile-subtitle text-white/80 line-clamp-1 truncate">
+                          {card.description}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* 큰 카드 (작은 카드가 아닌 모든 카드)에 마지막 메시지 미리보기 표시 */}
+                    {card.type === "chat" && !isSmallCard && card.recentMessages && card.recentMessages.length > 0 && (
+                      <div className="mt-auto">
+                        {(() => {
+                          const lastMsg = card.recentMessages[0];
+                          const senderName = lastMsg.sender 
+                            ? (lastMsg.sender.name || lastMsg.sender.username || 'User')
+                            : lastMsg.agent
+                              ? (lastMsg.agent.name || 'Agent')
+                              : 'Unknown';
+                          const icon = lastMsg.senderId ? '👤' : '🤖';
+                          
+                          return (
                             <p className="live-tile-subtitle text-white/80 line-clamp-1 truncate">
-                              {card.description}
+                              {icon} {senderName}: {lastMsg.content}
                             </p>
-                          )}
-                        </div>
+                          );
+                        })()}
                       </div>
                     )}
-                  </>
+                  </div>
                 )}
 
                 {/* 편집 모드 표시 */}
