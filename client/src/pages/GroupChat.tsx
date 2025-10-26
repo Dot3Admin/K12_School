@@ -480,7 +480,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   const [, setLocation] = useLocation();
 
   // ✅ groupChatId 유효성 플래그 계산
-  const isValidGroupChatId = !!(groupChatId && groupChatId !== 'undefined');
+  const isValidGroupChatId = !!(groupChatId && groupChatId !== 'undefined' && groupChatId !== 'null');
 
   // groupChatId가 없으면 홈으로 리다이렉트 (hooks 이후에 실행)
   useEffect(() => {
@@ -602,7 +602,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   // 그룹 채팅 정보 조회
   const { data: groupChat, isLoading, isError, error } = useQuery<GroupChatWithDetails>({
     queryKey: [`/api/group-chats/${groupChatId}`],
-    enabled: !!groupChatId,
+    enabled: isValidGroupChatId,
   });
 
   // ✅ 프리로딩된 캐시 우선 활용하여 빠른 로딩 제공
@@ -610,7 +610,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   
   const { data: rawMessages = [] } = useQuery<GroupChatMessage[]>({
     queryKey: messagesQueryKey,
-    enabled: !!groupChatId,
+    enabled: isValidGroupChatId,
     staleTime: 30 * 1000, // 30초간 캐시 유지 (프리로딩된 데이터 활용)
     refetchOnMount: false, // 캐시된 데이터 먼저 표시
     refetchOnWindowFocus: false, // 윈도우 포커스 시 자동 재요청 비활성화
@@ -1827,7 +1827,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   // 🎭 관계 매트릭스 조회 쿼리
   const { data: matrixData } = useQuery({
     queryKey: [`/api/group-chats/${groupChatId}/relationship-matrix`],
-    enabled: !!groupChatId,
+    enabled: isValidGroupChatId,
   });
 
   // 매트릭스 데이터 effect로 상태 업데이트

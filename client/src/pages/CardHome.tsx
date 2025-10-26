@@ -38,9 +38,12 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
   ]);
   const [flippedCards, setFlippedCards] = useState<Set<number>>(new Set());
   
-  // 🔄 폴더 제목 업데이트 (folderId 변경 시)
+  // 🔄 폴더 또는 location 변경 시 flip 상태 초기화
   useEffect(() => {
     console.log(`[URL 감지] location=${location}, folderId=${currentFolderId}`);
+    
+    // flip 상태 초기화 (폴더 변경 시 모든 카드를 unflip)
+    setFlippedCards(new Set());
     
     if (currentFolderId === null) {
       setFolderHistory([{ id: null, title: "홈" }]);
