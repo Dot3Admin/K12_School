@@ -8,8 +8,8 @@ export function isAdmin(req: Request, res: Response, next: NextFunction) {
 
   const userRole = req.user.role;
   
-  // operation_admin 또는 master_admin만 허용
-  if (userRole === "operation_admin" || userRole === "master_admin") {
+  // operation_admin, master_admin, agent_admin 허용
+  if (userRole === "operation_admin" || userRole === "master_admin" || userRole === "agent_admin") {
     return next();
   }
 
