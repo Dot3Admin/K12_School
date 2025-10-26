@@ -250,22 +250,22 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
 
   return (
     <div className={`${isDesktopMode ? "h-full" : "min-h-screen"} bg-gray-50 dark:bg-gray-900`}>
-      {/* 폴더 내부일 때만 뒤로 버튼 표시 */}
-      {currentFolderId !== null && (
+      {/* 모바일 모드에서는 항상 헤더 표시, 데스크탑 모드에서는 폴더 내부일 때만 */}
+      {(!isDesktopMode || currentFolderId !== null) && (
         <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 py-3 sticky top-0 z-10">
           <div className={`flex items-center justify-between ${isDesktopMode ? "" : "max-w-7xl mx-auto"}`}>
             <div className="flex items-center gap-3">
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={handleBack}
+                onClick={currentFolderId !== null ? handleBack : () => window.history.back()}
                 className="flex items-center gap-2"
               >
                 <ArrowLeft className="h-4 w-4" />
                 뒤로
               </Button>
               <h1 className="text-xl font-bold text-gray-900 dark:text-white">
-                {currentFolder?.title}
+                {currentFolder?.title || "카드 홈"}
               </h1>
             </div>
             <Button
@@ -278,7 +278,8 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
                   eventBus.emit(EVENTS.EDIT_CARD_FOLDER, currentFolderId);
                 } else {
                   // 모바일: 직접 편집 페이지로 이동
-                  setLocation(`/card-layout-editor?folderId=${currentFolderId}`);
+                  const params = currentFolderId ? `?folderId=${currentFolderId}` : '';
+                  setLocation(`/card-layout-editor${params}`);
                 }
               }}
               className="flex items-center gap-2"

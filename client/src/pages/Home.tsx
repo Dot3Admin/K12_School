@@ -20,7 +20,6 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { eventBus, EVENTS } from "@/utils/eventBus";
 import { Link, useLocation } from "wouter";
 import { performLogout } from "@/lib/logout";
-import CardHome from "@/pages/CardHome";
 
 interface User {
   id: string;
@@ -344,14 +343,10 @@ function Home() {
                     : "text-gray-500 dark:text-gray-400"
                 }`}
                 onClick={() => {
-                  if (activeTab === "card") {
-                    setLocation("/card-layout-editor");
-                  } else {
-                    setActiveTab("card");
-                  }
+                  setLocation("/card-home");
                 }}
               >
-                {activeTab === "card" ? "카드편집" : "카드"}
+                카드
                 {activeTab === "card" && (
                   <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-500"></div>
                 )}
@@ -393,9 +388,6 @@ function Home() {
               searchQuery={debouncedSearchQuery}
             />
           </div>
-        )}
-        {activeTab === "card" && (
-          <CardHome />
         )}
         {activeTab === "management" && (
           <div className="h-full overflow-y-auto">
