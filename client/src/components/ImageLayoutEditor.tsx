@@ -42,9 +42,9 @@ export function ImageLayoutEditor({
   const cardPixelWidth = cardWidth * GRID_SIZE;
   const cardPixelHeight = cardHeight * GRID_SIZE;
 
-  // 이미지 로드 시 초기 위치 설정 (중앙)
+  // 이미지 로드 시 초기 위치 설정 (카드 중앙에 맞춤)
   useEffect(() => {
-    if (!imageRef.current) return;
+    if (!imageRef.current || !containerRef.current) return;
     
     const img = imageRef.current;
     const handleLoad = () => {
@@ -53,6 +53,9 @@ export function ImageLayoutEditor({
       const scaleY = cardPixelHeight / img.naturalHeight;
       const initialScale = Math.max(scaleX, scaleY); // 카드를 완전히 채우도록
 
+      // 이미지를 카드 중앙에 정렬
+      // transform.x/y = 0일 때 이미지는 컨테이너의 중앙에 위치하도록 설정
+      // (CSS transform-origin: center 덕분에 이미 중앙 기준)
       setTransform({
         x: 0,
         y: 0,
@@ -162,7 +165,10 @@ export function ImageLayoutEditor({
 
     const img = imageRef.current;
     const container = containerRef.current;
+    
+    // 실제 DOM 요소들의 위치를 기준으로 계산
     const containerRect = container.getBoundingClientRect();
+    const imgRect = img.getBoundingClientRect();
 
     // Canvas 생성
     const canvas = document.createElement('canvas');
@@ -175,22 +181,18 @@ export function ImageLayoutEditor({
       return;
     }
 
-    // 변환된 이미지 위치 계산
-    const scaledWidth = img.naturalWidth * transform.scale;
-    const scaledHeight = img.naturalHeight * transform.scale;
-
-    // 컨테이너 중심에서 이미지 위치 계산
-    const imgX = containerRect.width / 2 + transform.x - scaledWidth / 2;
-    const imgY = containerRect.height / 2 + transform.y - scaledHeight / 2;
-
-    // 카드 영역만 크롭하기 위해, 이미지의 어느 부분이 보이는지 계산
-    // 카드 영역은 컨테이너 중앙에 위치
-    const cardLeft = (containerRect.width - cardPixelWidth) / 2;
-    const cardTop = (containerRect.height - cardPixelHeight) / 2;
+    // 카드 영역 (컨테이너 중앙에 위치)
+    const cardLeft = containerRect.left + (containerRect.width - cardPixelWidth) / 2;
+    const cardTop = containerRect.top + (containerRect.height - cardPixelHeight) / 2;
 
     // 이미지 좌표계에서 크롭 영역 계산
-    const cropX = (cardLeft - imgX) / transform.scale;
-    const cropY = (cardTop - imgY) / transform.scale;
+    // (카드 영역의 절대 위치 - 이미지의 절대 위치) = 이미지 내에서의 카드 위치
+    const offsetX = cardLeft - imgRect.left;
+    const offsetY = cardTop - imgRect.top;
+
+    // 스케일을 고려하여 원본 이미지 좌표로 변환
+    const cropX = offsetX / transform.scale;
+    const cropY = offsetY / transform.scale;
     const cropWidth = cardPixelWidth / transform.scale;
     const cropHeight = cardPixelHeight / transform.scale;
 
@@ -294,7 +296,9 @@ export function ImageLayoutEditor({
               className="absolute select-none"
               draggable={false}
               style={{
-                transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`,
+                left: '50%',
+                top: '50%',
+                transform: `translate(calc(-50% + ${transform.x}px), calc(-50% + ${transform.y}px)) scale(${transform.scale})`,
                 transformOrigin: 'center',
                 cursor: isDragging ? 'grabbing' : 'grab',
               }}
