@@ -228,8 +228,8 @@ export function ImageLayoutEditor({
 
   return (
     <Dialog open={true} onOpenChange={(open) => !open && onCancel?.()}>
-      <DialogContent className="max-w-[95vw] max-h-[95vh] p-0 gap-0">
-        <DialogHeader className="px-6 py-4 border-b">
+      <DialogContent className="max-w-[95vw] h-[95vh] p-0 gap-0 flex flex-col">
+        <DialogHeader className="px-6 py-4 border-b flex-shrink-0">
           <DialogTitle>이미지 레이아웃 편집</DialogTitle>
           <p className="text-sm text-muted-foreground mt-1">
             이미지를 드래그하고 확대/축소하여 카드에 맞게 배치하세요. 카드 크기: {cardWidth}×{cardHeight} ({cardPixelWidth}×{cardPixelHeight}px)
@@ -237,7 +237,7 @@ export function ImageLayoutEditor({
         </DialogHeader>
 
         {/* 편집 영역 */}
-        <div className="flex-1 overflow-hidden relative bg-gray-100 dark:bg-gray-900">
+        <div className="flex-1 overflow-hidden relative bg-gray-100 dark:bg-gray-900 min-h-0">
           <div
             ref={containerRef}
             className="absolute inset-0 flex items-center justify-center overflow-hidden touch-none"
@@ -314,7 +314,7 @@ export function ImageLayoutEditor({
         </div>
 
         {/* 하단 버튼 */}
-        <div className="flex justify-between items-center px-6 py-4 border-t bg-white dark:bg-gray-950">
+        <div className="flex justify-between items-center px-6 py-4 border-t bg-white dark:bg-gray-950 flex-shrink-0">
           <div className="text-sm text-muted-foreground">
             줌: {(transform.scale * 100).toFixed(0)}%
           </div>
