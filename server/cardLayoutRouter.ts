@@ -436,3 +436,91 @@ cardLayoutRouter.get("/card-views", async (req: Request, res: Response) => {
     res.status(500).json({ error: "카드 조회 기록 조회에 실패했습니다" });
   }
 });
+
+// ==================== 이미지 프록시 API ====================
+
+// 외부 이미지 프록시 (CORS 우회)
+cardLayoutRouter.get("/proxy-image", async (req: Request, res: Response) => {
+  try {
+    const imageUrl = req.query.url as string;
+    
+    if (!imageUrl) {
+      return res.status(400).json({ error: "url 파라미터가 필요합니다" });
+    }
+
+    // 허용된 도메인 목록 (화이트리스트)
+    const allowedDomains = [
+      'i.pinimg.com',
+      'images.unsplash.com',
+      'cdn.pixabay.com',
+      'images.pexels.com',
+      'source.unsplash.com',
+    ];
+
+    // URL 파싱 및 검증
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(imageUrl);
+    } catch {
+      return res.status(400).json({ error: "유효하지 않은 URL입니다" });
+    }
+
+    // 프로토콜 검증 (http, https만 허용)
+    if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+      return res.status(400).json({ error: "http 또는 https 프로토콜만 허용됩니다" });
+    }
+
+    // 도메인 화이트리스트 검증
+    const isAllowed = allowedDomains.some(domain => 
+      parsedUrl.hostname === domain || parsedUrl.hostname.endsWith('.' + domain)
+    );
+    
+    if (!isAllowed) {
+      return res.status(403).json({ 
+        error: "허용되지 않은 도메인입니다",
+        allowedDomains 
+      });
+    }
+
+    // 내부 IP 대역 차단
+    const hostname = parsedUrl.hostname;
+    const privateIPPatterns = [
+      /^127\./,                    // 127.0.0.0/8
+      /^10\./,                     // 10.0.0.0/8
+      /^172\.(1[6-9]|2[0-9]|3[01])\./, // 172.16.0.0/12
+      /^192\.168\./,               // 192.168.0.0/16
+      /^169\.254\./,               // 169.254.0.0/16 (link-local)
+      /^localhost$/i,
+    ];
+
+    if (privateIPPatterns.some(pattern => pattern.test(hostname))) {
+      return res.status(403).json({ error: "내부 IP 주소는 허용되지 않습니다" });
+    }
+
+    // 외부 이미지 fetch
+    const response = await fetch(imageUrl);
+    
+    if (!response.ok) {
+      return res.status(response.status).json({ error: "이미지를 가져올 수 없습니다" });
+    }
+
+    // Content-Type 확인
+    const contentType = response.headers.get('content-type');
+    if (!contentType?.startsWith('image/')) {
+      return res.status(400).json({ error: "유효한 이미지가 아닙니다" });
+    }
+
+    // CORS 헤더 설정
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Cache-Control', 'public, max-age=86400'); // 24시간 캐시
+
+    // 이미지 데이터 스트리밍
+    const arrayBuffer = await response.arrayBuffer();
+    const buffer = Buffer.from(arrayBuffer);
+    res.send(buffer);
+  } catch (error) {
+    console.error("[API] 이미지 프록시 실패:", error);
+    res.status(500).json({ error: "이미지 프록시에 실패했습니다" });
+  }
+});

@@ -42,20 +42,39 @@ export function ImageLayoutEditor({
   const cardPixelWidth = cardWidth * GRID_SIZE;
   const cardPixelHeight = cardHeight * GRID_SIZE;
 
+  // 외부 이미지 URL을 프록시를 통해 로드
+  const proxiedImageUrl = imageUrl.startsWith('http://') || imageUrl.startsWith('https://')
+    ? `/api/card-layout/proxy-image?url=${encodeURIComponent(imageUrl)}`
+    : imageUrl;
+
   // 이미지 로드 시 초기 위치 설정 (카드 중앙에 맞춤)
   useEffect(() => {
     if (!imageRef.current || !containerRef.current) return;
     
     const img = imageRef.current;
     const handleLoad = () => {
+      // 이미지가 제대로 로드되었는지 확인
+      if (!img.naturalWidth || !img.naturalHeight) {
+        console.error('Image failed to load or has invalid dimensions');
+        return;
+      }
+
       // 이미지를 카드 크기에 맞게 초기 스케일 설정
       const scaleX = cardPixelWidth / img.naturalWidth;
       const scaleY = cardPixelHeight / img.naturalHeight;
       const initialScale = Math.max(scaleX, scaleY); // 카드를 완전히 채우도록
 
+      console.log('Image loaded:', {
+        naturalWidth: img.naturalWidth,
+        naturalHeight: img.naturalHeight,
+        cardPixelWidth,
+        cardPixelHeight,
+        scaleX,
+        scaleY,
+        initialScale,
+      });
+
       // 이미지를 카드 중앙에 정렬
-      // transform.x/y = 0일 때 이미지는 컨테이너의 중앙에 위치하도록 설정
-      // (CSS transform-origin: center 덕분에 이미 중앙 기준)
       setTransform({
         x: 0,
         y: 0,
@@ -63,12 +82,23 @@ export function ImageLayoutEditor({
       });
     };
 
-    if (img.complete) {
+    const handleError = () => {
+      console.error('Failed to load image:', imageUrl);
+    };
+
+    // 이미지 로드 이벤트 리스너 등록
+    img.addEventListener('load', handleLoad);
+    img.addEventListener('error', handleError);
+
+    // 이미 로드된 경우 즉시 처리
+    if (img.complete && img.naturalWidth) {
       handleLoad();
-    } else {
-      img.addEventListener('load', handleLoad);
-      return () => img.removeEventListener('load', handleLoad);
     }
+
+    return () => {
+      img.removeEventListener('load', handleLoad);
+      img.removeEventListener('error', handleError);
+    };
   }, [imageUrl, cardPixelWidth, cardPixelHeight]);
 
   // 두 터치 포인트 사이 거리 계산
@@ -250,10 +280,28 @@ export function ImageLayoutEditor({
             onMouseLeave={handleMouseUp}
             onWheel={handleWheel}
           >
-            {/* 그리드 배경 */}
-            <div className="absolute inset-0 flex items-center justify-center">
+            {/* 이미지 (배경) */}
+            <img
+              ref={imageRef}
+              src={proxiedImageUrl}
+              alt="편집 중인 이미지"
+              crossOrigin="anonymous"
+              className="absolute select-none"
+              draggable={false}
+              style={{
+                left: '50%',
+                top: '50%',
+                transform: `translate(calc(-50% + ${transform.x}px), calc(-50% + ${transform.y}px)) scale(${transform.scale})`,
+                transformOrigin: 'center',
+                cursor: isDragging ? 'grabbing' : 'grab',
+                zIndex: 5,
+              }}
+            />
+
+            {/* 카드 그리드 (오버레이) */}
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none" style={{ zIndex: 10 }}>
               <div
-                className="relative bg-white dark:bg-gray-800"
+                className="relative"
                 style={{
                   width: `${cardPixelWidth}px`,
                   height: `${cardPixelHeight}px`,
@@ -293,23 +341,6 @@ export function ImageLayoutEditor({
                 </svg>
               </div>
             </div>
-
-            {/* 이미지 */}
-            <img
-              ref={imageRef}
-              src={imageUrl}
-              alt="편집 중인 이미지"
-              crossOrigin="anonymous"
-              className="absolute select-none"
-              draggable={false}
-              style={{
-                left: '50%',
-                top: '50%',
-                transform: `translate(calc(-50% + ${transform.x}px), calc(-50% + ${transform.y}px)) scale(${transform.scale})`,
-                transformOrigin: 'center',
-                cursor: isDragging ? 'grabbing' : 'grab',
-              }}
-            />
           </div>
         </div>
 
