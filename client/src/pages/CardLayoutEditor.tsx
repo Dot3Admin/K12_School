@@ -1355,380 +1355,382 @@ export default function CardLayoutEditor({
 
       {/* 카드 편집 다이얼로그 */}
       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
+        <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col">
+          <DialogHeader className="flex-shrink-0">
             <DialogTitle>{editingCard ? "카드 편집" : "새 카드 추가"}</DialogTitle>
             <DialogDescription>
               카드의 정보를 입력하고 그리드 크기를 선택하세요.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <Label htmlFor="title">제목</Label>
-              <Input
-                id="title"
-                value={cardForm.title}
-                onChange={(e) => setCardForm({ ...cardForm, title: e.target.value })}
-                placeholder="카드 제목"
-              />
-            </div>
+          <div className="overflow-y-auto flex-1 min-h-0">
+            <div className="grid gap-4 py-4 pr-2">
+              <div className="grid gap-2">
+                <Label htmlFor="title">제목</Label>
+                <Input
+                  id="title"
+                  value={cardForm.title}
+                  onChange={(e) => setCardForm({ ...cardForm, title: e.target.value })}
+                  placeholder="카드 제목"
+                />
+              </div>
 
             <div className="grid gap-2">
               <Label htmlFor="description">설명</Label>
               <Textarea
-                id="description"
-                value={cardForm.description}
-                onChange={(e) => setCardForm({ ...cardForm, description: e.target.value })}
-                placeholder="카드 설명 (선택사항)"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="grid gap-2">
-                <Label htmlFor="type">카드 타입</Label>
-                <Select
-                  value={cardForm.type}
-                  onValueChange={(value) =>
-                    setCardForm({ ...cardForm, type: value as "chat" | "folder" | "link" })
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="chat">채팅방</SelectItem>
-                    <SelectItem value="folder">폴더</SelectItem>
-                    <SelectItem value="link">바로가기</SelectItem>
-                  </SelectContent>
-                </Select>
+                  id="description"
+                  value={cardForm.description}
+                  onChange={(e) => setCardForm({ ...cardForm, description: e.target.value })}
+                  placeholder="카드 설명 (선택사항)"
+                />
               </div>
 
-              <div className="grid gap-2">
-                <Label htmlFor="parentFolder">소속 폴더</Label>
-                <Select
-                  value={cardForm.parentFolderId?.toString() || "home"}
-                  onValueChange={(value) =>
-                    setCardForm({ ...cardForm, parentFolderId: value === "home" ? null : parseInt(value) })
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="home">홈 화면</SelectItem>
-                    {folders.map((folder) => (
-                      <SelectItem key={folder.id} value={folder.id.toString()}>
-                        {folder.title}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="image">이미지 URL</Label>
-              <Input
-                id="image"
-                value={cardForm.image}
-                onChange={(e) => setCardForm({ ...cardForm, image: e.target.value })}
-                placeholder="https://..."
-              />
-            </div>
-
-            <div className="grid gap-2">
-              <div className="flex items-center justify-between">
-                <Label>카드 색상</Label>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    const customColor = prompt('HEX 색상 코드를 입력하세요 (예: #A200FF 또는 A200FF):');
-                    if (customColor) {
-                      const hexColor = customColor.startsWith('#') ? customColor : `#${customColor}`;
-                      if (/^#[0-9A-F]{6}$/i.test(hexColor)) {
-                        setCardForm({ ...cardForm, color: hexColor });
-                      } else {
-                        alert('올바른 HEX 색상 코드를 입력하세요 (예: #A200FF)');
-                      }
+              <div className="grid grid-cols-2 gap-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="type">카드 타입</Label>
+                  <Select
+                    value={cardForm.type}
+                    onValueChange={(value) =>
+                      setCardForm({ ...cardForm, type: value as "chat" | "folder" | "link" })
                     }
-                  }}
-                  className="h-8"
-                >
-                  <Plus className="w-4 h-4 mr-1" />
-                  커스텀 색상
-                </Button>
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="chat">채팅방</SelectItem>
+                      <SelectItem value="folder">폴더</SelectItem>
+                      <SelectItem value="link">바로가기</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="grid gap-2">
+                  <Label htmlFor="parentFolder">소속 폴더</Label>
+                  <Select
+                    value={cardForm.parentFolderId?.toString() || "home"}
+                    onValueChange={(value) =>
+                      setCardForm({ ...cardForm, parentFolderId: value === "home" ? null : parseInt(value) })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="home">홈 화면</SelectItem>
+                      {folders.map((folder) => (
+                        <SelectItem key={folder.id} value={folder.id.toString()}>
+                          {folder.title}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
-              <div className="grid grid-cols-10 gap-2">
-                <button
-                  key="none"
-                  type="button"
-                  onClick={() => setCardForm({ ...cardForm, color: '' })}
-                  className={`
-                    w-10 h-10 rounded-md border-2 transition-all flex items-center justify-center
-                    bg-gray-200 dark:bg-gray-700
-                    ${cardForm.color === '' ? 'border-black dark:border-white ring-2 ring-offset-2 ring-blue-500' : 'border-gray-300 dark:border-gray-600'}
-                    hover:scale-110
-                  `}
-                  title="기본"
-                >
-                  <X className="w-5 h-5 text-gray-400" />
-                </button>
-                {[
-                  { name: 'PURPLE', value: '#A200FF' },
-                  { name: 'MAGENTA', value: '#FF0097' },
-                  { name: 'TEAL', value: '#00ABA9' },
-                  { name: 'LIME', value: '#8CBF26' },
-                  { name: 'BROWN', value: '#A05000' },
-                  { name: 'PINK', value: '#E671B8' },
-                  { name: 'ORANGE', value: '#F09609' },
-                  { name: 'BLUE', value: '#1BA1E2' },
-                  { name: 'RED', value: '#E51400' },
-                  { name: 'GREEN', value: '#339933' },
-                ].map((color) => (
-                  <button
-                    key={color.value}
+
+              <div className="grid gap-2">
+                <Label htmlFor="image">이미지 URL</Label>
+                <Input
+                  id="image"
+                  value={cardForm.image}
+                  onChange={(e) => setCardForm({ ...cardForm, image: e.target.value })}
+                  placeholder="https://..."
+                />
+              </div>
+
+              <div className="grid gap-2">
+                <div className="flex items-center justify-between">
+                  <Label>카드 색상</Label>
+                  <Button
                     type="button"
-                    onClick={() => setCardForm({ ...cardForm, color: color.value })}
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      const customColor = prompt('HEX 색상 코드를 입력하세요 (예: #A200FF 또는 A200FF):');
+                      if (customColor) {
+                        const hexColor = customColor.startsWith('#') ? customColor : `#${customColor}`;
+                        if (/^#[0-9A-F]{6}$/i.test(hexColor)) {
+                          setCardForm({ ...cardForm, color: hexColor });
+                        } else {
+                          alert('올바른 HEX 색상 코드를 입력하세요 (예: #A200FF)');
+                        }
+                      }
+                    }}
+                    className="h-8"
+                  >
+                    <Plus className="w-4 h-4 mr-1" />
+                    커스텀 색상
+                  </Button>
+                </div>
+                <div className="grid grid-cols-10 gap-2">
+                  <button
+                    key="none"
+                    type="button"
+                    onClick={() => setCardForm({ ...cardForm, color: '' })}
                     className={`
-                      w-10 h-10 rounded-md border-2 transition-all
-                      ${cardForm.color === color.value ? 'border-black dark:border-white ring-2 ring-offset-2 ring-blue-500' : 'border-gray-300 dark:border-gray-600'}
+                      w-10 h-10 rounded-md border-2 transition-all flex items-center justify-center
+                      bg-gray-200 dark:bg-gray-700
+                      ${cardForm.color === '' ? 'border-black dark:border-white ring-2 ring-offset-2 ring-blue-500' : 'border-gray-300 dark:border-gray-600'}
                       hover:scale-110
                     `}
-                    style={{ backgroundColor: color.value }}
-                    title={color.name}
-                  />
-                ))}
-              </div>
-              {cardForm.color && !cardForm.color.startsWith('bg-') && (
-                <div className="flex items-center gap-2 p-2 bg-gray-50 dark:bg-gray-800 rounded border">
-                  <div 
-                    className="w-6 h-6 rounded border border-gray-300" 
-                    style={{ backgroundColor: cardForm.color }}
-                  />
-                  <span className="text-sm font-mono">{cardForm.color}</span>
-                </div>
-              )}
-              <p className="text-xs text-muted-foreground">
-                {cardForm.image ? '이미지가 있으면 색상은 무시됩니다' : '카드의 배경 색상을 선택하세요'}
-              </p>
-            </div>
-
-            <div className="grid gap-2">
-              <Label>카드 아이콘 (1x1 타일용)</Label>
-              <div className="grid grid-cols-10 gap-2 max-h-40 overflow-y-auto p-2 border rounded-md">
-                <button
-                  key="none"
-                  type="button"
-                  onClick={() => setCardForm({ ...cardForm, icon: "", customIcon: "" })}
-                  className={`
-                    w-10 h-10 rounded-md border-2 transition-all flex items-center justify-center
-                    bg-gray-100 dark:bg-gray-800
-                    ${!cardForm.icon && !cardForm.customIcon ? 'border-black dark:border-white ring-2 ring-offset-2 ring-blue-500' : 'border-gray-300 dark:border-gray-600'}
-                    hover:scale-110
-                  `}
-                  title="아이콘 없음"
-                >
-                  <X className="w-5 h-5 text-gray-400" />
-                </button>
-                {AVAILABLE_ICONS.map((iconData) => {
-                  const IconComponent = iconData.icon;
-                  return (
+                    title="기본"
+                  >
+                    <X className="w-5 h-5 text-gray-400" />
+                  </button>
+                  {[
+                    { name: 'PURPLE', value: '#A200FF' },
+                    { name: 'MAGENTA', value: '#FF0097' },
+                    { name: 'TEAL', value: '#00ABA9' },
+                    { name: 'LIME', value: '#8CBF26' },
+                    { name: 'BROWN', value: '#A05000' },
+                    { name: 'PINK', value: '#E671B8' },
+                    { name: 'ORANGE', value: '#F09609' },
+                    { name: 'BLUE', value: '#1BA1E2' },
+                    { name: 'RED', value: '#E51400' },
+                    { name: 'GREEN', value: '#339933' },
+                  ].map((color) => (
                     <button
-                      key={iconData.name}
+                      key={color.value}
                       type="button"
-                      onClick={() => setCardForm({ ...cardForm, icon: iconData.name, customIcon: "" })}
+                      onClick={() => setCardForm({ ...cardForm, color: color.value })}
                       className={`
-                        w-10 h-10 rounded-md border-2 transition-all flex items-center justify-center
-                        bg-white dark:bg-gray-800
-                        ${cardForm.icon === iconData.name ? 'border-black dark:border-white ring-2 ring-offset-2 ring-blue-500' : 'border-gray-300 dark:border-gray-600'}
+                        w-10 h-10 rounded-md border-2 transition-all
+                        ${cardForm.color === color.value ? 'border-black dark:border-white ring-2 ring-offset-2 ring-blue-500' : 'border-gray-300 dark:border-gray-600'}
                         hover:scale-110
                       `}
-                      title={iconData.label}
-                    >
-                      <IconComponent className="w-5 h-5" />
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="flex gap-2 items-center">
-                <Label htmlFor="customIconUpload" className="cursor-pointer">
-                  <div className="flex items-center gap-2 px-3 py-2 border rounded-md hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
-                    <Upload className="w-4 h-4" />
-                    <span className="text-sm">PNG 아이콘 업로드</span>
-                  </div>
-                </Label>
-                <input
-                  id="customIconUpload"
-                  type="file"
-                  accept="image/png"
-                  className="hidden"
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      const formData = new FormData();
-                      formData.append('file', file);
-                      try {
-                        const res = await fetch('/api/card-layout/upload-icon', {
-                          method: 'POST',
-                          body: formData,
-                        });
-                        if (res.ok) {
-                          const data = await res.json();
-                          setCardForm({ ...cardForm, customIcon: data.url, icon: "" });
-                        } else {
-                          const error = await res.json();
-                          alert(error.error || '아이콘 업로드에 실패했습니다.');
-                        }
-                      } catch (error) {
-                        console.error('Icon upload failed:', error);
-                        alert('아이콘 업로드에 실패했습니다.');
-                      }
-                    }
-                  }}
-                />
-                {cardForm.customIcon && (
-                  <div className="flex items-center gap-2">
-                    <img src={cardForm.customIcon} alt="Custom icon" className="w-10 h-10 border rounded" />
-                    <button
-                      type="button"
-                      onClick={() => setCardForm({ ...cardForm, customIcon: "" })}
-                      className="text-red-500 hover:text-red-700"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
+                      style={{ backgroundColor: color.value }}
+                      title={color.name}
+                    />
+                  ))}
+                </div>
+                {cardForm.color && !cardForm.color.startsWith('bg-') && (
+                  <div className="flex items-center gap-2 p-2 bg-gray-50 dark:bg-gray-800 rounded border">
+                    <div 
+                      className="w-6 h-6 rounded border border-gray-300" 
+                      style={{ backgroundColor: cardForm.color }}
+                    />
+                    <span className="text-sm font-mono">{cardForm.color}</span>
                   </div>
                 )}
-              </div>
-              <p className="text-xs text-muted-foreground">
-                1x1 타일에 표시될 아이콘입니다. 커스텀 PNG 업로드 또는 표준 아이콘을 선택하세요.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="grid gap-2">
-                <Label htmlFor="sizeX">가로 크기 (1-4)</Label>
-                <Input
-                  id="sizeX"
-                  type="number"
-                  min="1"
-                  max="4"
-                  value={cardForm.gridSizeX}
-                  onChange={(e) =>
-                    setCardForm({ ...cardForm, gridSizeX: parseInt(e.target.value) || 1 })
-                  }
-                />
-              </div>
-
-              <div className="grid gap-2">
-                <Label htmlFor="sizeY">세로 크기 (1-4)</Label>
-                <Input
-                  id="sizeY"
-                  type="number"
-                  min="1"
-                  max="4"
-                  value={cardForm.gridSizeY}
-                  onChange={(e) =>
-                    setCardForm({ ...cardForm, gridSizeY: parseInt(e.target.value) || 1 })
-                  }
-                />
-              </div>
-            </div>
-
-            {cardForm.type === "chat" && (
-              <div className="grid gap-2">
-                <Label>대상 채팅방</Label>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full justify-start"
-                  onClick={() => {
-                    setChatRoomSearchQuery("");
-                    setChatRoomSelectDialogOpen(true);
-                  }}
-                >
-                  {cardForm.chatRoomId ? (
-                    <>
-                      {(() => {
-                        const conv = conversations.find((c: any) => c.id === cardForm.chatRoomId);
-                        const group = groupChats.find((g: any) => g.id === cardForm.chatRoomId);
-                        if (conv) {
-                          const agent = agents.find((a: any) => a.id === conv.agentId);
-                          return agent ? agent.name : `대화방 #${cardForm.chatRoomId}`;
-                        }
-                        if (group) return group.title;
-                        return `채팅방 #${cardForm.chatRoomId}`;
-                      })()}
-                    </>
-                  ) : (
-                    "채팅방을 선택하세요"
-                  )}
-                </Button>
-              </div>
-            )}
-
-            {cardForm.type === "folder" && (
-              <div className="grid gap-2">
-                <Label htmlFor="folderId">폴더 선택</Label>
-                <Select
-                  value={cardForm.folderId?.toString() || ""}
-                  onValueChange={(value) =>
-                    setCardForm({ ...cardForm, folderId: value ? parseInt(value) : null })
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="폴더를 선택하세요" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {folders.map((folder) => (
-                      <SelectItem key={folder.id} value={folder.id.toString()}>
-                        {folder.title}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
-            {cardForm.type === "link" && (
-              <div className="grid gap-2">
-                <Label htmlFor="targetRoute">대상 페이지 경로 (라우트)</Label>
-                <Input
-                  id="targetRoute"
-                  type="text"
-                  value={cardForm.targetRoute || ""}
-                  onChange={(e) =>
-                    setCardForm({
-                      ...cardForm,
-                      targetRoute: e.target.value,
-                    })
-                  }
-                  placeholder="예: /management 또는 비워두고 채팅방 ID 입력"
-                />
-                <Label htmlFor="targetChatRoomId" className="mt-2">또는 대상 채팅방 ID</Label>
-                <Input
-                  id="targetChatRoomId"
-                  type="number"
-                  value={cardForm.targetChatRoomId || ""}
-                  onChange={(e) =>
-                    setCardForm({
-                      ...cardForm,
-                      targetChatRoomId: e.target.value ? parseInt(e.target.value) : null,
-                    })
-                  }
-                  placeholder="채팅방 ID (라우트가 없을 때)"
-                  disabled={!!cardForm.targetRoute}
-                />
                 <p className="text-xs text-muted-foreground">
-                  페이지 경로를 입력하면 해당 페이지로, 채팅방 ID를 입력하면 채팅방으로 이동합니다.
+                  {cardForm.image ? '이미지가 있으면 색상은 무시됩니다' : '카드의 배경 색상을 선택하세요'}
                 </p>
               </div>
-            )}
+
+              <div className="grid gap-2">
+                <Label>카드 아이콘 (1x1 타일용)</Label>
+                <div className="grid grid-cols-10 gap-2 max-h-40 overflow-y-auto p-2 border rounded-md">
+                  <button
+                    key="none"
+                    type="button"
+                    onClick={() => setCardForm({ ...cardForm, icon: "", customIcon: "" })}
+                    className={`
+                      w-10 h-10 rounded-md border-2 transition-all flex items-center justify-center
+                      bg-gray-100 dark:bg-gray-800
+                      ${!cardForm.icon && !cardForm.customIcon ? 'border-black dark:border-white ring-2 ring-offset-2 ring-blue-500' : 'border-gray-300 dark:border-gray-600'}
+                      hover:scale-110
+                    `}
+                    title="아이콘 없음"
+                  >
+                    <X className="w-5 h-5 text-gray-400" />
+                  </button>
+                  {AVAILABLE_ICONS.map((iconData) => {
+                    const IconComponent = iconData.icon;
+                    return (
+                      <button
+                        key={iconData.name}
+                        type="button"
+                        onClick={() => setCardForm({ ...cardForm, icon: iconData.name, customIcon: "" })}
+                        className={`
+                          w-10 h-10 rounded-md border-2 transition-all flex items-center justify-center
+                          bg-white dark:bg-gray-800
+                          ${cardForm.icon === iconData.name ? 'border-black dark:border-white ring-2 ring-offset-2 ring-blue-500' : 'border-gray-300 dark:border-gray-600'}
+                          hover:scale-110
+                        `}
+                        title={iconData.label}
+                      >
+                        <IconComponent className="w-5 h-5" />
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex gap-2 items-center">
+                  <Label htmlFor="customIconUpload" className="cursor-pointer">
+                    <div className="flex items-center gap-2 px-3 py-2 border rounded-md hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                      <Upload className="w-4 h-4" />
+                      <span className="text-sm">PNG 아이콘 업로드</span>
+                    </div>
+                  </Label>
+                  <input
+                    id="customIconUpload"
+                    type="file"
+                    accept="image/png"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        const formData = new FormData();
+                        formData.append('file', file);
+                        try {
+                          const res = await fetch('/api/card-layout/upload-icon', {
+                            method: 'POST',
+                            body: formData,
+                          });
+                          if (res.ok) {
+                            const data = await res.json();
+                            setCardForm({ ...cardForm, customIcon: data.url, icon: "" });
+                          } else {
+                            const error = await res.json();
+                            alert(error.error || '아이콘 업로드에 실패했습니다.');
+                          }
+                        } catch (error) {
+                          console.error('Icon upload failed:', error);
+                          alert('아이콘 업로드에 실패했습니다.');
+                        }
+                      }
+                    }}
+                  />
+                  {cardForm.customIcon && (
+                    <div className="flex items-center gap-2">
+                      <img src={cardForm.customIcon} alt="Custom icon" className="w-10 h-10 border rounded" />
+                      <button
+                        type="button"
+                        onClick={() => setCardForm({ ...cardForm, customIcon: "" })}
+                        className="text-red-500 hover:text-red-700"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  1x1 타일에 표시될 아이콘입니다. 커스텀 PNG 업로드 또는 표준 아이콘을 선택하세요.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="sizeX">가로 크기 (1-4)</Label>
+                  <Input
+                    id="sizeX"
+                    type="number"
+                    min="1"
+                    max="4"
+                    value={cardForm.gridSizeX}
+                    onChange={(e) =>
+                      setCardForm({ ...cardForm, gridSizeX: parseInt(e.target.value) || 1 })
+                    }
+                  />
+                </div>
+
+                <div className="grid gap-2">
+                  <Label htmlFor="sizeY">세로 크기 (1-4)</Label>
+                  <Input
+                    id="sizeY"
+                    type="number"
+                    min="1"
+                    max="4"
+                    value={cardForm.gridSizeY}
+                    onChange={(e) =>
+                      setCardForm({ ...cardForm, gridSizeY: parseInt(e.target.value) || 1 })
+                    }
+                  />
+                </div>
+              </div>
+
+              {cardForm.type === "chat" && (
+                <div className="grid gap-2">
+                  <Label>대상 채팅방</Label>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full justify-start"
+                    onClick={() => {
+                      setChatRoomSearchQuery("");
+                      setChatRoomSelectDialogOpen(true);
+                    }}
+                  >
+                    {cardForm.chatRoomId ? (
+                      <>
+                        {(() => {
+                          const conv = conversations.find((c: any) => c.id === cardForm.chatRoomId);
+                          const group = groupChats.find((g: any) => g.id === cardForm.chatRoomId);
+                          if (conv) {
+                            const agent = agents.find((a: any) => a.id === conv.agentId);
+                            return agent ? agent.name : `대화방 #${cardForm.chatRoomId}`;
+                          }
+                          if (group) return group.title;
+                          return `채팅방 #${cardForm.chatRoomId}`;
+                        })()}
+                      </>
+                    ) : (
+                      "채팅방을 선택하세요"
+                    )}
+                  </Button>
+                </div>
+              )}
+
+              {cardForm.type === "folder" && (
+                <div className="grid gap-2">
+                  <Label htmlFor="folderId">폴더 선택</Label>
+                  <Select
+                    value={cardForm.folderId?.toString() || ""}
+                    onValueChange={(value) =>
+                      setCardForm({ ...cardForm, folderId: value ? parseInt(value) : null })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="폴더를 선택하세요" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {folders.map((folder) => (
+                        <SelectItem key={folder.id} value={folder.id.toString()}>
+                          {folder.title}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              {cardForm.type === "link" && (
+                <div className="grid gap-2">
+                  <Label htmlFor="targetRoute">대상 페이지 경로 (라우트)</Label>
+                  <Input
+                    id="targetRoute"
+                    type="text"
+                    value={cardForm.targetRoute || ""}
+                    onChange={(e) =>
+                      setCardForm({
+                        ...cardForm,
+                        targetRoute: e.target.value,
+                      })
+                    }
+                    placeholder="예: /management 또는 비워두고 채팅방 ID 입력"
+                  />
+                  <Label htmlFor="targetChatRoomId" className="mt-2">또는 대상 채팅방 ID</Label>
+                  <Input
+                    id="targetChatRoomId"
+                    type="number"
+                    value={cardForm.targetChatRoomId || ""}
+                    onChange={(e) =>
+                      setCardForm({
+                        ...cardForm,
+                        targetChatRoomId: e.target.value ? parseInt(e.target.value) : null,
+                      })
+                    }
+                    placeholder="채팅방 ID (라우트가 없을 때)"
+                    disabled={!!cardForm.targetRoute}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    페이지 경로를 입력하면 해당 페이지로, 채팅방 ID를 입력하면 채팅방으로 이동합니다.
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
 
-          <DialogFooter className="flex flex-row justify-between items-center w-full">
+          <DialogFooter className="flex flex-row justify-between items-center w-full flex-shrink-0">
             {editingCard ? (
               <Button 
                 variant="destructive" 
