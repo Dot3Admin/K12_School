@@ -343,7 +343,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
                             <img
                               src={card.image}
                               alt={card.title}
-                              className="w-full h-full object-cover"
+                              className="w-full h-full object-fill"
                             />
                           </div>
                         )}
@@ -444,7 +444,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
                         <img
                           src={card.image}
                           alt={card.title}
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-fill"
                         />
                       </div>
                     )}
