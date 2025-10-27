@@ -8,30 +8,37 @@ import { LanguageProvider } from "@/contexts/LanguageContext";
 import { useAuth } from "@/hooks/useAuth";
 import { useIsTablet } from "@/hooks/use-tablet";
 import { useSSE } from "@/hooks/useSSE";
-import { useEffect } from "react";
+import { useEffect, lazy, Suspense } from "react";
 import AuthPage from "@/pages/auth-page";
 import Home from "@/pages/Home";
 import Chat from "@/pages/Chat";
 import Management from "@/pages/Management";
-import MasterAdmin from "@/pages/MasterAdmin";
 import CreateGroupChat from "@/pages/CreateGroupChat";
 import GroupChat from "@/pages/GroupChat";
-import AgentManagement from "@/pages/AgentManagement";
 import ChatSettings from "@/pages/ChatSettings";
-import UserManagement from "@/pages/UserManagement";
-import PersonalizationSettings from "@/pages/PersonalizationSettings";
-import ConversationAnalytics from "@/pages/ConversationAnalytics";
 import TabletLayout from "@/components/TabletLayout";
 import NotFound from "@/pages/not-found";
-import StyleDemo from "@/components/StyleDemo";
 import EmbedChat from "@/pages/EmbedChat";
 import CardHome from "@/pages/CardHome";
-import CardLayoutEditor from "@/pages/CardLayoutEditor";
-import BoardList from "@/pages/BoardList";
-import BoardDetail from "@/pages/BoardDetail";
-import BoardPostDetail from "@/pages/BoardPostDetail";
-import BoardPostForm from "@/pages/BoardPostForm";
-import BoardForm from "@/pages/BoardForm";
+
+const MasterAdmin = lazy(() => import("@/pages/MasterAdmin"));
+const CardLayoutEditor = lazy(() => import("@/pages/CardLayoutEditor"));
+const BoardList = lazy(() => import("@/pages/BoardList"));
+const BoardDetail = lazy(() => import("@/pages/BoardDetail"));
+const BoardPostDetail = lazy(() => import("@/pages/BoardPostDetail"));
+const BoardPostForm = lazy(() => import("@/pages/BoardPostForm"));
+const BoardForm = lazy(() => import("@/pages/BoardForm"));
+const AgentManagement = lazy(() => import("@/pages/AgentManagement"));
+const UserManagement = lazy(() => import("@/pages/UserManagement"));
+const PersonalizationSettings = lazy(() => import("@/pages/PersonalizationSettings"));
+const ConversationAnalytics = lazy(() => import("@/pages/ConversationAnalytics"));
+const StyleDemo = lazy(() => import("@/components/StyleDemo"));
+
+const LoadingFallback = () => (
+  <div className="flex items-center justify-center min-h-screen">
+    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+  </div>
+);
 
 function Router() {
   const { isAuthenticated, isLoading, user } = useAuth();
@@ -88,31 +95,28 @@ function Router() {
   }, [preloadingSuccess, preloadedChats]);
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-      </div>
-    );
+    return <LoadingFallback />;
   }
 
   return (
-    <Switch>
-      <Route path="/embed/:embedCode" component={EmbedChat} />
-      
-      {!isAuthenticated ? (
-        <>
-          <Route path="/auth" component={AuthPage} />
-          <Route path="*">
-            {() => {
-              window.location.replace("/auth");
-              return null;
-            }}
-          </Route>
-        </>
-      ) : (
-        <>
-          <Route path="/master-admin" component={MasterAdmin} />
-          <Route path="/style-demo" component={StyleDemo} />
+    <Suspense fallback={<LoadingFallback />}>
+      <Switch>
+        <Route path="/embed/:embedCode" component={EmbedChat} />
+        
+        {!isAuthenticated ? (
+          <>
+            <Route path="/auth" component={AuthPage} />
+            <Route path="*">
+              {() => {
+                window.location.replace("/auth");
+                return null;
+              }}
+            </Route>
+          </>
+        ) : (
+          <>
+            <Route path="/master-admin">{() => <MasterAdmin />}</Route>
+            <Route path="/style-demo">{() => <StyleDemo />}</Route>
           
           {isTablet ? (
             <>
@@ -128,45 +132,46 @@ function Router() {
               <Route path="/personalization" component={TabletLayout} />
               <Route path="/agent-management" component={TabletLayout} />
               <Route path="/conversation-analytics" component={TabletLayout} />
-              <Route path="/card-layout-editor" component={CardLayoutEditor} />
-              <Route path="/boards" component={BoardList} />
-              <Route path="/boards/new" component={BoardForm} />
-              <Route path="/boards/:boardId/new-post" component={BoardPostForm} />
+              <Route path="/card-layout-editor">{() => <CardLayoutEditor />}</Route>
+              <Route path="/boards">{() => <BoardList />}</Route>
+              <Route path="/boards/new">{() => <BoardForm />}</Route>
+              <Route path="/boards/:boardId/new-post">{() => <BoardPostForm />}</Route>
               <Route path="/boards/posts/:id/edit" component={TabletLayout} />
               <Route path="/boards/posts/:id" component={TabletLayout} />
               <Route path="/boards/:id" component={TabletLayout} />
             </>
           ) : (
             <>
-              <Route path="/" component={CardHome} />
+              <Route path="/">{() => <CardHome />}</Route>
               <Route path="/chat-home" component={Home} />
-              <Route path="/card-layout-editor" component={CardLayoutEditor} />
-              <Route path="/boards" component={BoardList} />
-              <Route path="/boards/new" component={BoardForm} />
-              <Route path="/boards/:id" component={BoardDetail} />
-              <Route path="/boards/:boardId/new-post" component={BoardPostForm} />
-              <Route path="/boards/posts/:id" component={BoardPostDetail} />
-              <Route path="/boards/posts/:id/edit" component={BoardPostForm} />
+              <Route path="/card-layout-editor">{() => <CardLayoutEditor />}</Route>
+              <Route path="/boards">{() => <BoardList />}</Route>
+              <Route path="/boards/new">{() => <BoardForm />}</Route>
+              <Route path="/boards/:id">{() => <BoardDetail />}</Route>
+              <Route path="/boards/:boardId/new-post">{() => <BoardPostForm />}</Route>
+              <Route path="/boards/posts/:id">{() => <BoardPostDetail />}</Route>
+              <Route path="/boards/posts/:id/edit">{() => <BoardPostForm />}</Route>
               <Route path="/management" component={Home} />
               <Route path="/management/:agentId" component={Management} />
               <Route path="/chat/:agentId" component={Chat} />
-              <Route path="/create-group-chat" component={CreateGroupChat} />
-              <Route path="/group-chat/:groupChatId" component={GroupChat} />
-              <Route path="/group-chat/:groupChatId/agents" component={AgentManagement} />
+              <Route path="/create-group-chat">{() => <CreateGroupChat />}</Route>
+              <Route path="/group-chat/:groupChatId">{() => <GroupChat />}</Route>
+              <Route path="/group-chat/:groupChatId/agents">{() => <AgentManagement />}</Route>
               <Route path="/group-chat/:groupChatId/settings" component={ChatSettings} />
-              <Route path="/group-chat/:groupChatId/members" component={UserManagement} />
-              <Route path="/personalization" component={PersonalizationSettings} />
+              <Route path="/group-chat/:groupChatId/members">{() => <UserManagement />}</Route>
+              <Route path="/personalization">{() => <PersonalizationSettings />}</Route>
               <Route path="/agent-management">
                 {() => <AgentManagement isOperationsMode={true} />}
               </Route>
-              <Route path="/conversation-analytics" component={ConversationAnalytics} />
+              <Route path="/conversation-analytics">{() => <ConversationAnalytics />}</Route>
             </>
           )}
         </>
       )}
-      <Route path="/auth" component={AuthPage} />
-      <Route component={NotFound} />
-    </Switch>
+        <Route path="/auth" component={AuthPage} />
+        <Route component={NotFound} />
+      </Switch>
+    </Suspense>
   );
 }
 
