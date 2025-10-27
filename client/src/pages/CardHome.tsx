@@ -1,11 +1,11 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { 
   ArrowLeft, Plus, Settings, MessageCircle, Folder, Link as LinkIcon,
   Home, Bell, Star, Heart, Mail, Phone, Calendar, Camera, Image, Music,
   Video, Book, FileText, Code, Database, Cloud, Lock, User, UserPlus,
-  Clock, Check, Download, Upload, Share2, Users, MessageSquare, Search, ChevronDown
+  Clock, Check, Download, Upload, Share2, Users, MessageSquare, Search, ChevronDown, LogOut
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,10 +14,13 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import type { CardItem, CardFolder } from "@shared/schema";
 import { eventBus, EVENTS } from "@/utils/eventBus";
 import BoardCard from "@/components/BoardCard";
+import { AccountSettingsModal } from "@/components/AccountSettingsModal";
+import { apiRequest } from "@/lib/queryClient";
 
 interface CardHomeProps {
   isEditMode?: boolean;
@@ -52,6 +55,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
   // 모바일 헤더 상태
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("전체");
+  const [showAccountModal, setShowAccountModal] = useState(false);
   
   // 🔄 window popstate 이벤트 (뒤로가기/앞으로가기) 감지하여 folderId 업데이트
   useEffect(() => {
@@ -107,6 +111,18 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
 
   const { data: conversations = [] } = useQuery<any[]>({
     queryKey: ["/api/conversations"],
+  });
+
+  // 로그아웃
+  const logout = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest("POST", "/api/logout", {});
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/user"] });
+      setLocation("/");
+    },
   });
 
   // 뒤로가기 핸들러 (중복 실행 방지)
@@ -386,22 +402,42 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
               </DropdownMenuContent>
             </DropdownMenu>
             
-            <Button
-              size="sm"
-              className="w-11 h-11 p-0 bg-black hover:bg-gray-800 rounded-full flex-shrink-0"
-              onClick={() => setLocation('/card-layout-editor')}
-            >
-              <Plus className="w-4 h-4 text-white" />
-            </Button>
+            {/* + 버튼은 관리자만 표시 */}
+            {user?.userType !== 'student' && (
+              <Button
+                size="sm"
+                className="w-11 h-11 p-0 bg-black hover:bg-gray-800 rounded-full flex-shrink-0"
+                onClick={() => setLocation('/card-layout-editor')}
+              >
+                <Plus className="w-4 h-4 text-white" />
+              </Button>
+            )}
             
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-11 px-4 flex-shrink-0"
-              onClick={() => setLocation('/card-layout-editor')}
-            >
-              <Settings className="w-4 h-4" />
-            </Button>
+            {/* 설정 드롭다운 */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="h-11 px-4 flex-shrink-0">
+                  <Settings className="w-4 h-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  onClick={() => setShowAccountModal(true)}
+                >
+                  <User className="mr-2 h-4 w-4" />
+                  계정 설정
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  onClick={() => logout.mutate()}
+                >
+                  <LogOut className="mr-2 h-4 w-4" />
+                  로그아웃
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       )}
@@ -602,6 +638,12 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
           </div>
         )}
       </div>
+
+      {/* 계정 설정 모달 */}
+      <AccountSettingsModal 
+        isOpen={showAccountModal} 
+        onClose={() => setShowAccountModal(false)} 
+      />
     </div>
   );
 }
