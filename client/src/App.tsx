@@ -138,8 +138,8 @@ function Router() {
             </>
           ) : (
             <>
-              <Route path="/" component={Home} />
-              <Route path="/card-home" component={CardHome} />
+              <Route path="/" component={CardHome} />
+              <Route path="/chat-home" component={Home} />
               <Route path="/card-layout-editor" component={CardLayoutEditor} />
               <Route path="/boards" component={BoardList} />
               <Route path="/boards/new" component={BoardForm} />
