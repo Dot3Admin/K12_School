@@ -25,6 +25,9 @@ import { apiRequest } from "@/lib/queryClient";
 interface CardHomeProps {
   isEditMode?: boolean;
   isDesktopMode?: boolean;
+  externalFolderId?: number | null;
+  onFolderChange?: (folderId: number | null) => void;
+  onBack?: () => void;
 }
 
 // 아이콘 이름을 아이콘 컴포넌트로 매핑
@@ -35,16 +38,28 @@ const ICON_MAP: Record<string, any> = {
   Upload, Share2, Users, MessageSquare
 };
 
-export default function CardHome({ isEditMode = false, isDesktopMode = false }: CardHomeProps) {
+export default function CardHome({ 
+  isEditMode = false, 
+  isDesktopMode = false,
+  externalFolderId,
+  onFolderChange,
+  onBack
+}: CardHomeProps) {
   const [location, setLocation] = useLocation();
   const queryClient = useQueryClient();
   
-  // 🔄 window.location.search에서 직접 folderId를 읽어 state로 관리
-  const [currentFolderId, setCurrentFolderId] = useState<number | null>(() => {
+  // 🔄 데스크탑 모드에서는 externalFolderId를 사용, 아니면 URL에서 읽음
+  const [internalFolderId, setInternalFolderId] = useState<number | null>(() => {
+    if (isDesktopMode && externalFolderId !== undefined) {
+      return externalFolderId;
+    }
     const searchParams = new URLSearchParams(window.location.search);
     const urlFolderId = searchParams.get('folderId');
     return urlFolderId ? parseInt(urlFolderId, 10) : null;
   });
+  
+  // 데스크탑 모드일 때는 외부 folderId를, 아니면 내부 state를 사용
+  const currentFolderId = isDesktopMode && externalFolderId !== undefined ? externalFolderId : internalFolderId;
   
   const [folderHistory, setFolderHistory] = useState<Array<{ id: number | null; title: string }>>([
     { id: null, title: "홈" }
@@ -57,19 +72,21 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
   const [selectedCategory, setSelectedCategory] = useState("전체");
   const [showAccountModal, setShowAccountModal] = useState(false);
   
-  // 🔄 window popstate 이벤트 (뒤로가기/앞으로가기) 감지하여 folderId 업데이트
+  // 🔄 window popstate 이벤트 (뒤로가기/앞으로가기) 감지하여 folderId 업데이트 (모바일 모드만)
   useEffect(() => {
+    if (isDesktopMode) return; // 데스크탑 모드에서는 URL 기반 네비게이션 사용 안 함
+    
     const handlePopState = () => {
       const searchParams = new URLSearchParams(window.location.search);
       const urlFolderId = searchParams.get('folderId');
       const newFolderId = urlFolderId ? parseInt(urlFolderId, 10) : null;
       console.log('[popstate] folderId 업데이트:', newFolderId);
-      setCurrentFolderId(newFolderId);
+      setInternalFolderId(newFolderId);
     };
     
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
+  }, [isDesktopMode]);
   
   // 🔄 폴더 변경 시 폴더 히스토리 업데이트
   useEffect(() => {
@@ -125,7 +142,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
     },
   });
 
-  // 뒤로가기 핸들러 (중복 실행 방지)
+  // 뒤로가기 핸들러
   const handleBack = useCallback(() => {
     if (isNavigatingRef.current) {
       console.log('[뒤로가기] 이미 실행 중 - 무시');
@@ -133,14 +150,21 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
     }
     
     isNavigatingRef.current = true;
-    console.log('[뒤로가기] 실행');
-    window.history.back();
+    console.log('[뒤로가기] 실행', { isDesktopMode, currentFolderId });
+    
+    if (isDesktopMode && onBack) {
+      // 데스크탑 모드: 콜백 함수 호출
+      onBack();
+    } else {
+      // 모바일 모드: 브라우저 히스토리 뒤로가기
+      window.history.back();
+    }
     
     // 500ms 후 플래그 초기화
     setTimeout(() => {
       isNavigatingRef.current = false;
     }, 500);
-  }, []);
+  }, [isDesktopMode, onBack, currentFolderId]);
 
   // 카드가 NEW인지 확인하는 함수
   const isCardNew = (card: CardItem): boolean => {
@@ -226,11 +250,17 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
 
     // 폴더 카드는 진입
     if (card.type === "folder" && card.folderId) {
-      // 🔄 URL 쿼리 파라미터로 폴더 진입 (히스토리 기반 뒤로가기 지원)
-      setLocation(`/?folderId=${card.folderId}`);
-      // 🚀 즉시 currentFolderId 업데이트 (wouter의 location은 pathname만 반환하므로)
-      setCurrentFolderId(card.folderId);
-      console.log(`[폴더 진입] ID=${card.folderId}, 제목=${card.title}`);
+      console.log(`[폴더 진입] ID=${card.folderId}, 제목=${card.title}, 데스크탑=${isDesktopMode}`);
+      
+      if (isDesktopMode && onFolderChange) {
+        // 데스크탑 모드: 콜백 함수로 폴더 변경
+        onFolderChange(card.folderId);
+      } else {
+        // 모바일 모드: URL 쿼리 파라미터로 폴더 진입 (히스토리 기반 뒤로가기 지원)
+        setLocation(`/?folderId=${card.folderId}`);
+        // 🚀 즉시 currentFolderId 업데이트 (wouter의 location은 pathname만 반환하므로)
+        setInternalFolderId(card.folderId);
+      }
     } else if (card.type === "link") {
       // 링크(shortcut) - 일반 라우트 또는 채팅방으로 이동
       if (card.targetRoute) {

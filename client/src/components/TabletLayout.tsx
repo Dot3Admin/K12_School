@@ -507,7 +507,16 @@ function TabletLayout() {
                     onPendingCardProcessed={() => setPendingCardForChat(null)}
                   />
                 ) : (
-                  <CardHome isDesktopMode={true} />
+                  <CardHome 
+                    isDesktopMode={true}
+                    externalFolderId={currentCardFolderId}
+                    onFolderChange={(folderId) => setCurrentCardFolderId(folderId)}
+                    onBack={() => {
+                      // 데스크탑 모드에서 폴더 뒤로가기: 상위 폴더로 이동
+                      console.log('[TabletLayout] 폴더 뒤로가기:', currentCardFolderId);
+                      setCurrentCardFolderId(null);
+                    }}
+                  />
                 )
               ) : activeTab === "management" ? (
                 // Management menu list in left panel
