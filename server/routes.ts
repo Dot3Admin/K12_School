@@ -6175,6 +6175,85 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
+  // 대화방 공유 설정 업데이트 (visibility, sharingMode, allowedDomains)
+  app.patch('/api/group-chats/:groupChatId/sharing-settings', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.groupChatId);
+      const { visibility, sharingMode, allowedDomains } = req.body;
+      const userId = req.user.id;
+
+      // 입력 검증
+      const validVisibility = ['public', 'private', 'embed'];
+      const validSharingMode = ['shared', 'template'];
+      
+      if (visibility && !validVisibility.includes(visibility)) {
+        return res.status(400).json({ message: "유효하지 않은 공개 범위입니다." });
+      }
+
+      if (sharingMode && !validSharingMode.includes(sharingMode)) {
+        return res.status(400).json({ message: "유효하지 않은 공유 모드입니다." });
+      }
+
+      // 그룹 채팅 조회 및 권한 확인
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      if (!groupChat) {
+        return res.status(404).json({ message: "대화방을 찾을 수 없습니다." });
+      }
+
+      // 채팅방 생성자 또는 관리자만 공유 설정 변경 가능
+      const userRole = req.user.role;
+      const isCreator = String(groupChat.createdBy) === String(userId);
+      const isAdmin = userRole === 'master_admin' || userRole === 'agent_admin';
+      
+      if (!isCreator && !isAdmin) {
+        return res.status(403).json({ 
+          message: "채팅방 생성자 또는 관리자만 공유 설정을 변경할 수 있습니다." 
+        });
+      }
+
+      // 업데이트할 값 준비
+      const updateData: any = {};
+      if (visibility !== undefined) updateData.visibility = visibility;
+      if (sharingMode !== undefined) updateData.sharingMode = sharingMode;
+      
+      // allowedDomains 처리
+      if (visibility === 'embed') {
+        // allowedDomains가 명시적으로 제공된 경우에만 업데이트
+        if (allowedDomains !== undefined) {
+          updateData.allowedDomains = Array.isArray(allowedDomains) ? allowedDomains : [];
+        }
+        
+        // embedCode 생성 (없는 경우에만)
+        if (!groupChat.embedCode) {
+          const { randomUUID } = await import('crypto');
+          updateData.embedCode = randomUUID();
+        }
+      } else if (visibility === 'public' || visibility === 'private') {
+        // 임베드가 아닌 경우 embedCode와 allowedDomains 초기화
+        updateData.embedCode = null;
+        updateData.allowedDomains = null;
+      }
+
+      // 공유 설정 업데이트
+      await storage.updateGroupChat(groupChatId, updateData);
+
+      // 업데이트된 채팅방 정보 조회
+      const updatedGroupChat = await storage.getGroupChatById(groupChatId);
+
+      res.json({ 
+        success: true, 
+        visibility: updatedGroupChat.visibility,
+        sharingMode: updatedGroupChat.sharingMode,
+        embedCode: updatedGroupChat.embedCode,
+        allowedDomains: updatedGroupChat.allowedDomains,
+        message: "공유 설정이 업데이트되었습니다." 
+      });
+    } catch (error) {
+      console.error("Error updating group chat sharing settings:", error);
+      res.status(500).json({ message: "공유 설정 변경에 실패했습니다." });
+    }
+  });
+
   // 대화방 커스텀 프롬프트 미리보기 (읽기 전용)
   app.get('/api/group-chats/:groupChatId/prompts/preview', isAuthenticated, async (req: any, res) => {
     try {

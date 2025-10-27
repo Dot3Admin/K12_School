@@ -6,11 +6,14 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { ArrowLeft, Heart, Trash2, Eye, Copy, ChevronDown } from "lucide-react";
+import { ArrowLeft, Heart, Trash2, Eye, Copy, ChevronDown, Check, Globe, Lock, Code } from "lucide-react";
 import type { GroupChatWithDetails } from "@/types/agent";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -35,6 +38,12 @@ export default function ChatSettings() {
   const [newGptTemperature, setNewGptTemperature] = useState(1.0);
   const [newMetaPrompt, setNewMetaPrompt] = useState("");
   const [isGeneratingMatrix, setIsGeneratingMatrix] = useState(false);
+  
+  // 공유 설정 상태
+  const [visibility, setVisibility] = useState<"public" | "private">("private");
+  const [embedEnabled, setEmbedEnabled] = useState(false);
+  const [sharingMode, setSharingMode] = useState<"shared" | "template">("shared");
+  const [allowedDomains, setAllowedDomains] = useState<string[]>([]);
   
   // 커스텀 프롬프트 상태
   const [customUnifiedPrompt, setCustomUnifiedPrompt] = useState("");
@@ -78,6 +87,17 @@ export default function ChatSettings() {
       setNewGptModel(groupChat.model || "gpt-4o-mini");
       setNewGptTemperature(groupChat.temperature !== undefined ? groupChat.temperature : 1.0);
       setNewMetaPrompt(groupChat.metaPrompt || "");
+      
+      // 공유 설정 초기화
+      if (groupChat.visibility === 'embed') {
+        setEmbedEnabled(true);
+        setVisibility("private");
+      } else {
+        setEmbedEnabled(false);
+        setVisibility(groupChat.visibility === 'public' ? 'public' : 'private');
+      }
+      setSharingMode(groupChat.sharingMode || 'shared');
+      setAllowedDomains(groupChat.allowedDomains || []);
     }
   }, [groupChat]);
 
@@ -125,6 +145,26 @@ export default function ChatSettings() {
       toast({
         variant: "destructive",
         description: error.message || t('chat:chatSettings.languageLevelUpdateFailed'),
+      });
+    },
+  });
+
+  // 공유 설정 업데이트 mutation
+  const updateSharingSettingsMutation = useMutation({
+    mutationFn: async (settings: { visibility: string; sharingMode?: string; allowedDomains?: string[] }) => {
+      return await apiRequest("PATCH", `/api/group-chats/${groupChatId}/sharing-settings`, settings);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
+      toast({
+        description: "공유 설정이 업데이트되었습니다.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        variant: "destructive",
+        description: error.message || "공유 설정 업데이트 실패",
       });
     },
   });
@@ -496,6 +536,144 @@ export default function ChatSettings() {
                 0.0-0.3: 사실 기반 응답, 0.7-1.0: 균형잡힌 응답, 1.5-2.0: 창의적 응답
               </p>
             </div>
+          </div>
+
+          {/* 공유 설정 섹션 */}
+          <div className="border-t pt-6">
+            <label className="text-sm font-medium text-gray-700 block mb-3">
+              공유 설정
+            </label>
+            
+            {/* 공개 범위 */}
+            <div className="mb-4">
+              <label className="text-sm font-medium text-gray-700 block mb-2">
+                공개 범위
+              </label>
+              <RadioGroup value={visibility} onValueChange={(value: "public" | "private") => setVisibility(value)}>
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="public" id="public" />
+                  <Label htmlFor="public" className="flex items-center cursor-pointer">
+                    <Globe className="h-4 w-4 mr-2 text-blue-500" />
+                    <span>공개</span>
+                    <span className="text-xs text-gray-500 ml-2">(모든 사용자가 참여 가능)</span>
+                  </Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="private" id="private" />
+                  <Label htmlFor="private" className="flex items-center cursor-pointer">
+                    <Lock className="h-4 w-4 mr-2 text-gray-500" />
+                    <span>비공개</span>
+                    <span className="text-xs text-gray-500 ml-2">(초대된 사용자만 참여 가능)</span>
+                  </Label>
+                </div>
+              </RadioGroup>
+            </div>
+
+            {/* 웹 페이지 임베드 */}
+            <div className="mb-4">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center space-x-2">
+                  <Code className="h-4 w-4 text-purple-500" />
+                  <label className="text-sm font-medium text-gray-700">
+                    웹 페이지 임베드
+                  </label>
+                </div>
+                <Switch 
+                  checked={embedEnabled} 
+                  onCheckedChange={setEmbedEnabled}
+                />
+              </div>
+              
+              {/* 임베드 활성화 시 임베드 코드 표시 */}
+              {embedEnabled && groupChat?.embedCode && (
+                <div className="space-y-3 mt-3">
+                  <p className="text-xs text-gray-600">
+                    아래 HTML 코드를 복사하여 웹 페이지에 붙여넣으면 이 채팅방을 임베드할 수 있습니다.
+                  </p>
+                  
+                  {/* 임베드 코드 표시 */}
+                  <div className="relative">
+                    <div className="bg-gray-50 border border-gray-300 rounded-lg p-3 font-mono text-sm text-gray-800 overflow-x-auto">
+                      {`<iframe src="${window.location.origin}/embed/${groupChat.embedCode}" width="100%" height="600px" frameborder="0"></iframe>`}
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="absolute top-2 right-2"
+                      onClick={() => {
+                        const embedCode = `<iframe src="${window.location.origin}/embed/${groupChat.embedCode}" width="100%" height="600px" frameborder="0"></iframe>`;
+                        navigator.clipboard.writeText(embedCode);
+                        toast({ 
+                          description: "임베드 코드가 클립보드에 복사되었습니다."
+                        });
+                      }}
+                    >
+                      <Copy className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  
+                  {/* 허용된 도메인 정보 */}
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                    <p className="text-sm font-medium text-blue-900 mb-1">
+                      허용된 도메인
+                    </p>
+                    {groupChat.allowedDomains && groupChat.allowedDomains.length > 0 ? (
+                      <ul className="text-sm text-blue-800 space-y-1">
+                        {groupChat.allowedDomains.map((domain, idx) => (
+                          <li key={idx} className="flex items-center">
+                            <Check className="h-3 w-3 mr-2" />
+                            {domain}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-sm text-blue-800">
+                        모든 웹사이트에서 임베드 가능
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 공유 모드 */}
+            <div className="mb-4">
+              <label className="text-sm font-medium text-gray-700 block mb-2">
+                공유 모드
+              </label>
+              <RadioGroup value={sharingMode} onValueChange={(value: "shared" | "template") => setSharingMode(value)}>
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="shared" id="shared" />
+                  <Label htmlFor="shared" className="cursor-pointer">
+                    <span>실제 대화방 공유</span>
+                    <span className="text-xs text-gray-500 ml-2">(사용자들이 같은 대화방을 공유)</span>
+                  </Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="template" id="template" />
+                  <Label htmlFor="template" className="cursor-pointer">
+                    <span>템플릿 공유</span>
+                    <span className="text-xs text-gray-500 ml-2">(각 사용자가 복사본 생성)</span>
+                  </Label>
+                </div>
+              </RadioGroup>
+            </div>
+
+            {/* 저장 버튼 */}
+            <Button
+              onClick={() => {
+                const finalVisibility = embedEnabled ? 'embed' : visibility;
+                updateSharingSettingsMutation.mutate({
+                  visibility: finalVisibility,
+                  sharingMode,
+                  allowedDomains: embedEnabled ? allowedDomains : undefined
+                });
+              }}
+              disabled={updateSharingSettingsMutation.isPending}
+              className="w-full"
+            >
+              {updateSharingSettingsMutation.isPending ? "저장 중..." : "공유 설정 저장"}
+            </Button>
           </div>
 
           {/* 대화 관리 섹션 - 관리자 전용 */}
