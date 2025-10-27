@@ -97,7 +97,7 @@ function getCategoryBadgeStyle(category: string) {
 function TabletLayout() {
   const [location, navigate] = useLocation();
   const params = useParams<{ agentId?: string; groupChatId?: string }>();
-  const [activeTab, setActiveTab] = useState<"chat" | "management" | "card">("chat");
+  const [activeTab, setActiveTab] = useState<"chat" | "management" | "card">("card");
   const [selectedManagementMenu, setSelectedManagementMenu] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("전체");
