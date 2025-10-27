@@ -23,7 +23,7 @@ export default function BoardList() {
   });
 
   const handleGoBack = () => {
-    setLocation("/card-home");
+    setLocation("/");
   };
 
   const handleBoardClick = (boardId: number) => {

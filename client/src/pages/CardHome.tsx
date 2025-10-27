@@ -227,7 +227,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
     // 폴더 카드는 진입
     if (card.type === "folder" && card.folderId) {
       // 🔄 URL 쿼리 파라미터로 폴더 진입 (히스토리 기반 뒤로가기 지원)
-      setLocation(`/card-home?folderId=${card.folderId}`);
+      setLocation(`/?folderId=${card.folderId}`);
       // 🚀 즉시 currentFolderId 업데이트 (wouter의 location은 pathname만 반환하므로)
       setCurrentFolderId(card.folderId);
       console.log(`[폴더 진입] ID=${card.folderId}, 제목=${card.title}`);

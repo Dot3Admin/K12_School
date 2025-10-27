@@ -129,7 +129,7 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
       setLocation(referrer);
     } else {
       // referrer가 없으면 카드 홈으로
-      setLocation('/card-home');
+      setLocation('/');
     }
   };
   const [optimisticMessages, setOptimisticMessages] = useState<Message[]>([]);

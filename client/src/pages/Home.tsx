@@ -343,7 +343,7 @@ function Home() {
                     : "text-gray-500 dark:text-gray-400"
                 }`}
                 onClick={() => {
-                  setLocation("/card-home");
+                  setLocation("/");
                 }}
               >
                 카드

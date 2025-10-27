@@ -499,7 +499,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       setLocation(referrer);
     } else {
       // referrer가 없으면 카드 홈으로
-      setLocation('/card-home');
+      setLocation('/');
     }
   }, [groupChatId, location, setLocation]);
 
@@ -3335,7 +3335,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
           <h2 className="text-xl font-semibold mb-2">접근 제한</h2>
           <p className="text-muted-foreground mb-4">{errorMessage}</p>
           <button
-            onClick={() => setLocation('/card-home')}
+            onClick={() => setLocation('/')}
             className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90"
           >
             돌아가기
