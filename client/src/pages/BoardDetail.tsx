@@ -4,6 +4,7 @@ import { ArrowLeft, Pin, Eye, Plus } from "lucide-react";
 import { format } from "date-fns";
 import { ko } from "date-fns/locale";
 import { useAuth } from "../hooks/useAuth";
+import { useState, useEffect } from "react";
 
 interface Board {
   id: number;
@@ -30,6 +31,18 @@ export default function BoardDetail() {
   const [, setLocation] = useLocation();
   const { user } = useAuth();
   const boardId = params?.id ? parseInt(params.id) : 0;
+  
+  // 데스크탑 모드 감지 (768px 이상)
+  const [isDesktopMode, setIsDesktopMode] = useState(window.innerWidth >= 768);
+  
+  useEffect(() => {
+    const handleResize = () => {
+      setIsDesktopMode(window.innerWidth >= 768);
+    };
+    
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   const { data: board } = useQuery<Board>({
     queryKey: [`/api/boards/${boardId}`],
@@ -42,7 +55,12 @@ export default function BoardDetail() {
   });
 
   const handleGoBack = () => {
-    setLocation("/boards");
+    // 데스크탑 모드에서는 카드 홈으로, 모바일에서는 게시판 목록으로
+    if (isDesktopMode) {
+      setLocation("/card-home");
+    } else {
+      setLocation("/boards");
+    }
   };
 
   const handlePostClick = (postId: number) => {
