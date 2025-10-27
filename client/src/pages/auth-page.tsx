@@ -25,6 +25,7 @@ import {
 import { ThemeSelector } from "@/components/ThemeSelector";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { useLanguage } from "@/contexts/LanguageContext";
+import FloatingChatWidget from "@/components/FloatingChatWidget";
 
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -572,6 +573,9 @@ export default function AuthPage() {
           </DropdownMenu>
         </div>
       </div>
+
+      {/* Floating Chat Widget */}
+      <FloatingChatWidget embedCode="help-chat" />
     </div>
   );
 }
