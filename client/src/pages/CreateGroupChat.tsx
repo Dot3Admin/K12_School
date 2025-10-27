@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import type { Agent } from "@/types/agent";
@@ -50,7 +51,8 @@ export default function CreateGroupChat({ onBack, onCreateWithCard }: CreateGrou
   const fromCardEditor = urlParams.get('fromCardEditor') === 'true';
 
   const [groupTitle, setGroupTitle] = useState("");
-  const [visibility, setVisibility] = useState<"public" | "private" | "embed">("private");
+  const [visibility, setVisibility] = useState<"public" | "private">("private");
+  const [embedEnabled, setEmbedEnabled] = useState(false);
   const [sharingMode, setSharingMode] = useState<"shared" | "template">("shared");
   const [allowedDomains, setAllowedDomains] = useState<string[]>([]);
   const [domainInput, setDomainInput] = useState("");
@@ -216,9 +218,9 @@ export default function CreateGroupChat({ onBack, onCreateWithCard }: CreateGrou
       title: groupTitle.trim(),
       agentIds: selectedAgents.map(agent => agent.id),
       userIds: invitedUsers.map(user => user.id),
-      visibility,
+      visibility: embedEnabled ? "embed" : visibility,
       sharingMode,
-      allowedDomains: visibility === "embed" && allowedDomains.length > 0 ? allowedDomains : undefined,
+      allowedDomains: embedEnabled && allowedDomains.length > 0 ? allowedDomains : undefined,
       createAsCard: asCard,
     };
 
@@ -332,97 +334,82 @@ export default function CreateGroupChat({ onBack, onCreateWithCard }: CreateGrou
                     </div>
                   </div>
                 </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
 
-                {/* 웹 임베드 옵션 */}
-                <div
-                  onClick={() => setVisibility("embed")}
-                  className={`p-4 border rounded-lg cursor-pointer transition-colors ${
-                    visibility === "embed"
-                      ? "border-blue-500 bg-blue-50"
-                      : "border-gray-200 hover:border-gray-300"
-                  }`}
-                >
-                  <div className="flex items-start gap-3">
-                    <div className="flex items-center h-5 mt-0.5">
-                      <input
-                        type="radio"
-                        checked={visibility === "embed"}
-                        onChange={() => setVisibility("embed")}
-                        className="w-4 h-4 text-blue-600 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div className="flex-1">
-                      <label className="text-sm font-medium text-gray-900 cursor-pointer">
-                        웹 페이지 임베드
-                      </label>
-                      <p className="text-xs text-gray-500 mt-1">
-                        지정한 웹 페이지에 해당 채팅방이 나타나, 웹 페이지 방문자 누구라도 채팅할 수 있는 기능입니다.
-                      </p>
-                    </div>
+        <Card>
+          <CardContent className="p-4">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex-1">
+                  <label className="text-sm font-medium text-gray-900">
+                    웹 페이지 임베드
+                  </label>
+                  <p className="text-xs text-gray-500 mt-1">
+                    웹 페이지에 채팅방을 임베드하여 방문자 누구나 채팅할 수 있습니다.
+                  </p>
+                </div>
+                <Switch
+                  checked={embedEnabled}
+                  onCheckedChange={setEmbedEnabled}
+                />
+              </div>
+
+              {/* 도메인 입력 필드 (웹 임베드 활성화 시만 표시) */}
+              {embedEnabled && (
+                <div className="pt-4 space-y-3 border-t">
+                  <label className="text-sm font-medium text-gray-700">
+                    📌 허용할 도메인 <span className="text-gray-500 font-normal">(선택사항)</span>
+                  </label>
+                  
+                  <div className="flex gap-2">
+                    <Input
+                      placeholder="example.com"
+                      value={domainInput}
+                      onChange={(e) => setDomainInput(e.target.value)}
+                      onKeyPress={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddDomain();
+                        }
+                      }}
+                      className="flex-1"
+                    />
+                    <Button
+                      onClick={handleAddDomain}
+                      disabled={!domainInput.trim()}
+                      size="sm"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </Button>
                   </div>
 
-                  {/* 도메인 입력 필드 (웹 임베드 선택 시만 표시) */}
-                  {visibility === "embed" && (
-                    <div className="mt-4 space-y-3 border-t pt-4">
-                      <label className="text-sm font-medium text-gray-700">
-                        📌 허용할 도메인 <span className="text-gray-500 font-normal">(선택사항)</span>
-                      </label>
-                      
-                      <div className="flex gap-2">
-                        <Input
-                          placeholder="example.com"
-                          value={domainInput}
-                          onChange={(e) => setDomainInput(e.target.value)}
-                          onKeyPress={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              handleAddDomain();
-                            }
-                          }}
-                          className="flex-1"
-                          onClick={(e) => e.stopPropagation()}
-                        />
-                        <Button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleAddDomain();
-                          }}
-                          disabled={!domainInput.trim()}
-                          size="sm"
+                  {/* 추가된 도메인 태그 목록 */}
+                  {allowedDomains.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {allowedDomains.map((domain) => (
+                        <Badge
+                          key={domain}
+                          variant="secondary"
+                          className="flex items-center gap-2 px-3 py-1"
                         >
-                          <Plus className="w-4 h-4" />
-                        </Button>
-                      </div>
-
-                      {/* 추가된 도메인 태그 목록 */}
-                      {allowedDomains.length > 0 && (
-                        <div className="flex flex-wrap gap-2">
-                          {allowedDomains.map((domain) => (
-                            <Badge
-                              key={domain}
-                              variant="secondary"
-                              className="flex items-center gap-2 px-3 py-1"
-                            >
-                              <span className="text-sm">{domain}</span>
-                              <X
-                                className="w-3 h-3 cursor-pointer hover:text-red-500"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleRemoveDomain(domain);
-                                }}
-                              />
-                            </Badge>
-                          ))}
-                        </div>
-                      )}
-
-                      <p className="text-xs text-gray-500">
-                        ℹ️ 도메인을 추가하면 해당 사이트에서만 채팅방이 표시됩니다. 비워두면 모든 사이트에서 사용 가능합니다.
-                      </p>
+                          <span className="text-sm">{domain}</span>
+                          <X
+                            className="w-3 h-3 cursor-pointer hover:text-red-500"
+                            onClick={() => handleRemoveDomain(domain)}
+                          />
+                        </Badge>
+                      ))}
                     </div>
                   )}
+
+                  <p className="text-xs text-gray-500">
+                    ℹ️ 도메인을 추가하면 해당 사이트에서만 채팅방이 표시됩니다. 비워두면 모든 사이트에서 사용 가능합니다.
+                  </p>
                 </div>
-              </div>
+              )}
             </div>
           </CardContent>
         </Card>
