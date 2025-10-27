@@ -55,9 +55,9 @@ export default function BoardDetail() {
   });
 
   const handleGoBack = () => {
-    // 데스크탑 모드에서는 카드 홈으로, 모바일에서는 게시판 목록으로
+    // 데스크탑 모드에서는 루트(/)로, 모바일에서는 게시판 목록으로
     if (isDesktopMode) {
-      setLocation("/card-home");
+      setLocation("/");
     } else {
       setLocation("/boards");
     }
