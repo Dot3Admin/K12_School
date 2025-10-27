@@ -419,6 +419,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
                       width={cardWidth} 
                       height={cardHeight} 
                       title={card.title}
+                      targetRoute={card.targetRoute || undefined}
                     />
                   </div>
                 );
