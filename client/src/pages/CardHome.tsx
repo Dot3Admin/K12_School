@@ -49,6 +49,10 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
   const isNavigatingRef = useRef(false);
   const lastCardClickRef = useRef<{ cardId: number; timestamp: number } | null>(null);
   
+  // 모바일 헤더 상태
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("전체");
+  
   // 🔄 window popstate 이벤트 (뒤로가기/앞으로가기) 감지하여 folderId 업데이트
   useEffect(() => {
     const handlePopState = () => {
@@ -336,9 +340,6 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
       </div>
     );
   }
-
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("전체");
 
   return (
     <div className={`${isDesktopMode ? "h-full" : "min-h-screen"} bg-gray-50 dark:bg-gray-900`}>
