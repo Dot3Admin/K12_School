@@ -15,6 +15,8 @@ import PersonalizationSettings from "@/pages/PersonalizationSettings";
 import ConversationAnalytics from "@/pages/ConversationAnalytics";
 import CardHome from "@/pages/CardHome";
 import CardLayoutEditor from "@/pages/CardLayoutEditor";
+import BoardPostDetail from "@/pages/BoardPostDetail";
+import BoardPostForm from "@/pages/BoardPostForm";
 import { useToast } from "@/hooks/use-toast";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -810,6 +812,17 @@ function TabletLayout() {
               }
               if (location === "/agent-management") {
                 return <AgentManagement isOperationsMode={true} />;
+              }
+              // Board post routes (check these before other routes)
+              if (location.match(/\/boards\/posts\/\d+\/edit$/)) {
+                const match = location.match(/\/boards\/posts\/(\d+)\/edit$/);
+                const postId = match ? match[1] : undefined;
+                return <BoardPostForm />;
+              }
+              if (location.match(/\/boards\/posts\/\d+$/)) {
+                const match = location.match(/\/boards\/posts\/(\d+)$/);
+                const postId = match ? match[1] : undefined;
+                return <BoardPostDetail />;
               }
               // Group chat sub-routes (check these before main group chat route)
               if (location.match(/\/group-chat\/\d+\/agents$/)) {
