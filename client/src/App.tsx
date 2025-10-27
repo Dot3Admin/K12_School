@@ -131,10 +131,10 @@ function Router() {
               <Route path="/card-layout-editor" component={CardLayoutEditor} />
               <Route path="/boards" component={BoardList} />
               <Route path="/boards/new" component={BoardForm} />
-              <Route path="/boards/:id" component={BoardDetail} />
               <Route path="/boards/:boardId/new-post" component={BoardPostForm} />
-              <Route path="/boards/posts/:id" component={TabletLayout} />
               <Route path="/boards/posts/:id/edit" component={TabletLayout} />
+              <Route path="/boards/posts/:id" component={TabletLayout} />
+              <Route path="/boards/:id" component={TabletLayout} />
             </>
           ) : (
             <>
