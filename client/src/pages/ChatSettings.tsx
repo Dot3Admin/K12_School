@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Slider } from "@/components/ui/slider";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ArrowLeft, Heart, Trash2, Eye, Copy, ChevronDown } from "lucide-react";
 import type { GroupChatWithDetails } from "@/types/agent";
@@ -223,6 +224,26 @@ export default function ChatSettings() {
       toast({
         variant: "destructive",
         description: error.message || t('chat:chatSettings.matrixDeleteFailed'),
+      });
+    },
+  });
+
+  // 대화 내용 지우기 mutation
+  const deleteAllMessagesMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("DELETE", `/api/group-chats/${groupChatId}/messages`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
+      toast({
+        description: "모든 대화 내용이 삭제되었습니다.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        variant: "destructive",
+        description: error.message || "대화 내용 삭제에 실패했습니다.",
       });
     },
   });
@@ -473,6 +494,59 @@ export default function ChatSettings() {
               <p className="text-xs text-gray-500 mt-2">
                 0.0-0.3: 사실 기반 응답, 0.7-1.0: 균형잡힌 응답, 1.5-2.0: 창의적 응답
               </p>
+            </div>
+          </div>
+
+          {/* 대화 관리 섹션 - 관리자 전용 */}
+          <div className="border-t pt-6">
+            <label className="text-sm font-medium text-gray-700 block mb-3">
+              대화 관리
+            </label>
+            
+            {/* 대화 내용 지우기 */}
+            <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+              <div className="flex items-start justify-between">
+                <div>
+                  <h3 className="text-sm font-medium text-amber-900 mb-1">
+                    대화 내용 지우기
+                  </h3>
+                  <p className="text-xs text-amber-700">
+                    이 대화방의 모든 메시지가 영구적으로 삭제됩니다. 이 작업은 되돌릴 수 없습니다.
+                  </p>
+                </div>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button 
+                      variant="destructive" 
+                      size="sm"
+                      disabled={deleteAllMessagesMutation.isPending}
+                      data-testid="button-delete-all-messages"
+                    >
+                      <Trash2 className="mr-2 h-4 w-4" />
+                      대화 내용 지우기
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>정말로 모든 대화 내용을 삭제하시겠습니까?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        이 대화방의 모든 메시지가 영구적으로 삭제됩니다. 삭제된 내용은 복구할 수 없습니다.
+                        <br /><br />
+                        <span className="font-semibold text-red-600">이 작업은 되돌릴 수 없습니다.</span>
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel className="focus:ring-0 focus:ring-offset-0">취소</AlertDialogCancel>
+                      <AlertDialogAction
+                        onClick={() => deleteAllMessagesMutation.mutate()}
+                        className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
+                      >
+                        {deleteAllMessagesMutation.isPending ? "삭제 중..." : "삭제"}
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </div>
             </div>
           </div>
 

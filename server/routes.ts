@@ -5836,6 +5836,49 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
+  // 그룹 채팅 메시지 전체 삭제 (관리자 전용)
+  app.delete('/api/group-chats/:groupChatId/messages', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupChatId = parseInt(req.params.groupChatId);
+      const userId = req.user.id;
+
+      console.log(`[DELETE GROUP MESSAGES] Start - groupChatId: ${groupChatId}, userId: ${userId}`);
+
+      if (isNaN(groupChatId)) {
+        return res.status(400).json({ message: "Invalid group chat ID" });
+      }
+
+      // 그룹 채팅 조회
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      if (!groupChat) {
+        console.log(`[DELETE GROUP MESSAGES] Group chat not found`);
+        return res.status(404).json({ message: "Group chat not found" });
+      }
+
+      // 권한 확인: 방장 또는 관리자만 가능
+      const user = await storage.getUser(userId);
+      console.log(`[DELETE GROUP MESSAGES] User info:`, user);
+      const isAdmin = user?.role === 'master_admin' || user?.role === 'agent_admin';
+      const isCreator = groupChat.createdBy === userId;
+      
+      console.log(`[DELETE GROUP MESSAGES] Permission check - isCreator: ${isCreator}, isAdmin: ${isAdmin}`);
+      
+      if (!isCreator && !isAdmin) {
+        console.log(`[DELETE GROUP MESSAGES] Permission denied`);
+        return res.status(403).json({ message: "Only the creator or admin can delete messages" });
+      }
+
+      // 그룹 채팅의 모든 메시지 삭제
+      await storage.deleteAllGroupChatMessages(groupChatId);
+
+      console.log(`[DELETE GROUP MESSAGES] ✅ Successfully deleted all messages from group chat ${groupChatId}`);
+      res.json({ message: "All messages deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting group chat messages:", error);
+      res.status(500).json({ message: "Failed to delete messages" });
+    }
+  });
+
   // 그룹 채팅 삭제 (방장만 가능)
   app.delete('/api/group-chats/:groupChatId', isAuthenticated, async (req: any, res) => {
     try {
