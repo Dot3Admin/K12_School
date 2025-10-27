@@ -133,8 +133,8 @@ function Router() {
               <Route path="/boards/new" component={BoardForm} />
               <Route path="/boards/:id" component={BoardDetail} />
               <Route path="/boards/:boardId/new-post" component={BoardPostForm} />
-              <Route path="/boards/posts/:id" component={BoardPostDetail} />
-              <Route path="/boards/posts/:id/edit" component={BoardPostForm} />
+              <Route path="/boards/posts/:id" component={TabletLayout} />
+              <Route path="/boards/posts/:id/edit" component={TabletLayout} />
             </>
           ) : (
             <>
