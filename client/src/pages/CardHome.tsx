@@ -5,9 +5,16 @@ import {
   ArrowLeft, Plus, Settings, MessageCircle, Folder, Link as LinkIcon,
   Home, Bell, Star, Heart, Mail, Phone, Calendar, Camera, Image, Music,
   Video, Book, FileText, Code, Database, Cloud, Lock, User, UserPlus,
-  Clock, Check, Download, Upload, Share2, Users, MessageSquare
+  Clock, Check, Download, Upload, Share2, Users, MessageSquare, Search, ChevronDown
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type { CardItem, CardFolder } from "@shared/schema";
 import { eventBus, EVENTS } from "@/utils/eventBus";
 import BoardCard from "@/components/BoardCard";
@@ -330,12 +337,78 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
     );
   }
 
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("전체");
+
   return (
     <div className={`${isDesktopMode ? "h-full" : "min-h-screen"} bg-gray-50 dark:bg-gray-900`}>
       {/* 모바일 모드에서는 항상 헤더 표시, 데스크탑 모드에서는 폴더 내부일 때만 */}
-      {(!isDesktopMode || currentFolderId !== null) && (
+      {!isDesktopMode && (
         <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 py-3 sticky top-0 z-10">
-          <div className={`flex items-center justify-between ${isDesktopMode ? "" : "max-w-7xl mx-auto"}`}>
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+              <Input
+                type="text"
+                placeholder="채팅방 키워드 또는 에이전트 이름을 검색"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="bg-gray-100 dark:bg-gray-700 border-none h-11 w-full pl-10 pr-3"
+              />
+            </div>
+            
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="h-11 px-4 text-sm flex-shrink-0">
+                  {selectedCategory} <ChevronDown className="ml-1 w-3 h-3" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-32">
+                <DropdownMenuItem onClick={() => setSelectedCategory("전체")}>
+                  전체
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setSelectedCategory("학교")}>
+                  학교
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setSelectedCategory("교수")}>
+                  교수
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setSelectedCategory("학생")}>
+                  학생
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setSelectedCategory("그룹")}>
+                  그룹
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setSelectedCategory("기능형")}>
+                  기능형
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            
+            <Button
+              size="sm"
+              className="w-11 h-11 p-0 bg-black hover:bg-gray-800 rounded-full flex-shrink-0"
+              onClick={() => setLocation('/card-layout-editor')}
+            >
+              <Plus className="w-4 h-4 text-white" />
+            </Button>
+            
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-11 px-4 flex-shrink-0"
+              onClick={() => setLocation('/card-layout-editor')}
+            >
+              <Settings className="w-4 h-4" />
+            </Button>
+          </div>
+        </div>
+      )}
+      
+      {/* 데스크탑 모드에서 폴더 내부일 때만 헤더 표시 */}
+      {isDesktopMode && currentFolderId !== null && (
+        <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 py-3 sticky top-0 z-10">
+          <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <Button
                 variant="ghost"
@@ -355,14 +428,7 @@ export default function CardHome({ isEditMode = false, isDesktopMode = false }: 
               size="sm"
               onClick={() => {
                 console.log('[CardHome] 편집 버튼 클릭, folderId:', currentFolderId, 'isDesktopMode:', isDesktopMode);
-                if (isDesktopMode) {
-                  // 데스크탑: eventBus로 TabletLayout에 알림
-                  eventBus.emit(EVENTS.EDIT_CARD_FOLDER, currentFolderId);
-                } else {
-                  // 모바일: 직접 편집 페이지로 이동
-                  const params = currentFolderId ? `?folderId=${currentFolderId}` : '';
-                  setLocation(`/card-layout-editor${params}`);
-                }
+                eventBus.emit(EVENTS.EDIT_CARD_FOLDER, currentFolderId);
               }}
               className="flex items-center gap-2"
             >
