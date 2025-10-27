@@ -235,6 +235,7 @@ export default function ChatSettings() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
       queryClient.invalidateQueries({ queryKey: ['/api/group-chats'] });
       toast({
         description: "모든 대화 내용이 삭제되었습니다.",
