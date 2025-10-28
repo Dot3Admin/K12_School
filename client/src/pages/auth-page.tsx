@@ -575,7 +575,7 @@ export default function AuthPage() {
       </div>
 
       {/* Floating Chat Widget */}
-      <FloatingChatWidget embedCode="0797e11e-e1a5-44d4-afb0-7d500292848e" />
+      <FloatingChatWidget embedCode="3f419167-ada2-4361-be9d-5d9dd9c0d60f" />
     </div>
   );
 }
