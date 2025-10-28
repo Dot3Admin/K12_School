@@ -133,15 +133,24 @@ export default function BoardDetail() {
             </h1>
           </div>
 
-          {/* 글쓰기 버튼 (운영자만) */}
+          {/* 우측 버튼들 (운영자만) */}
           {isAdmin && (
-            <button
-              onClick={handleCreatePost}
-              className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors flex items-center gap-2"
-            >
-              <Plus className="w-4 h-4" />
-              <span>글쓰기</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setLocation(`/boards/${boardId}/edit`)}
+                className="px-3 py-2 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors flex items-center gap-2"
+              >
+                <Edit className="w-4 h-4" />
+                <span>게시판 수정</span>
+              </button>
+              <button
+                onClick={handleCreatePost}
+                className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors flex items-center gap-2"
+              >
+                <Plus className="w-4 h-4" />
+                <span>글쓰기</span>
+              </button>
+            </div>
           )}
         </div>
 
