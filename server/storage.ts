@@ -1042,7 +1042,7 @@ export class DatabaseStorage implements IStorage {
 
   async getGroupChat(id: number): Promise<any> {
     try {
-      // 임시로 language_level을 제외한 컬럼만 select (DB 마이그레이션 대기)
+      // 모든 필수 컬럼 조회
       const [result] = await db.select({
         id: groupChats.id,
         title: groupChats.title,
@@ -1057,8 +1057,12 @@ export class DatabaseStorage implements IStorage {
         assistantId: groupChats.assistantId,
         threadId: groupChats.threadId,
         visibility: groupChats.visibility,
+        sharingMode: groupChats.sharingMode,
         embedCode: groupChats.embedCode,
-        allowedDomains: groupChats.allowedDomains
+        allowedDomains: groupChats.allowedDomains,
+        model: groupChats.model,
+        temperature: groupChats.temperature,
+        metaPrompt: groupChats.metaPrompt
       }).from(groupChats).where(eq(groupChats.id, id));
       
       return result || null;

@@ -82,13 +82,6 @@ export default function ChatSettings() {
   // 현재 값으로 초기화
   useEffect(() => {
     if (groupChat) {
-      console.log('[ChatSettings] groupChat 초기화:', {
-        sharingMode: groupChat.sharingMode,
-        visibility: groupChat.visibility,
-        embedCode: groupChat.embedCode,
-        hasAllKeys: Object.keys(groupChat)
-      });
-      
       setNewChatTitle(groupChat.title || "");
       setNewLanguageLevel(groupChat.languageLevel ?? null);
       setNewGptModel(groupChat.model || "gpt-4o-mini");
@@ -103,9 +96,7 @@ export default function ChatSettings() {
         setEmbedEnabled(false);
         setVisibility(groupChat.visibility === 'public' ? 'public' : 'private');
       }
-      const initialSharingMode = groupChat.sharingMode || 'shared';
-      console.log('[ChatSettings] sharingMode 설정:', initialSharingMode);
-      setSharingMode(initialSharingMode);
+      setSharingMode(groupChat.sharingMode || 'shared');
       setAllowedDomains(groupChat.allowedDomains || []);
     }
   }, [groupChat]);
@@ -574,21 +565,39 @@ export default function ChatSettings() {
               <label className="text-sm font-medium text-gray-700 block mb-2">
                 공개 범위
               </label>
-              <RadioGroup value={visibility} onValueChange={(value: "public" | "private") => setVisibility(value)}>
-                <div className="flex items-center space-x-2">
+              <RadioGroup value={visibility} onValueChange={(value: "public" | "private") => setVisibility(value)} className="space-y-2">
+                <div className={`flex items-center space-x-3 p-3 rounded-lg border-2 cursor-pointer transition-all ${
+                  visibility === 'public' 
+                    ? 'bg-blue-50 border-blue-400' 
+                    : 'bg-white border-gray-200 hover:border-gray-300'
+                }`} onClick={() => setVisibility('public')}>
                   <RadioGroupItem value="public" id="public" />
-                  <Label htmlFor="public" className="flex items-center cursor-pointer">
-                    <Globe className="h-4 w-4 mr-2 text-blue-500" />
-                    <span>공개</span>
-                    <span className="text-xs text-gray-500 ml-2">(모든 사용자가 참여 가능)</span>
+                  <Label htmlFor="public" className="flex items-center cursor-pointer flex-1">
+                    <Globe className={`h-4 w-4 mr-2 ${visibility === 'public' ? 'text-blue-600' : 'text-gray-400'}`} />
+                    <div className="flex-1">
+                      <div className={`font-medium ${visibility === 'public' ? 'text-blue-900' : 'text-gray-700'}`}>공개</div>
+                      <div className="text-xs text-gray-500">(모든 사용자가 참여 가능)</div>
+                    </div>
+                    {visibility === 'public' && (
+                      <Check className="h-5 w-5 text-blue-600 ml-2" />
+                    )}
                   </Label>
                 </div>
-                <div className="flex items-center space-x-2">
+                <div className={`flex items-center space-x-3 p-3 rounded-lg border-2 cursor-pointer transition-all ${
+                  visibility === 'private' 
+                    ? 'bg-gray-50 border-gray-400' 
+                    : 'bg-white border-gray-200 hover:border-gray-300'
+                }`} onClick={() => setVisibility('private')}>
                   <RadioGroupItem value="private" id="private" />
-                  <Label htmlFor="private" className="flex items-center cursor-pointer">
-                    <Lock className="h-4 w-4 mr-2 text-gray-500" />
-                    <span>비공개</span>
-                    <span className="text-xs text-gray-500 ml-2">(초대된 사용자만 참여 가능)</span>
+                  <Label htmlFor="private" className="flex items-center cursor-pointer flex-1">
+                    <Lock className={`h-4 w-4 mr-2 ${visibility === 'private' ? 'text-gray-700' : 'text-gray-400'}`} />
+                    <div className="flex-1">
+                      <div className={`font-medium ${visibility === 'private' ? 'text-gray-900' : 'text-gray-700'}`}>비공개</div>
+                      <div className="text-xs text-gray-500">(초대된 사용자만 참여 가능)</div>
+                    </div>
+                    {visibility === 'private' && (
+                      <Check className="h-5 w-5 text-gray-700 ml-2" />
+                    )}
                   </Label>
                 </div>
               </RadioGroup>
@@ -596,12 +605,21 @@ export default function ChatSettings() {
 
             {/* 웹 페이지 임베드 */}
             <div className="mb-4">
-              <div className="flex items-center justify-between mb-2">
+              <div className={`flex items-center justify-between p-3 rounded-lg border-2 transition-all ${
+                embedEnabled 
+                  ? 'bg-purple-50 border-purple-300' 
+                  : 'bg-gray-50 border-gray-200'
+              }`}>
                 <div className="flex items-center space-x-2">
-                  <Code className="h-4 w-4 text-purple-500" />
+                  <Code className={`h-4 w-4 ${embedEnabled ? 'text-purple-600' : 'text-gray-500'}`} />
                   <label className="text-sm font-medium text-gray-700">
                     웹 페이지 임베드
                   </label>
+                  <span className={`text-xs font-semibold ${
+                    embedEnabled ? 'text-purple-700' : 'text-gray-500'
+                  }`}>
+                    {embedEnabled ? 'ON' : 'OFF'}
+                  </span>
                 </div>
                 <Switch 
                   checked={embedEnabled} 
