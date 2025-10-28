@@ -3424,8 +3424,8 @@ export async function setupDocumentFix(app: Express) {
         return res.status(404).json({ message: "Embed chat not found" });
       }
 
-      // embed 타입이 아니면 접근 거부
-      if (groupChat.visibility !== 'embed') {
+      // embedEnabled가 활성화되지 않았으면 접근 거부
+      if (!groupChat.embedEnabled) {
         return res.status(403).json({ message: "This chat is not embeddable" });
       }
 
@@ -3475,8 +3475,8 @@ export async function setupDocumentFix(app: Express) {
         return res.status(404).json({ message: "Embed chat not found" });
       }
 
-      // embed 타입이 아니면 접근 거부
-      if (groupChat.visibility !== 'embed') {
+      // embedEnabled가 활성화되지 않았으면 접근 거부
+      if (!groupChat.embedEnabled) {
         return res.status(403).json({ message: "This chat is not embeddable" });
       }
 
@@ -3531,8 +3531,8 @@ export async function setupDocumentFix(app: Express) {
         return res.status(404).json({ message: "Embed chat not found" });
       }
 
-      // embed 타입이 아니면 접근 거부
-      if (groupChat.visibility !== 'embed') {
+      // embedEnabled가 활성화되지 않았으면 접근 거부
+      if (!groupChat.embedEnabled) {
         return res.status(403).json({ message: "This chat is not embeddable" });
       }
 
