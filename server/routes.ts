@@ -6352,6 +6352,9 @@ export async function setupDocumentFix(app: Express) {
       if (visibility !== undefined) updateData.visibility = visibility;
       if (sharingMode !== undefined) updateData.sharingMode = sharingMode;
       
+      console.log('[공유 설정 저장] 요청 데이터:', { visibility, sharingMode, allowedDomains });
+      console.log('[공유 설정 저장] 업데이트할 데이터:', updateData);
+      
       // allowedDomains 처리
       if (visibility === 'embed') {
         // allowedDomains가 명시적으로 제공된 경우에만 업데이트
