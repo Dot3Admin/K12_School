@@ -1059,6 +1059,7 @@ export class DatabaseStorage implements IStorage {
         assistantId: groupChats.assistantId,
         threadId: groupChats.threadId,
         visibility: groupChats.visibility,
+        embedEnabled: groupChats.embedEnabled,
         sharingMode: groupChats.sharingMode,
         embedCode: groupChats.embedCode,
         allowedDomains: groupChats.allowedDomains,
