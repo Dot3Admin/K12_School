@@ -20,6 +20,7 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { eventBus, EVENTS } from "@/utils/eventBus";
 import { Link, useLocation } from "wouter";
 import { performLogout } from "@/lib/logout";
+import CardHome from "@/pages/CardHome";
 
 interface User {
   id: string;
@@ -362,7 +363,7 @@ function Home() {
                     : "text-gray-500 dark:text-gray-400"
                 }`}
                 onClick={() => {
-                  setLocation("/");
+                  setActiveTab("card");
                 }}
               >
                 카드
@@ -575,6 +576,9 @@ function Home() {
               </div>
             </div>
           </div>
+        )}
+        {activeTab === "card" && (
+          <CardHome />
         )}
       </main>
 
