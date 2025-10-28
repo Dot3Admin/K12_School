@@ -1,6 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
-import { Zap, TrendingUp, DollarSign, Activity } from "lucide-react";
+import { Zap, TrendingUp, DollarSign, Activity, Settings } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 interface TokenStats {
   totalTokens: number;
@@ -15,9 +19,12 @@ interface TokenGaugeBarProps {
   period?: number;
 }
 
-export function TokenGaugeBar({ limit = 1000000, period = 24 }: TokenGaugeBarProps) {
+export function TokenGaugeBar({ limit: initialLimit = 1000000, period = 24 }: TokenGaugeBarProps) {
   const [showCriticalHit, setShowCriticalHit] = useState(false);
   const [lastTokenCount, setLastTokenCount] = useState(0);
+  const [showSettings, setShowSettings] = useState(false);
+  const [limit, setLimit] = useState(initialLimit);
+  const [tempLimit, setTempLimit] = useState(initialLimit.toString());
 
   const { data: stats, isLoading } = useQuery<TokenStats>({
     queryKey: ["/api/admin/token-stats", period],
@@ -61,6 +68,26 @@ export function TokenGaugeBar({ limit = 1000000, period = 24 }: TokenGaugeBarPro
   };
 
   const shouldBlink = percentage >= 75;
+
+  const handleSaveLimit = () => {
+    const newLimit = parseInt(tempLimit);
+    if (!isNaN(newLimit) && newLimit > 0) {
+      setLimit(newLimit);
+      localStorage.setItem('token_limit', newLimit.toString());
+      setShowSettings(false);
+    }
+  };
+
+  useEffect(() => {
+    const savedLimit = localStorage.getItem('token_limit');
+    if (savedLimit) {
+      const parsedLimit = parseInt(savedLimit);
+      if (!isNaN(parsedLimit) && parsedLimit > 0) {
+        setLimit(parsedLimit);
+        setTempLimit(parsedLimit.toString());
+      }
+    }
+  }, []);
 
   if (isLoading) {
     return (
@@ -112,10 +139,14 @@ export function TokenGaugeBar({ limit = 1000000, period = 24 }: TokenGaugeBarPro
               <Activity className="w-3 h-3 text-blue-400" />
               <span className="font-mono">{totalTokens.toLocaleString()}</span>
             </div>
-            <div className="flex items-center gap-1">
+            <button
+              onClick={() => setShowSettings(true)}
+              className="flex items-center gap-1 hover:bg-gray-700 px-2 py-1 rounded transition-colors cursor-pointer"
+              title="토큰 한도 설정"
+            >
               <DollarSign className="w-3 h-3 text-green-400" />
               <span className="font-mono">${totalCost.toFixed(4)}</span>
-            </div>
+            </button>
             <div className="hidden lg:flex items-center gap-1">
               <TrendingUp className="w-3 h-3 text-purple-400" />
               <span>{stats?.requestCount || 0} 요청</span>
@@ -137,6 +168,70 @@ export function TokenGaugeBar({ limit = 1000000, period = 24 }: TokenGaugeBarPro
           animation: shimmer 2s infinite;
         }
       `}</style>
+
+      <Dialog open={showSettings} onOpenChange={setShowSettings}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>토큰 모니터링 설정</DialogTitle>
+            <DialogDescription>
+              월간 토큰 한도를 설정하세요. 게이지 바는 이 한도를 기준으로 표시됩니다.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="token-limit">월간 토큰 한도</Label>
+              <Input
+                id="token-limit"
+                type="number"
+                value={tempLimit}
+                onChange={(e) => setTempLimit(e.target.value)}
+                placeholder="1000000"
+                min="1"
+              />
+              <p className="text-xs text-muted-foreground">
+                현재 사용량: {totalTokens.toLocaleString()} 토큰 ({percentage.toFixed(1)}%)
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label>예상 비용</Label>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <div className="p-2 bg-muted rounded">
+                  <div className="text-xs text-muted-foreground">현재 비용</div>
+                  <div className="font-mono font-semibold">${totalCost.toFixed(4)}</div>
+                </div>
+                <div className="p-2 bg-muted rounded">
+                  <div className="text-xs text-muted-foreground">요청 수</div>
+                  <div className="font-mono font-semibold">{stats?.requestCount || 0}회</div>
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-3">
+              <div className="flex items-start gap-2">
+                <Settings className="w-4 h-4 text-yellow-600 dark:text-yellow-500 mt-0.5" />
+                <div className="text-xs text-yellow-800 dark:text-yellow-200">
+                  <strong>알림 임계값:</strong>
+                  <ul className="mt-1 space-y-1 ml-2">
+                    <li>• 75% 도달: 주황색 + 깜빡임</li>
+                    <li>• 90% 도달: 빨간색 + 깜빡임</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setShowSettings(false)}>
+              취소
+            </Button>
+            <Button onClick={handleSaveLimit}>
+              저장
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
