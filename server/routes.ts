@@ -1535,7 +1535,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           languageLevel, // 🎯 언어 레벨 적용 (개인 채팅 기본값: 3)
           undefined, // maxTokens
           userProfile, // 🎯 사용자 프로필 정보 전달
-          agent.humorLevel ?? 5 // 🎚️ 유머 강도 적용
+          agent.humorLevel ?? 5, // 🎚️ 유머 강도 적용
+          5, // reactionIntensity
+          'general', // context
+          userId, // 📊 토큰 로깅용 userId
+          agent.id, // 📊 토큰 로깅용 agentId
+          undefined // 📊 groupChatId (1:1 채팅에서는 없음)
         );
       } else {
         // Generate AI response with chatbot type and persona
@@ -1555,7 +1560,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           languageLevel, // 🎯 언어 레벨 적용 (개인 채팅 기본값: 3)
           undefined, // maxTokens
           userProfile, // 🎯 사용자 프로필 정보 전달
-          agent.humorLevel ?? 5 // 🎚️ 유머 강도 적용
+          agent.humorLevel ?? 5, // 🎚️ 유머 강도 적용
+          5, // reactionIntensity
+          'general', // context
+          userId, // 📊 토큰 로깅용 userId
+          agent.id, // 📊 토큰 로깅용 agentId
+          undefined // 📊 groupChatId (1:1 채팅에서는 없음)
         );
       }
 
@@ -4460,7 +4470,12 @@ export async function setupDocumentFix(app: Express) {
                 undefined,              // languageLevel
                 undefined,              // maxTokens
                 userProfile,            // 🎯 사용자 프로필 정보 전달
-                agent.humorLevel ?? 5   // 🎚️ 유머 강도 적용
+                agent.humorLevel ?? 5,  // 🎚️ 유머 강도 적용
+                5,                      // reactionIntensity
+                'general',              // context
+                userId,                 // 📊 토큰 로깅용 userId
+                agent.id,               // 📊 토큰 로깅용 agentId
+                groupChatId             // 📊 토큰 로깅용 groupChatId
               );
 
               // 🧹 리듬태그 제거 ((회상), (강조) 등)
@@ -4683,7 +4698,12 @@ export async function setupDocumentFix(app: Express) {
             languageLevel, // 🎯 언어 레벨 적용
             undefined, // maxTokens
             userProfile, // 🎯 사용자 프로필 정보 전달
-            targetAgent.humorLevel ?? 5 // 🎚️ 유머 강도 적용
+            targetAgent.humorLevel ?? 5, // 🎚️ 유머 강도 적용
+            5, // reactionIntensity
+            'general', // context
+            userId, // 📊 토큰 로깅용 userId
+            targetAgent.id, // 📊 토큰 로깅용 agentId
+            groupChatId // 📊 토큰 로깅용 groupChatId
           );
           
           const botMessage = await storage.createGroupChatMessage({
@@ -4883,7 +4903,12 @@ export async function setupDocumentFix(app: Express) {
             languageLevel, // 🎯 언어 레벨 적용
             undefined, // maxTokens
             userProfile, // 🎯 사용자 프로필 정보 전달
-            primaryAgent.humorLevel ?? 5 // 🎚️ 유머 강도 적용
+            primaryAgent.humorLevel ?? 5, // 🎚️ 유머 강도 적용
+            5, // reactionIntensity
+            'general', // context
+            userId, // 📊 토큰 로깅용 userId
+            primaryAgent.id, // 📊 토큰 로깅용 agentId
+            groupChatId // 📊 토큰 로깅용 groupChatId
           );
           
           const botMessage = await storage.createGroupChatMessage({
@@ -5030,7 +5055,12 @@ export async function setupDocumentFix(app: Express) {
               languageLevel, // 🎯 언어 레벨 적용
               undefined, // maxTokens
               userProfile, // 🎯 사용자 프로필 정보 전달
-              agent.humorLevel ?? 5 // 🎚️ 유머 강도 적용
+              agent.humorLevel ?? 5, // 🎚️ 유머 강도 적용
+              5, // reactionIntensity
+              'general', // context
+              userId, // 📊 토큰 로깅용 userId
+              agent.id, // 📊 토큰 로깅용 agentId
+              groupChatId // 📊 토큰 로깅용 groupChatId
             );
             
             const reactionMessage = await storage.createGroupChatMessage({
@@ -5129,7 +5159,12 @@ export async function setupDocumentFix(app: Express) {
             languageLevel, // 🎯 언어 레벨 적용
             undefined, // maxTokens
             userProfile, // 🎯 사용자 프로필 정보 전달
-            selectedAgent.humorLevel ?? 5 // 🎚️ 유머 강도 적용
+            selectedAgent.humorLevel ?? 5, // 🎚️ 유머 강도 적용
+            5, // reactionIntensity
+            'general', // context
+            userId, // 📊 토큰 로깅용 userId
+            selectedAgent.id, // 📊 토큰 로깅용 agentId
+            groupChatId // 📊 토큰 로깅용 groupChatId
           );
           
           const botMessage = await storage.createGroupChatMessage({

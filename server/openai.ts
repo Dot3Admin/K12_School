@@ -5,6 +5,7 @@ import * as path from "path";
 import { correctInstitutionNames } from "./chatTemplates.js";
 import { z } from "zod";
 import { buildHumorTonePrompt, type ContextType } from "./utils/HumorToneController.js";
+import { logOpenAIUsage } from "./utils/tokenLogger.js";
 
 // 사용자 요청으로 모든 모델을 GPT-4o로 변경 (안정성 및 성능 향상)
 const openai = new OpenAI({ 
@@ -2029,7 +2030,10 @@ export async function generateChatResponse(
   userProfile?: UserProfile,
   humorLevel: number = 5,
   reactionIntensity: number = 5,
-  context: ContextType = 'general'
+  context: ContextType = 'general',
+  userId?: string,
+  agentId?: number,
+  groupChatId?: number
 ): Promise<ChatResponse> {
   try {
     const responseLanguage = getResponseLanguage(userLanguage);
@@ -2159,6 +2163,7 @@ export async function generateChatResponse(
     const decodingProfile = generateDecodingProfile(agentName, chatbotType, humorLevel);
     const agentSeed = getAgentSeed(agentName);
     
+    const requestStartTime = Date.now();
     const response = await callOpenAIWithRetry(() =>
       openai.chat.completions.create({
         // 🚀 경량 모델로 교체 - 채팅 응답에 최적화 (4배 빠름)
@@ -2173,6 +2178,21 @@ export async function generateChatResponse(
         seed: agentSeed
       })
     );
+
+    // 📊 토큰 사용량 로깅
+    await logOpenAIUsage(response, {
+      userId,
+      agentId,
+      conversationId,
+      groupChatId,
+      feature: 'chat-response',
+      requestStartTime,
+      metadata: {
+        agentName,
+        chatbotType,
+        documentCount: availableDocuments.length
+      }
+    });
 
     const errorMessages = {
       ko: "죄송합니다. 응답을 생성할 수 없습니다.",
