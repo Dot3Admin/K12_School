@@ -4,6 +4,7 @@ import { z } from "zod";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
+import { translateText } from "./ai-services";
 
 // 아이콘 업로드 디렉토리 설정
 const iconUploadDir = path.join(process.cwd(), 'uploads', 'icons');
@@ -540,8 +541,23 @@ cardLayoutRouter.get("/recommend-image", async (req: Request, res: Response) => 
       return res.status(500).json({ error: "이미지 검색 서비스가 설정되지 않았습니다" });
     }
     
+    // 한글 감지 (한글이 포함되어 있으면 영어로 번역)
+    const hasKorean = /[가-힣]/.test(query);
+    let searchQuery = query;
+    
+    if (hasKorean) {
+      try {
+        console.log(`[API] 한글 검색어 감지: "${query}" - 영어로 번역 중...`);
+        searchQuery = await translateText(query, "English");
+        console.log(`[API] 번역 완료: "${query}" → "${searchQuery}"`);
+      } catch (error) {
+        console.error("[API] 번역 실패, 원본 검색어 사용:", error);
+        // 번역 실패 시 원본 그대로 사용
+      }
+    }
+    
     // Pexels API 호출
-    const pexelsUrl = `https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=10&page=${page}`;
+    const pexelsUrl = `https://api.pexels.com/v1/search?query=${encodeURIComponent(searchQuery)}&per_page=10&page=${page}`;
     const response = await fetch(pexelsUrl, {
       headers: {
         'Authorization': PEXELS_API_KEY
@@ -585,7 +601,7 @@ cardLayoutRouter.get("/recommend-image", async (req: Request, res: Response) => 
       photographerUrl: photo.photographer_url
     }));
     
-    console.log(`[API] Pexels 이미지 검색 성공: query="${query}", page=${page}, 결과=${images.length}개`);
+    console.log(`[API] Pexels 이미지 검색 성공: 원본="${query}", 검색="${searchQuery}", page=${page}, 결과=${images.length}개`);
     
     res.json({
       images,
