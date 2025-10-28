@@ -33,9 +33,9 @@ export default function FloatingChatWidget({ embedCode = "help-chat" }: Floating
         ) : (
           <motion.div
             key="chat-window"
-            initial={{ scale: 0.56, opacity: 0, y: 20 }}
-            animate={{ scale: 0.7, opacity: 1, y: 0 }}
-            exit={{ scale: 0.56, opacity: 0, y: 20 }}
+            initial={{ scale: 0.64, opacity: 0, y: 20 }}
+            animate={{ scale: 0.8, opacity: 1, y: 0 }}
+            exit={{ scale: 0.64, opacity: 0, y: 20 }}
             transition={{ duration: 0.3, ease: "easeOut" }}
             className="fixed bottom-6 right-6 w-[380px] h-[600px] bg-white rounded-2xl shadow-2xl flex flex-col z-50 overflow-hidden border border-gray-200"
             style={{ transformOrigin: "bottom right" }}
