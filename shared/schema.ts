@@ -1494,3 +1494,56 @@ export type Board = typeof boards.$inferSelect;
 export type InsertBoard = z.infer<typeof insertBoardSchema>;
 export type BoardPost = typeof boardPosts.$inferSelect;
 export type InsertBoardPost = z.infer<typeof insertBoardPostSchema>;
+
+// 토큰 사용량 추적 테이블
+export const tokenUsage = pgTable("token_usage", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id), // nullable - 시스템 사용일 수도 있음
+  agentId: integer("agent_id").references(() => agents.id),
+  conversationId: integer("conversation_id").references(() => conversations.id),
+  groupChatId: integer("group_chat_id").references(() => groupChats.id),
+  
+  feature: varchar("feature", { length: 50 }).notNull(), // chat, document_analysis, image_generation, summarization 등
+  model: varchar("model", { length: 50 }).notNull(), // gpt-4o, gpt-4o-mini 등
+  
+  promptTokens: integer("prompt_tokens").notNull().default(0),
+  completionTokens: integer("completion_tokens").notNull().default(0),
+  totalTokens: integer("total_tokens").notNull().default(0),
+  estimatedCost: numeric("estimated_cost", { precision: 10, scale: 6 }).default("0"), // USD
+  
+  requestDuration: integer("request_duration"), // 요청 시간 (ms)
+  metadata: jsonb("metadata"), // 추가 정보
+  
+  timestamp: timestamp("timestamp").defaultNow().notNull(),
+}, (table) => [
+  index("idx_token_usage_timestamp").on(table.timestamp),
+  index("idx_token_usage_user_timestamp").on(table.userId, table.timestamp),
+  index("idx_token_usage_feature").on(table.feature),
+]);
+
+// 토큰 사용량 관계
+export const tokenUsageRelations = relations(tokenUsage, ({ one }) => ({
+  user: one(users, {
+    fields: [tokenUsage.userId],
+    references: [users.id],
+  }),
+  agent: one(agents, {
+    fields: [tokenUsage.agentId],
+    references: [agents.id],
+  }),
+  conversation: one(conversations, {
+    fields: [tokenUsage.conversationId],
+    references: [conversations.id],
+  }),
+  groupChat: one(groupChats, {
+    fields: [tokenUsage.groupChatId],
+    references: [groupChats.id],
+  }),
+}));
+
+// Zod 스키마
+export const insertTokenUsageSchema = createInsertSchema(tokenUsage);
+
+// 타입 정의
+export type TokenUsage = typeof tokenUsage.$inferSelect;
+export type InsertTokenUsage = z.infer<typeof insertTokenUsageSchema>;
