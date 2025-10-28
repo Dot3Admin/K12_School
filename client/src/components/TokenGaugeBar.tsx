@@ -33,7 +33,7 @@ export function TokenGaugeBar({ limit = 1000000, period = 24 }: TokenGaugeBarPro
 
   const totalTokens = stats?.totalTokens || 0;
   const percentage = Math.min((totalTokens / limit) * 100, 100);
-  const totalCost = stats?.totalCost || 0;
+  const totalCost = Number(stats?.totalCost) || 0;
 
   useEffect(() => {
     if (totalTokens > lastTokenCount) {

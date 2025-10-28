@@ -105,7 +105,7 @@ export function TokenUsageChart({ className = "" }: TokenUsageChartProps) {
                     <div className="bg-gray-900 text-white text-xs rounded-lg px-3 py-2 whitespace-nowrap shadow-xl">
                       <div className="font-semibold">{formatTime(data.timestamp)}</div>
                       <div className="text-gray-300">토큰: {data.totalTokens.toLocaleString()}</div>
-                      <div className="text-gray-300">비용: ${data.totalCost.toFixed(4)}</div>
+                      <div className="text-gray-300">비용: ${Number(data.totalCost).toFixed(4)}</div>
                       <div className="text-gray-300">요청: {data.requestCount}회</div>
                     </div>
                   </div>
@@ -132,7 +132,7 @@ export function TokenUsageChart({ className = "" }: TokenUsageChartProps) {
             </div>
             <div className="text-center">
               <div className="text-2xl font-bold text-green-600 dark:text-green-400">
-                ${usageData.reduce((sum, d) => sum + d.totalCost, 0).toFixed(4)}
+                ${usageData.reduce((sum, d) => sum + Number(d.totalCost), 0).toFixed(4)}
               </div>
               <div className="text-xs text-gray-500 dark:text-gray-400">총 비용</div>
             </div>
