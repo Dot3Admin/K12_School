@@ -1,10 +1,16 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useRoute } from "wouter";
-import { ArrowLeft, Pin, Eye, Plus } from "lucide-react";
+import { ArrowLeft, Pin, Eye, Plus, Edit, Trash2, MoreVertical } from "lucide-react";
 import { format } from "date-fns";
 import { ko } from "date-fns/locale";
 import { useAuth } from "../hooks/useAuth";
 import { useState, useEffect } from "react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 interface Board {
   id: number;
@@ -30,6 +36,7 @@ export default function BoardDetail() {
   const [, params] = useRoute("/boards/:id");
   const [, setLocation] = useLocation();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const boardId = params?.id ? parseInt(params.id) : 0;
   
   // 데스크탑 모드 감지 (768px 이상)
@@ -69,6 +76,32 @@ export default function BoardDetail() {
 
   const handleCreatePost = () => {
     setLocation(`/boards/${boardId}/new-post`);
+  };
+
+  const handleEditPost = (postId: number) => {
+    setLocation(`/boards/posts/${postId}/edit`);
+  };
+
+  const deleteMutation = useMutation({
+    mutationFn: async (postId: number) => {
+      const response = await fetch(`/api/boards/posts/${postId}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!response.ok) {
+        throw new Error("게시물 삭제에 실패했습니다.");
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/boards/${boardId}/posts`] });
+    },
+  });
+
+  const handleDeletePost = (postId: number, postTitle: string) => {
+    if (confirm(`"${postTitle}" 게시물을 삭제하시겠습니까?`)) {
+      deleteMutation.mutate(postId);
+    }
   };
 
   // 운영자 권한 체크
@@ -126,36 +159,77 @@ export default function BoardDetail() {
         ) : (
           <div className="divide-y divide-gray-200">
             {posts.map((post) => (
-              <button
+              <div
                 key={post.id}
-                onClick={() => handlePostClick(post.id)}
-                className="w-full bg-white p-4 hover:bg-gray-50 transition-colors text-left"
+                className="w-full bg-white p-4 hover:bg-gray-50 transition-colors relative group"
               >
-                <div className="flex items-start gap-2 mb-2">
-                  {post.isPinned && (
-                    <Pin className="w-4 h-4 text-blue-500 flex-shrink-0 mt-1" />
-                  )}
-                  <h3
-                    className={`font-medium text-gray-900 ${
-                      post.isPinned ? "text-blue-600" : ""
-                    }`}
-                  >
-                    {post.title}
-                  </h3>
-                </div>
+                <div
+                  onClick={() => handlePostClick(post.id)}
+                  className="cursor-pointer"
+                >
+                  <div className="flex items-start gap-2 mb-2">
+                    {post.isPinned && (
+                      <Pin className="w-4 h-4 text-blue-500 flex-shrink-0 mt-1" />
+                    )}
+                    <h3
+                      className={`font-medium text-gray-900 flex-1 ${
+                        post.isPinned ? "text-blue-600" : ""
+                      }`}
+                    >
+                      {post.title}
+                    </h3>
+                  </div>
 
-                <div className="flex items-center gap-4 text-xs text-gray-500">
-                  <span>
-                    {format(new Date(post.createdAt), "yyyy.MM.dd", {
-                      locale: ko,
-                    })}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <Eye className="w-3 h-3" />
-                    <span>{post.viewCount}</span>
+                  <div className="flex items-center gap-4 text-xs text-gray-500">
+                    <span>
+                      {format(new Date(post.createdAt), "yyyy.MM.dd", {
+                        locale: ko,
+                      })}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <Eye className="w-3 h-3" />
+                      <span>{post.viewCount}</span>
+                    </div>
                   </div>
                 </div>
-              </button>
+
+                {/* 운영자 또는 작성자 메뉴 */}
+                {(isAdmin || post.authorId === user?.id) && (
+                  <div className="absolute top-3 right-3">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          className="p-1 hover:bg-gray-200 rounded-lg transition-colors opacity-0 group-hover:opacity-100"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <MoreVertical className="w-5 h-5 text-gray-600" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          onSelect={(event) => {
+                            event.preventDefault();
+                            handleEditPost(post.id);
+                          }}
+                        >
+                          <Edit className="w-4 h-4 mr-2" />
+                          수정
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onSelect={(event) => {
+                            event.preventDefault();
+                            handleDeletePost(post.id, post.title);
+                          }}
+                          className="text-red-600"
+                        >
+                          <Trash2 className="w-4 h-4 mr-2" />
+                          삭제
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                )}
+              </div>
             ))}
           </div>
         )}

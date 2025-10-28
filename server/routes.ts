@@ -8685,11 +8685,27 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
     }
   });
 
-  // 게시물 수정 (운영자 전용)
-  app.put("/api/boards/posts/:id", isAuthenticated, isAdmin, async (req, res) => {
+  // 게시물 수정 (작성자 본인 또는 운영자)
+  app.put("/api/boards/posts/:id", isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const { title, content, isPinned } = req.body;
+      const userId = req.user!.id;
+      const userRole = req.user!.role;
+      
+      // 기존 게시물 조회
+      const existingPost = await storage.getBoardPostById(id);
+      if (!existingPost) {
+        return res.status(404).json({ message: "게시물을 찾을 수 없습니다." });
+      }
+      
+      // 권한 체크: 작성자 본인 또는 관리자
+      const isAdmin = userRole === "master_admin" || userRole === "operation_admin" || userRole === "agent_admin";
+      const isAuthor = existingPost.authorId === userId;
+      
+      if (!isAdmin && !isAuthor) {
+        return res.status(403).json({ message: "수정 권한이 없습니다." });
+      }
       
       const post = await storage.updateBoardPost(id, {
         title,
@@ -8704,10 +8720,27 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
     }
   });
 
-  // 게시물 삭제 (운영자 전용)
-  app.delete("/api/boards/posts/:id", isAuthenticated, isAdmin, async (req, res) => {
+  // 게시물 삭제 (작성자 본인 또는 운영자)
+  app.delete("/api/boards/posts/:id", isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      const userId = req.user!.id;
+      const userRole = req.user!.role;
+      
+      // 기존 게시물 조회
+      const existingPost = await storage.getBoardPostById(id);
+      if (!existingPost) {
+        return res.status(404).json({ message: "게시물을 찾을 수 없습니다." });
+      }
+      
+      // 권한 체크: 작성자 본인 또는 관리자
+      const isAdmin = userRole === "master_admin" || userRole === "operation_admin" || userRole === "agent_admin";
+      const isAuthor = existingPost.authorId === userId;
+      
+      if (!isAdmin && !isAuthor) {
+        return res.status(403).json({ message: "삭제 권한이 없습니다." });
+      }
+      
       await storage.deleteBoardPost(id);
       res.json({ message: "게시물이 삭제되었습니다." });
     } catch (error) {
