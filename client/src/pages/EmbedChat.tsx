@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useParams } from "wouter";
 import { queryClient } from "@/lib/queryClient";
@@ -31,6 +31,7 @@ export default function EmbedChat() {
   const [userName, setUserName] = useState("");
   const [showNamePrompt, setShowNamePrompt] = useState(false);
   const [tempName, setTempName] = useState("");
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // 로컬스토리지에서 사용자 이름 로드
   useEffect(() => {
@@ -108,6 +109,13 @@ export default function EmbedChat() {
     setUserName(tempName.trim());
     setShowNamePrompt(false);
   };
+
+  // 새 메시지가 추가될 때마다 스크롤을 맨 아래로 이동
+  useEffect(() => {
+    if (messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages]);
 
   useEffect(() => {
     console.log('[EMBED] embedCode:', embedCode);
@@ -225,6 +233,8 @@ export default function EmbedChat() {
             </div>
           );
         })}
+        {/* 스크롤 타겟 (자동 스크롤용) */}
+        <div ref={messagesEndRef} />
       </div>
 
       <div className="border-t border-gray-200 px-4 py-3 flex-shrink-0">
