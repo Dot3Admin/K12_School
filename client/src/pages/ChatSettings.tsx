@@ -93,8 +93,6 @@ export default function ChatSettings() {
       setVisibility(groupChat.visibility === 'public' ? 'public' : 'private');
       setSharingMode(groupChat.sharingMode || 'shared');
       setAllowedDomains(groupChat.allowedDomains || []);
-      
-      console.log('[초기화] embedEnabled:', groupChat.embedEnabled, 'embedCode:', groupChat.embedCode, 'visibility:', groupChat.visibility);
     }
   }, [groupChat]);
 
@@ -633,10 +631,7 @@ export default function ChatSettings() {
                 </div>
                 <Switch 
                   checked={embedEnabled} 
-                  onCheckedChange={(checked) => {
-                    console.log('[Switch 변경] embedEnabled:', embedEnabled, '→', checked);
-                    setEmbedEnabled(checked);
-                  }}
+                  onCheckedChange={setEmbedEnabled}
                 />
               </div>
               
