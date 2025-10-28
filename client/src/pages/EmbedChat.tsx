@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useParams } from "wouter";
+import { queryClient } from "@/lib/queryClient";
 
 type GroupChatWithDetails = {
   id: number;
@@ -27,6 +28,19 @@ type GroupChatMessage = {
 export default function EmbedChat() {
   const { embedCode } = useParams<{ embedCode: string }>();
   const [message, setMessage] = useState("");
+  const [userName, setUserName] = useState("");
+  const [showNamePrompt, setShowNamePrompt] = useState(false);
+  const [tempName, setTempName] = useState("");
+
+  // 로컬스토리지에서 사용자 이름 로드
+  useEffect(() => {
+    const savedName = localStorage.getItem("embedChatName");
+    if (savedName) {
+      setUserName(savedName);
+    } else {
+      setShowNamePrompt(true);
+    }
+  }, []);
 
   const { data: groupChat, isLoading: isLoadingChat, error: chatError, fetchStatus } = useQuery<GroupChatWithDetails>({
     queryKey: [`/api/embed/${embedCode}`],
@@ -60,6 +74,40 @@ export default function EmbedChat() {
     retry: false,
     staleTime: 0,
   });
+
+  const sendMessageMutation = useMutation({
+    mutationFn: async ({ content, senderName }: { content: string; senderName: string }) => {
+      const res = await fetch(`/api/embed/${embedCode}/messages`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({ content, senderName }),
+      });
+      if (!res.ok) {
+        const error = await res.text();
+        throw new Error(error || "Failed to send message");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      setMessage("");
+      queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
+    },
+  });
+
+  const handleSendMessage = () => {
+    if (!message.trim() || !userName) return;
+    sendMessageMutation.mutate({ content: message.trim(), senderName: userName });
+  };
+
+  const handleSaveName = () => {
+    if (!tempName.trim()) return;
+    localStorage.setItem("embedChatName", tempName.trim());
+    setUserName(tempName.trim());
+    setShowNamePrompt(false);
+  };
 
   useEffect(() => {
     console.log('[EMBED] embedCode:', embedCode);
@@ -108,6 +156,31 @@ export default function EmbedChat() {
 
   return (
     <div className="h-screen flex flex-col bg-white">
+      {/* 이름 입력 모달 */}
+      {showNamePrompt && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 max-w-sm w-full mx-4">
+            <h2 className="text-xl font-bold mb-4">이름을 입력해주세요</h2>
+            <input
+              type="text"
+              value={tempName}
+              onChange={(e) => setTempName(e.target.value)}
+              onKeyPress={(e) => e.key === 'Enter' && handleSaveName()}
+              placeholder="닉네임"
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 mb-4"
+              autoFocus
+            />
+            <button
+              onClick={handleSaveName}
+              disabled={!tempName.trim()}
+              className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+            >
+              시작하기
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="bg-blue-600 text-white px-4 py-3 flex-shrink-0">
         <h1 className="text-lg font-semibold">{groupChat.title}</h1>
         <p className="text-sm opacity-90">
@@ -160,20 +233,24 @@ export default function EmbedChat() {
             type="text"
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            placeholder="메시지를 입력하세요 (읽기 전용)"
+            onKeyPress={(e) => e.key === 'Enter' && !e.shiftKey && handleSendMessage()}
+            placeholder="메시지를 입력하세요"
             className="flex-1 px-4 py-2 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-600"
-            disabled
+            disabled={sendMessageMutation.isPending || !userName}
           />
           <button
-            className="px-6 py-2 bg-gray-400 text-white rounded-full cursor-not-allowed"
-            disabled
+            onClick={handleSendMessage}
+            disabled={sendMessageMutation.isPending || !message.trim() || !userName}
+            className="px-6 py-2 bg-blue-600 text-white rounded-full hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
           >
-            전송
+            {sendMessageMutation.isPending ? "전송중..." : "전송"}
           </button>
         </div>
-        <p className="text-xs text-gray-500 mt-2 text-center">
-          현재 읽기 전용 모드입니다
-        </p>
+        {userName && (
+          <p className="text-xs text-gray-500 mt-2 text-center">
+            {userName}님으로 채팅 중
+          </p>
+        )}
       </div>
     </div>
   );

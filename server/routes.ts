@@ -3511,6 +3511,57 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
+  // 임베드 채팅 메시지 전송 (익명 사용자, 인증 불필요)
+  app.post('/api/embed/:embedCode/messages', async (req: any, res) => {
+    try {
+      const embedCode = req.params.embedCode;
+      const { content, senderName } = req.body;
+
+      if (!content || !content.trim()) {
+        return res.status(400).json({ message: "메시지 내용이 필요합니다." });
+      }
+
+      if (!senderName || !senderName.trim()) {
+        return res.status(400).json({ message: "이름이 필요합니다." });
+      }
+
+      // embedCode로 그룹 채팅 조회
+      const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
+      if (!groupChat) {
+        return res.status(404).json({ message: "Embed chat not found" });
+      }
+
+      // embed 타입이 아니면 접근 거부
+      if (groupChat.visibility !== 'embed') {
+        return res.status(403).json({ message: "This chat is not embeddable" });
+      }
+
+      // 익명 사용자 메시지 저장 (senderId는 null, senderName만 사용)
+      const message = await storage.createGroupChatMessage({
+        groupChatId: groupChat.id,
+        content: content.trim(),
+        senderId: null, // 익명 사용자
+        senderName: senderName.trim(),
+        agentId: null,
+        questionAsked: null,
+        analysisResult: null,
+        debateMode: null,
+        metaPromptSnapshot: null,
+        matrixSnapshot: null
+      });
+
+      // 그룹 채팅의 lastMessageAt 업데이트
+      await storage.updateGroupChat(groupChat.id, {
+        lastMessageAt: new Date()
+      });
+
+      res.json(message);
+    } catch (error) {
+      console.error("Error sending embed chat message:", error);
+      res.status(500).json({ message: "Failed to send embed chat message" });
+    }
+  });
+
   // 특정 그룹 채팅 정보 조회
   app.get('/api/group-chats/:groupChatId', isAuthenticated, checkGroupChatAccess, async (req: any, res) => {
     try {
