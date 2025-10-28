@@ -8803,6 +8803,22 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
     }
   });
 
+  // 테스트용 토큰 데이터 시드 (개발 환경 전용)
+  app.post("/api/admin/token-usage/seed", isAdmin, async (req, res) => {
+    try {
+      if (process.env.NODE_ENV !== 'development') {
+        return res.status(403).json({ message: "개발 환경에서만 사용 가능합니다." });
+      }
+
+      const { seedTokenData } = await import('./utils/seedTokenData');
+      await seedTokenData();
+      res.json({ message: "테스트 데이터 100개가 생성되었습니다." });
+    } catch (error) {
+      console.error('[🔥 토큰 시드 실패]:', error);
+      res.status(500).json({ message: "토큰 시드 중 오류가 발생했습니다." });
+    }
+  });
+
   // ==================== END 토큰 모니터링 API ====================
 
   // 🔒 SSE endpoint for real-time updates with authentication (moved from index.ts)
