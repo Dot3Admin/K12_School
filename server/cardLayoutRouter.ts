@@ -524,3 +524,77 @@ cardLayoutRouter.get("/proxy-image", async (req: Request, res: Response) => {
     res.status(500).json({ error: "이미지 프록시에 실패했습니다" });
   }
 });
+
+// AI 이미지 추천 엔드포인트 (Pexels API 사용)
+cardLayoutRouter.get("/recommend-image", async (req: Request, res: Response) => {
+  try {
+    const { query, page = "1" } = req.query;
+    
+    if (!query || typeof query !== 'string') {
+      return res.status(400).json({ error: "검색어(query)가 필요합니다" });
+    }
+    
+    const PEXELS_API_KEY = process.env.PEXELS_API_KEY;
+    if (!PEXELS_API_KEY) {
+      console.error("[API] PEXELS_API_KEY 환경 변수가 설정되지 않았습니다");
+      return res.status(500).json({ error: "이미지 검색 서비스가 설정되지 않았습니다" });
+    }
+    
+    // Pexels API 호출
+    const pexelsUrl = `https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=10&page=${page}`;
+    const response = await fetch(pexelsUrl, {
+      headers: {
+        'Authorization': PEXELS_API_KEY
+      }
+    });
+    
+    if (!response.ok) {
+      console.error("[API] Pexels API 호출 실패:", response.status, response.statusText);
+      return res.status(response.status).json({ error: "이미지 검색에 실패했습니다" });
+    }
+    
+    const data = await response.json() as {
+      photos: Array<{
+        id: number;
+        width: number;
+        height: number;
+        url: string;
+        photographer: string;
+        photographer_url: string;
+        src: {
+          original: string;
+          large2x: string;
+          large: string;
+          medium: string;
+          small: string;
+          portrait: string;
+          landscape: string;
+          tiny: string;
+        };
+      }>;
+      total_results: number;
+      page: number;
+      per_page: number;
+    };
+    
+    // 이미지 URL 목록 반환 (landscape 또는 large 사이즈 사용)
+    const images = data.photos.map(photo => ({
+      url: photo.src.large, // 큰 사이즈 이미지
+      thumbnail: photo.src.medium, // 썸네일
+      photographer: photo.photographer,
+      photographerUrl: photo.photographer_url
+    }));
+    
+    console.log(`[API] Pexels 이미지 검색 성공: query="${query}", page=${page}, 결과=${images.length}개`);
+    
+    res.json({
+      images,
+      totalResults: data.total_results,
+      page: data.page,
+      hasMore: data.photos.length === data.per_page
+    });
+  } catch (error) {
+    console.error("[API] 이미지 추천 실패:", error);
+    res.status(500).json({ error: "이미지 추천에 실패했습니다" });
+  }
+});

@@ -1540,12 +1540,64 @@ export default function CardLayoutEditor({
 
               <div className="grid gap-2">
                 <Label htmlFor="image">이미지 URL</Label>
-                <Input
-                  id="image"
-                  value={cardForm.image}
-                  onChange={(e) => setCardForm({ ...cardForm, image: e.target.value })}
-                  placeholder="https://..."
-                />
+                <div className="flex gap-2">
+                  <Input
+                    id="image"
+                    value={cardForm.image}
+                    onChange={(e) => setCardForm({ ...cardForm, image: e.target.value })}
+                    placeholder="https://..."
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={async () => {
+                      // 카드 제목과 설명으로 검색어 생성
+                      const searchQuery = `${cardForm.title} ${cardForm.description}`.trim();
+                      if (!searchQuery) {
+                        alert('카드 제목이나 설명을 먼저 입력하세요.');
+                        return;
+                      }
+                      
+                      try {
+                        // 현재 이미지 인덱스 가져오기 (없으면 -1로 시작해서 첫 번째 이미지가 0이 되도록)
+                        const currentIndex = (cardForm as any).imageRecommendIndex ?? -1;
+                        
+                        // API 호출
+                        const res = await fetch(`/api/card-layout/recommend-image?query=${encodeURIComponent(searchQuery)}&page=1`);
+                        if (!res.ok) {
+                          throw new Error('이미지 검색 실패');
+                        }
+                        
+                        const data = await res.json();
+                        if (!data.images || data.images.length === 0) {
+                          alert('검색 결과가 없습니다. 다른 제목이나 설명을 입력해보세요.');
+                          return;
+                        }
+                        
+                        // 다음 이미지 선택 (순환) - 첫 클릭 시 0번 이미지부터 시작
+                        const nextIndex = (currentIndex + 1) % data.images.length;
+                        const selectedImage = data.images[nextIndex];
+                        
+                        // 이미지 URL 업데이트
+                        setCardForm({ 
+                          ...cardForm, 
+                          originalImage: selectedImage.url,
+                          image: "", // 크롭 전에는 최종 이미지 비우기
+                          imageTransform: null,
+                          imageRecommendIndex: nextIndex
+                        } as any);
+                        
+                        console.log(`AI 추천 이미지 적용: ${nextIndex + 1}/${data.images.length}`, selectedImage);
+                      } catch (error) {
+                        console.error('AI 이미지 추천 실패:', error);
+                        alert('이미지 추천에 실패했습니다. 잠시 후 다시 시도해주세요.');
+                      }
+                    }}
+                    className="whitespace-nowrap"
+                  >
+                    ✨ AI 추천
+                  </Button>
+                </div>
                 <div className="flex gap-2 items-center flex-wrap">
                   <Label htmlFor="imageFileUpload" className="cursor-pointer">
                     <div className="flex items-center gap-2 px-3 py-2 border rounded-md hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
