@@ -33,11 +33,11 @@ export default function FloatingChatWidget({ embedCode = "help-chat" }: Floating
         ) : (
           <motion.div
             key="chat-window"
-            initial={{ scale: 0.8, opacity: 0, y: 20 }}
-            animate={{ scale: 1, opacity: 1, y: 0 }}
-            exit={{ scale: 0.8, opacity: 0, y: 20 }}
+            initial={{ scale: 0.56, opacity: 0, y: 20 }}
+            animate={{ scale: 0.7, opacity: 1, y: 0 }}
+            exit={{ scale: 0.56, opacity: 0, y: 20 }}
             transition={{ duration: 0.3, ease: "easeOut" }}
-            className="fixed bottom-6 right-6 w-[266px] h-[420px] bg-white rounded-2xl shadow-2xl flex flex-col z-50 overflow-hidden border border-gray-200"
+            className="fixed bottom-6 right-6 w-[380px] h-[600px] bg-white rounded-2xl shadow-2xl flex flex-col z-50 overflow-hidden border border-gray-200"
             style={{ transformOrigin: "bottom right" }}
           >
             {/* Header */}
@@ -71,11 +71,9 @@ export default function FloatingChatWidget({ embedCode = "help-chat" }: Floating
       {/* Mobile Responsive */}
       <style>{`
         @media (max-width: 640px) {
-          .fixed.bottom-6.right-6.w-\\[266px\\] {
-            width: calc(70vw);
-            max-width: 280px;
-            height: calc(70vh);
-            max-height: 500px;
+          .fixed.bottom-6.right-6.w-\\[380px\\] {
+            width: calc(100vw - 2rem);
+            height: calc(100vh - 2rem);
             bottom: 1rem;
             right: 1rem;
           }
