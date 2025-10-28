@@ -62,12 +62,8 @@ export default function BoardDetail() {
   });
 
   const handleGoBack = () => {
-    // 데스크탑 모드에서는 루트(/)로, 모바일에서는 게시판 목록으로
-    if (isDesktopMode) {
-      setLocation("/");
-    } else {
-      setLocation("/boards");
-    }
+    // 카드 홈으로 돌아가기
+    setLocation("/");
   };
 
   const handlePostClick = (postId: number) => {
