@@ -56,17 +56,11 @@ export default function BoardCard({ width, height, title = "게시판", targetRo
     return tmp.textContent || tmp.innerText || "";
   };
 
-  const truncateText = (text: string, maxLength: number) => {
-    const clean = stripHtml(text);
-    if (clean.length <= maxLength) return clean;
-    return clean.substring(0, maxLength) + "...";
-  };
-
   if (!targetRoute || !boardId) {
     return (
       <div 
-        className="w-full h-full rounded-2xl flex items-center justify-center relative overflow-hidden cursor-pointer"
-        style={{ backgroundColor: bgColor }}
+        className="w-full h-full flex items-center justify-center relative overflow-hidden cursor-pointer"
+        style={{ backgroundColor: bgColor, borderRadius: '4px' }}
       >
         <div className="text-center text-white p-4">
           <MessageCircle className="w-8 h-8 mx-auto mb-2 opacity-60" />
@@ -95,29 +89,30 @@ export default function BoardCard({ width, height, title = "게시판", targetRo
       );
     }
 
+    const post = posts[0];
     const gridArea = width * height;
+    
+    const cleanContent = stripHtml(post.content);
 
     if (gridArea <= 1) {
-      const post = posts[0];
       return (
-        <div className="w-full h-full flex items-center justify-center p-3">
-          <p className="text-white text-sm font-medium leading-snug line-clamp-3 text-center">
-            {truncateText(post.title, 60)}
+        <div className="w-full h-full flex flex-col justify-center p-3">
+          <p className="text-white live-tile-subtitle line-clamp-3">
+            {post.title}
           </p>
         </div>
       );
     }
 
     if (gridArea <= 2) {
-      const post = posts[0];
       return (
-        <div className="w-full h-full flex flex-col justify-center p-4 space-y-2">
-          <h4 className="text-white font-semibold text-base leading-tight line-clamp-2">
+        <div className="w-full h-full flex flex-col justify-center p-4">
+          <h4 className="text-white live-tile-title mb-2 line-clamp-2">
             {post.title}
           </h4>
-          {post.content && (
-            <p className="text-white/90 text-sm leading-relaxed line-clamp-3">
-              {truncateText(post.content, 120)}
+          {cleanContent && (
+            <p className="text-white/90 live-tile-subtitle line-clamp-3">
+              {cleanContent}
             </p>
           )}
         </div>
@@ -125,42 +120,30 @@ export default function BoardCard({ width, height, title = "게시판", targetRo
     }
 
     if (gridArea <= 4) {
-      const displayPosts = posts.slice(0, 2);
       return (
-        <div className="w-full h-full flex flex-col justify-center p-5 space-y-4">
-          {displayPosts.map((post) => (
-            <div key={post.id} className="space-y-1">
-              <h4 className="text-white font-semibold text-base leading-tight line-clamp-2">
-                {post.title}
-              </h4>
-              {post.content && (
-                <p className="text-white/85 text-sm leading-relaxed line-clamp-2">
-                  {truncateText(post.content, 100)}
-                </p>
-              )}
-            </div>
-          ))}
+        <div className="w-full h-full flex flex-col justify-center p-4">
+          <h4 className="text-white live-tile-title mb-2 line-clamp-2">
+            {post.title}
+          </h4>
+          {cleanContent && (
+            <p className="text-white/90 live-tile-subtitle line-clamp-4">
+              {cleanContent}
+            </p>
+          )}
         </div>
       );
     }
 
-    const maxPosts = Math.min(Math.floor(gridArea / 2) + 1, posts.length);
-    const displayPosts = posts.slice(0, maxPosts);
-    
     return (
-      <div className="w-full h-full flex flex-col justify-center p-6 space-y-4 overflow-hidden">
-        {displayPosts.map((post) => (
-          <div key={post.id} className="space-y-1">
-            <h4 className="text-white font-semibold text-base leading-tight line-clamp-2">
-              {post.title}
-            </h4>
-            {post.content && (
-              <p className="text-white/85 text-sm leading-relaxed line-clamp-3">
-                {truncateText(post.content, 150)}
-              </p>
-            )}
-          </div>
-        ))}
+      <div className="w-full h-full flex flex-col justify-center p-5">
+        <h4 className="text-white live-tile-title mb-3 line-clamp-2">
+          {post.title}
+        </h4>
+        {cleanContent && (
+          <p className="text-white/90 live-tile-subtitle line-clamp-6">
+            {cleanContent}
+          </p>
+        )}
       </div>
     );
   };
@@ -168,8 +151,8 @@ export default function BoardCard({ width, height, title = "게시판", targetRo
   return (
     <div 
       onClick={handleCardClick}
-      className="w-full h-full rounded-2xl overflow-hidden relative cursor-pointer transition-all hover:brightness-110 active:brightness-95"
-      style={{ backgroundColor: bgColor }}
+      className="w-full h-full overflow-hidden relative cursor-pointer transition-all hover:brightness-110 active:brightness-95"
+      style={{ backgroundColor: bgColor, borderRadius: '4px' }}
     >
       {renderContent()}
       
