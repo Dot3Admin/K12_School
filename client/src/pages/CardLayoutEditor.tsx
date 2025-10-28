@@ -1578,11 +1578,11 @@ export default function CardLayoutEditor({
                         const nextIndex = (currentIndex + 1) % data.images.length;
                         const selectedImage = data.images[nextIndex];
                         
-                        // 이미지 URL 업데이트
+                        // 이미지 URL 업데이트 (입력 필드에도 바로 표시되도록 image에도 설정)
                         setCardForm({ 
                           ...cardForm, 
                           originalImage: selectedImage.url,
-                          image: "", // 크롭 전에는 최종 이미지 비우기
+                          image: selectedImage.url, // 입력 필드에 URL 표시
                           imageTransform: null,
                           imageRecommendIndex: nextIndex
                         } as any);
