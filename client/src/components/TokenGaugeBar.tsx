@@ -41,6 +41,7 @@ export function TokenGaugeBar({ limit: initialLimit = 1000000, period = 24 }: To
   const totalTokens = stats?.totalTokens || 0;
   const percentage = Math.min((totalTokens / limit) * 100, 100);
   const totalCost = Number(stats?.totalCost) || 0;
+  const remainingTokens = Math.max(limit - totalTokens, 0);
 
   useEffect(() => {
     if (totalTokens > lastTokenCount) {
@@ -128,16 +129,16 @@ export function TokenGaugeBar({ limit: initialLimit = 1000000, period = 24 }: To
               </div>
               <div className="absolute inset-0 flex items-center justify-center">
                 <span className="text-xs font-bold text-white drop-shadow-md z-10">
-                  {percentage.toFixed(1)}%
+                  {totalTokens.toLocaleString()} / {remainingTokens.toLocaleString()} 남음
                 </span>
               </div>
             </div>
           </div>
 
           <div className="flex items-center gap-2 md:gap-3 text-xs text-gray-300 min-w-fit">
-            <div className="hidden md:flex items-center gap-1">
-              <Activity className="w-3 h-3 text-blue-400" />
-              <span className="font-mono">{totalTokens.toLocaleString()}</span>
+            <div className="flex items-center gap-1">
+              <Zap className="w-3 h-3 text-yellow-400" />
+              <span className="font-mono font-semibold">{limit.toLocaleString()}</span>
             </div>
             <button
               onClick={() => setShowSettings(true)}
