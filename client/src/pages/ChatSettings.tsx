@@ -94,7 +94,7 @@ export default function ChatSettings() {
       setSharingMode(groupChat.sharingMode || 'shared');
       setAllowedDomains(groupChat.allowedDomains || []);
       
-      console.log('[초기화] embedEnabled:', groupChat.embedEnabled, 'visibility:', groupChat.visibility);
+      console.log('[초기화] embedEnabled:', groupChat.embedEnabled, 'embedCode:', groupChat.embedCode, 'visibility:', groupChat.visibility);
     }
   }, [groupChat]);
 
