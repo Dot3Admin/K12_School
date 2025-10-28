@@ -6315,11 +6315,11 @@ export async function setupDocumentFix(app: Express) {
   app.patch('/api/group-chats/:groupChatId/sharing-settings', isAuthenticated, async (req: any, res) => {
     try {
       const groupChatId = parseInt(req.params.groupChatId);
-      const { visibility, sharingMode, allowedDomains } = req.body;
+      const { visibility, embedEnabled, sharingMode, allowedDomains } = req.body;
       const userId = req.user.id;
 
       // 입력 검증
-      const validVisibility = ['public', 'private', 'embed'];
+      const validVisibility = ['public', 'private'];
       const validSharingMode = ['shared', 'template'];
       
       if (visibility && !validVisibility.includes(visibility)) {
@@ -6350,25 +6350,25 @@ export async function setupDocumentFix(app: Express) {
       // 업데이트할 값 준비
       const updateData: any = {};
       if (visibility !== undefined) updateData.visibility = visibility;
+      if (embedEnabled !== undefined) updateData.embedEnabled = embedEnabled;
       if (sharingMode !== undefined) updateData.sharingMode = sharingMode;
       
-      console.log('[공유 설정 저장] 요청 데이터:', { visibility, sharingMode, allowedDomains });
+      console.log('[공유 설정 저장] 요청 데이터:', { visibility, embedEnabled, sharingMode, allowedDomains });
       console.log('[공유 설정 저장] 업데이트할 데이터:', updateData);
       
-      // allowedDomains 처리
-      if (visibility === 'embed') {
-        // allowedDomains가 명시적으로 제공된 경우에만 업데이트
-        if (allowedDomains !== undefined) {
-          updateData.allowedDomains = Array.isArray(allowedDomains) ? allowedDomains : [];
-        }
-        
+      // 임베드 활성화 시 embedCode 생성 및 allowedDomains 설정
+      if (embedEnabled) {
         // embedCode 생성 (없는 경우에만)
         if (!groupChat.embedCode) {
           const { randomUUID } = await import('crypto');
           updateData.embedCode = randomUUID();
         }
-      } else if (visibility === 'public' || visibility === 'private') {
-        // 임베드가 아닌 경우 embedCode와 allowedDomains 초기화
+        // allowedDomains가 명시적으로 제공된 경우에만 업데이트
+        if (allowedDomains !== undefined) {
+          updateData.allowedDomains = Array.isArray(allowedDomains) ? allowedDomains : [];
+        }
+      } else if (embedEnabled === false) {
+        // 임베드 비활성화 시 embedCode와 allowedDomains 초기화
         updateData.embedCode = null;
         updateData.allowedDomains = null;
       }
@@ -6382,6 +6382,7 @@ export async function setupDocumentFix(app: Express) {
       res.json({ 
         success: true, 
         visibility: updatedGroupChat.visibility,
+        embedEnabled: updatedGroupChat.embedEnabled,
         sharingMode: updatedGroupChat.sharingMode,
         embedCode: updatedGroupChat.embedCode,
         allowedDomains: updatedGroupChat.allowedDomains,

@@ -88,18 +88,13 @@ export default function ChatSettings() {
       setNewGptTemperature(groupChat.temperature !== undefined ? groupChat.temperature : 1.0);
       setNewMetaPrompt(groupChat.metaPrompt || "");
       
-      // 공유 설정 초기화 - embed는 별도 토글로 관리
-      const embedValue = groupChat.visibility === 'embed';
-      setEmbedEnabled(embedValue);
-      // visibility는 항상 public/private 중 하나를 유지
-      // embed 모드에서 돌아왔을 때는 기본값으로 private 사용
-      const actualVisibility = groupChat.visibility === 'embed' ? 'private' : groupChat.visibility;
-      const visibilityValue = actualVisibility === 'public' ? 'public' : 'private';
-      setVisibility(visibilityValue);
+      // 공유 설정 초기화 - embedEnabled와 visibility는 이제 독립적
+      setEmbedEnabled(groupChat.embedEnabled || false);
+      setVisibility(groupChat.visibility === 'public' ? 'public' : 'private');
       setSharingMode(groupChat.sharingMode || 'shared');
       setAllowedDomains(groupChat.allowedDomains || []);
       
-      console.log('[초기화] groupChat.visibility:', groupChat.visibility, '→ embedEnabled:', embedValue, 'visibility:', visibilityValue);
+      console.log('[초기화] embedEnabled:', groupChat.embedEnabled, 'visibility:', groupChat.visibility);
     }
   }, [groupChat]);
 
@@ -153,7 +148,7 @@ export default function ChatSettings() {
 
   // 공유 설정 업데이트 mutation
   const updateSharingSettingsMutation = useMutation({
-    mutationFn: async (settings: { visibility: string; sharingMode?: string; allowedDomains?: string[] }) => {
+    mutationFn: async (settings: { visibility: string; embedEnabled?: boolean; sharingMode?: string; allowedDomains?: string[] }) => {
       return await apiRequest("PATCH", `/api/group-chats/${groupChatId}/sharing-settings`, settings);
     },
     onSuccess: () => {
@@ -300,11 +295,12 @@ export default function ChatSettings() {
     const aiSettingsChanged = modelChanged || temperatureChanged;
     
     // 공유 설정 변경 확인
-    const currentVisibility = groupChat?.visibility === 'embed' ? 'private' : groupChat?.visibility || 'private';
-    const currentEmbedEnabled = groupChat?.visibility === 'embed';
-    const visibilityChanged = visibility !== currentVisibility || embedEnabled !== currentEmbedEnabled;
+    const currentVisibility = groupChat?.visibility || 'private';
+    const currentEmbedEnabled = groupChat?.embedEnabled || false;
+    const visibilityChanged = visibility !== currentVisibility;
+    const embedChanged = embedEnabled !== currentEmbedEnabled;
     const sharingModeChanged = sharingMode !== (groupChat?.sharingMode || 'shared');
-    const sharingSettingsChanged = visibilityChanged || sharingModeChanged;
+    const sharingSettingsChanged = visibilityChanged || embedChanged || sharingModeChanged;
     
     console.log('[handleSave] 변경 감지:', {
       currentVisibility,
@@ -312,6 +308,7 @@ export default function ChatSettings() {
       visibility,
       embedEnabled,
       visibilityChanged,
+      embedChanged,
       sharingModeChanged,
       sharingSettingsChanged
     });
@@ -340,11 +337,10 @@ export default function ChatSettings() {
       }
       
       if (sharingSettingsChanged) {
-        // embedEnabled가 true이면 'embed', false이면 선택한 visibility 사용
-        const finalVisibility = embedEnabled ? 'embed' : visibility;
-        console.log('[저장 전] embedEnabled:', embedEnabled, 'visibility:', visibility, '→ finalVisibility:', finalVisibility);
+        console.log('[저장 전] embedEnabled:', embedEnabled, 'visibility:', visibility);
         promises.push(updateSharingSettingsMutation.mutateAsync({
-          visibility: finalVisibility,
+          visibility,
+          embedEnabled,
           sharingMode,
           allowedDomains: embedEnabled ? allowedDomains : undefined
         }));

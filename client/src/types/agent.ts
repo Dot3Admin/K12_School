@@ -118,10 +118,11 @@ export interface GroupChat {
   model?: string; // GPT 모델 (gpt-4o, gpt-4o-mini 등)
   temperature?: number; // Temperature 설정 (0.0 ~ 2.0)
   metaPrompt?: string | null; // 대화방별 메타 프롬프트 (시스템 프롬프트)
-  visibility?: 'private' | 'public' | 'embed'; // 공개 범위
+  visibility?: 'private' | 'public'; // 공개 범위
+  embedEnabled?: boolean; // 웹 임베드 활성화 여부
   sharingMode?: 'shared' | 'template'; // 공유 모드
-  embedCode?: string; // 임베드 코드 (embed 타입인 경우)
-  allowedDomains?: string[]; // 허용된 도메인 목록 (embed 타입인 경우)
+  embedCode?: string; // 임베드 코드
+  allowedDomains?: string[]; // 허용된 도메인 목록
   createdAt: string;
   updatedAt: string;
   lastMessageAt: string;
