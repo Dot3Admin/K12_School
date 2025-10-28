@@ -1476,7 +1476,7 @@ export class DatabaseStorage implements IStorage {
   // Group Chat management operations
   async getGroupChatById(id: number): Promise<any> {
     try {
-      // 모든 컬럼 조회 (language_level 포함)
+      // 모든 컬럼 조회 (모든 필드 포함)
       const [groupChat] = await db.select({
         id: groupChats.id,
         title: groupChats.title,
@@ -1488,6 +1488,17 @@ export class DatabaseStorage implements IStorage {
         updatedAt: groupChats.updatedAt,
         lastMessageAt: groupChats.lastMessageAt,
         languageLevel: groupChats.languageLevel,
+        model: groupChats.model,
+        temperature: groupChats.temperature,
+        metaPrompt: groupChats.metaPrompt,
+        customUnifiedPrompt: groupChats.customUnifiedPrompt,
+        customScenarioPrompt: groupChats.customScenarioPrompt,
+        customMatrixPrompt: groupChats.customMatrixPrompt,
+        threadId: groupChats.threadId,
+        visibility: groupChats.visibility,
+        sharingMode: groupChats.sharingMode,
+        embedCode: groupChats.embedCode,
+        allowedDomains: groupChats.allowedDomains,
       }).from(groupChats).where(eq(groupChats.id, id));
       
       if (!groupChat) return null;
