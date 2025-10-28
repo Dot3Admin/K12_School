@@ -3555,6 +3555,91 @@ export async function setupDocumentFix(app: Express) {
         lastMessageAt: new Date()
       });
 
+      // 🤖 백그라운드에서 AI 에이전트 자동 응답 생성
+      setImmediate(async () => {
+        try {
+          console.log(`[🤖 임베드 챗봇] 자동 응답 시작: groupChatId=${groupChat.id}`);
+          
+          // 그룹 채팅의 에이전트 조회
+          const groupAgents = await storage.getGroupChatAgents(groupChat.id);
+          if (groupAgents.length === 0) {
+            console.log(`[🤖 임베드 챗봇] 사용 가능한 에이전트 없음`);
+            return;
+          }
+
+          // 모든 에이전트 정보 조회
+          const agents: Agent[] = [];
+          for (const groupAgent of groupAgents) {
+            const agent = await storage.getAgent(groupAgent.agentId);
+            if (agent) {
+              agents.push(agent);
+            }
+          }
+
+          if (agents.length === 0) {
+            console.log(`[🤖 임베드 챗봇] 에이전트 정보 조회 실패`);
+            return;
+          }
+
+          // AgentOrchestrator를 사용하여 모든 에이전트 응답 생성
+          const { AgentOrchestrator } = await import('./agentOrchestrator');
+          const orchestrator = AgentOrchestrator.getInstance();
+          
+          const response = await orchestrator.handleDirectMention(
+            agents, // 모든 에이전트
+            content.trim(),
+            groupChat.id,
+            'anonymous', // 익명 사용자
+            `embed_${Date.now()}`, // 임시 userTurnId
+            'ko' // 기본 언어 한국어
+          );
+
+          console.log(`[🤖 임베드 챗봇] ${response.responses.length}개 응답 생성됨`);
+
+          // SSE 브로드캐스트를 위한 import
+          const { broadcastGroupChatMessage } = await import('./index');
+
+          // 모든 에이전트 응답을 메시지로 저장하고 브로드캐스트
+          for (const agentResponse of response.responses) {
+            try {
+              const savedMessage = await storage.createGroupChatMessage({
+                groupChatId: groupChat.id,
+                content: agentResponse.content,
+                senderId: null,
+                senderName: null,
+                agentId: agentResponse.agentId,
+                agentName: agentResponse.agentName,
+                questionAsked: null,
+                analysisResult: null,
+                debateMode: null,
+                metaPromptSnapshot: null,
+                matrixSnapshot: null
+              });
+              
+              console.log(`[🤖 임베드 챗봇] ${agentResponse.agentName} 응답 저장 완료`);
+              
+              // 🔔 SSE 브로드캐스트: 클라이언트에게 실시간으로 전달
+              if (savedMessage) {
+                await broadcastGroupChatMessage(groupChat.id, savedMessage);
+                console.log(`[🔔 임베드 챗봇] ${agentResponse.agentName} 응답 브로드캐스트 완료`);
+              }
+            } catch (saveError) {
+              // 🛡️ 복원력: 개별 응답 저장 실패 시에도 나머지 응답 계속 처리
+              console.error(`[❌ 임베드 챗봇] ${agentResponse.agentName} 응답 저장/브로드캐스트 실패:`, saveError);
+              // 다음 응답으로 계속 진행
+            }
+          }
+
+          // lastMessageAt 다시 업데이트
+          await storage.updateGroupChat(groupChat.id, {
+            lastMessageAt: new Date()
+          });
+
+        } catch (error) {
+          console.error(`[🤖 임베드 챗봇] 자동 응답 오류:`, error);
+        }
+      });
+
       res.json(message);
     } catch (error) {
       console.error("Error sending embed chat message:", error);
