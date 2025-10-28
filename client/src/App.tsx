@@ -114,8 +114,7 @@ function Router() {
   return (
     <Suspense fallback={<LoadingFallback />}>
       {isAuthenticated && isAdmin && <TokenGaugeBar limit={1000000} period={24} />}
-      <div className={isAuthenticated && isAdmin ? "pt-12 md:pt-10" : ""}>
-        <Switch>
+      <Switch>
         <Route path="/embed/:embedCode" component={EmbedChat} />
         
         {!isAuthenticated ? (
@@ -188,7 +187,6 @@ function Router() {
         <Route path="/auth" component={AuthPage} />
         <Route component={NotFound} />
       </Switch>
-      </div>
     </Suspense>
   );
 }
