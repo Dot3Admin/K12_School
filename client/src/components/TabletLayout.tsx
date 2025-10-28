@@ -445,13 +445,7 @@ function TabletLayout() {
                       className="korean-text cursor-pointer"
                       onSelect={(e) => {
                         console.log('[TABLET-DROPDOWN] 로그아웃 메뉴 선택됨');
-                        e.preventDefault();
                         handleLogout();
-                      }}
-                      onClick={(e) => {
-                        console.log('[TABLET-DROPDOWN] 로그아웃 메뉴 클릭됨');
-                        e.preventDefault();
-                        e.stopPropagation();
                       }}
                     >
                       <LogOut className="mr-2 h-4 w-4" />
