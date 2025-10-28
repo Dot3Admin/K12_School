@@ -21,6 +21,7 @@ import { eventBus, EVENTS } from "@/utils/eventBus";
 import BoardCard from "@/components/BoardCard";
 import { AccountSettingsModal } from "@/components/AccountSettingsModal";
 import { apiRequest } from "@/lib/queryClient";
+import { performLogout } from "@/lib/logout";
 
 interface CardHomeProps {
   isEditMode?: boolean;
@@ -131,16 +132,15 @@ export default function CardHome({
   });
 
   // 로그아웃
-  const logout = useMutation({
-    mutationFn: async () => {
-      const response = await apiRequest("POST", "/api/logout", {});
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/user"] });
-      setLocation("/");
-    },
-  });
+  const handleLogout = useCallback(async () => {
+    console.log('[CARDHOME] 로그아웃 버튼 클릭됨');
+    try {
+      await performLogout();
+      console.log('[CARDHOME] performLogout 완료');
+    } catch (error) {
+      console.error('[CARDHOME] performLogout 에러:', error);
+    }
+  }, []);
 
   // 뒤로가기 핸들러
   const handleBack = useCallback(() => {
@@ -461,7 +461,16 @@ export default function CardHome({
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   className="cursor-pointer"
-                  onClick={() => logout.mutate()}
+                  onSelect={(e) => {
+                    console.log('[CARDHOME-DROPDOWN] 로그아웃 메뉴 선택됨');
+                    e.preventDefault();
+                    handleLogout();
+                  }}
+                  onClick={(e) => {
+                    console.log('[CARDHOME-DROPDOWN] 로그아웃 메뉴 클릭됨');
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }}
                 >
                   <LogOut className="mr-2 h-4 w-4" />
                   로그아웃
