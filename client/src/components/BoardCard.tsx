@@ -70,91 +70,86 @@ export default function BoardCard({ width, height, title = "게시판", targetRo
     );
   }
 
-  const renderContent = () => {
-    if (isLoading) {
-      return (
-        <div className="w-full h-full p-4 space-y-3">
-          <div className="h-4 bg-white/20 rounded w-3/4 animate-pulse"></div>
-          <div className="h-3 bg-white/10 rounded w-1/2 animate-pulse"></div>
-        </div>
-      );
-    }
-
-    if (posts.length === 0) {
-      return (
-        <div className="w-full h-full flex flex-col items-center justify-center text-white/60 p-4">
-          <MessageCircle className="w-10 h-10 mb-2 opacity-40" />
-          <p className="text-sm">게시물이 없습니다</p>
-        </div>
-      );
-    }
-
-    const post = posts[0];
-    const gridArea = width * height;
-    
-    const cleanContent = stripHtml(post.content);
-
-    if (gridArea <= 1) {
-      return (
-        <div className="w-full h-full flex flex-col justify-center p-3">
-          <p className="text-white live-tile-subtitle line-clamp-3">
-            {post.title}
-          </p>
-        </div>
-      );
-    }
-
-    if (gridArea <= 2) {
-      return (
-        <div className="w-full h-full flex flex-col justify-center p-4">
-          <h4 className="text-white live-tile-title mb-2 line-clamp-2">
-            {post.title}
-          </h4>
-          {cleanContent && (
-            <p className="text-white/90 live-tile-subtitle line-clamp-3">
-              {cleanContent}
-            </p>
-          )}
-        </div>
-      );
-    }
-
-    if (gridArea <= 4) {
-      return (
-        <div className="w-full h-full flex flex-col justify-center p-4">
-          <h4 className="text-white live-tile-title mb-2 line-clamp-2">
-            {post.title}
-          </h4>
-          {cleanContent && (
-            <p className="text-white/90 live-tile-subtitle line-clamp-4">
-              {cleanContent}
-            </p>
-          )}
-        </div>
-      );
-    }
-
+  if (isLoading) {
     return (
-      <div className="w-full h-full flex flex-col justify-center p-5">
-        <h4 className="text-white live-tile-title mb-3 line-clamp-2">
-          {post.title}
-        </h4>
-        {cleanContent && (
-          <p className="text-white/90 live-tile-subtitle line-clamp-6">
-            {cleanContent}
-          </p>
-        )}
+      <div 
+        className="w-full h-full relative overflow-hidden cursor-pointer"
+        style={{ backgroundColor: bgColor, borderRadius: '4px' }}
+      >
+        <div className="absolute inset-0 flex flex-col p-3">
+          <div className="flex-1 flex flex-col justify-center">
+            <div className="h-4 bg-white/20 rounded w-3/4 mb-1 animate-pulse"></div>
+            <div className="h-3 bg-white/10 rounded w-1/2 animate-pulse"></div>
+          </div>
+        </div>
       </div>
     );
-  };
+  }
+
+  if (posts.length === 0) {
+    return (
+      <div 
+        className="w-full h-full relative overflow-hidden cursor-pointer"
+        style={{ backgroundColor: bgColor, borderRadius: '4px' }}
+      >
+        <div className="absolute inset-0 flex flex-col p-3">
+          <div className="flex-1 flex flex-col justify-center items-center text-white/60">
+            <MessageCircle className="w-10 h-10 mb-2 opacity-40" />
+            <p className="text-sm">게시물이 없습니다</p>
+          </div>
+        </div>
+        <div className="absolute bottom-3 left-3">
+          <MessageCircle className="w-5 h-5 text-white/60" />
+        </div>
+      </div>
+    );
+  }
+
+  const post = posts[0];
+  const gridArea = width * height;
+  const cleanContent = stripHtml(post.content);
+
+  const isSmallCard = width === 1 && height === 1;
+
+  if (isSmallCard) {
+    return (
+      <div 
+        onClick={handleCardClick}
+        className="w-full h-full relative overflow-hidden cursor-pointer transition-all hover:brightness-110 active:brightness-95"
+        style={{ backgroundColor: bgColor, borderRadius: '4px' }}
+      >
+        <div className="absolute inset-0 flex flex-col items-center justify-center p-3">
+          <div className="flex-1 flex items-center justify-center">
+            <MessageCircle className="w-10 h-10 text-white" strokeWidth={1.5} />
+          </div>
+          <div className="text-white text-center w-full">
+            <h3 className="live-tile-subtitle line-clamp-1 truncate">{post.title}</h3>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div 
       onClick={handleCardClick}
-      className="w-full h-full overflow-hidden relative cursor-pointer transition-all hover:brightness-110 active:brightness-95"
+      className="w-full h-full relative overflow-hidden cursor-pointer transition-all hover:brightness-110 active:brightness-95"
       style={{ backgroundColor: bgColor, borderRadius: '4px' }}
     >
-      {renderContent()}
+      <div className="absolute inset-0 flex flex-col p-3">
+        <div className="flex-1 flex flex-col justify-center text-white">
+          <h3 className="live-tile-title mb-1 line-clamp-2">{post.title}</h3>
+          {cleanContent && (
+            <p className={`live-tile-subtitle text-white/80 ${
+              gridArea <= 2 ? 'line-clamp-2' : 
+              gridArea <= 4 ? 'line-clamp-3' : 
+              'line-clamp-4'
+            }`}>
+              {cleanContent}
+            </p>
+          )}
+        </div>
+      </div>
       
       <div className="absolute bottom-3 left-3">
         <MessageCircle className="w-5 h-5 text-white/60" />
