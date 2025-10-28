@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, Link, useParams } from "wouter";
 import { formatDistanceToNow } from "date-fns";
@@ -21,6 +21,7 @@ import BoardDetail from "@/pages/BoardDetail";
 import { useToast } from "@/hooks/use-toast";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { performLogout } from "@/lib/logout";
 
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { AccountSettingsModal } from "@/components/AccountSettingsModal";
@@ -236,15 +237,15 @@ function TabletLayout() {
     { value: "기능형", label: t('home.categories.function') },
   ];
 
-  const logout = useMutation({
-    mutationFn: async () => {
-      const response = await apiRequest("POST", "/api/logout", {});
-      return response.json();
-    },
-    onSuccess: () => {
-      window.location.href = "/auth";
-    },
-  });
+  const handleLogout = useCallback(async () => {
+    console.log('[TABLET] 로그아웃 버튼 클릭됨');
+    try {
+      await performLogout();
+      console.log('[TABLET] performLogout 완료');
+    } catch (error) {
+      console.error('[TABLET] performLogout 에러:', error);
+    }
+  }, []);
 
   // URL에서 agentId 추출
   useEffect(() => {
@@ -442,7 +443,16 @@ function TabletLayout() {
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                       className="korean-text cursor-pointer"
-                      onClick={() => logout.mutate()}
+                      onSelect={(e) => {
+                        console.log('[TABLET-DROPDOWN] 로그아웃 메뉴 선택됨');
+                        e.preventDefault();
+                        handleLogout();
+                      }}
+                      onClick={(e) => {
+                        console.log('[TABLET-DROPDOWN] 로그아웃 메뉴 클릭됨');
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
                     >
                       <LogOut className="mr-2 h-4 w-4" />
                       {t('common.logout')}
