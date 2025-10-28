@@ -89,13 +89,17 @@ export default function ChatSettings() {
       setNewMetaPrompt(groupChat.metaPrompt || "");
       
       // 공유 설정 초기화 - embed는 별도 토글로 관리
-      setEmbedEnabled(groupChat.visibility === 'embed');
+      const embedValue = groupChat.visibility === 'embed';
+      setEmbedEnabled(embedValue);
       // visibility는 항상 public/private 중 하나를 유지
       // embed 모드에서 돌아왔을 때는 기본값으로 private 사용
       const actualVisibility = groupChat.visibility === 'embed' ? 'private' : groupChat.visibility;
-      setVisibility(actualVisibility === 'public' ? 'public' : 'private');
+      const visibilityValue = actualVisibility === 'public' ? 'public' : 'private';
+      setVisibility(visibilityValue);
       setSharingMode(groupChat.sharingMode || 'shared');
       setAllowedDomains(groupChat.allowedDomains || []);
+      
+      console.log('[초기화] groupChat.visibility:', groupChat.visibility, '→ embedEnabled:', embedValue, 'visibility:', visibilityValue);
     }
   }, [groupChat]);
 
@@ -301,6 +305,16 @@ export default function ChatSettings() {
     const visibilityChanged = visibility !== currentVisibility || embedEnabled !== currentEmbedEnabled;
     const sharingModeChanged = sharingMode !== (groupChat?.sharingMode || 'shared');
     const sharingSettingsChanged = visibilityChanged || sharingModeChanged;
+    
+    console.log('[handleSave] 변경 감지:', {
+      currentVisibility,
+      currentEmbedEnabled,
+      visibility,
+      embedEnabled,
+      visibilityChanged,
+      sharingModeChanged,
+      sharingSettingsChanged
+    });
     
     if (!titleChanged && !levelChanged && !aiSettingsChanged && !sharingSettingsChanged) {
       setLocation(`/group-chat/${groupChatId}`);
@@ -623,7 +637,10 @@ export default function ChatSettings() {
                 </div>
                 <Switch 
                   checked={embedEnabled} 
-                  onCheckedChange={setEmbedEnabled}
+                  onCheckedChange={(checked) => {
+                    console.log('[Switch 변경] embedEnabled:', embedEnabled, '→', checked);
+                    setEmbedEnabled(checked);
+                  }}
                 />
               </div>
               
