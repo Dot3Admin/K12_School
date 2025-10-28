@@ -3345,10 +3345,13 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     );
   }
 
+  // 관리자 여부 확인 (TokenGaugeBar 표시 여부와 동일)
+  const isAdmin = user?.role === 'master_admin' || user?.role === 'operation_admin' || user?.role === 'agent_admin';
+  
   return (
     <div className="h-screen bg-white flex flex-col">
       {/* 헤더 */}
-      <div className={`bg-white border-b border-gray-200 px-4 py-3 flex-shrink-0 ${!isTablet ? "fixed top-0 left-0 right-0 z-50" : ""}`}>
+      <div className={`bg-white border-b border-gray-200 px-4 py-3 flex-shrink-0 ${!isTablet ? `fixed ${isAdmin ? 'top-12 md:top-10' : 'top-0'} left-0 right-0 z-40` : ""}`}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Button 

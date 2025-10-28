@@ -102,7 +102,7 @@ export function TokenGaugeBar({ limit: initialLimit = 1000000, period = 24 }: To
   }
 
   return (
-    <div className="relative w-full bg-gradient-to-r from-gray-900 via-gray-800 to-gray-900 border-b border-gray-700 shadow-lg">
+    <div className="fixed top-0 left-0 right-0 z-50 w-full bg-gradient-to-r from-gray-900 via-gray-800 to-gray-900 border-b border-gray-700 shadow-lg">
       {showCriticalHit && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
           <div className="text-yellow-400 font-bold text-xl animate-bounce">
