@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { MessageCircle, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -12,6 +12,17 @@ export default function FloatingChatWidget({ embedCode = "help-chat" }: Floating
   const toggleChat = () => {
     setIsOpen(!isOpen);
   };
+
+  // iframe 내부에서 보낸 closeChat 메시지 수신
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'closeChat') {
+        setIsOpen(false);
+      }
+    };
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, []);
 
   return (
     <>

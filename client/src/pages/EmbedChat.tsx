@@ -3,6 +3,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useParams } from "wouter";
 import { queryClient } from "@/lib/queryClient";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { X } from "lucide-react";
 
 type GroupChatWithDetails = {
   id: number;
@@ -194,11 +195,14 @@ export default function EmbedChat() {
         </div>
       )}
 
-      <div className="bg-blue-600 text-white px-4 py-3 flex-shrink-0">
-        <h1 className="text-lg font-semibold">{groupChat.title}</h1>
-        <p className="text-sm opacity-90">
-          {groupChat.agents.length}개 에이전트
-        </p>
+      <div className="bg-blue-600 text-white px-2 py-2 flex-shrink-0 flex justify-end">
+        <button
+          onClick={() => window.parent.postMessage({ type: 'closeChat' }, '*')}
+          className="p-1 hover:bg-white/20 rounded-full transition-colors"
+          aria-label="채팅 닫기"
+        >
+          <X className="w-5 h-5" />
+        </button>
       </div>
 
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
@@ -261,11 +265,6 @@ export default function EmbedChat() {
             {sendMessageMutation.isPending ? "전송중..." : "전송"}
           </button>
         </div>
-        {userName && (
-          <p className="text-xs text-gray-500 mt-2 text-center">
-            {userName}님으로 채팅 중
-          </p>
-        )}
       </div>
     </div>
   );
