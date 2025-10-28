@@ -314,7 +314,16 @@ function Home() {
                 <DropdownMenuSeparator />
                 <DropdownMenuItem 
                   className="korean-text cursor-pointer"
-                  onClick={handleLogout}
+                  onSelect={(e) => {
+                    console.log('[DROPDOWN] 로그아웃 메뉴 선택됨');
+                    e.preventDefault();
+                    handleLogout();
+                  }}
+                  onClick={(e) => {
+                    console.log('[DROPDOWN] 로그아웃 메뉴 클릭됨');
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }}
                 >
                   <LogOut className="w-4 h-4 mr-2" />
                   {t('common.logout')}
