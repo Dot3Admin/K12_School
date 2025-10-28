@@ -174,7 +174,7 @@ export function ImageLayoutEditor({
         const scaleDelta = distance / lastDistance;
         setTransform((prev) => ({
           ...prev,
-          scale: Math.max(0.5, Math.min(prev.scale * scaleDelta, 5)),
+          scale: Math.max(0.1, Math.min(prev.scale * scaleDelta, 5)),
         }));
         setLastDistance(distance);
       }
@@ -215,7 +215,7 @@ export function ImageLayoutEditor({
     const delta = e.deltaY > 0 ? 0.9 : 1.1;
     setTransform((prev) => ({
       ...prev,
-      scale: Math.max(0.5, Math.min(prev.scale * delta, 5)),
+      scale: Math.max(0.1, Math.min(prev.scale * delta, 5)),
     }));
   };
 
