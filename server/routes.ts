@@ -8753,6 +8753,58 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
     }
   });
 
+  // ==================== 토큰 모니터링 API (운영자 전용) ====================
+
+  // 실시간 토큰 통계 (게이지용)
+  app.get("/api/admin/token-stats", isAdmin, async (req, res) => {
+    try {
+      const periodHours = req.query.period ? parseInt(req.query.period as string) : undefined;
+      const stats = await storage.getTokenUsageStats(periodHours);
+      res.json(stats);
+    } catch (error) {
+      console.error('[🔥 토큰 통계 조회 실패]:', error);
+      res.status(500).json({ message: "토큰 통계 조회 중 오류가 발생했습니다." });
+    }
+  });
+
+  // 기간별 토큰 사용량 그래프 데이터
+  app.get("/api/admin/token-usage/period", isAdmin, async (req, res) => {
+    try {
+      const periodHours = req.query.hours ? parseInt(req.query.hours as string) : 24;
+      const data = await storage.getTokenUsageByPeriod(periodHours);
+      res.json(data);
+    } catch (error) {
+      console.error('[🔥 기간별 토큰 조회 실패]:', error);
+      res.status(500).json({ message: "기간별 토큰 조회 중 오류가 발생했습니다." });
+    }
+  });
+
+  // 최근 토큰 사용 로그 (실시간 스크롤용)
+  app.get("/api/admin/token-usage/recent", isAdmin, async (req, res) => {
+    try {
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 50;
+      const logs = await storage.getRecentTokenUsage(limit);
+      res.json(logs);
+    } catch (error) {
+      console.error('[🔥 최근 토큰 로그 조회 실패]:', error);
+      res.status(500).json({ message: "최근 토큰 로그 조회 중 오류가 발생했습니다." });
+    }
+  });
+
+  // 기능별 토큰 사용량 분석
+  app.get("/api/admin/token-usage/by-feature", isAdmin, async (req, res) => {
+    try {
+      const periodHours = req.query.period ? parseInt(req.query.period as string) : undefined;
+      const data = await storage.getTokenUsageByFeature(periodHours);
+      res.json(data);
+    } catch (error) {
+      console.error('[🔥 기능별 토큰 조회 실패]:', error);
+      res.status(500).json({ message: "기능별 토큰 조회 중 오류가 발생했습니다." });
+    }
+  });
+
+  // ==================== END 토큰 모니터링 API ====================
+
   // 🔒 SSE endpoint for real-time updates with authentication (moved from index.ts)
   app.get('/events', isAuthenticated, (req, res) => {
     const origin = req.headers.origin || req.headers.referer;
