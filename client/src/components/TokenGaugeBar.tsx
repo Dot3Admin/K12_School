@@ -71,11 +71,14 @@ export function TokenGaugeBar({ limit: initialLimit = 1000000, period = 24 }: To
   const shouldBlink = percentage >= 75;
 
   const handleSaveLimit = () => {
-    const newLimit = parseInt(tempLimit);
+    const newLimit = parseInt(tempLimit.replace(/,/g, ''));
     if (!isNaN(newLimit) && newLimit > 0) {
       setLimit(newLimit);
+      setTempLimit(newLimit.toString());
       localStorage.setItem('token_limit', newLimit.toString());
       setShowSettings(false);
+    } else {
+      alert('유효한 토큰 한도를 입력해주세요 (1 이상의 숫자)');
     }
   };
 
