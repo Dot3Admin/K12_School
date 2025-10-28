@@ -215,8 +215,11 @@ function Home() {
     };
   }, [activeTab, user]); // activeTab과 user 변경 시 재측정
 
+  // 관리자 여부 확인 (TokenGaugeBar 표시 여부와 동일)
+  const isAdmin = user?.role === 'master_admin' || user?.role === 'operation_admin' || user?.role === 'agent_admin';
+
   return (
-    <div className="h-screen md:min-h-screen md:w-full bg-white flex flex-col overflow-hidden md:overflow-visible">
+    <div className={`h-screen md:min-h-screen md:w-full bg-white flex flex-col overflow-hidden md:overflow-visible ${isAdmin ? 'pt-12 md:pt-10' : ''}`}>
       {/* Minimal Flat UI Header */}
       <header ref={headerRef} className="fixed top-0 left-0 right-0 z-50 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800 md:static md:border-none flex-shrink-0">
         <div className="px-4 py-3 md:px-6 md:py-4">

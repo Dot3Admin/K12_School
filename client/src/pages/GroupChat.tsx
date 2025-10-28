@@ -3349,7 +3349,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   const isAdmin = user?.role === 'master_admin' || user?.role === 'operation_admin' || user?.role === 'agent_admin';
   
   return (
-    <div className={`bg-white flex flex-col ${isAdmin ? 'h-[calc(100vh-3rem)] md:h-[calc(100vh-2.5rem)]' : 'h-screen'}`}>
+    <div className={`h-screen bg-white flex flex-col ${isAdmin ? 'pt-12 md:pt-10' : ''}`}>
       {/* 헤더 */}
       <div className={`bg-white border-b border-gray-200 px-4 py-3 flex-shrink-0 ${!isTablet ? `fixed ${isAdmin ? 'top-12 md:top-10' : 'top-0'} left-0 right-0 z-40` : ""}`}>
         <div className="flex items-center justify-between">

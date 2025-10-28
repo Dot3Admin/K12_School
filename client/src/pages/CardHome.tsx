@@ -389,8 +389,11 @@ export default function CardHome({
     );
   }
 
+  // 관리자 여부 확인 (TokenGaugeBar 표시 여부와 동일)
+  const isAdmin = user?.role === 'master_admin' || user?.role === 'operation_admin' || user?.role === 'agent_admin';
+  
   return (
-    <div className={`${isDesktopMode ? "h-full" : "min-h-screen"} bg-gray-50 dark:bg-gray-900`}>
+    <div className={`${isDesktopMode ? "h-full" : "min-h-screen"} bg-gray-50 dark:bg-gray-900 ${!isDesktopMode && isAdmin ? 'pt-12 md:pt-10' : ''}`}>
       {/* 모바일 모드에서는 항상 헤더 표시, 데스크탑 모드에서는 폴더 내부일 때만 */}
       {!isDesktopMode && !hideHeader && (
         <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 py-3 sticky top-0 z-10">
