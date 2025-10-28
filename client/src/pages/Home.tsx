@@ -170,8 +170,24 @@ function Home() {
     });
   }, [agents, conversations, debouncedSearchQuery, selectedCategory]);
 
-  const handleLogout = useCallback(async () => {
-    await performLogout();
+  const handleLogout = useCallback(async (e?: React.MouseEvent) => {
+    console.log('[HOME] 로그아웃 버튼 클릭됨');
+    
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    
+    // 드롭다운 닫기
+    setSettingsDropdownOpen(false);
+    
+    console.log('[HOME] performLogout 호출 시작');
+    try {
+      await performLogout();
+      console.log('[HOME] performLogout 완료');
+    } catch (error) {
+      console.error('[HOME] performLogout 에러:', error);
+    }
   }, []);
 
   // 헤더 높이 동적 측정
