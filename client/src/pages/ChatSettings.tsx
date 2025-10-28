@@ -297,7 +297,14 @@ export default function ChatSettings() {
     const temperatureChanged = newGptTemperature !== (groupChat?.temperature !== undefined ? groupChat.temperature : 1.0);
     const aiSettingsChanged = modelChanged || temperatureChanged;
     
-    if (!titleChanged && !levelChanged && !aiSettingsChanged) {
+    // 공유 설정 변경 확인
+    const currentVisibility = groupChat?.visibility === 'embed' ? 'private' : groupChat?.visibility || 'private';
+    const currentEmbedEnabled = groupChat?.visibility === 'embed';
+    const visibilityChanged = visibility !== currentVisibility || embedEnabled !== currentEmbedEnabled;
+    const sharingModeChanged = sharingMode !== (groupChat?.sharingMode || 'shared');
+    const sharingSettingsChanged = visibilityChanged || sharingModeChanged;
+    
+    if (!titleChanged && !levelChanged && !aiSettingsChanged && !sharingSettingsChanged) {
       setLocation(`/group-chat/${groupChatId}`);
       return;
     }
@@ -317,6 +324,15 @@ export default function ChatSettings() {
         promises.push(updateAISettingsMutation.mutateAsync({ 
           model: newGptModel, 
           temperature: newGptTemperature 
+        }));
+      }
+      
+      if (sharingSettingsChanged) {
+        const finalVisibility = embedEnabled ? 'embed' : visibility;
+        promises.push(updateSharingSettingsMutation.mutateAsync({
+          visibility: finalVisibility,
+          sharingMode,
+          allowedDomains: embedEnabled ? allowedDomains : undefined
         }));
       }
       
@@ -677,21 +693,6 @@ export default function ChatSettings() {
               </div>
             </div>
 
-            {/* 저장 버튼 */}
-            <Button
-              onClick={() => {
-                const finalVisibility = embedEnabled ? 'embed' : visibility;
-                updateSharingSettingsMutation.mutate({
-                  visibility: finalVisibility,
-                  sharingMode,
-                  allowedDomains: embedEnabled ? allowedDomains : undefined
-                });
-              }}
-              disabled={updateSharingSettingsMutation.isPending}
-              className="w-full"
-            >
-              {updateSharingSettingsMutation.isPending ? "저장 중..." : "공유 설정 저장"}
-            </Button>
           </div>
 
           {/* 대화 관리 섹션 - 관리자 전용 */}
@@ -1099,7 +1100,7 @@ export default function ChatSettings() {
         </Button>
         <Button 
           onClick={handleSave}
-          disabled={updateTitleMutation.isPending || updateLanguageLevelMutation.isPending || updateAISettingsMutation.isPending}
+          disabled={updateTitleMutation.isPending || updateLanguageLevelMutation.isPending || updateAISettingsMutation.isPending || updateSharingSettingsMutation.isPending}
           data-testid="button-save-settings"
         >
           {t('chat:chatSettings.save')}
