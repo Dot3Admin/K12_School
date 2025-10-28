@@ -29,6 +29,7 @@ interface CardHomeProps {
   externalFolderId?: number | null;
   onFolderChange?: (folderId: number | null) => void;
   onBack?: () => void;
+  hideHeader?: boolean;
 }
 
 // 아이콘 이름을 아이콘 컴포넌트로 매핑
@@ -44,7 +45,8 @@ export default function CardHome({
   isDesktopMode = false,
   externalFolderId,
   onFolderChange,
-  onBack
+  onBack,
+  hideHeader = false
 }: CardHomeProps) {
   const [location, setLocation] = useLocation();
   const queryClient = useQueryClient();
@@ -390,7 +392,7 @@ export default function CardHome({
   return (
     <div className={`${isDesktopMode ? "h-full" : "min-h-screen"} bg-gray-50 dark:bg-gray-900`}>
       {/* 모바일 모드에서는 항상 헤더 표시, 데스크탑 모드에서는 폴더 내부일 때만 */}
-      {!isDesktopMode && (
+      {!isDesktopMode && !hideHeader && (
         <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 py-3 sticky top-0 z-10">
           <div className="flex items-center gap-2">
             <div className="relative flex-1">

@@ -363,7 +363,12 @@ function Home() {
                     : "text-gray-500 dark:text-gray-400"
                 }`}
                 onClick={() => {
-                  setActiveTab("card");
+                  if (activeTab === "card") {
+                    // 이미 카드 탭이 선택된 상태에서 다시 클릭하면 편집 화면으로 이동
+                    setLocation("/card-layout-editor");
+                  } else {
+                    setActiveTab("card");
+                  }
                 }}
               >
                 카드
@@ -578,7 +583,7 @@ function Home() {
           </div>
         )}
         {activeTab === "card" && (
-          <CardHome />
+          <CardHome hideHeader={true} />
         )}
       </main>
 
