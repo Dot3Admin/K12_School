@@ -25,6 +25,7 @@ import {
   userCardViews,
   boards,
   boardPosts,
+  tokenUsage,
   type User,
   type UpsertUser,
   type Agent,
@@ -68,6 +69,8 @@ import {
   type InsertBoard,
   type BoardPost,
   type InsertBoardPost,
+  type TokenUsage,
+  type InsertTokenUsage,
   insertGroupChatSchema,
   insertGroupChatMemberSchema,
   insertGroupChatAgentSchema,
@@ -80,6 +83,7 @@ import {
   insertConversationAnalyticsSchema,
   insertCardFolderSchema,
   insertCardItemSchema,
+  insertTokenUsageSchema,
 } from "@shared/schema";
 import { db } from "./db";
 import { organizationCategories } from "@shared/schema";
@@ -3177,6 +3181,143 @@ export class DatabaseStorage implements IStorage {
         .where(eq(boardPosts.id, id));
     } catch (error) {
       console.error(`[📝 조회수 증가 실패] ID: ${id}:`, error);
+      throw error;
+    }
+  }
+
+  // 토큰 사용량 로깅
+  async logTokenUsage(data: InsertTokenUsage): Promise<TokenUsage> {
+    try {
+      const [result] = await db
+        .insert(tokenUsage)
+        .values(data)
+        .returning();
+      return result as TokenUsage;
+    } catch (error) {
+      console.error('[🔥 토큰 사용량 로깅 실패]:', error);
+      throw error;
+    }
+  }
+
+  // 토큰 사용량 통계 조회 (실시간 게이지용)
+  async getTokenUsageStats(periodHours?: number): Promise<{
+    totalTokens: number;
+    totalCost: number;
+    promptTokens: number;
+    completionTokens: number;
+    requestCount: number;
+  }> {
+    try {
+      const query = db
+        .select({
+          totalTokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
+          totalCost: sql<number>`COALESCE(SUM(${tokenUsage.estimatedCost}), 0)`,
+          promptTokens: sql<number>`COALESCE(SUM(${tokenUsage.promptTokens}), 0)`,
+          completionTokens: sql<number>`COALESCE(SUM(${tokenUsage.completionTokens}), 0)`,
+          requestCount: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage);
+
+      if (periodHours) {
+        const cutoffTime = new Date(Date.now() - periodHours * 60 * 60 * 1000);
+        query.where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`);
+      }
+
+      const [result] = await query;
+      return result as {
+        totalTokens: number;
+        totalCost: number;
+        promptTokens: number;
+        completionTokens: number;
+        requestCount: number;
+      };
+    } catch (error) {
+      console.error('[🔥 토큰 통계 조회 실패]:', error);
+      throw error;
+    }
+  }
+
+  // 기간별 토큰 사용량 그래프 데이터
+  async getTokenUsageByPeriod(periodHours: number, intervalMinutes: number = 60): Promise<Array<{
+    timestamp: Date;
+    totalTokens: number;
+    totalCost: number;
+    requestCount: number;
+  }>> {
+    try {
+      const cutoffTime = new Date(Date.now() - periodHours * 60 * 60 * 1000);
+      
+      const result = await db
+        .select({
+          timestamp: sql<Date>`date_trunc('hour', ${tokenUsage.timestamp})`,
+          totalTokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
+          totalCost: sql<number>`COALESCE(SUM(${tokenUsage.estimatedCost}), 0)`,
+          requestCount: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
+        .groupBy(sql`date_trunc('hour', ${tokenUsage.timestamp})`)
+        .orderBy(sql`date_trunc('hour', ${tokenUsage.timestamp})`);
+
+      return result as Array<{
+        timestamp: Date;
+        totalTokens: number;
+        totalCost: number;
+        requestCount: number;
+      }>;
+    } catch (error) {
+      console.error('[🔥 기간별 토큰 조회 실패]:', error);
+      throw error;
+    }
+  }
+
+  // 최근 토큰 사용 로그 (실시간 스크롤용)
+  async getRecentTokenUsage(limit: number = 50): Promise<TokenUsage[]> {
+    try {
+      const result = await db
+        .select()
+        .from(tokenUsage)
+        .orderBy(desc(tokenUsage.timestamp))
+        .limit(limit);
+      return result as TokenUsage[];
+    } catch (error) {
+      console.error('[🔥 최근 토큰 로그 조회 실패]:', error);
+      throw error;
+    }
+  }
+
+  // 기능별 토큰 사용량 분석
+  async getTokenUsageByFeature(periodHours?: number): Promise<Array<{
+    feature: string;
+    totalTokens: number;
+    totalCost: number;
+    requestCount: number;
+  }>> {
+    try {
+      const query = db
+        .select({
+          feature: tokenUsage.feature,
+          totalTokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
+          totalCost: sql<number>`COALESCE(SUM(${tokenUsage.estimatedCost}), 0)`,
+          requestCount: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .groupBy(tokenUsage.feature);
+
+      if (periodHours) {
+        const cutoffTime = new Date(Date.now() - periodHours * 60 * 60 * 1000);
+        query.where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`);
+      }
+
+      const result = await query;
+      return result as Array<{
+        feature: string;
+        totalTokens: number;
+        totalCost: number;
+        requestCount: number;
+      }>;
+    } catch (error) {
+      console.error('[🔥 기능별 토큰 조회 실패]:', error);
       throw error;
     }
   }
