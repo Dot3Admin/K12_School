@@ -97,10 +97,10 @@ export default function BoardCard({ width, height, title = "게시판", targetRo
         </h3>
       </div>
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-hidden">
         {isLoading ? (
           <div className="p-4 space-y-3">
-            {[1, 2, 3].map((i) => (
+            {[1].map((i) => (
               <div key={i} className="animate-pulse">
                 <div className="h-4 bg-gray-200 rounded w-3/4 mb-2"></div>
                 <div className="h-3 bg-gray-100 rounded w-1/2"></div>
@@ -114,7 +114,7 @@ export default function BoardCard({ width, height, title = "게시판", targetRo
           </div>
         ) : (
           <div className="divide-y divide-gray-100">
-            {posts.map((post) => (
+            {posts.slice(0, 1).map((post) => (
               <button
                 key={post.id}
                 onClick={(e) => handlePostClick(e, post.id)}
