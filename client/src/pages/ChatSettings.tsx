@@ -532,10 +532,10 @@ export default function ChatSettings() {
             {/* Temperature 슬라이더 */}
             <div>
               <label className="text-sm font-medium text-gray-700 block mb-2">
-                Temperature: {(newGptTemperature ?? 1.0).toFixed(2)}
+                Temperature: {Number(newGptTemperature ?? 1.0).toFixed(2)}
               </label>
               <Slider
-                value={[newGptTemperature ?? 1.0]}
+                value={[Number(newGptTemperature ?? 1.0)]}
                 onValueChange={(values) => setNewGptTemperature(values[0])}
                 min={0}
                 max={2}
