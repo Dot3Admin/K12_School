@@ -40,6 +40,15 @@ const LoadingFallback = () => (
   </div>
 );
 
+function MobileHomeRouter() {
+  const { data: user } = useQuery<any>({ queryKey: ["/api/user"] });
+  const isAdmin = user?.role === 'agent_admin' || user?.role === 'master_admin' || 
+                  user?.role === 'operation_admin' || user?.userType === 'agent_admin' || 
+                  user?.userType === 'master_admin';
+  
+  return isAdmin ? <Home /> : <CardHome />;
+}
+
 function Router() {
   const { isAuthenticated, isLoading, user } = useAuth();
   const isTablet = useIsTablet();
@@ -143,7 +152,7 @@ function Router() {
             </>
           ) : (
             <>
-              <Route path="/">{() => <CardHome />}</Route>
+              <Route path="/" component={MobileHomeRouter} />
               <Route path="/chat-home" component={Home} />
               <Route path="/card-layout-editor">{() => <CardLayoutEditor />}</Route>
               <Route path="/boards">{() => <BoardList />}</Route>
