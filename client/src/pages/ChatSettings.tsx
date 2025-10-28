@@ -641,53 +641,63 @@ export default function ChatSettings() {
               </div>
               
               {/* 임베드 활성화 시 임베드 코드 표시 */}
-              {embedEnabled && groupChat?.embedCode && (
+              {embedEnabled && (
                 <div className="space-y-3 mt-3">
-                  <p className="text-xs text-gray-600">
-                    아래 HTML 코드를 복사하여 웹 페이지에 붙여넣으면 이 채팅방을 임베드할 수 있습니다.
-                  </p>
-                  
-                  {/* 임베드 코드 표시 */}
-                  <div className="relative">
-                    <div className="bg-gray-50 border border-gray-300 rounded-lg p-3 font-mono text-sm text-gray-800 overflow-x-auto">
-                      {`<iframe src="${window.location.origin}/embed/${groupChat.embedCode}" width="100%" height="600px" frameborder="0"></iframe>`}
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="absolute top-2 right-2"
-                      onClick={() => {
-                        const embedCode = `<iframe src="${window.location.origin}/embed/${groupChat.embedCode}" width="100%" height="600px" frameborder="0"></iframe>`;
-                        navigator.clipboard.writeText(embedCode);
-                        toast({ 
-                          description: "임베드 코드가 클립보드에 복사되었습니다."
-                        });
-                      }}
-                    >
-                      <Copy className="h-4 w-4" />
-                    </Button>
-                  </div>
-                  
-                  {/* 허용된 도메인 정보 */}
-                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                    <p className="text-sm font-medium text-blue-900 mb-1">
-                      허용된 도메인
-                    </p>
-                    {groupChat.allowedDomains && groupChat.allowedDomains.length > 0 ? (
-                      <ul className="text-sm text-blue-800 space-y-1">
-                        {groupChat.allowedDomains.map((domain, idx) => (
-                          <li key={idx} className="flex items-center">
-                            <Check className="h-3 w-3 mr-2" />
-                            {domain}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="text-sm text-blue-800">
-                        모든 웹사이트에서 임베드 가능
+                  {groupChat?.embedCode ? (
+                    <>
+                      <p className="text-xs text-gray-600">
+                        아래 HTML 코드를 복사하여 웹 페이지에 붙여넣으면 이 채팅방을 임베드할 수 있습니다.
                       </p>
-                    )}
-                  </div>
+                      
+                      {/* 임베드 코드 표시 */}
+                      <div className="relative">
+                        <div className="bg-gray-50 border border-gray-300 rounded-lg p-3 font-mono text-sm text-gray-800 overflow-x-auto">
+                          {`<iframe src="${window.location.origin}/embed/${groupChat.embedCode}" width="100%" height="600px" frameborder="0"></iframe>`}
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="absolute top-2 right-2"
+                          onClick={() => {
+                            const embedCode = `<iframe src="${window.location.origin}/embed/${groupChat.embedCode}" width="100%" height="600px" frameborder="0"></iframe>`;
+                            navigator.clipboard.writeText(embedCode);
+                            toast({ 
+                              description: "임베드 코드가 클립보드에 복사되었습니다."
+                            });
+                          }}
+                        >
+                          <Copy className="h-4 w-4" />
+                        </Button>
+                      </div>
+                      
+                      {/* 허용된 도메인 정보 */}
+                      <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                        <p className="text-sm font-medium text-blue-900 mb-1">
+                          허용된 도메인
+                        </p>
+                        {groupChat.allowedDomains && groupChat.allowedDomains.length > 0 ? (
+                          <ul className="text-sm text-blue-800 space-y-1">
+                            {groupChat.allowedDomains.map((domain, idx) => (
+                              <li key={idx} className="flex items-center">
+                                <Check className="h-3 w-3 mr-2" />
+                                {domain}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="text-sm text-blue-800">
+                            모든 웹사이트에서 임베드 가능
+                          </p>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
+                      <p className="text-sm text-yellow-800">
+                        💡 임베드 코드를 생성하려면 <strong>저장</strong> 버튼을 클릭하세요.
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
