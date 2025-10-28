@@ -109,12 +109,9 @@ export function TokenGaugeBar({ limit: initialLimit = 1000000, period = 24 }: To
       )}
 
       <div className="max-w-full mx-auto px-3 py-2 md:py-1.5">
-        <div className="flex items-center gap-3 md:gap-4">
-          <div className="flex items-center gap-1.5 min-w-fit">
-            <Zap className="w-4 h-4 text-yellow-400" />
-            <span className="text-xs font-semibold text-white hidden md:inline">
-              LoBo 토큰
-            </span>
+        <div className="flex items-center gap-2 md:gap-3">
+          <div className="text-xs text-gray-300 min-w-fit">
+            <span className="font-mono">사용: {totalTokens.toLocaleString()}</span>
           </div>
 
           <div className="flex-1 min-w-0">
@@ -129,13 +126,17 @@ export function TokenGaugeBar({ limit: initialLimit = 1000000, period = 24 }: To
               </div>
               <div className="absolute inset-0 flex items-center justify-center">
                 <span className="text-xs font-bold text-white drop-shadow-md z-10">
-                  {totalTokens.toLocaleString()} / {remainingTokens.toLocaleString()} 남음
+                  {percentage.toFixed(1)}%
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 md:gap-3 text-xs text-gray-300 min-w-fit">
+          <div className="text-xs text-gray-300 min-w-fit">
+            <span className="font-mono">남음: {remainingTokens.toLocaleString()}</span>
+          </div>
+
+          <div className="flex items-center gap-2 md:gap-3 text-xs text-gray-300 min-w-fit border-l border-gray-600 pl-2 md:pl-3">
             <div className="flex items-center gap-1">
               <Zap className="w-3 h-3 text-yellow-400" />
               <span className="font-mono font-semibold">{limit.toLocaleString()}</span>
