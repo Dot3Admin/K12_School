@@ -135,6 +135,7 @@ function Router() {
               <Route path="/card-layout-editor">{() => <CardLayoutEditor />}</Route>
               <Route path="/boards">{() => <BoardList />}</Route>
               <Route path="/boards/new">{() => <BoardForm />}</Route>
+              <Route path="/boards/:id/edit">{() => <BoardForm />}</Route>
               <Route path="/boards/:boardId/new-post">{() => <BoardPostForm />}</Route>
               <Route path="/boards/posts/:id/edit" component={TabletLayout} />
               <Route path="/boards/posts/:id" component={TabletLayout} />
@@ -147,6 +148,7 @@ function Router() {
               <Route path="/card-layout-editor">{() => <CardLayoutEditor />}</Route>
               <Route path="/boards">{() => <BoardList />}</Route>
               <Route path="/boards/new">{() => <BoardForm />}</Route>
+              <Route path="/boards/:id/edit">{() => <BoardForm />}</Route>
               <Route path="/boards/:id">{() => <BoardDetail />}</Route>
               <Route path="/boards/:boardId/new-post">{() => <BoardPostForm />}</Route>
               <Route path="/boards/posts/:id">{() => <BoardPostDetail />}</Route>
