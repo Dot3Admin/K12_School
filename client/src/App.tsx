@@ -20,6 +20,7 @@ import TabletLayout from "@/components/TabletLayout";
 import NotFound from "@/pages/not-found";
 import EmbedChat from "@/pages/EmbedChat";
 import CardHome from "@/pages/CardHome";
+import { TokenGaugeBar } from "@/components/TokenGaugeBar";
 
 const MasterAdmin = lazy(() => import("@/pages/MasterAdmin"));
 const CardLayoutEditor = lazy(() => import("@/pages/CardLayoutEditor"));
@@ -52,6 +53,9 @@ function MobileHomeRouter() {
 function Router() {
   const { isAuthenticated, isLoading, user } = useAuth();
   const isTablet = useIsTablet();
+  
+  // 운영자 권한 확인
+  const isAdmin = user?.role === 'master_admin' || user?.role === 'operation_admin' || user?.role === 'agent_admin';
   
   // Setup SSE for real-time updates - always call hook but only connect when authenticated
   useSSE(isAuthenticated, user?.id);
@@ -109,6 +113,7 @@ function Router() {
 
   return (
     <Suspense fallback={<LoadingFallback />}>
+      {isAuthenticated && isAdmin && <TokenGaugeBar limit={1000000} period={24} />}
       <Switch>
         <Route path="/embed/:embedCode" component={EmbedChat} />
         
