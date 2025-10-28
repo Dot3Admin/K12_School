@@ -82,6 +82,13 @@ export default function ChatSettings() {
   // 현재 값으로 초기화
   useEffect(() => {
     if (groupChat) {
+      console.log('[ChatSettings] groupChat 초기화:', {
+        sharingMode: groupChat.sharingMode,
+        visibility: groupChat.visibility,
+        embedCode: groupChat.embedCode,
+        hasAllKeys: Object.keys(groupChat)
+      });
+      
       setNewChatTitle(groupChat.title || "");
       setNewLanguageLevel(groupChat.languageLevel ?? null);
       setNewGptModel(groupChat.model || "gpt-4o-mini");
@@ -96,7 +103,9 @@ export default function ChatSettings() {
         setEmbedEnabled(false);
         setVisibility(groupChat.visibility === 'public' ? 'public' : 'private');
       }
-      setSharingMode(groupChat.sharingMode || 'shared');
+      const initialSharingMode = groupChat.sharingMode || 'shared';
+      console.log('[ChatSettings] sharingMode 설정:', initialSharingMode);
+      setSharingMode(initialSharingMode);
       setAllowedDomains(groupChat.allowedDomains || []);
     }
   }, [groupChat]);
