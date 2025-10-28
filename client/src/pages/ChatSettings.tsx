@@ -641,22 +641,40 @@ export default function ChatSettings() {
               <label className="text-sm font-medium text-gray-700 block mb-2">
                 공유 모드
               </label>
-              <RadioGroup value={sharingMode} onValueChange={(value: "shared" | "template") => setSharingMode(value)}>
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="shared" id="shared" />
-                  <Label htmlFor="shared" className="cursor-pointer">
-                    <span>실제 대화방 공유</span>
-                    <span className="text-xs text-gray-500 ml-2">(사용자들이 같은 대화방을 공유)</span>
-                  </Label>
+              <div className="space-y-2">
+                <div 
+                  className={`flex items-center justify-between p-3 border rounded-lg cursor-pointer transition-colors ${
+                    sharingMode === "shared" 
+                      ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20" 
+                      : "border-gray-300 hover:border-gray-400"
+                  }`}
+                  onClick={() => setSharingMode("shared")}
+                >
+                  <div className="flex flex-col">
+                    <span className="font-medium text-gray-900 dark:text-white">실제 대화방 공유</span>
+                    <span className="text-xs text-gray-500">(사용자들이 같은 대화방을 공유)</span>
+                  </div>
+                  {sharingMode === "shared" && (
+                    <Check className="h-5 w-5 text-blue-600" />
+                  )}
                 </div>
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="template" id="template" />
-                  <Label htmlFor="template" className="cursor-pointer">
-                    <span>템플릿 공유</span>
-                    <span className="text-xs text-gray-500 ml-2">(각 사용자가 복사본 생성)</span>
-                  </Label>
+                <div 
+                  className={`flex items-center justify-between p-3 border rounded-lg cursor-pointer transition-colors ${
+                    sharingMode === "template" 
+                      ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20" 
+                      : "border-gray-300 hover:border-gray-400"
+                  }`}
+                  onClick={() => setSharingMode("template")}
+                >
+                  <div className="flex flex-col">
+                    <span className="font-medium text-gray-900 dark:text-white">템플릿 공유</span>
+                    <span className="text-xs text-gray-500">(각 사용자가 복사본 생성)</span>
+                  </div>
+                  {sharingMode === "template" && (
+                    <Check className="h-5 w-5 text-blue-600" />
+                  )}
                 </div>
-              </RadioGroup>
+              </div>
             </div>
 
             {/* 저장 버튼 */}
