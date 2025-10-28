@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useParams } from "wouter";
 import { queryClient } from "@/lib/queryClient";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 type GroupChatWithDetails = {
   id: number;
@@ -32,16 +33,20 @@ export default function EmbedChat() {
   const [showNamePrompt, setShowNamePrompt] = useState(false);
   const [tempName, setTempName] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const { language } = useLanguage();
 
-  // 로컬스토리지에서 사용자 이름 로드
+  // 로컬스토리지에서 사용자 이름 로드 또는 언어별 게스트 이름 자동 설정
   useEffect(() => {
     const savedName = localStorage.getItem("embedChatName");
     if (savedName) {
       setUserName(savedName);
     } else {
-      setShowNamePrompt(true);
+      // 언어에 따라 자동으로 게스트 이름 설정
+      const guestName = language === 'en' ? 'Guest' : language === 'jp' ? 'ゲスト' : '게스트';
+      setUserName(guestName);
+      localStorage.setItem("embedChatName", guestName);
     }
-  }, []);
+  }, [language]);
 
   const { data: groupChat, isLoading: isLoadingChat, error: chatError, fetchStatus } = useQuery<GroupChatWithDetails>({
     queryKey: [`/api/embed/${embedCode}`],
