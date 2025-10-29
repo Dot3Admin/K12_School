@@ -307,8 +307,10 @@ function TabletLayout() {
   const selectedAgent = selectedAgentId ? activeAgents.find(agent => agent.id === selectedAgentId) : null;
 
   const handleAgentSelect = (agentId: number) => {
+    console.log('[TabletLayout] handleAgentSelect called with agentId:', agentId, 'activeTab:', activeTab);
     setSelectedAgentId(agentId);
     const path = activeTab === "management" ? `/management/${agentId}` : `/chat/${agentId}`;
+    console.log('[TabletLayout] Navigating to:', path);
     navigate(path);
   };
 
