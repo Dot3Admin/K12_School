@@ -775,7 +775,9 @@ function TabletLayout() {
         
         {/* Right Panel - Chat Interface */}
         <Panel defaultSize={55} minSize={55} maxSize={55}>
-          <div className={`h-full bg-white box-border ${isAdmin ? 'pt-12 md:pt-10' : ''}`}>
+          <div className="h-full bg-white flex flex-col">
+            {isAdmin && <div className="h-12 md:h-10 flex-shrink-0" />}
+            <div className="flex-1 min-h-0">
             {(() => {
               // Show CreateGroupChat in right panel if triggered from card editor
               if (showCreateGroupChat && isCardEditMode) {
@@ -900,6 +902,7 @@ function TabletLayout() {
                 </div>
               );
             })()}
+            </div>
           </div>
         </Panel>
       </PanelGroup>
