@@ -627,38 +627,28 @@ export default function CardHome({
                     </div>
                   </div>
                 ) : (
-                  /* 일반 크기 카드: 제목 + 설명 또는 메시지 미리보기 */
-                  <div className={`absolute inset-0 flex flex-col p-3 ${card.image ? "bg-black/40" : ""}`}>
-                    <div className="flex-1 flex flex-col justify-center text-white">
+                  /* 일반 크기 카드: 제목 + 최근 메시지 또는 설명 */
+                  <div className={`absolute inset-0 flex flex-col p-3 pb-4 ${card.image ? "bg-black/40" : ""}`}>
+                    <div className="flex-1 flex flex-col justify-center text-white min-h-0">
                       <h3 className="live-tile-title mb-1 line-clamp-1 truncate">{card.title}</h3>
-                      {/* 세로로 긴 채팅 카드는 설명 제거 (제목 + 메시지만 2행 표시) */}
-                      {!(isTallCard && card.type === "chat") && card.description && (
-                        <p className="live-tile-subtitle text-white/80 line-clamp-1 truncate">
-                          {card.description}
-                        </p>
+                      {/* 채팅방 카드: 최근 메시지 표시, 그 외: 설명 표시 */}
+                      {card.type === "chat" ? (
+                        card.recentMessages && card.recentMessages.length > 0 ? (
+                          <p className="live-tile-subtitle text-white/80 line-clamp-1 truncate">
+                            {(() => {
+                              const lastMsg = card.recentMessages[0];
+                              return lastMsg.content;
+                            })()}
+                          </p>
+                        ) : null
+                      ) : (
+                        card.description && (
+                          <p className="live-tile-subtitle text-white/80 line-clamp-1 truncate">
+                            {card.description}
+                          </p>
+                        )
                       )}
                     </div>
-
-                    {/* 큰 카드 (작은 카드가 아닌 모든 카드)에 마지막 메시지 미리보기 표시 */}
-                    {card.type === "chat" && !isSmallCard && card.recentMessages && card.recentMessages.length > 0 && (
-                      <div className="mt-auto">
-                        {(() => {
-                          const lastMsg = card.recentMessages[0];
-                          const senderName = lastMsg.sender 
-                            ? (lastMsg.sender.name || lastMsg.sender.username || 'User')
-                            : lastMsg.agent
-                              ? (lastMsg.agent.name || 'Agent')
-                              : 'Unknown';
-                          const icon = lastMsg.senderId ? '👤' : '🤖';
-                          
-                          return (
-                            <p className="live-tile-subtitle text-white/80 line-clamp-1 truncate">
-                              {icon} {senderName}: {lastMsg.content}
-                            </p>
-                          );
-                        })()}
-                      </div>
-                    )}
                   </div>
                 )}
 
