@@ -1250,7 +1250,7 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
   // This prevents the loading spinner flash before welcome message appears
 
   return (
-    <div className="h-full bg-white flex flex-col">
+    <div className={`h-full bg-white flex flex-col ${isTablet && isAdmin ? 'pt-12 md:pt-10' : ''}`}>
       {/* Header for both mobile and tablet - shown in both general and management modes */}
       <header className={`relative bg-background border-b border-border ${!isTablet ? "fixed top-0 left-0 right-0 z-50" : ""}`}>
         <div className={`${isTablet ? "px-6 py-4" : "px-4 py-3"}`}>
@@ -1558,7 +1558,7 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
       {/* Chat Messages */}
       <div 
         ref={messagesContainerRef}
-        className={`flex-1 overflow-y-auto p-4 space-y-2 ${!isTablet ? 'pt-20 pb-32' : ''} ${isTablet && isAdmin ? 'pt-10' : ''} max-w-4xl mx-auto w-full`}
+        className={`flex-1 overflow-y-auto p-4 space-y-2 ${!isTablet ? 'pt-20 pb-32' : ''} max-w-4xl mx-auto w-full`}
         style={{ minHeight: 0 }}
       >
           {messagesLoading ? (
