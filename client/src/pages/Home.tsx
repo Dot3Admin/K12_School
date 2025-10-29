@@ -389,7 +389,7 @@ function Home() {
       {/* Content */}
       <main 
         className="flex-1 main-content md:pt-0 overflow-y-auto min-h-0"
-        style={{ paddingTop: `${headerHeight}px` }}
+        style={{ paddingTop: isAdmin ? `${headerHeight + 48}px` : `${headerHeight}px` }}
       >
         {activeTab === "chat" && (
           <div className="agent-list-container">
