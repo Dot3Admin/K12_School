@@ -1159,19 +1159,20 @@
   border-top-color: #374151;
 }
 
-/* Apple Messages 스타일 탭 네비게이션 */
+/* Apple Messages 스타일 탭 네비게이션 - 하단 밑줄 스타일 */
 .apple-nav-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
-  background: #f1f5f9;
-  border-radius: 12px;
-  padding: 4px;
+  background: transparent;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 0;
   gap: 0;
   margin-bottom: 16px;
 }
 
 .dark .apple-nav-tabs {
-  background: #1e293b;
+  background: transparent;
+  border-bottom: 1px solid #374151;
 }
 
 .apple-nav-tab {
@@ -1182,40 +1183,43 @@
   font-size: 16px;
   font-weight: 500;
   text-align: center;
-  border-radius: 8px;
   transition: all 0.2s ease;
   cursor: pointer;
   background: transparent;
-  color: #64748b;
+  color: #6b7280;
   border: none;
+  border-bottom: 2px solid transparent;
   outline: none;
+  position: relative;
 }
 
 .apple-nav-tab.active {
-  background: #ffffff;
-  color: #1e293b;
+  background: transparent;
+  color: #2563eb;
   font-weight: 600;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  border-bottom: 2px solid #2563eb;
+  box-shadow: none;
 }
 
 .dark .apple-nav-tab {
-  color: #94a3b8;
+  color: #9ca3af;
 }
 
 .dark .apple-nav-tab.active {
-  background: #334155;
-  color: #f1f5f9;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  background: transparent;
+  color: #3b82f6;
+  border-bottom: 2px solid #3b82f6;
+  box-shadow: none;
 }
 
 .apple-nav-tab:hover:not(.active) {
-  background: rgba(255, 255, 255, 0.5);
-  color: #475569;
+  background: transparent;
+  color: #374151;
 }
 
 .dark .apple-nav-tab:hover:not(.active) {
-  background: rgba(51, 65, 85, 0.5);
-  color: #cbd5e1;
+  background: transparent;
+  color: #d1d5db;
 }
 
 /* 리액션 UI 오버플로우 설정 */
