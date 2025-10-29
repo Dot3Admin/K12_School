@@ -773,7 +773,7 @@ function TabletLayout() {
         
         {/* Right Panel - Chat Interface */}
         <Panel defaultSize={55} minSize={55} maxSize={55}>
-          <div className="h-full bg-white overflow-y-auto">
+          <div className={`h-full bg-white overflow-y-auto ${isAdmin ? 'pt-12 md:pt-10' : ''}`}>
             {(() => {
               // Show CreateGroupChat in right panel if triggered from card editor
               if (showCreateGroupChat && isCardEditMode) {
