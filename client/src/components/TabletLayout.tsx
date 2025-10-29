@@ -374,8 +374,8 @@ function TabletLayout() {
               
               {/* 카드편집 모드가 아닐 때만 검색 영역 표시 */}
               {!(activeTab === "card" && isCardEditMode) && (
-                <div className="flex items-center mb-4">
-                  <div className="relative" style={{ width: 'calc(100% - 200px)' }}>
+                <div className="flex items-center gap-2 mb-4">
+                  <div className="relative flex-1">
                     <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
                     <Input
                       type="text"
@@ -389,7 +389,7 @@ function TabletLayout() {
                 {/* Category Filter */}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className="h-11 px-4 text-sm korean-text flex-shrink-0 ml-2">
+                    <Button variant="outline" size="sm" className="h-11 px-4 text-sm korean-text flex-shrink-0">
                       {selectedCategory === "전체" ? t('home.categories.all') :
                        selectedCategory === "학교" ? t('home.categories.school') :
                        selectedCategory === "교수" ? t('home.categories.professor') :
@@ -413,24 +413,18 @@ function TabletLayout() {
                 </DropdownMenu>
                 
                 {/* Group Chat Creation Button */}
-                <div className="relative group flex-shrink-0">
-                  <Link href="/create-group-chat">
-                    <button className="w-11 h-11 flex items-center justify-center transition-all duration-200 flex-shrink-0 relative shadow-sm hover:shadow-md ml-2">
-                      <div className="relative">
-                        <div className="w-8 h-6 bg-black hover:bg-gray-800 rounded-full flex items-center justify-center relative transition-colors duration-200">
-                          <Plus className="w-4 h-4 text-white stroke-[3]" />
-                        </div>
-                        <div className="absolute -bottom-1 left-2.5">
-                          <div className="w-0 h-0 border-l-[3px] border-l-transparent border-r-[3px] border-r-transparent border-t-[3px] border-t-black group-hover:border-t-gray-800 transition-colors duration-200"></div>
-                        </div>
-                      </div>
-                    </button>
-                  </Link>
-                </div>
+                <Link href="/create-group-chat">
+                  <Button
+                    size="sm"
+                    className="w-11 h-11 p-0 bg-black hover:bg-gray-800 rounded-full flex-shrink-0"
+                  >
+                    <Plus className="w-4 h-4 text-white" />
+                  </Button>
+                </Link>
                 
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className="korean-text h-11 px-4 flex-shrink-0 ml-2">
+                    <Button variant="outline" size="sm" className="korean-text h-11 px-4 flex-shrink-0">
                       <Settings className="w-4 h-4" />
                     </Button>
                   </DropdownMenuTrigger>
