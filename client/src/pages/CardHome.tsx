@@ -629,17 +629,24 @@ export default function CardHome({
                 ) : (
                   /* 일반 크기 카드: 제목 + 최근 메시지 또는 설명 */
                   <div className={`absolute inset-0 flex flex-col p-3 pb-4 ${card.image ? "bg-black/40" : ""}`}>
-                    <div className="flex-1 flex flex-col justify-center text-white min-h-0">
-                      <h3 className="live-tile-title mb-1 line-clamp-1 truncate">{card.title}</h3>
-                      {/* 채팅방 카드: 최근 메시지 표시, 그 외: 설명 표시 */}
+                    <div className="flex-1 flex flex-col justify-between text-white min-h-0 overflow-hidden">
+                      <h3 className="live-tile-title mb-1 line-clamp-1 truncate flex-shrink-0">{card.title}</h3>
+                      {/* 채팅방 카드: 세로 크기에 따라 여러 메시지 표시, 그 외: 설명 표시 */}
                       {card.type === "chat" ? (
                         card.recentMessages && card.recentMessages.length > 0 ? (
-                          <p className="live-tile-subtitle text-white/80 line-clamp-1 truncate">
+                          <div className="flex flex-col gap-1 overflow-hidden">
                             {(() => {
-                              const lastMsg = card.recentMessages[0];
-                              return lastMsg.content;
+                              // 세로 크기에 따라 표시할 메시지 개수 결정
+                              const maxMessages = cardHeight >= 4 ? 4 : cardHeight >= 3 ? 3 : cardHeight >= 2 ? 2 : 1;
+                              const messagesToShow = card.recentMessages.slice(0, maxMessages);
+                              
+                              return messagesToShow.map((msg: any, idx: number) => (
+                                <p key={idx} className="live-tile-subtitle text-white/80 line-clamp-1 truncate">
+                                  {msg.content}
+                                </p>
+                              ));
                             })()}
-                          </p>
+                          </div>
                         ) : null
                       ) : (
                         card.description && (
