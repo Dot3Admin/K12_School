@@ -805,16 +805,16 @@ function TabletLayout() {
               }
               // More specific routes first
               if (location === "/conversation-analytics") {
-                return <ConversationAnalytics />;
+                return <div className={`h-full ${isAdmin ? 'pt-12 md:pt-10' : ''}`}><ConversationAnalytics /></div>;
               }
               if (location === "/personalization") {
-                return <PersonalizationSettings />;
+                return <div className={`h-full ${isAdmin ? 'pt-12 md:pt-10' : ''}`}><PersonalizationSettings /></div>;
               }
               if (location === "/create-group-chat") {
                 return <CreateGroupChat />;
               }
               if (location === "/agent-management") {
-                return <AgentManagement isOperationsMode={true} />;
+                return <div className={`h-full ${isAdmin ? 'pt-12 md:pt-10' : ''}`}><AgentManagement isOperationsMode={true} /></div>;
               }
               // Board routes (check these before other routes)
               if (location.match(/\/boards\/posts\/\d+\/edit$/)) {
@@ -834,13 +834,13 @@ function TabletLayout() {
               }
               // Group chat sub-routes (check these before main group chat route)
               if (location.match(/\/group-chat\/\d+\/agents$/)) {
-                return <AgentManagement />;
+                return <div className={`h-full ${isAdmin ? 'pt-12 md:pt-10' : ''}`}><AgentManagement /></div>;
               }
               if (location.match(/\/group-chat\/\d+\/settings$/)) {
-                return <ChatSettings />;
+                return <div className={`h-full ${isAdmin ? 'pt-12 md:pt-10' : ''}`}><ChatSettings /></div>;
               }
               if (location.match(/\/group-chat\/\d+\/members$/)) {
-                return <UserManagement />;
+                return <div className={`h-full ${isAdmin ? 'pt-12 md:pt-10' : ''}`}><UserManagement /></div>;
               }
               // Main group chat route
               if (location.match(/\/group-chat\/\d+$/)) {
@@ -851,11 +851,11 @@ function TabletLayout() {
               // Management menu selected - show management page (regardless of activeTab)
               if (selectedManagementMenu) {
                 if (selectedManagementMenu === 'agents') {
-                  return <AgentManagement isOperationsMode={true} />;
+                  return <div className={`h-full ${isAdmin ? 'pt-12 md:pt-10' : ''}`}><AgentManagement isOperationsMode={true} /></div>;
                 } else if (selectedManagementMenu === 'analytics') {
-                  return <ConversationAnalytics />;
+                  return <div className={`h-full ${isAdmin ? 'pt-12 md:pt-10' : ''}`}><ConversationAnalytics /></div>;
                 } else {
-                  return <MasterAdmin initialTab={selectedManagementMenu} />;
+                  return <div className={`h-full ${isAdmin ? 'pt-12 md:pt-10' : ''}`}><MasterAdmin initialTab={selectedManagementMenu} /></div>;
                 }
               }
               if (selectedAgent) {
