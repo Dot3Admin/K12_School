@@ -323,12 +323,14 @@ function TabletLayout() {
     );
   }
 
+  const isAdmin = user?.role === 'master_admin' || user?.role === 'operation_admin' || user?.role === 'agent_admin';
+
   return (
     <div className="h-screen bg-background">
       <PanelGroup direction="horizontal">
         {/* Left Panel - Agent List */}
         <Panel defaultSize={45} minSize={45} maxSize={45}>
-          <div className="h-full border-r border-border bg-muted/50 flex flex-col">
+          <div className={`h-full border-r border-border bg-muted/50 flex flex-col ${isAdmin ? 'pt-12 md:pt-10' : ''}`}>
             <div className="p-4 border-b border-border">
               {/* 카드편집 모드일 때 헤더 표시 */}
               {activeTab === "card" && isCardEditMode && (
