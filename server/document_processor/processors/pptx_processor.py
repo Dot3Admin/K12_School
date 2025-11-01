@@ -60,7 +60,7 @@ class PPTXProcessor(BaseProcessor):
                                 para_text = paragraph.text.strip()
                                 if para_text:
                                     level = paragraph.level if hasattr(paragraph, 'level') else 0
-                    indent = "  " * level
+                                    indent = "  " * level
                                     text_parts.append(f"{indent}- {para_text}")
                         else:
                             text_parts.append(f"- {text}")

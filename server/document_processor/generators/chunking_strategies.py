@@ -6,7 +6,7 @@ logger = logging.getLogger(__name__)
 
 
 class ChunkingStrategy:
-    def chunk(self, text: str, metadata: Dict = None) -> List[Dict]:
+    def chunk(self, text: str, metadata: Dict | None = None) -> List[Dict]:
         raise NotImplementedError
 
 
@@ -15,7 +15,7 @@ class FixedSizeChunking(ChunkingStrategy):
         self.chunk_size = chunk_size
         self.overlap = overlap
     
-    def chunk(self, text: str, metadata: Dict = None) -> List[Dict]:
+    def chunk(self, text: str, metadata: Dict | None = None) -> List[Dict]:
         chunks = []
         words = text.split()
         
@@ -40,7 +40,7 @@ class SemanticChunking(ChunkingStrategy):
         self.min_chunk_size = min_chunk_size
         self.max_chunk_size = max_chunk_size
     
-    def chunk(self, text: str, metadata: Dict = None) -> List[Dict]:
+    def chunk(self, text: str, metadata: Dict | None = None) -> List[Dict]:
         chunks = []
         
         paragraphs = text.split('\n\n')
@@ -89,7 +89,7 @@ class SentenceChunking(ChunkingStrategy):
         self.sentences_per_chunk = sentences_per_chunk
         self.overlap_sentences = overlap_sentences
     
-    def chunk(self, text: str, metadata: Dict = None) -> List[Dict]:
+    def chunk(self, text: str, metadata: Dict | None = None) -> List[Dict]:
         chunks = []
         
         sentences = re.split(r'(?<=[.!?])\s+', text)
