@@ -6,6 +6,7 @@ import { correctInstitutionNames } from "./chatTemplates.js";
 import { z } from "zod";
 import { buildHumorTonePrompt, type ContextType } from "./utils/HumorToneController.js";
 import { logOpenAIUsage } from "./utils/tokenLogger.js";
+import { searchDocumentChunks } from "./documentProcessor";
 
 // 사용자 요청으로 모든 모델을 GPT-4o로 변경 (안정성 및 성능 향상)
 const openai = new OpenAI({ 

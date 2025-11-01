@@ -20,6 +20,7 @@ import { transformPromptForCanonLock, transformResponseForCanonLock } from './ca
 import { generateToneProfiles, generateToneGuidelinesPrompt } from './characterToneProfile';
 import { generateTurnBasedScenario, type TurnResponse } from './turnBasedScenario';
 import { smartSplit, shouldSplit } from './utils/textSplitter';
+import { enhancePromptWithRAG } from './ragHelper';
 
 export interface OrchestrationRequest {
   question: string;
@@ -804,6 +805,14 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         agent.name, 
         relationship
       );
+      
+      // 📚 RAG 컨텍스트 추가 (업로드된 문서 기반)
+      enhancedProfessionalPrompt = await enhancePromptWithRAG(
+        agent.id,
+        userMessage,
+        enhancedProfessionalPrompt
+      );
+      console.log(`[📚 RAG] ${agent.name}: 문서 기반 컨텍스트 검색 완료`);
       
       // 프롬프트 적용 후 (최종)
       const afterPrompt = enhancedProfessionalPrompt;

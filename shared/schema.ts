@@ -626,6 +626,21 @@ export const documents = pgTable("documents", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// RAG chunks table for document-based knowledge retrieval
+export const agentDocumentChunks = pgTable("agent_document_chunks", {
+  id: serial("id").primaryKey(),
+  documentId: integer("document_id").references(() => documents.id, { onDelete: 'cascade' }).notNull(),
+  agentId: integer("agent_id").references(() => agents.id, { onDelete: 'cascade' }).notNull(),
+  chunkIndex: integer("chunk_index").notNull(), // Position of chunk in document
+  content: text("content").notNull(), // The chunk text content
+  keywords: jsonb("keywords").default(JSON.stringify([])), // Extracted keywords for search
+  metadata: jsonb("metadata").default(JSON.stringify({})), // Additional metadata (char_count, word_count, etc)
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_chunks_document").on(table.documentId),
+  index("idx_chunks_agent").on(table.agentId),
+]);
+
 export const agentStats = pgTable("agent_stats", {
   id: serial("id").primaryKey(),
   agentId: integer("agent_id").references(() => agents.id).notNull().unique(),

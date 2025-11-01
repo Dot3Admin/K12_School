@@ -31,6 +31,7 @@ import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
 import { smartSplit, shouldSplit } from "./utils/textSplitter";
+import { processDocument } from "./documentProcessor";
 
 // 🚫 Phase 1: 서버 중복 방지 시스템 (Critical)
 const processedTurnIds = new Set<string>();
@@ -1795,12 +1796,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const document = await storage.createDocument(documentData);
 
+      // Process document to generate RAG chunks
+      console.log('[Document Upload] Starting RAG chunk generation...');
+      const ragResult = await processDocument(permanentPath, document.id, agentId);
+      
+      if (!ragResult.success) {
+        console.error('[Document Upload] RAG processing failed:', ragResult.error);
+        console.error('[Document Upload] This means the document cannot be used for RAG-enhanced responses');
+        // Consider this a critical error - without RAG chunks, the document upload feature is incomplete
+      } else {
+        console.log(`[Document Upload] Successfully generated ${ragResult.chunks} RAG chunks`);
+      }
+
       // Clean up temporary file
       fs.unlinkSync(file.path);
 
       res.json({
         document,
         analysis,
+        ragChunks: ragResult.success ? ragResult.chunks : 0,
+        ragError: ragResult.success ? undefined : ragResult.error,
       });
     } catch (error) {
       console.error("Error uploading document:", error);
