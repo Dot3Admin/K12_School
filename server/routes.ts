@@ -2565,7 +2565,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         for (const file of req.files) {
           let filePath = file.path;
+          let permanentPath = '';
           try {
+            // 파일을 uploads 폴더로 영구 저장
+            const uploadDir = path.join(process.cwd(), 'uploads');
+            if (!fs.existsSync(uploadDir)) {
+              fs.mkdirSync(uploadDir, { recursive: true });
+            }
+            permanentPath = path.join(uploadDir, file.filename || file.originalname);
+            fs.copyFileSync(filePath, permanentPath);
+            
             // 파일을 에이전트와 연결된 문서로 저장
             const extractedText = await extractTextFromFile(file.path, file.mimetype);
             const analysis = await analyzeDocument(extractedText || "", file.originalname);
@@ -2585,8 +2594,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
               isUsedForTraining: true
             };
             
-            await storage.createDocument(documentData);
+            const document = await storage.createDocument(documentData);
             console.log(`Document created successfully for agent ${agentId}: ${file.originalname}`);
+            
+            // RAG 처리 (문서 청크 생성)
+            console.log('[Document Upload] Starting RAG chunk generation...');
+            const ragResult = await processDocument(permanentPath, document.id, agentId);
+            
+            if (!ragResult.success) {
+              console.error('[Document Upload] RAG processing failed:', ragResult.error);
+              console.error('[Document Upload] This means the document cannot be used for RAG-enhanced responses');
+            } else {
+              console.log(`[Document Upload] Successfully generated ${ragResult.chunks} RAG chunks`);
+            }
           } catch (fileError) {
             console.error(`Error processing file ${file.originalname}:`, fileError);
             // 파일 처리 실패 시에도 에이전트 업데이트는 계속 진행
