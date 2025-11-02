@@ -13,6 +13,21 @@ const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY || process.env.OPENAI_KEY || ""
 });
 
+export async function generateEmbedding(text: string): Promise<number[]> {
+  try {
+    const response = await openai.embeddings.create({
+      model: 'text-embedding-3-large',
+      input: text,
+      encoding_format: 'float',
+    });
+    
+    return response.data[0].embedding;
+  } catch (error) {
+    console.error('[OpenAI Embedding] Error generating embedding:', error);
+    throw error;
+  }
+}
+
 // 🤖 관계 매트릭스를 위한 구조화 출력 OpenAI 클라이언트 팩토리
 export function getOpenAIClient(): OpenAI {
   const apiKey = process.env.OPENAI_API_KEY || process.env.OPENAI_KEY || "";

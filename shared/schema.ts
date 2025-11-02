@@ -10,10 +10,23 @@ import {
   integer,
   boolean,
   numeric,
+  customType,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { relations } from "drizzle-orm";
+
+const vector = customType<{ data: number[]; driverData: string }>({
+  dataType() {
+    return 'vector(3072)';
+  },
+  toDriver(value: number[]): string {
+    return JSON.stringify(value);
+  },
+  fromDriver(value: string): number[] {
+    return JSON.parse(value);
+  },
+});
 
 // 관계 타입 상수 정의
 export const RELATIONSHIP_TYPES = [
@@ -635,6 +648,7 @@ export const agentDocumentChunks = pgTable("agent_document_chunks", {
   content: text("content").notNull(), // The chunk text content
   keywords: jsonb("keywords").default(JSON.stringify([])), // Extracted keywords for search
   metadata: jsonb("metadata").default(JSON.stringify({})), // Additional metadata (char_count, word_count, etc)
+  embedding: vector("embedding"), // Vector embedding for semantic search (3072 dimensions for text-embedding-3-large)
   createdAt: timestamp("created_at").defaultNow(),
 }, (table) => [
   index("idx_chunks_document").on(table.documentId),

@@ -142,10 +142,47 @@ export async function processDocument(filePath: string, documentId: number, agen
       console.log(`  - 평균 청크 크기: ${Math.round(processedDoc.text.length / chunks.length)}자`);
       console.log(`  - 총 커버리지: ${processedDoc.text.length.toLocaleString()}자`);
       
-      // Step 5: Save chunks to database
-      console.log(`\n  💾 청크 저장 중...`);
-      await saveChunksToDatabase(chunks, documentId, agentId);
-      console.log(`  ✅ ${chunks.length}개 청크 저장 완료`);
+      // Add summary and metadata chunks for better search
+      console.log(`\n  📝 요약/메타데이터 청크 추가 중...`);
+      const metadataChunks: RAGChunk[] = [];
+      
+      // Add summary chunk if available
+      if (analysis.summary) {
+        metadataChunks.push({
+          text: `[문서 요약: ${originalName || 'document'}]\n${analysis.summary}`,
+          chunk_index: -1, // Special index for summary
+          char_count: analysis.summary.length,
+          word_count: analysis.summary.split(/\s+/).length,
+          keywords: ['요약', 'summary', originalName || 'document'].concat(
+            analysis.keyPoints?.slice(0, 5) || []
+          ),
+          metadata: { type: 'summary', filename: originalName }
+        });
+        console.log(`  - 요약 청크 추가 완료`);
+      }
+      
+      // Add metadata chunk with filename and description
+      if (originalName) {
+        const metadataText = `[파일 정보]\n파일명: ${originalName}\n` + 
+          (analysis.summary ? `설명: ${analysis.summary.substring(0, 200)}...` : '');
+        metadataChunks.push({
+          text: metadataText,
+          chunk_index: -2, // Special index for metadata
+          char_count: metadataText.length,
+          word_count: metadataText.split(/\s+/).length,
+          keywords: [originalName, '파일', 'file', 'document'],
+          metadata: { type: 'metadata', filename: originalName }
+        });
+        console.log(`  - 메타데이터 청크 추가 완료`);
+      }
+      
+      const allChunks = [...metadataChunks, ...chunks];
+      console.log(`  ✅ 총 ${allChunks.length}개 청크 (메타: ${metadataChunks.length}, 본문: ${chunks.length})`);
+      
+      // Step 5: Save chunks to database with embeddings
+      console.log(`\n  💾 청크 저장 및 embedding 생성 중...`);
+      await saveChunksToDatabase(allChunks, documentId, agentId, originalName);
+      console.log(`  ✅ ${allChunks.length}개 청크 저장 완료`);
       
       const totalDuration = ((Date.now() - startTime) / 1000).toFixed(1);
       console.log(`\n${'='.repeat(80)}`);
@@ -458,27 +495,66 @@ if __name__ == "__main__":
   });
 }
 
-async function saveChunksToDatabase(chunks: RAGChunk[], documentId: number, agentId: number): Promise<void> {
+async function saveChunksToDatabase(chunks: RAGChunk[], documentId: number, agentId: number, filename?: string): Promise<void> {
+  const { generateEmbedding } = await import('./openai');
+  
   // Delete existing chunks for this document
   await db.delete(agentDocumentChunks).where(eq(agentDocumentChunks.documentId, documentId));
   
-  // Insert new chunks
-  for (const chunk of chunks) {
-    await db.insert(agentDocumentChunks).values({
-      documentId,
-      agentId,
-      chunkIndex: chunk.chunk_index,
-      content: chunk.text,
-      keywords: chunk.keywords || [],
-      metadata: chunk.metadata || {}
-    });
+  // Insert new chunks with embeddings
+  for (let i = 0; i < chunks.length; i++) {
+    const chunk = chunks[i];
+    
+    try {
+      // Generate embedding for this chunk
+      console.log(`  🔄 Embedding 생성 중... (${i + 1}/${chunks.length})`);
+      const embedding = await generateEmbedding(chunk.text);
+      
+      await db.insert(agentDocumentChunks).values({
+        documentId,
+        agentId,
+        chunkIndex: chunk.chunk_index,
+        content: chunk.text,
+        keywords: chunk.keywords || [],
+        metadata: chunk.metadata || {},
+        embedding: embedding
+      });
+    } catch (error) {
+      console.error(`  ⚠️  Embedding 생성 실패 (청크 ${i + 1}):`, error);
+      // Save chunk without embedding on error
+      await db.insert(agentDocumentChunks).values({
+        documentId,
+        agentId,
+        chunkIndex: chunk.chunk_index,
+        content: chunk.text,
+        keywords: chunk.keywords || [],
+        metadata: chunk.metadata || {}
+      });
+    }
   }
+}
+
+function cosineSimilarity(vecA: number[], vecB: number[]): number {
+  if (!vecA || !vecB || vecA.length !== vecB.length) return 0;
+  
+  let dotProduct = 0;
+  let normA = 0;
+  let normB = 0;
+  
+  for (let i = 0; i < vecA.length; i++) {
+    dotProduct += vecA[i] * vecB[i];
+    normA += vecA[i] * vecA[i];
+    normB += vecB[i] * vecB[i];
+  }
+  
+  if (normA === 0 || normB === 0) return 0;
+  
+  return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
 }
 
 export async function searchDocumentChunks(agentId: number, query: string, limit: number = 5): Promise<any[]> {
   try {
-    // Simple keyword-based search
-    const queryKeywords = query.toLowerCase().split(/\s+/).filter(w => w.length > 2);
+    console.log(`[RAG Hybrid Search] Searching for agent ${agentId}, query: "${query.substring(0, 50)}..."`);
     
     // Get all chunks for this agent
     const allChunks = await db
@@ -486,40 +562,78 @@ export async function searchDocumentChunks(agentId: number, query: string, limit
       .from(agentDocumentChunks)
       .where(eq(agentDocumentChunks.agentId, agentId));
     
-    // Score chunks based on keyword matches
+    if (allChunks.length === 0) {
+      console.log('[RAG Hybrid Search] No chunks found for this agent');
+      return [];
+    }
+    
+    console.log(`[RAG Hybrid Search] Found ${allChunks.length} chunks total`);
+    
+    // Generate query embedding for semantic search
+    let queryEmbedding: number[] | null = null;
+    try {
+      const { generateEmbedding } = await import('./openai');
+      queryEmbedding = await generateEmbedding(query);
+      console.log('[RAG Hybrid Search] Query embedding generated successfully');
+    } catch (error) {
+      console.error('[RAG Hybrid Search] Failed to generate query embedding:', error);
+    }
+    
+    // Prepare keyword search
+    const queryKeywords = query.toLowerCase().split(/\s+/).filter(w => w.length > 2);
+    
+    // Score chunks using hybrid approach
     const scoredChunks = allChunks.map((chunk: any) => {
       const content = chunk.content.toLowerCase();
       const chunkKeywords = (chunk.keywords as string[]) || [];
       
-      let score = 0;
-      
-      // Score based on query keywords in content
+      // 1. Keyword-based score (0-10 points)
+      let keywordScore = 0;
       for (const keyword of queryKeywords) {
-        if (content.includes(keyword)) {
-          score += 2;
+        if (content.includes(keyword)) keywordScore += 2;
+        if (chunkKeywords.some(k => k.toLowerCase().includes(keyword))) keywordScore += 3;
+      }
+      
+      // 2. Semantic similarity score (0-10 points, scaled from 0-1)
+      let semanticScore = 0;
+      if (queryEmbedding && chunk.embedding) {
+        try {
+          const embedding = typeof chunk.embedding === 'string' 
+            ? JSON.parse(chunk.embedding) 
+            : chunk.embedding;
+          const similarity = cosineSimilarity(queryEmbedding, embedding);
+          semanticScore = similarity * 10; // Scale to 0-10
+        } catch (error) {
+          console.error('[RAG Hybrid Search] Error calculating similarity:', error);
         }
       }
       
-      // Score based on query keywords in extracted keywords
-      for (const keyword of queryKeywords) {
-        if (chunkKeywords.some(k => k.toLowerCase().includes(keyword))) {
-          score += 3;
-        }
-      }
+      // Combined score: keyword (40%) + semantic (60%)
+      const totalScore = (keywordScore * 0.4) + (semanticScore * 0.6);
       
-      return { ...chunk, score };
+      return { 
+        ...chunk, 
+        score: totalScore,
+        keywordScore,
+        semanticScore
+      };
     });
     
-    // Sort by score and return top results
+    // Sort by total score and return top results
     const topChunks = scoredChunks
-      .filter((c: any) => c.score > 0)
+      .filter((c: any) => c.score > 0.1) // Lower threshold for better recall
       .sort((a: any, b: any) => b.score - a.score)
       .slice(0, limit);
+    
+    console.log(`[RAG Hybrid Search] Top ${topChunks.length} chunks selected:`);
+    topChunks.forEach((chunk: any, idx: number) => {
+      console.log(`  ${idx + 1}. Score: ${chunk.score.toFixed(2)} (keyword: ${chunk.keywordScore.toFixed(2)}, semantic: ${chunk.semanticScore.toFixed(2)})`);
+    });
     
     return topChunks;
     
   } catch (error) {
-    console.error('[Document Search] Error:', error);
+    console.error('[RAG Hybrid Search] Error:', error);
     return [];
   }
 }
