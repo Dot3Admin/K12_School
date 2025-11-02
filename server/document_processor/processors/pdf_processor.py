@@ -41,21 +41,28 @@ class PDFProcessor(BaseProcessor):
             text_data = self._extract_text_and_formulas(file_path)
             result['text'] = text_data['text']
             result['formulas'] = text_data.get('formulas', [])
+            # Merge OCR metadata into result metadata
+            if 'ocr_used' in text_data:
+                result['metadata']['ocr_used'] = text_data['ocr_used']
+                result['metadata']['ocr_pages'] = text_data.get('ocr_pages', 0)
         except Exception as e:
             logger.error(f"Text extraction failed: {e}")
         
         try:
             metadata = self._extract_metadata(file_path)
-            result['metadata'] = metadata
+            # Merge with existing metadata (preserve OCR info)
+            result['metadata'].update(metadata)
         except Exception as e:
             logger.warning(f"Metadata extraction failed: {e}")
         
         logger.info(f"PDF processing complete: {len(result['text'])} chars")
+        if result['metadata'].get('ocr_used'):
+            logger.info(f"OCR was used on {result['metadata'].get('ocr_pages', 0)} pages")
         
         return result
     
     def _extract_text_and_formulas(self, file_path: str) -> Dict:
-        result = {'text': '', 'formulas': []}
+        result = {'text': '', 'formulas': [], 'ocr_used': False, 'ocr_pages': 0}
         
         if PYMUPDF_AVAILABLE:
             try:
@@ -65,6 +72,7 @@ class PDFProcessor(BaseProcessor):
                 text_parts = []
                 formulas = []
                 total_pages = doc.page_count
+                ocr_page_count = 0
                 
                 for page_num in range(total_pages):
                     page = doc[page_num]
@@ -74,7 +82,9 @@ class PDFProcessor(BaseProcessor):
                     if len(text.strip()) < 50 and OCR_AVAILABLE:
                         logger.info(f"Page {page_num + 1} has minimal text, using OCR")
                         ocr_text = self._extract_text_with_ocr(file_path, page_num)
-                        text = ocr_text if ocr_text else text
+                        if ocr_text:
+                            text = ocr_text
+                            ocr_page_count += 1
                     
                     text_parts.append(f"--- Page {page_num + 1} ---\n{text}")
                     
@@ -85,6 +95,8 @@ class PDFProcessor(BaseProcessor):
                 
                 result['text'] = '\n'.join(text_parts)
                 result['formulas'] = formulas
+                result['ocr_used'] = ocr_page_count > 0
+                result['ocr_pages'] = ocr_page_count
                 
                 return result
                 

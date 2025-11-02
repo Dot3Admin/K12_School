@@ -30,40 +30,100 @@ interface RAGChunk {
 
 export async function processDocument(filePath: string, documentId: number, agentId: number, originalName?: string): Promise<{ success: boolean; chunks?: number; text?: string; analysis?: any; error?: string }> {
   try {
-    console.log(`[Document Processor] Processing document: ${filePath} (original: ${originalName})`);
+    const startTime = Date.now();
+    console.log(`\n${'='.repeat(80)}`);
+    console.log(`📄 [문서 처리 시작] ${originalName || path.basename(filePath)}`);
+    console.log(`${'='.repeat(80)}\n`);
     
     // Step 1: Extract text and metadata from document
+    console.log(`[1/4] 📖 텍스트 추출 시작...`);
+    console.log(`  - 파일 경로: ${filePath}`);
+    console.log(`  - 원본 파일명: ${originalName || 'Unknown'}`);
+    const fileSize = fs.existsSync(filePath) ? fs.statSync(filePath).size : 0;
+    console.log(`  - 파일 크기: ${(fileSize / 1024).toFixed(2)} KB`);
+    console.log(`  - 예상 소요 시간: ${fileSize > 1024 * 1024 ? '10-30초' : '5-15초'}`);
+    
+    const extractStart = Date.now();
     const processedDoc = await extractDocumentContent(filePath, originalName);
+    const extractDuration = ((Date.now() - extractStart) / 1000).toFixed(1);
     
     if (!processedDoc || !processedDoc.text) {
       throw new Error('No text content extracted from document');
     }
     
-    console.log(`[Document Processor] Extracted ${processedDoc.text.length} characters`);
+    console.log(`\n  ✅ 텍스트 추출 완료 (${extractDuration}초)`);
+    console.log(`  - 추출된 문자 수: ${processedDoc.text.length.toLocaleString()}자`);
+    console.log(`  - 단어 수 (추정): ${Math.round(processedDoc.text.split(/\s+/).length).toLocaleString()}개`);
+    if (processedDoc.metadata?.total_pages) {
+      console.log(`  - 총 페이지 수: ${processedDoc.metadata.total_pages}페이지`);
+    }
+    if (processedDoc.metadata?.ocr_used) {
+      console.log(`  - 🖼️  OCR 사용됨: ${processedDoc.metadata.ocr_pages}개 페이지`);
+    }
     
     // Step 2: Analyze document with OpenAI
-    console.log(`[Document Processor] Analyzing document with OpenAI...`);
+    console.log(`\n[2/4] 🤖 OpenAI 분석 시작...`);
+    console.log(`  - 분석 대상: ${processedDoc.text.length.toLocaleString()}자`);
+    console.log(`  - 예상 토큰 수: ~${Math.round(processedDoc.text.length / 3).toLocaleString()} 토큰`);
+    console.log(`  - 예상 소요 시간: 10-30초`);
+    console.log(`  - API 호출 중...`);
+    
+    const analysisStart = Date.now();
     const analysis = await analyzeDocument(processedDoc.text, originalName || 'document');
-    console.log(`[Document Processor] OpenAI analysis complete: ${analysis.summary?.substring(0, 100)}...`);
+    const analysisDuration = ((Date.now() - analysisStart) / 1000).toFixed(1);
+    
+    console.log(`\n  ✅ OpenAI 분석 완료 (${analysisDuration}초)`);
+    if (analysis.summary) {
+      console.log(`  - 요약 길이: ${analysis.summary.length}자`);
+      console.log(`  - 요약 미리보기: ${analysis.summary.substring(0, 80)}...`);
+    } else {
+      console.log(`  - ⚠️  요약 생성 실패`);
+    }
+    if (analysis.keyPoints?.length) {
+      console.log(`  - 핵심 포인트: ${analysis.keyPoints.length}개 추출됨`);
+    }
     
     // Step 3: Update document with analysis results (if documentId exists)
     if (documentId > 0) {
+      console.log(`\n[3/4] 💾 데이터베이스 업데이트...`);
       await db.update(documents)
         .set({
           description: analysis.summary
         })
         .where(eq(documents.id, documentId));
-      console.log(`[Document Processor] Updated document ${documentId} with OpenAI analysis`);
+      console.log(`  ✅ 문서 ${documentId} 업데이트 완료`);
     }
     
     // Step 4: Generate RAG chunks (only if documentId > 0)
     if (documentId > 0) {
+      console.log(`\n[4/4] 🔍 RAG 청크 생성 시작...`);
+      console.log(`  - 청크 전략: semantic (의미론적 분할)`);
+      console.log(`  - 청크 크기 범위: 200-800자`);
+      console.log(`  - 예상 청크 수: ~${Math.ceil(processedDoc.text.length / 500)}개 (평균 500자 기준)`);
+      
+      const chunkStart = Date.now();
       const chunks = await generateRAGChunks(processedDoc);
-      console.log(`[Document Processor] Generated ${chunks.length} RAG chunks`);
+      const chunkDuration = ((Date.now() - chunkStart) / 1000).toFixed(1);
+      
+      if (chunks.length === 0) {
+        console.error(`\n  ❌ RAG 청크 생성 실패: 청크가 생성되지 않았습니다`);
+        throw new Error('RAG chunking failed: no chunks generated');
+      }
+      
+      console.log(`\n  ✅ RAG 청크 생성 완료 (${chunkDuration}초)`);
+      console.log(`  - 생성된 청크 수: ${chunks.length}개`);
+      console.log(`  - 평균 청크 크기: ${Math.round(processedDoc.text.length / chunks.length)}자`);
+      console.log(`  - 총 커버리지: ${processedDoc.text.length.toLocaleString()}자`);
       
       // Step 5: Save chunks to database
+      console.log(`\n  💾 청크 저장 중...`);
       await saveChunksToDatabase(chunks, documentId, agentId);
-      console.log(`[Document Processor] Saved ${chunks.length} chunks to database`);
+      console.log(`  ✅ ${chunks.length}개 청크 저장 완료`);
+      
+      const totalDuration = ((Date.now() - startTime) / 1000).toFixed(1);
+      console.log(`\n${'='.repeat(80)}`);
+      console.log(`✅ [문서 처리 완료] 총 소요 시간: ${totalDuration}초`);
+      console.log(`${'='.repeat(80)}\n`);
       
       return {
         success: true,
@@ -73,6 +133,11 @@ export async function processDocument(filePath: string, documentId: number, agen
       };
     } else {
       // If documentId is 0, just return text and analysis without saving
+      const totalDuration = ((Date.now() - startTime) / 1000).toFixed(1);
+      console.log(`\n${'='.repeat(80)}`);
+      console.log(`✅ [문서 처리 완료] 총 소요 시간: ${totalDuration}초 (저장 생략)`);
+      console.log(`${'='.repeat(80)}\n`);
+      
       return {
         success: true,
         text: processedDoc.text,
@@ -81,6 +146,9 @@ export async function processDocument(filePath: string, documentId: number, agen
     }
     
   } catch (error) {
+    console.error(`\n${'='.repeat(80)}`);
+    console.error('❌ [문서 처리 실패]');
+    console.error(`${'='.repeat(80)}`);
     console.error('[Document Processor] Error:', error);
     return {
       success: false,
