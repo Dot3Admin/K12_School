@@ -83,7 +83,7 @@ export async function processDocument(filePath: string, documentId: number, agen
     
     // Vision API 분석 (PDF 파일이고 Vision API가 활성화된 경우)
     const isVisionEnabled = process.env.ENABLE_VISION_API === 'true';
-    const isPDF = filePath.toLowerCase().endsWith('.pdf');
+    const isPDF = (originalName || filePath).toLowerCase().endsWith('.pdf');
     
     if (isVisionEnabled && isPDF) {
       try {
