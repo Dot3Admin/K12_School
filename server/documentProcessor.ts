@@ -577,13 +577,17 @@ function smartTruncate(text: string, maxLength: number): string {
   }
   
   // Fallback: find last space to avoid cutting words
-  const lastSpace = truncated.lastIndexOf(' ');
-  if (lastSpace > maxLength * 0.7) {
-    return truncated.substring(0, lastSpace).trim() + '...';
+  // Reserve 3 chars for ellipsis to ensure total length <= maxLength
+  const ellipsis = '...';
+  const truncatedForSpace = text.substring(0, maxLength - ellipsis.length);
+  const lastSpace = truncatedForSpace.lastIndexOf(' ');
+  
+  if (lastSpace > (maxLength - ellipsis.length) * 0.7) {
+    return truncatedForSpace.substring(0, lastSpace).trim() + ellipsis;
   }
   
-  // Final fallback: hard cut with ellipsis
-  return truncated.trim() + '...';
+  // Final fallback: hard cut with ellipsis, ensuring total length <= maxLength
+  return truncatedForSpace.trim() + ellipsis;
 }
 
 export async function searchDocumentChunks(agentId: number, query: string, limit: number = 3): Promise<any[]> {
