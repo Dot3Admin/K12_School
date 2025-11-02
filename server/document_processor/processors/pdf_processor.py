@@ -13,6 +13,15 @@ except ImportError:
     PYMUPDF_AVAILABLE = False
     logger.warning("PyMuPDF not available")
 
+try:
+    import pytesseract
+    from pdf2image import convert_from_path
+    from PIL import Image
+    OCR_AVAILABLE = True
+except ImportError:
+    OCR_AVAILABLE = False
+    logger.warning("OCR libraries not available")
+
 from . import BaseProcessor
 
 
@@ -55,9 +64,18 @@ class PDFProcessor(BaseProcessor):
                 
                 text_parts = []
                 formulas = []
+                total_pages = doc.page_count
                 
-                for page_num, page in enumerate(doc):
+                for page_num in range(total_pages):
+                    page = doc[page_num]
                     text = page.get_text()
+                    
+                    # Check if OCR is needed (scanned PDF with little text)
+                    if len(text.strip()) < 50 and OCR_AVAILABLE:
+                        logger.info(f"Page {page_num + 1} has minimal text, using OCR")
+                        ocr_text = self._extract_text_with_ocr(file_path, page_num)
+                        text = ocr_text if ocr_text else text
+                    
                     text_parts.append(f"--- Page {page_num + 1} ---\n{text}")
                     
                     page_formulas = self._detect_formulas(page)
@@ -96,6 +114,39 @@ class PDFProcessor(BaseProcessor):
             logger.warning(f"Metadata extraction partial: {e}")
         
         return metadata
+    
+    def _extract_text_with_ocr(self, file_path: str, page_num: int) -> str:
+        """Extract text from a specific page using OCR"""
+        if not OCR_AVAILABLE:
+            logger.warning("OCR not available, skipping")
+            return ""
+        
+        try:
+            # Convert specific page to image (page_num is 0-indexed, first_page is 1-indexed)
+            images = convert_from_path(
+                file_path, 
+                first_page=page_num + 1, 
+                last_page=page_num + 1,
+                dpi=300  # Higher DPI for better OCR accuracy
+            )
+            
+            if not images:
+                logger.warning(f"No images extracted from page {page_num + 1}")
+                return ""
+            
+            # OCR with Korean and English support
+            text = pytesseract.image_to_string(
+                images[0], 
+                lang='kor+eng',  # Korean + English
+                config='--psm 3'  # Automatic page segmentation
+            )
+            
+            logger.info(f"OCR extracted {len(text)} chars from page {page_num + 1}")
+            return text.strip()
+            
+        except Exception as e:
+            logger.error(f"OCR failed for page {page_num + 1}: {e}")
+            return ""
     
     def _detect_formulas(self, page) -> List[str]:
         return []
