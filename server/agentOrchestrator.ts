@@ -4544,18 +4544,6 @@ ${characterBriefs}
     console.log(`### 함수 시작 - generateMainResponse for ${agent.name} ###`);
     
     try {
-      // 🔥 에이전트의 문서들을 가져오기
-      const agentDocuments = await storage.getAgentDocuments(agent.id);
-      console.log(`[오케스트레이터] ${agent.name}에 연결된 문서 ${agentDocuments.length}개 발견`);
-      
-      // 문서를 OpenAI 형식으로 변환 (null 체크)
-      const availableDocuments = agentDocuments
-        .filter(doc => doc.content !== null)
-        .map(doc => ({
-          filename: doc.filename,
-          content: doc.content as string
-        }));
-
       // 🔥 에이전트 페르소나 강화
       const enhancedPersona = enhanceAgentPersona(
         agent.name,
@@ -4593,6 +4581,14 @@ ${characterBriefs}
         console.error('[generateMainResponse 관계 조회 실패]:', error);
       }
 
+      // 📚 RAG 컨텍스트 추가 (임베딩 기반 검색)
+      professionalPrompt = await enhancePromptWithRAG(
+        agent.id,
+        question,
+        professionalPrompt
+      );
+      console.log(`[📚 RAG Group Chat] ${agent.name}: 문서 기반 컨텍스트 검색 완료`);
+
       // 🌍 전달받은 언어 제약 사용 및 동적 언어 감지
       const additionalLanguageInstruction = languageConstraint;
       
@@ -4602,12 +4598,13 @@ ${characterBriefs}
       const userLanguage = languageConstraint ? langCode : 'ko'; // 언어 제약이 있으면 에이전트 언어 코드, 없으면 기본 한국어
 
       // 🔥 문서 지원이 포함된 generateChatResponse 사용 (관계 전달)
+      // 📚 RAG 컨텍스트가 이미 professionalPrompt에 포함되었으므로 빈 배열 전달
       const chatResponse = await generateChatResponse(
         question,
         agent.name,
         agent.description || '',
         conversationHistory.slice(-8), // 최근 8개 메시지만 사용
-        availableDocuments, // 🔥 문서 전달
+        [], // 📚 RAG 컨텍스트가 이미 프롬프트에 포함됨
         'general-llm', // 기본값
         enhancedPersona.speechStyle,
         enhancedPersona.personality,
@@ -4623,9 +4620,8 @@ ${characterBriefs}
         (agent as any).context ?? 'general' // 🎚️ 사용 맥락
       );
 
-      console.log(`[오케스트레이터] ${agent.name} 문서 기반 응답 생성 완료:`, {
-        content: chatResponse.message.slice(0, 100) + '...',
-        documentsUsed: chatResponse.usedDocuments.length
+      console.log(`[오케스트레이터] ${agent.name} RAG 기반 응답 생성 완료:`, {
+        content: chatResponse.message.slice(0, 100) + '...'
       });
 
       // 응답 반환 (프롬프트에서 1인칭 처리됨)
