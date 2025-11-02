@@ -12,9 +12,10 @@ def main():
         sys.exit(1)
     
     file_path = sys.argv[1]
+    original_name = sys.argv[2] if len(sys.argv) > 2 else None
     
     try:
-        processor = get_processor(file_path)
+        processor = get_processor(file_path, original_name)
         result = processor.process(file_path)
         print(json.dumps(result, ensure_ascii=False))
     except Exception as e:
