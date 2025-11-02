@@ -1980,33 +1980,73 @@ async function callOpenAIWithRetry<T>(
 
 export async function analyzeDocument(content: string, filename: string): Promise<DocumentAnalysis> {
   try {
+    console.log(`[📄 Document Analysis] 분석 시작: ${filename}, 길이: ${content.length}자`);
+    
+    // 문서가 너무 길면 앞부분만 사용 (토큰 제한)
+    const maxLength = 15000; // 약 5000 토큰
+    const truncatedContent = content.length > maxLength 
+      ? content.substring(0, maxLength) + "\n...(이하 생략)" 
+      : content;
+    
+    if (content.length > maxLength) {
+      console.log(`[⚠️  Document Analysis] 문서가 너무 김: ${content.length}자 → ${maxLength}자로 잘림`);
+    }
+    
     const response = await openai.chat.completions.create({
-      // Using GPT-4o for document analysis
       model: "gpt-4o",
       messages: [
         {
           role: "system",
-          content: "당신은 문서 분석 전문가입니다. 주어진 문서를 분석하여 요약, 주요 포인트, 전체 텍스트를 추출하세요. 응답은 JSON 형식으로 해주세요.",
+          content: `당신은 문서 분석 전문가입니다. 주어진 문서를 분석하여 다음 JSON 형식으로 응답하세요:
+
+{
+  "summary": "문서의 전체 요약 (2-3문장)",
+  "keyPoints": ["핵심 포인트 1", "핵심 포인트 2", "핵심 포인트 3"]
+}
+
+- summary는 문서의 핵심 내용을 간결하게 설명
+- keyPoints는 3-5개의 주요 포인트를 배열로 제공
+- 반드시 JSON 형식으로만 응답`,
         },
         {
           role: "user",
-          content: `다음 문서를 분석해주세요. 파일명: ${filename}\n\n내용:\n${content}`,
+          content: `파일명: ${filename}\n\n문서 내용:\n${truncatedContent}`,
         },
       ],
       response_format: { type: "json_object" },
+      max_tokens: 1000,
+      temperature: 0.3, // 더 일관된 응답
     });
 
-    const result = JSON.parse(response.choices[0].message.content || "{}");
+    const content_str = response.choices[0].message.content;
+    console.log(`[📄 Document Analysis] API 응답 받음: ${content_str?.length}자`);
+    
+    if (!content_str) {
+      console.error("[❌ Document Analysis] 응답 내용이 비어있음");
+      throw new Error("OpenAI returned empty response");
+    }
+    
+    const result = JSON.parse(content_str);
+    console.log(`[✅ Document Analysis] JSON 파싱 성공`);
+    console.log(`  - summary: ${result.summary?.substring(0, 50)}...`);
+    console.log(`  - keyPoints: ${result.keyPoints?.length}개`);
     
     return {
       summary: result.summary || "문서 요약이 생성되지 않았습니다.",
       keyPoints: result.keyPoints || [],
       extractedText: content,
     };
-  } catch (error) {
-    console.error("Document analysis failed:", error);
+  } catch (error: any) {
+    console.error("[❌ Document Analysis] 분석 실패:");
+    console.error(`  - 오류 메시지: ${error?.message}`);
+    console.error(`  - 오류 스택: ${error?.stack}`);
+    if (error?.response) {
+      console.error(`  - API 응답 상태: ${error.response.status}`);
+      console.error(`  - API 응답 데이터:`, error.response.data);
+    }
+    
     return {
-      summary: "문서 분석 중 오류가 발생했습니다.",
+      summary: `문서 분석 중 오류 발생: ${error?.message || 'Unknown error'}`,
       keyPoints: [],
       extractedText: content,
     };
