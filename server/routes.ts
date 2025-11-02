@@ -2560,12 +2560,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // 파일 업로드 처리
+      const documentResults: any[] = [];
       if (req.files && req.files.length > 0) {
         console.log(`Processing ${req.files.length} uploaded files for agent ${agentId}`);
         
         for (const file of req.files) {
           let filePath = file.path;
           let permanentPath = '';
+          const result: any = {
+            filename: file.originalname,
+            success: false
+          };
+          
           try {
             // 파일을 uploads 폴더로 영구 저장
             const uploadDir = path.join(process.cwd(), 'uploads');
@@ -2575,9 +2581,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
             permanentPath = path.join(uploadDir, file.filename || file.originalname);
             fs.copyFileSync(filePath, permanentPath);
             
+            console.log(`[1/3] 📄 로컬 텍스트 추출 시작: ${file.originalname}`);
             // 파일을 에이전트와 연결된 문서로 저장
             const extractedText = await extractTextFromFile(file.path, file.mimetype);
+            result.textLength = extractedText?.length || 0;
+            console.log(`[1/3] ✅ 텍스트 추출 완료: ${result.textLength}자`);
+            
+            console.log(`[2/3] 🤖 OpenAI 문서 분석 시작`);
             const analysis = await analyzeDocument(extractedText || "", file.originalname);
+            result.summary = analysis.summary;
+            console.log(`[2/3] ✅ OpenAI 분석 완료`);
             
             const documentData = {
               agentId: agentId,
@@ -2595,21 +2608,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
             };
             
             const document = await storage.createDocument(documentData);
+            result.documentId = document.id;
             console.log(`Document created successfully for agent ${agentId}: ${file.originalname}`);
             
             // RAG 처리 (문서 청크 생성)
-            console.log('[Document Upload] Starting RAG chunk generation...');
+            console.log('[3/3] 🔍 RAG 청크 생성 시작...');
             const ragResult = await processDocument(permanentPath, document.id, agentId);
             
             if (!ragResult.success) {
-              console.error('[Document Upload] RAG processing failed:', ragResult.error);
-              console.error('[Document Upload] This means the document cannot be used for RAG-enhanced responses');
+              console.error('[3/3] ❌ RAG 처리 실패:', ragResult.error);
+              result.ragError = ragResult.error;
+              result.ragChunks = 0;
             } else {
-              console.log(`[Document Upload] Successfully generated ${ragResult.chunks} RAG chunks`);
+              console.log(`[3/3] ✅ RAG 청크 ${ragResult.chunks}개 생성 완료`);
+              result.ragChunks = ragResult.chunks;
+              result.success = true;
             }
           } catch (fileError) {
             console.error(`Error processing file ${file.originalname}:`, fileError);
-            // 파일 처리 실패 시에도 에이전트 업데이트는 계속 진행
+            result.error = fileError instanceof Error ? fileError.message : String(fileError);
           } finally {
             // 항상 업로드된 파일 정리 (비동기)
             try {
@@ -2618,6 +2635,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
               console.error(`Failed to cleanup temp file ${filePath}:`, unlinkError);
             }
           }
+          
+          documentResults.push(result);
         }
       }
 
@@ -2626,7 +2645,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({
         success: true,
         message: "Agent updated successfully",
-        agent: updatedAgent
+        agent: updatedAgent,
+        documentResults: documentResults.length > 0 ? documentResults : undefined
       });
     } catch (error) {
       console.error("Error updating agent:", error);

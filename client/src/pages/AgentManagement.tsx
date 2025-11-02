@@ -518,10 +518,37 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
 
       if (!response.ok) throw new Error('Failed to update agent');
 
-      toast({
-        title: t('chat:agentManagement.editModal.updateSuccess'),
-        description: t('chat:agentManagement.editModal.updateSuccessDesc'),
-      });
+      const result = await response.json();
+      
+      // 문서 업로드 결과가 있으면 상세 정보 표시
+      if (result.documentResults && result.documentResults.length > 0) {
+        const successCount = result.documentResults.filter((r: any) => r.success).length;
+        const failCount = result.documentResults.length - successCount;
+        
+        // 각 파일별 처리 결과 메시지 생성
+        const details = result.documentResults.map((doc: any) => {
+          if (doc.success) {
+            return `✅ ${doc.filename}\n   📄 추출: ${doc.textLength}자 | 🔍 RAG: ${doc.ragChunks}개 청크`;
+          } else {
+            return `❌ ${doc.filename}\n   오류: ${doc.error || doc.ragError || '알 수 없는 오류'}`;
+          }
+        }).join('\n\n');
+        
+        toast({
+          title: `✨ 에이전트 업데이트 완료 (문서 ${successCount}/${result.documentResults.length}개 성공)`,
+          description: (
+            <div className="text-sm whitespace-pre-wrap font-mono mt-2">
+              {details}
+            </div>
+          ),
+          duration: 8000,
+        });
+      } else {
+        toast({
+          title: t('chat:agentManagement.editModal.updateSuccess'),
+          description: t('chat:agentManagement.editModal.updateSuccessDesc'),
+        });
+      }
 
       setShowEditModal(false);
       setEditingAgent(null);
