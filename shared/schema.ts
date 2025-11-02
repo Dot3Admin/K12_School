@@ -636,7 +636,15 @@ export const documents = pgTable("documents", {
   connectedAgents: jsonb("connected_agents").default(JSON.stringify([])), // Connected agents list
   isVisibleToUsers: boolean("is_visible_to_users").default(true), // 일반 사용자에게 보이는지 여부
   isUsedForTraining: boolean("is_used_for_training").default(true), // 에이전트 학습에 사용할지 여부
-  visionAnalysis: jsonb("vision_analysis"), // Vision API 분석 정보 { diagramCount, recommendVision, visionScore, estimatedCost, hasVisionProcessed }
+  visionAnalysis: jsonb("vision_analysis"), // Vision API analysis metadata (user-driven)
+  // Expected shape: {
+  //   diagramCount: number,        // Number of detected diagrams/charts
+  //   recommendVision: boolean,    // Whether Vision API is recommended
+  //   visionScore: number,         // 0-10 score indicating diagram density
+  //   estimatedCost: number,       // Estimated cost in USD (with Sharp optimization)
+  //   hasVisionProcessed: boolean, // Whether Vision API has been run
+  //   reasons?: string[]           // Reasons for recommendation
+  // }
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
