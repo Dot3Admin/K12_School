@@ -1766,7 +1766,9 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                     {agentDocuments.map((doc: any) => {
                       const visionAnalysis = doc.visionAnalysis;
                       const isPDF = doc.originalName?.toLowerCase().endsWith('.pdf');
-                      const showVisionRecommendation = isPDF && visionAnalysis?.recommendVision && !visionAnalysis?.hasVisionProcessed;
+                      const hasVisionAnalysis = isPDF && visionAnalysis;
+                      const hasVisionProcessed = visionAnalysis?.hasVisionProcessed;
+                      const showVisionButton = isPDF && !hasVisionProcessed;
                       
                       return (
                       <div key={doc.id} className="border rounded-lg p-3 bg-white hover:bg-gray-50 transition-colors">
@@ -1780,6 +1782,12 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                               <span className="text-xs text-gray-500 flex-shrink-0">
                                 ({(doc.size / 1024 / 1024).toFixed(2)} MB)
                               </span>
+                              {hasVisionProcessed && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-green-100 text-green-700 rounded-full text-xs font-medium">
+                                  <Sparkles className="w-3 h-3" />
+                                  Vision 완료
+                                </span>
+                              )}
                             </div>
                             
                             {/* 문서 정보 표시 */}
@@ -1793,39 +1801,56 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                                 <span>{new Date(doc.createdAt).toLocaleDateString('ko-KR')}</span>
                               </div>
                               
-                              {/* Vision 분석 정보 */}
-                              {showVisionRecommendation && (
-                                <div className="mt-2 p-2 bg-blue-50 border border-blue-200 rounded">
+                              {/* Vision 분석 정보 (항상 표시) */}
+                              {hasVisionAnalysis && (
+                                <div className={`mt-2 p-2 border rounded ${
+                                  visionAnalysis.recommendVision 
+                                    ? 'bg-blue-50 border-blue-200' 
+                                    : 'bg-gray-50 border-gray-200'
+                                }`}>
                                   <div className="flex items-start gap-2">
-                                    <Sparkles className="w-3.5 h-3.5 text-blue-600 flex-shrink-0 mt-0.5" />
+                                    <Sparkles className={`w-3.5 h-3.5 flex-shrink-0 mt-0.5 ${
+                                      visionAnalysis.recommendVision ? 'text-blue-600' : 'text-gray-500'
+                                    }`} />
                                     <div className="flex-1">
-                                      <div className="font-medium text-blue-900 text-xs">Vision API 권장</div>
-                                      <div className="text-xs text-blue-700 mt-0.5">
-                                        • 다이어그램: {visionAnalysis.diagramCount}개 추정<br/>
-                                        • 정확도 향상: +{Math.round((visionAnalysis.visionScore / 10) * 150)}%<br/>
+                                      <div className={`font-medium text-xs ${
+                                        visionAnalysis.recommendVision ? 'text-blue-900' : 'text-gray-700'
+                                      }`}>
+                                        {visionAnalysis.recommendVision ? 'Vision API 권장' : 'Vision 분석 결과'}
+                                      </div>
+                                      <div className={`text-xs mt-0.5 ${
+                                        visionAnalysis.recommendVision ? 'text-blue-700' : 'text-gray-600'
+                                      }`}>
+                                        • 다이어그램: {visionAnalysis.diagramCount || 0}개 감지<br/>
+                                        • Vision 점수: {visionAnalysis.visionScore || 0}/10<br/>
                                         • 예상 비용: ${visionAnalysis.estimatedCost?.toFixed(4) || '0.0000'}
+                                        {visionAnalysis.recommendVision && (
+                                          <>
+                                            <br/>• 정확도 향상: 약 +{Math.round((visionAnalysis.visionScore / 10) * 150)}% 예상
+                                          </>
+                                        )}
                                       </div>
                                       {visionAnalysis.reasons?.length > 0 && (
-                                        <div className="text-xs text-blue-600 mt-1">
-                                          이유: {visionAnalysis.reasons[0]}
+                                        <div className={`text-xs mt-1 ${
+                                          visionAnalysis.recommendVision ? 'text-blue-600' : 'text-gray-500'
+                                        }`}>
+                                          {visionAnalysis.reasons[0]}
+                                        </div>
+                                      )}
+                                      {!visionAnalysis.recommendVision && (
+                                        <div className="text-xs text-gray-500 mt-1">
+                                          텍스트 기반 문서로 판단됩니다. 필요시 Vision API를 수동으로 실행할 수 있습니다.
                                         </div>
                                       )}
                                     </div>
                                   </div>
                                 </div>
                               )}
-                              
-                              {visionAnalysis?.hasVisionProcessed && (
-                                <div className="mt-1 flex items-center gap-1 text-green-600">
-                                  <Sparkles className="w-3 h-3" />
-                                  <span className="text-xs">Vision API 처리 완료</span>
-                                </div>
-                              )}
                             </div>
                           </div>
                           
                           <div className="flex gap-2 flex-shrink-0">
-                            {showVisionRecommendation && (
+                            {showVisionButton && (
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -1834,7 +1859,10 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                                   reprocessVisionMutation.mutate(doc.id);
                                 }}
                                 disabled={reprocessingDocumentId === doc.id || reprocessVisionMutation.isPending}
-                                className="border-blue-300 text-blue-700 hover:bg-blue-50"
+                                className={visionAnalysis?.recommendVision 
+                                  ? "border-blue-300 text-blue-700 hover:bg-blue-50" 
+                                  : "border-gray-300 text-gray-700 hover:bg-gray-50"
+                                }
                               >
                                 {reprocessingDocumentId === doc.id ? (
                                   <div className="flex items-center gap-1">
