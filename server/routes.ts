@@ -1915,7 +1915,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Document not found" });
       }
 
-      const filePath = path.join('uploads', document.filename);
+      // Use absolute path to uploads directory
+      const filePath = path.join(__dirname, '..', 'uploads', document.filename);
+      
+      console.log(`[Vision Reprocess] Checking file: ${filePath}`);
+      console.log(`[Vision Reprocess] File exists: ${fs.existsSync(filePath)}`);
       
       if (!fs.existsSync(filePath)) {
         return res.status(404).json({ message: "Original file not found" });
