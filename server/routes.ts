@@ -2705,6 +2705,80 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get agent documents
+  app.get('/api/agents/:id/documents', isAuthenticated, async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      // Check if user has permission to view this agent's documents
+      const agent = await storage.getAgent(agentId);
+      const userType = req.user.userType;
+      if (!agent || (agent.managerId !== userId && agent.creatorId !== userId && userType !== 'admin' && userId !== 'master_admin')) {
+        return res.status(403).json({ message: "Unauthorized to view this agent's documents" });
+      }
+
+      // Get all documents for this agent
+      const documents = await storage.getAgentDocuments(agentId);
+      
+      // Get chunk counts for each document
+      const documentsWithChunks = await Promise.all(
+        documents.map(async (doc: any) => {
+          const chunks = await db.select().from(agentDocumentChunks).where(eq(agentDocumentChunks.documentId, doc.id));
+          return {
+            ...doc,
+            chunkCount: chunks.length
+          };
+        })
+      );
+
+      res.json(documentsWithChunks);
+    } catch (error) {
+      console.error("Error fetching agent documents:", error);
+      res.status(500).json({ message: "Failed to fetch documents" });
+    }
+  });
+
+  // Delete document
+  app.delete('/api/documents/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      if (isNaN(documentId)) {
+        return res.status(400).json({ message: "Invalid document ID" });
+      }
+
+      // Get document to check permissions
+      const document = await storage.getDocument(documentId);
+      if (!document) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+
+      // Check if user has permission to delete this document
+      const agent = await storage.getAgent(document.agentId);
+      const userType = req.user.userType;
+      if (!agent || (agent.managerId !== userId && agent.creatorId !== userId && userType !== 'admin' && userId !== 'master_admin')) {
+        return res.status(403).json({ message: "Unauthorized to delete this document" });
+      }
+
+      // Delete associated RAG chunks first
+      await db.delete(agentDocumentChunks).where(eq(agentDocumentChunks.documentId, documentId));
+      
+      // Delete the document
+      await storage.deleteDocument(documentId);
+
+      res.json({ success: true, message: "Document deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting document:", error);
+      res.status(500).json({ message: "Failed to delete document" });
+    }
+  });
+
   // Agent settings update endpoint (for chatbot settings including web search)
   app.patch('/api/agents/:id/settings', isAuthenticated, async (req: any, res) => {
     try {

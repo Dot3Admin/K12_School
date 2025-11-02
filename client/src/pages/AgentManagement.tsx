@@ -133,6 +133,10 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
   }
   const [fileProcessingStatuses, setFileProcessingStatuses] = useState<FileProcessingStatus[]>([]);
   
+  // 문서 삭제 다이얼로그 상태
+  const [deleteDocumentDialogOpen, setDeleteDocumentDialogOpen] = useState(false);
+  const [documentToDelete, setDocumentToDelete] = useState<{ id: number; originalName: string } | null>(null);
+  
   const [editForm, setEditForm] = useState({
     name: "",
     persona: "",
@@ -433,6 +437,46 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
       toast({
         title: "삭제 실패",
         description: "캐릭터 삭제 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // 에이전트 문서 목록 조회
+  const { data: agentDocuments = [], isLoading: isLoadingDocuments } = useQuery({
+    queryKey: [`/api/agents/${editingAgent?.id}/documents`],
+    enabled: !!editingAgent?.id && showEditModal,
+    queryFn: async () => {
+      const response = await fetch(`/api/agents/${editingAgent.id}/documents`);
+      if (!response.ok) throw new Error('Failed to fetch documents');
+      return response.json();
+    }
+  });
+
+  // 문서 삭제 뮤테이션
+  const deleteDocumentMutation = useMutation({
+    mutationFn: async (documentId: number) => {
+      const response = await fetch(`/api/documents/${documentId}`, {
+        method: 'DELETE',
+      });
+      if (!response.ok) throw new Error('Failed to delete document');
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "문서 삭제 완료",
+        description: "문서가 성공적으로 삭제되었습니다.",
+      });
+      // 문서 목록 새로고침
+      queryClient.invalidateQueries({ queryKey: [`/api/agents/${editingAgent?.id}/documents`] });
+      // 다이얼로그 닫기
+      setDeleteDocumentDialogOpen(false);
+      setDocumentToDelete(null);
+    },
+    onError: () => {
+      toast({
+        title: "삭제 실패",
+        description: "문서 삭제 중 오류가 발생했습니다.",
         variant: "destructive",
       });
     },
@@ -1659,6 +1703,71 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
               )}
             </div>
 
+            {/* 업로드된 문서 목록 */}
+            <div>
+              <Label>업로드된 문서</Label>
+              {isLoadingDocuments ? (
+                <div className="mt-2 flex items-center justify-center p-6 border border-dashed rounded-lg bg-gray-50">
+                  <div className="flex items-center gap-2 text-gray-500">
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-600"></div>
+                    <span className="text-sm">문서 목록 불러오는 중...</span>
+                  </div>
+                </div>
+              ) : agentDocuments.length === 0 ? (
+                <div className="mt-2 flex items-center justify-center p-6 border border-dashed rounded-lg bg-gray-50">
+                  <p className="text-sm text-gray-500">업로드된 문서가 없습니다.</p>
+                </div>
+              ) : (
+                <div className="mt-2">
+                  <div className="text-xs text-gray-500 mb-2">{agentDocuments.length}개의 문서</div>
+                  <div className="space-y-2 max-h-60 overflow-y-auto">
+                    {agentDocuments.map((doc: any) => (
+                      <div key={doc.id} className="border rounded-lg p-3 bg-white hover:bg-gray-50 transition-colors">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <FileText className="w-4 h-4 text-gray-500 flex-shrink-0" />
+                              <span className="text-sm font-medium text-gray-900 truncate">
+                                {doc.originalName}
+                              </span>
+                              <span className="text-xs text-gray-500 flex-shrink-0">
+                                ({(doc.size / 1024 / 1024).toFixed(2)} MB)
+                              </span>
+                            </div>
+                            
+                            {/* 문서 정보 표시 */}
+                            <div className="mt-1 text-xs text-gray-600 space-y-0.5">
+                              {doc.description && (
+                                <div className="line-clamp-2">{doc.description}</div>
+                              )}
+                              <div className="flex items-center gap-3 text-gray-500">
+                                <span>📄 추출: {doc.content?.length || 0}자</span>
+                                <span>🔍 RAG: {doc.chunkCount || 0}개 청크</span>
+                                <span>{new Date(doc.createdAt).toLocaleDateString('ko-KR')}</span>
+                              </div>
+                            </div>
+                          </div>
+                          
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            onClick={() => {
+                              setDocumentToDelete({ id: doc.id, originalName: doc.originalName });
+                              setDeleteDocumentDialogOpen(true);
+                            }}
+                            disabled={deleteDocumentMutation.isPending}
+                            className="flex-shrink-0"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* 버튼들 */}
             <div className="flex justify-end gap-3">
               <Button
@@ -1710,6 +1819,43 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
               className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
             >
               삭제
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* 문서 삭제 확인 다이얼로그 */}
+      <AlertDialog open={deleteDocumentDialogOpen} onOpenChange={setDeleteDocumentDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>문서 삭제 확인</AlertDialogTitle>
+            <AlertDialogDescription>
+              정말 <span className="font-semibold text-gray-900 dark:text-gray-100">{documentToDelete?.originalName}</span>을(를) 삭제하시겠습니까?
+              <div className="mt-2 text-sm">
+                이 문서와 관련된 모든 RAG 청크도 함께 삭제됩니다. 이 작업은 되돌릴 수 없습니다.
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel 
+              onClick={() => {
+                setDeleteDocumentDialogOpen(false);
+                setDocumentToDelete(null);
+              }}
+              disabled={deleteDocumentMutation.isPending}
+            >
+              취소
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (documentToDelete) {
+                  deleteDocumentMutation.mutate(documentToDelete.id);
+                }
+              }}
+              disabled={deleteDocumentMutation.isPending}
+              className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
+            >
+              {deleteDocumentMutation.isPending ? '삭제 중...' : '삭제'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
