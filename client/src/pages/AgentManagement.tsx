@@ -119,6 +119,20 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
   const [editingAgent, setEditingAgent] = useState<any>(null);
   const [showEditModal, setShowEditModal] = useState(false);
   const [isProcessingDocuments, setIsProcessingDocuments] = useState(false);
+  
+  // 파일별 처리 상태
+  interface FileProcessingStatus {
+    file: File;
+    status: 'pending' | 'processing' | 'success' | 'error';
+    stage?: string; // 현재 단계 (텍스트 추출, OpenAI 분석, RAG 생성)
+    result?: {
+      textLength?: number;
+      ragChunks?: number;
+      error?: string;
+    };
+  }
+  const [fileProcessingStatuses, setFileProcessingStatuses] = useState<FileProcessingStatus[]>([]);
+  
   const [editForm, setEditForm] = useState({
     name: "",
     persona: "",
@@ -572,10 +586,90 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
+      const newFiles = Array.from(e.target.files || []);
       setEditForm(prev => ({
         ...prev,
-        files: Array.from(e.target.files || [])
+        files: newFiles
       }));
+      
+      // 파일별 처리 상태 초기화
+      setFileProcessingStatuses(newFiles.map(file => ({
+        file,
+        status: 'pending'
+      })));
+    }
+  };
+  
+  // 개별 파일 처리 함수
+  const handleProcessSingleFile = async (fileIndex: number) => {
+    if (!editingAgent) return;
+    
+    const fileStatus = fileProcessingStatuses[fileIndex];
+    if (!fileStatus || fileStatus.status === 'processing') return;
+    
+    // 처리 시작
+    setFileProcessingStatuses(prev => prev.map((fs, idx) => 
+      idx === fileIndex ? { ...fs, status: 'processing', stage: '📄 로컬 텍스트 추출' } : fs
+    ));
+    
+    try {
+      const formData = new FormData();
+      formData.append('files', fileStatus.file);
+      
+      const response = await fetch(`/api/agents/${editingAgent.id}`, {
+        method: 'PATCH',
+        body: formData,
+      });
+      
+      if (!response.ok) throw new Error('Failed to process file');
+      
+      const result = await response.json();
+      
+      // 처리 결과 업데이트
+      if (result.documentResults && result.documentResults.length > 0) {
+        const docResult = result.documentResults[0];
+        
+        setFileProcessingStatuses(prev => prev.map((fs, idx) => 
+          idx === fileIndex ? {
+            ...fs,
+            status: docResult.success ? 'success' : 'error',
+            stage: docResult.success ? '✅ 완료' : '❌ 실패',
+            result: {
+              textLength: docResult.textLength,
+              ragChunks: docResult.ragChunks,
+              error: docResult.error || docResult.ragError
+            }
+          } : fs
+        ));
+        
+        toast({
+          title: docResult.success ? '✅ 문서 처리 완료' : '❌ 문서 처리 실패',
+          description: docResult.success 
+            ? `📄 추출: ${docResult.textLength}자 | 🔍 RAG: ${docResult.ragChunks}개 청크`
+            : `오류: ${docResult.error || docResult.ragError || '알 수 없는 오류'}`,
+          variant: docResult.success ? 'default' : 'destructive',
+          duration: 5000,
+        });
+      }
+      
+      // 에이전트 목록 새로고침
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
+      
+    } catch (error) {
+      setFileProcessingStatuses(prev => prev.map((fs, idx) => 
+        idx === fileIndex ? {
+          ...fs,
+          status: 'error',
+          stage: '❌ 실패',
+          result: { error: error instanceof Error ? error.message : '처리 실패' }
+        } : fs
+      ));
+      
+      toast({
+        title: '❌ 문서 처리 실패',
+        description: error instanceof Error ? error.message : '처리 중 오류가 발생했습니다',
+        variant: 'destructive',
+      });
     }
   };
 
@@ -1502,27 +1596,65 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                 )}
               </div>
               {editForm.files.length > 0 && (
-                <div className="mt-2 space-y-1">
-                  {editForm.files.map((file, index) => (
-                    <div key={index} className="text-sm text-gray-600">
-                      {file.name} ({(file.size / 1024 / 1024).toFixed(2)} MB)
-                    </div>
-                  ))}
-                </div>
-              )}
-              
-              {/* 문서 처리 중 표시 */}
-              {isProcessingDocuments && (
-                <div className="mt-3 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-                  <div className="flex items-center gap-3">
-                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
-                    <div>
-                      <p className="text-sm font-medium text-blue-900">문서 처리 중...</p>
-                      <p className="text-xs text-blue-700 mt-1">
-                        📄 로컬 텍스트 추출 → 🤖 OpenAI 분석 → 🔍 RAG 청크 생성
-                      </p>
-                    </div>
-                  </div>
+                <div className="mt-2 space-y-2">
+                  {editForm.files.map((file, index) => {
+                    const status = fileProcessingStatuses[index];
+                    return (
+                      <div key={index} className="border rounded-lg p-3 bg-gray-50">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-medium text-gray-900 truncate">
+                                {file.name}
+                              </span>
+                              <span className="text-xs text-gray-500 flex-shrink-0">
+                                ({(file.size / 1024 / 1024).toFixed(2)} MB)
+                              </span>
+                            </div>
+                            
+                            {/* 처리 상태 표시 */}
+                            {status && status.status !== 'pending' && (
+                              <div className="mt-2">
+                                {status.status === 'processing' && (
+                                  <div className="flex items-center gap-2">
+                                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
+                                    <span className="text-xs text-blue-700">{status.stage}</span>
+                                  </div>
+                                )}
+                                
+                                {status.status === 'success' && status.result && (
+                                  <div className="text-xs text-green-700 space-y-1">
+                                    <div className="font-medium">{status.stage}</div>
+                                    <div>📄 추출: {status.result.textLength}자 | 🔍 RAG: {status.result.ragChunks}개 청크</div>
+                                  </div>
+                                )}
+                                
+                                {status.status === 'error' && (
+                                  <div className="text-xs text-red-700 space-y-1">
+                                    <div className="font-medium">{status.stage}</div>
+                                    <div>오류: {status.result?.error || '알 수 없는 오류'}</div>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                          
+                          <Button
+                            size="sm"
+                            variant={status?.status === 'success' ? 'outline' : 'default'}
+                            onClick={() => handleProcessSingleFile(index)}
+                            disabled={status?.status === 'processing'}
+                            className="flex-shrink-0"
+                          >
+                            {status?.status === 'processing' ? '처리 중...' : 
+                             status?.status === 'success' ? '재처리' : 
+                             status?.status === 'error' ? '다시 시도' : 
+                             '처리'}
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
