@@ -29,7 +29,9 @@ import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix"
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
-import { agentDocumentChunks } from '@shared/schema';
+import { agentDocumentChunks, documents } from '@shared/schema';
+import { db } from './db';
+import { eq } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
 import { smartSplit, shouldSplit } from "./utils/textSplitter";
 import { processDocument } from "./documentProcessor";
@@ -1895,6 +1897,66 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error reprocessing document:", error);
       res.status(500).json({ message: "Failed to reprocess document" });
+    }
+  });
+
+  // Reprocess document with Vision API
+  app.post('/api/documents/:id/reprocess-vision', isAuthenticated, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+
+      if (isNaN(documentId)) {
+        return res.status(400).json({ message: "Invalid document ID" });
+      }
+
+      const document = await storage.getDocument(documentId);
+
+      if (!document) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+
+      const filePath = path.join('uploads', document.filename);
+      
+      if (!fs.existsSync(filePath)) {
+        return res.status(404).json({ message: "Original file not found" });
+      }
+
+      const isPDF = document.originalName.toLowerCase().endsWith('.pdf');
+      if (!isPDF) {
+        return res.status(400).json({ message: "Vision API is only available for PDF files" });
+      }
+
+      console.log('Vision API reprocessing document:', document.originalName);
+      
+      const visionStart = Date.now();
+      
+      const result = await processDocument(filePath, documentId, document.agentId, document.originalName);
+      
+      const visionDuration = ((Date.now() - visionStart) / 1000).toFixed(1);
+      
+      console.log(`Vision API analysis completed in ${visionDuration}s`);
+      
+      const updatedDoc = await storage.getDocument(documentId);
+      const visionAnalysis: any = updatedDoc?.visionAnalysis || {};
+      visionAnalysis.hasVisionProcessed = true;
+      
+      await db.update(documents)
+        .set({
+          visionAnalysis: visionAnalysis
+        })
+        .where(eq(documents.id, documentId));
+
+      res.json({
+        message: "Document reprocessed with Vision API successfully",
+        visionDuration,
+        success: result.success
+      });
+    } catch (error) {
+      console.error("Error reprocessing document with Vision API:", error);
+      res.status(500).json({ 
+        message: "Failed to reprocess document with Vision API",
+        error: error instanceof Error ? error.message : String(error)
+      });
     }
   });
 

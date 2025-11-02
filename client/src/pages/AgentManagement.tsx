@@ -482,6 +482,38 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     },
   });
 
+  // Vision API 재처리 뮤테이션
+  const [reprocessingDocumentId, setReprocessingDocumentId] = useState<number | null>(null);
+  const reprocessVisionMutation = useMutation({
+    mutationFn: async (documentId: number) => {
+      const response = await fetch(`/api/documents/${documentId}/reprocess-vision`, {
+        method: 'POST',
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to reprocess document');
+      }
+      return response.json();
+    },
+    onSuccess: (data, documentId) => {
+      toast({
+        title: "Vision API 처리 완료",
+        description: `문서가 성공적으로 재처리되었습니다 (${data.visionDuration}초)`,
+      });
+      // 문서 목록 새로고침
+      queryClient.invalidateQueries({ queryKey: [`/api/agents/${editingAgent?.id}/documents`] });
+      setReprocessingDocumentId(null);
+    },
+    onError: (error: any, documentId) => {
+      toast({
+        title: "Vision API 처리 실패",
+        description: error.message || "Vision API 재처리 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+      setReprocessingDocumentId(null);
+    },
+  });
+
   const handleRelationshipChange = (agentId: number, relationship: RelationshipType) => {
     setAgentRelationships(prev => ({
       ...prev,
@@ -1731,7 +1763,12 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                 <div className="mt-2">
                   <div className="text-xs text-gray-500 mb-2">{agentDocuments.length}개의 문서</div>
                   <div className="space-y-2 max-h-60 overflow-y-auto">
-                    {agentDocuments.map((doc: any) => (
+                    {agentDocuments.map((doc: any) => {
+                      const visionAnalysis = doc.visionAnalysis;
+                      const isPDF = doc.originalName?.toLowerCase().endsWith('.pdf');
+                      const showVisionRecommendation = isPDF && visionAnalysis?.recommendVision && !visionAnalysis?.hasVisionProcessed;
+                      
+                      return (
                       <div key={doc.id} className="border rounded-lg p-3 bg-white hover:bg-gray-50 transition-colors">
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex-1 min-w-0">
@@ -1755,24 +1792,79 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                                 <span>🔍 RAG: {doc.chunkCount || 0}개 청크</span>
                                 <span>{new Date(doc.createdAt).toLocaleDateString('ko-KR')}</span>
                               </div>
+                              
+                              {/* Vision 분석 정보 */}
+                              {showVisionRecommendation && (
+                                <div className="mt-2 p-2 bg-blue-50 border border-blue-200 rounded">
+                                  <div className="flex items-start gap-2">
+                                    <Sparkles className="w-3.5 h-3.5 text-blue-600 flex-shrink-0 mt-0.5" />
+                                    <div className="flex-1">
+                                      <div className="font-medium text-blue-900 text-xs">Vision API 권장</div>
+                                      <div className="text-xs text-blue-700 mt-0.5">
+                                        • 다이어그램: {visionAnalysis.diagramCount}개 추정<br/>
+                                        • 정확도 향상: +{Math.round((visionAnalysis.visionScore / 10) * 150)}%<br/>
+                                        • 예상 비용: ${visionAnalysis.estimatedCost?.toFixed(4) || '0.0000'}
+                                      </div>
+                                      {visionAnalysis.reasons?.length > 0 && (
+                                        <div className="text-xs text-blue-600 mt-1">
+                                          이유: {visionAnalysis.reasons[0]}
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
+                              
+                              {visionAnalysis?.hasVisionProcessed && (
+                                <div className="mt-1 flex items-center gap-1 text-green-600">
+                                  <Sparkles className="w-3 h-3" />
+                                  <span className="text-xs">Vision API 처리 완료</span>
+                                </div>
+                              )}
                             </div>
                           </div>
                           
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            onClick={() => {
-                              setDocumentToDelete({ id: doc.id, originalName: doc.originalName });
-                              setDeleteDocumentDialogOpen(true);
-                            }}
-                            disabled={deleteDocumentMutation.isPending}
-                            className="flex-shrink-0"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </Button>
+                          <div className="flex gap-2 flex-shrink-0">
+                            {showVisionRecommendation && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setReprocessingDocumentId(doc.id);
+                                  reprocessVisionMutation.mutate(doc.id);
+                                }}
+                                disabled={reprocessingDocumentId === doc.id || reprocessVisionMutation.isPending}
+                                className="border-blue-300 text-blue-700 hover:bg-blue-50"
+                              >
+                                {reprocessingDocumentId === doc.id ? (
+                                  <div className="flex items-center gap-1">
+                                    <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-blue-600"></div>
+                                    <span className="text-xs">처리 중...</span>
+                                  </div>
+                                ) : (
+                                  <div className="flex items-center gap-1">
+                                    <Sparkles className="w-3.5 h-3.5" />
+                                    <span className="text-xs">Vision API</span>
+                                  </div>
+                                )}
+                              </Button>
+                            )}
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              onClick={() => {
+                                setDocumentToDelete({ id: doc.id, originalName: doc.originalName });
+                                setDeleteDocumentDialogOpen(true);
+                              }}
+                              disabled={deleteDocumentMutation.isPending}
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </Button>
+                          </div>
                         </div>
                       </div>
-                    ))}
+                    );
+                    })}
                   </div>
                 </div>
               )}
