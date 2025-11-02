@@ -780,16 +780,62 @@ export async function analyzeDocumentStructure(
     reasons.push(`페이지당 텍스트 중간 (${Math.round(avgCharsPerPage)}자) - 일부 시각 자료 포함 가능`);
   }
   
-  const diagramKeywords = ['그림', '도표', 'figure', 'chart', 'graph', 'diagram', 'table', '표'];
-  const foundKeywords = diagramKeywords.filter(kw => text.toLowerCase().includes(kw));
-  if (foundKeywords.length > 0) {
-    const keywordCount = foundKeywords.reduce((sum, kw) => {
-      const regex = new RegExp(kw, 'gi');
-      return sum + (text.match(regex) || []).length;
-    }, 0);
-    diagramCount += Math.floor(keywordCount * 0.5);
-    visionScore += Math.min(3, keywordCount * 0.5);
-    reasons.push(`다이어그램 키워드 ${foundKeywords.length}개 발견 (${keywordCount}회 언급)`);
+  // 카테고리별 키워드 정의 (우선순위 및 점수 가중치 포함)
+  const keywordCategories = {
+    // 지도/노선도 (가중치 높음: 8점)
+    maps: {
+      keywords: ['metro', 'subway', 'map', 'route', 'station', 'line', 'transfer', 'network', 
+                 '지하철', '노선', '역', '환승', '지도', '경로'],
+      weight: 8,
+      description: '지도/노선도'
+    },
+    // 복잡한 수식 (가중치 높음: 7점)
+    equations: {
+      keywords: ['equation', 'formula', 'mathematical', '수식', '공식', '∑', '∫', '√', '∂', '∞', 
+                 '±', '≤', '≥', '≠', '∈', '∀', '∃', 'theorem', '정리'],
+      weight: 7,
+      description: '수학/물리 수식'
+    },
+    // 복잡한 표 (가중치 높음: 6점)
+    tables: {
+      keywords: ['table', 'matrix', 'grid', 'cell', 'row', 'column', '표', '행', '열', '셀', 
+                 'thead', 'tbody', '|---', '┌', '└', '├'],
+      weight: 6,
+      description: '복잡한 표/행렬'
+    },
+    // 다이어그램/차트 (가중치 중간: 5점)
+    diagrams: {
+      keywords: ['그림', '도표', 'figure', 'chart', 'graph', 'diagram', 'flowchart', 'plot',
+                 'visualization', '시각화', '차트', '그래프'],
+      weight: 5,
+      description: '다이어그램/차트'
+    }
+  };
+  
+  // 각 카테고리별로 키워드 검색 및 점수 계산
+  let totalKeywordCount = 0;
+  const foundCategories: string[] = [];
+  
+  for (const [category, config] of Object.entries(keywordCategories)) {
+    const foundKeywords = config.keywords.filter(kw => {
+      const lowerText = text.toLowerCase();
+      return lowerText.includes(kw.toLowerCase());
+    });
+    
+    if (foundKeywords.length > 0) {
+      const keywordCount = foundKeywords.reduce((sum, kw) => {
+        const regex = new RegExp(kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+        return sum + (text.match(regex) || []).length;
+      }, 0);
+      
+      totalKeywordCount += keywordCount;
+      const categoryScore = Math.min(config.weight, keywordCount * 0.8);
+      visionScore += categoryScore;
+      diagramCount += Math.floor(keywordCount * 0.6);
+      
+      foundCategories.push(config.description);
+      reasons.push(`${config.description} 감지: ${foundKeywords.length}개 키워드 (${keywordCount}회 언급) → +${categoryScore.toFixed(1)}점`);
+    }
   }
   
   if (ocrUsed && ocrPages > 0) {

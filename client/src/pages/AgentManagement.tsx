@@ -1802,81 +1802,148 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                               </div>
                               
                               {/* Vision 분석 정보 (항상 표시) */}
-                              {hasVisionAnalysis && (
-                                <div className={`mt-2 p-2 border rounded ${
-                                  visionAnalysis.recommendVision 
-                                    ? 'bg-blue-50 border-blue-200' 
-                                    : 'bg-gray-50 border-gray-200'
-                                }`}>
-                                  <div className="flex items-start gap-2">
-                                    <Sparkles className={`w-3.5 h-3.5 flex-shrink-0 mt-0.5 ${
-                                      visionAnalysis.recommendVision ? 'text-blue-600' : 'text-gray-500'
-                                    }`} />
-                                    <div className="flex-1">
-                                      <div className={`font-medium text-xs ${
-                                        visionAnalysis.recommendVision ? 'text-blue-900' : 'text-gray-700'
-                                      }`}>
-                                        {visionAnalysis.recommendVision ? 'Vision API 권장' : 'Vision 분석 결과'}
-                                      </div>
-                                      <div className={`text-xs mt-0.5 ${
-                                        visionAnalysis.recommendVision ? 'text-blue-700' : 'text-gray-600'
-                                      }`}>
-                                        • 다이어그램: {visionAnalysis.diagramCount || 0}개 감지<br/>
-                                        • Vision 점수: {visionAnalysis.visionScore || 0}/10<br/>
-                                        • 예상 비용: ${visionAnalysis.estimatedCost?.toFixed(4) || '0.0000'}
-                                        {visionAnalysis.recommendVision && (
-                                          <>
-                                            <br/>• 정확도 향상: 약 +{Math.round((visionAnalysis.visionScore / 10) * 150)}% 예상
-                                          </>
+                              {hasVisionAnalysis && (() => {
+                                const score = visionAnalysis.visionScore || 0;
+                                const isHighPriority = score >= 7;
+                                const isMediumPriority = score >= 4 && score < 7;
+                                const isLowPriority = score < 4;
+                                
+                                return (
+                                  <div className={`mt-2 p-2 border rounded ${
+                                    isHighPriority 
+                                      ? 'bg-red-50 border-red-300' 
+                                      : isMediumPriority
+                                      ? 'bg-yellow-50 border-yellow-300'
+                                      : 'bg-gray-50 border-gray-200'
+                                  }`}>
+                                    <div className="flex items-start gap-2">
+                                      <div className="flex-shrink-0 mt-0.5">
+                                        {isHighPriority ? (
+                                          <span className="text-base">🔥</span>
+                                        ) : isMediumPriority ? (
+                                          <span className="text-base">⚠️</span>
+                                        ) : (
+                                          <span className="text-base">ℹ️</span>
                                         )}
                                       </div>
-                                      {visionAnalysis.reasons?.length > 0 && (
-                                        <div className={`text-xs mt-1 ${
-                                          visionAnalysis.recommendVision ? 'text-blue-600' : 'text-gray-500'
+                                      <div className="flex-1">
+                                        <div className={`font-bold text-xs ${
+                                          isHighPriority 
+                                            ? 'text-red-900' 
+                                            : isMediumPriority
+                                            ? 'text-yellow-900'
+                                            : 'text-gray-700'
                                         }`}>
-                                          {visionAnalysis.reasons[0]}
+                                          {isHighPriority && '🔥 강력 권장'}
+                                          {isMediumPriority && '⚠️ 권장'}
+                                          {isLowPriority && 'ℹ️ 선택 사항'}
                                         </div>
-                                      )}
-                                      {!visionAnalysis.recommendVision && (
-                                        <div className="text-xs text-gray-500 mt-1">
-                                          텍스트 기반 문서로 판단됩니다. 필요시 Vision API를 수동으로 실행할 수 있습니다.
+                                        <div className={`text-xs mt-0.5 ${
+                                          isHighPriority 
+                                            ? 'text-red-800' 
+                                            : isMediumPriority
+                                            ? 'text-yellow-800'
+                                            : 'text-gray-600'
+                                        }`}>
+                                          • Vision 점수: <strong>{score}/10</strong><br/>
+                                          • 다이어그램: {visionAnalysis.diagramCount || 0}개 감지<br/>
+                                          • 예상 비용: ${visionAnalysis.estimatedCost?.toFixed(4) || '0.0000'}
                                         </div>
-                                      )}
+                                        
+                                        {/* 점수별 설명 */}
+                                        <div className={`text-xs mt-1.5 font-medium ${
+                                          isHighPriority 
+                                            ? 'text-red-700' 
+                                            : isMediumPriority
+                                            ? 'text-yellow-700'
+                                            : 'text-gray-600'
+                                        }`}>
+                                          {isHighPriority && (
+                                            <>
+                                              ✅ Vision API 필수 실행 권장<br/>
+                                              → 지도/노선도/복잡한 수식/표 등이 포함되어 텍스트만으로는 이해 불가능합니다.
+                                            </>
+                                          )}
+                                          {isMediumPriority && (
+                                            <>
+                                              ✅ Vision API 실행 권장<br/>
+                                              → 일부 시각 자료가 있어 Vision API로 정확도를 크게 향상시킬 수 있습니다.
+                                            </>
+                                          )}
+                                          {isLowPriority && (
+                                            <>
+                                              텍스트 기반 문서로 판단됩니다.<br/>
+                                              필요하다면 Vision API를 수동으로 실행할 수 있습니다.
+                                            </>
+                                          )}
+                                        </div>
+                                        
+                                        {/* 감지된 이유 표시 */}
+                                        {visionAnalysis.reasons?.length > 0 && (
+                                          <div className={`text-xs mt-1.5 pt-1.5 border-t ${
+                                            isHighPriority 
+                                              ? 'border-red-200 text-red-600' 
+                                              : isMediumPriority
+                                              ? 'border-yellow-200 text-yellow-600'
+                                              : 'border-gray-200 text-gray-500'
+                                          }`}>
+                                            <strong>감지된 내용:</strong><br/>
+                                            {visionAnalysis.reasons.map((reason: string, idx: number) => (
+                                              <div key={idx}>• {reason}</div>
+                                            ))}
+                                          </div>
+                                        )}
+                                      </div>
                                     </div>
                                   </div>
-                                </div>
-                              )}
+                                );
+                              })()}
                             </div>
                           </div>
                           
                           <div className="flex gap-2 flex-shrink-0">
-                            {showVisionButton && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                  setReprocessingDocumentId(doc.id);
-                                  reprocessVisionMutation.mutate(doc.id);
-                                }}
-                                disabled={reprocessingDocumentId === doc.id || reprocessVisionMutation.isPending}
-                                className={visionAnalysis?.recommendVision 
-                                  ? "border-blue-300 text-blue-700 hover:bg-blue-50" 
-                                  : "border-gray-300 text-gray-700 hover:bg-gray-50"
-                                }
-                              >
-                                {reprocessingDocumentId === doc.id ? (
-                                  <div className="flex items-center gap-1">
-                                    <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-blue-600"></div>
-                                    <span className="text-xs">처리 중...</span>
-                                  </div>
-                                ) : (
-                                  <div className="flex items-center gap-1">
-                                    <Sparkles className="w-3.5 h-3.5" />
-                                    <span className="text-xs">Vision API</span>
-                                  </div>
-                                )}
-                              </Button>
-                            )}
+                            {showVisionButton && (() => {
+                              const score = visionAnalysis?.visionScore || 0;
+                              const isHighPriority = score >= 7;
+                              const isMediumPriority = score >= 4 && score < 7;
+                              
+                              return (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    setReprocessingDocumentId(doc.id);
+                                    reprocessVisionMutation.mutate(doc.id);
+                                  }}
+                                  disabled={reprocessingDocumentId === doc.id || reprocessVisionMutation.isPending}
+                                  className={
+                                    isHighPriority 
+                                      ? "border-red-400 bg-red-50 text-red-700 hover:bg-red-100 font-semibold" 
+                                      : isMediumPriority
+                                      ? "border-yellow-400 bg-yellow-50 text-yellow-700 hover:bg-yellow-100"
+                                      : "border-gray-300 text-gray-700 hover:bg-gray-50"
+                                  }
+                                >
+                                  {reprocessingDocumentId === doc.id ? (
+                                    <div className="flex items-center gap-1">
+                                      <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-current"></div>
+                                      <span className="text-xs">처리 중...</span>
+                                    </div>
+                                  ) : (
+                                    <div className="flex items-center gap-1">
+                                      {isHighPriority && <span>🔥</span>}
+                                      {isMediumPriority && <span>⚠️</span>}
+                                      {!isHighPriority && !isMediumPriority && <Sparkles className="w-3.5 h-3.5" />}
+                                      <span className="text-xs">
+                                        {isHighPriority && 'Vision (강력권장)'}
+                                        {isMediumPriority && 'Vision (권장)'}
+                                        {!isHighPriority && !isMediumPriority && 'Vision (선택)'}
+                                      </span>
+                                    </div>
+                                  )}
+                                </Button>
+                              );
+                            })()}
                             <Button
                               size="sm"
                               variant="destructive"
