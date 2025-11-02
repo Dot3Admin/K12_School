@@ -6,7 +6,7 @@ import { dirname } from 'path';
 import { db } from './db';
 import { agentDocumentChunks, documents } from '../shared/schema';
 import { eq } from 'drizzle-orm';
-import { analyzeDocument } from './openai';
+import { analyzeDocument, analyzePDFPageImage } from './openai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -61,18 +61,16 @@ export async function processDocument(filePath: string, documentId: number, agen
       console.log(`  - 🖼️  OCR 사용됨: ${processedDoc.metadata.ocr_pages}개 페이지`);
     }
     
-    // Step 2: Analyze document with OpenAI
+    // Step 2: Analyze document with OpenAI (Text + Vision API if enabled)
     console.log(`\n[2/4] 🤖 OpenAI 분석 시작...`);
     console.log(`  - 분석 대상: ${processedDoc.text.length.toLocaleString()}자`);
     console.log(`  - 예상 토큰 수: ~${Math.round(processedDoc.text.length / 3).toLocaleString()} 토큰`);
-    console.log(`  - 예상 소요 시간: 10-30초`);
-    console.log(`  - API 호출 중...`);
     
     const analysisStart = Date.now();
     const analysis = await analyzeDocument(processedDoc.text, originalName || 'document');
     const analysisDuration = ((Date.now() - analysisStart) / 1000).toFixed(1);
     
-    console.log(`\n  ✅ OpenAI 분석 완료 (${analysisDuration}초)`);
+    console.log(`\n  ✅ OpenAI 텍스트 분석 완료 (${analysisDuration}초)`);
     if (analysis.summary) {
       console.log(`  - 요약 길이: ${analysis.summary.length}자`);
       console.log(`  - 요약 미리보기: ${analysis.summary.substring(0, 80)}...`);
@@ -81,6 +79,35 @@ export async function processDocument(filePath: string, documentId: number, agen
     }
     if (analysis.keyPoints?.length) {
       console.log(`  - 핵심 포인트: ${analysis.keyPoints.length}개 추출됨`);
+    }
+    
+    // Vision API 분석 (PDF 파일이고 Vision API가 활성화된 경우)
+    const isVisionEnabled = process.env.ENABLE_VISION_API === 'true';
+    const isPDF = filePath.toLowerCase().endsWith('.pdf');
+    
+    if (isVisionEnabled && isPDF) {
+      try {
+        console.log(`\n  🖼️  Vision API 분석 시작...`);
+        const visionStart = Date.now();
+        
+        // PDF 페이지를 이미지로 변환하고 Vision API로 분석
+        const visionResult = await analyzeVisualContent(filePath, originalName);
+        const visionDuration = ((Date.now() - visionStart) / 1000).toFixed(1);
+        
+        if (visionResult) {
+          console.log(`\n  ✅ Vision API 분석 완료 (${visionDuration}초)`);
+          console.log(`  - 시각적 분석 길이: ${visionResult.length}자`);
+          
+          // Vision API 결과를 요약에 추가
+          analysis.summary = `[텍스트 분석]\n${analysis.summary}\n\n[시각적 분석]\n${visionResult}`;
+          console.log(`  - 통합 요약 길이: ${analysis.summary.length}자`);
+        }
+      } catch (visionError) {
+        console.error(`\n  ⚠️  Vision API 분석 실패:`, visionError instanceof Error ? visionError.message : visionError);
+        console.log(`  - 텍스트 분석 결과만 사용합니다`);
+      }
+    } else if (isPDF && !isVisionEnabled) {
+      console.log(`\n  ℹ️  Vision API 비활성화됨 (ENABLE_VISION_API=true로 활성화 가능)`);
     }
     
     // Step 3: Update document with analysis results (if documentId exists)
@@ -312,6 +339,120 @@ if __name__ == "__main__":
         resolve(chunks as RAGChunk[]);
       } catch (error) {
         reject(new Error(`Failed to parse Python RAG output: ${error}`));
+      }
+    });
+  });
+}
+
+// Vision API: PDF 시각적 콘텐츠 분석
+async function analyzeVisualContent(pdfPath: string, originalName?: string): Promise<string | null> {
+  return new Promise((resolve, reject) => {
+    const pythonScript = path.join(__dirname, 'document_processor', 'pdf_to_image.py');
+    
+    // PDF를 이미지로 변환하는 Python 스크립트 (PyMuPDF 사용 - 이미 설치됨)
+    const pdfToImageScript = `
+import sys
+import json
+import os
+import fitz  # PyMuPDF
+
+def main():
+    if len(sys.argv) < 2:
+        print(json.dumps({"error": "No PDF path provided"}))
+        sys.exit(1)
+    
+    pdf_path = sys.argv[1]
+    
+    try:
+        # PyMuPDF로 PDF 열기
+        doc = fitz.open(pdf_path)
+        
+        if len(doc) == 0:
+            print(json.dumps({"error": "PDF has no pages"}))
+            sys.exit(1)
+        
+        # 첫 페이지만 이미지로 변환 (비용 절감)
+        page = doc[0]
+        
+        # 페이지를 이미지로 렌더링 (150 DPI)
+        zoom = 150 / 72  # 72 DPI가 기본값
+        mat = fitz.Matrix(zoom, zoom)
+        pix = page.get_pixmap(matrix=mat)
+        
+        # 임시 이미지 파일로 저장
+        temp_dir = os.path.dirname(pdf_path)
+        image_path = os.path.join(temp_dir, "temp_vision_page_1.png")
+        pix.save(image_path)
+        
+        doc.close()
+        
+        print(json.dumps({"success": True, "image_path": image_path}))
+        
+    except Exception as e:
+        print(json.dumps({"error": str(e)}))
+        sys.exit(1)
+
+if __name__ == "__main__":
+    main()
+`;
+    
+    fs.writeFileSync(pythonScript, pdfToImageScript);
+    
+    const python = spawn('python3', [pythonScript, pdfPath]);
+    
+    let stdout = '';
+    let stderr = '';
+    
+    python.stdout.on('data', (data) => {
+      stdout += data.toString();
+    });
+    
+    python.stderr.on('data', (data) => {
+      stderr += data.toString();
+    });
+    
+    python.on('close', async (code) => {
+      if (code !== 0) {
+        console.error('[PDF to Image] stderr:', stderr);
+        reject(new Error(`PDF to image conversion failed: ${stderr}`));
+        return;
+      }
+      
+      try {
+        const result = JSON.parse(stdout);
+        
+        if (result.error) {
+          reject(new Error(result.error));
+          return;
+        }
+        
+        // Vision API로 이미지 분석
+        const imagePath = result.image_path;
+        
+        try {
+          // 노선도/지도로 추정하여 분석
+          const visionAnalysis = await analyzePDFPageImage(imagePath, 1, "map");
+          
+          // 임시 이미지 파일 삭제
+          try {
+            fs.unlinkSync(imagePath);
+          } catch (cleanupError) {
+            console.error('[Vision API] Failed to cleanup temp image:', cleanupError);
+          }
+          
+          resolve(visionAnalysis);
+        } catch (visionError) {
+          // Vision API 실패 시 임시 파일 정리
+          try {
+            fs.unlinkSync(imagePath);
+          } catch (cleanupError) {
+            // Ignore cleanup errors
+          }
+          reject(visionError);
+        }
+        
+      } catch (error) {
+        reject(new Error(`Failed to parse PDF to image output: ${error}`));
       }
     });
   });
