@@ -677,17 +677,8 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       console.log(`[관계 조회 실패] ${agent.name}:`, error);
     }
     
-    // 에이전트 문서 조회 (간소화)
-    let agentDocuments: any[] = [];
-    try {
-      agentDocuments = await storage.getAgentDocuments(agent.id);
-    } catch (error) {
-      console.log(`[문서 조회 실패] ${agent.name}:`, error);
-    }
-
-    const availableDocuments = agentDocuments
-      .filter(doc => doc.content !== null)
-      .map(doc => ({ filename: doc.filename, content: doc.content as string }));
+    // 📚 RAG 시스템이 enhancePromptWithRAG로 문서를 검색하므로
+    // availableDocuments는 빈 배열로 유지 (중복 전송 방지)
 
     // 최근 대화 히스토리 (최소한만)
     const recentMessages = await storage.getGroupChatMessages(groupChatId);
@@ -874,7 +865,7 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       agent.name,
       agent.description || '',
       conversationHistory,
-      availableDocuments,
+      [], // 📚 RAG 컨텍스트가 이미 enhancedProfessionalPrompt에 포함됨
       'general', // 간단한 chatbotType
       agent.speechStyle || '친근하고 도움이 되는 말투',
       agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공',
