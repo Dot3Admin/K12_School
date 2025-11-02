@@ -12,7 +12,7 @@ def main():
         input_data = sys.stdin.read()
         processed_doc = json.loads(input_data)
         
-        generator = RAGGenerator(chunking_strategy='semantic', min_chunk_size=200, max_chunk_size=800)
+        generator = RAGGenerator(chunking_strategy='semantic', min_chunk_size=200, max_chunk_size=500)
         chunks = generator.generate_chunks(processed_doc)
         print(json.dumps(chunks, ensure_ascii=False))
     except Exception as e:
