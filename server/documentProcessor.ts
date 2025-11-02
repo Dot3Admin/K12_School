@@ -110,12 +110,16 @@ export async function processDocument(filePath: string, documentId: number, agen
       console.log(`\n  ℹ️  Vision API 비활성화됨 (ENABLE_VISION_API=true로 활성화 가능)`);
     }
     
+    // Analyze document structure for Vision API recommendation
+    const visionAnalysis = await analyzeDocumentStructure(processedDoc.text, processedDoc.metadata);
+    
     // Step 3: Update document with analysis results (if documentId exists)
     if (documentId > 0) {
       console.log(`\n[3/4] 💾 데이터베이스 업데이트...`);
       await db.update(documents)
         .set({
-          description: analysis.summary
+          description: analysis.summary,
+          visionAnalysis: visionAnalysis
         })
         .where(eq(documents.id, documentId));
       console.log(`  ✅ 문서 ${documentId} 업데이트 완료`);
@@ -750,4 +754,110 @@ export async function searchDocumentChunks(agentId: number, query: string, limit
     console.error('[RAG Hybrid Search] Error:', error);
     return [];
   }
+}
+
+interface VisionAnalysis {
+  diagramCount: number;
+  recommendVision: boolean;
+  visionScore: number;
+  estimatedCost: number;
+  hasVisionProcessed: boolean;
+  reasons: string[];
+}
+
+export async function analyzeDocumentStructure(
+  text: string,
+  metadata: any
+): Promise<VisionAnalysis> {
+  console.log('\n[Document Structure Analysis] 시작...');
+  
+  let diagramCount = 0;
+  let visionScore = 0;
+  const reasons: string[] = [];
+  
+  const textLength = text.length;
+  const pageCount = metadata?.total_pages || 1;
+  const ocrUsed = metadata?.ocr_used || false;
+  const ocrPages = metadata?.ocr_pages || 0;
+  
+  console.log(`  - 텍스트 길이: ${textLength}자`);
+  console.log(`  - 페이지 수: ${pageCount}`);
+  console.log(`  - OCR 사용: ${ocrUsed} (${ocrPages}페이지)`);
+  
+  const avgCharsPerPage = textLength / pageCount;
+  console.log(`  - 평균 페이지당 문자 수: ${Math.round(avgCharsPerPage)}자`);
+  
+  if (avgCharsPerPage < 300) {
+    diagramCount = Math.floor(pageCount * 0.7);
+    visionScore += 8;
+    reasons.push(`페이지당 텍스트 적음 (${Math.round(avgCharsPerPage)}자) - 다이어그램/차트 가능성 높음`);
+  } else if (avgCharsPerPage < 600) {
+    diagramCount = Math.floor(pageCount * 0.4);
+    visionScore += 5;
+    reasons.push(`페이지당 텍스트 중간 (${Math.round(avgCharsPerPage)}자) - 일부 시각 자료 포함 가능`);
+  }
+  
+  const diagramKeywords = ['그림', '도표', 'figure', 'chart', 'graph', 'diagram', 'table', '표'];
+  const foundKeywords = diagramKeywords.filter(kw => text.toLowerCase().includes(kw));
+  if (foundKeywords.length > 0) {
+    const keywordCount = foundKeywords.reduce((sum, kw) => {
+      const regex = new RegExp(kw, 'gi');
+      return sum + (text.match(regex) || []).length;
+    }, 0);
+    diagramCount += Math.floor(keywordCount * 0.5);
+    visionScore += Math.min(3, keywordCount * 0.5);
+    reasons.push(`다이어그램 키워드 ${foundKeywords.length}개 발견 (${keywordCount}회 언급)`);
+  }
+  
+  if (ocrUsed && ocrPages > 0) {
+    visionScore += 6;
+    reasons.push(`OCR 사용됨 (${ocrPages}페이지) - 스캔 문서로 시각 자료 포함 가능성 높음`);
+  }
+  
+  visionScore = Math.min(10, visionScore);
+  const recommendVision = visionScore >= 5;
+  
+  const estimatedCost = diagramCount * 0.00255;
+  
+  console.log(`\n[분석 결과]`);
+  console.log(`  - 다이어그램 추정: ${diagramCount}개`);
+  console.log(`  - Vision 점수: ${visionScore}/10`);
+  console.log(`  - Vision 권장: ${recommendVision ? 'Yes' : 'No'}`);
+  console.log(`  - 예상 비용: $${estimatedCost.toFixed(4)}`);
+  console.log(`  - 이유:`);
+  reasons.forEach(r => console.log(`    • ${r}`));
+  
+  return {
+    diagramCount,
+    recommendVision,
+    visionScore,
+    estimatedCost,
+    hasVisionProcessed: false,
+    reasons
+  };
+}
+
+export async function optimizeImageForVision(imagePath: string): Promise<Buffer> {
+  const sharp = (await import('sharp')).default;
+  
+  console.log(`[Sharp Optimization] 이미지 최적화 시작: ${imagePath}`);
+  
+  const image = sharp(imagePath);
+  const metadata = await image.metadata();
+  
+  console.log(`  - 원본 크기: ${metadata.width}×${metadata.height}px`);
+  console.log(`  - 원본 포맷: ${metadata.format}`);
+  
+  const optimized = await image
+    .resize(512, 512, {
+      fit: 'inside',
+      withoutEnlargement: false
+    })
+    .png()
+    .toBuffer();
+  
+  console.log(`  - 최적화 완료: 512×512px (max)`);
+  console.log(`  - 파일 크기: ${(optimized.length / 1024).toFixed(2)} KB`);
+  
+  return optimized;
 }
