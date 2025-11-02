@@ -485,17 +485,44 @@ if __name__ == "__main__":
 async function saveChunksToDatabase(chunks: RAGChunk[], documentId: number, agentId: number, filename?: string): Promise<void> {
   const { generateEmbedding } = await import('./openai');
   
+  console.log(`\n${'─'.repeat(80)}`);
+  console.log(`📦 청크 저장 시작: ${chunks.length}개 청크`);
+  console.log(`${'─'.repeat(80)}`);
+  
   // Delete existing chunks for this document
   await db.delete(agentDocumentChunks).where(eq(agentDocumentChunks.documentId, documentId));
+  
+  let totalEmbeddingTokens = 0;
+  const startTime = Date.now();
   
   // Insert new chunks with embeddings
   for (let i = 0; i < chunks.length; i++) {
     const chunk = chunks[i];
+    const chunkTokens = estimateTokens(chunk.text);
+    
+    // 청크 내용 미리보기 (첫 80자)
+    const preview = chunk.text.substring(0, 80).replace(/\n/g, ' ');
+    const previewText = chunk.text.length > 80 ? `${preview}...` : preview;
+    
+    console.log(`\n📄 청크 ${i + 1}/${chunks.length}:`);
+    console.log(`   ├─ 청크 인덱스: ${chunk.chunk_index}`);
+    console.log(`   ├─ 내용 길이: ${chunk.text.length}자 (예상 ${chunkTokens} 토큰)`);
+    console.log(`   ├─ 미리보기: "${previewText}"`);
+    if (chunk.keywords && chunk.keywords.length > 0) {
+      console.log(`   ├─ 키워드: ${chunk.keywords.slice(0, 5).join(', ')}${chunk.keywords.length > 5 ? '...' : ''}`);
+    }
     
     try {
       // Generate embedding for this chunk
-      console.log(`  🔄 Embedding 생성 중... (${i + 1}/${chunks.length})`);
+      const embeddingStart = Date.now();
+      console.log(`   └─ 🔄 Embedding 생성 중...`);
       const embedding = await generateEmbedding(chunk.text);
+      const embeddingTime = Date.now() - embeddingStart;
+      
+      totalEmbeddingTokens += chunkTokens;
+      
+      console.log(`      ✅ Embedding 생성 완료 (${embeddingTime}ms)`);
+      console.log(`      └─ Vector 크기: ${embedding.length} 차원`);
       
       await db.insert(agentDocumentChunks).values({
         documentId,
@@ -507,7 +534,7 @@ async function saveChunksToDatabase(chunks: RAGChunk[], documentId: number, agen
         embedding: embedding
       });
     } catch (error) {
-      console.error(`  ⚠️  Embedding 생성 실패 (청크 ${i + 1}):`, error);
+      console.error(`   ⚠️  Embedding 생성 실패:`, error);
       // Save chunk without embedding on error
       await db.insert(agentDocumentChunks).values({
         documentId,
@@ -519,6 +546,17 @@ async function saveChunksToDatabase(chunks: RAGChunk[], documentId: number, agen
       });
     }
   }
+  
+  const totalTime = Date.now() - startTime;
+  const estimatedCost = (totalEmbeddingTokens / 1000000) * 0.02; // OpenAI text-embedding-3-large pricing
+  
+  console.log(`\n${'─'.repeat(80)}`);
+  console.log(`✅ 청크 저장 완료`);
+  console.log(`   ├─ 총 청크 수: ${chunks.length}개`);
+  console.log(`   ├─ 총 토큰 수: ~${totalEmbeddingTokens} 토큰`);
+  console.log(`   ├─ 예상 비용: $${estimatedCost.toFixed(6)}`);
+  console.log(`   └─ 소요 시간: ${(totalTime / 1000).toFixed(1)}초`);
+  console.log(`${'─'.repeat(80)}\n`);
 }
 
 function cosineSimilarity(vecA: number[], vecB: number[]): number {
@@ -752,7 +790,9 @@ export async function analyzeDocumentStructure(
   text: string,
   metadata: any
 ): Promise<VisionAnalysis> {
-  console.log('\n[Document Structure Analysis] 시작...');
+  console.log(`\n${'─'.repeat(80)}`);
+  console.log('📊 Vision API 분석 시작');
+  console.log(`${'─'.repeat(80)}`);
   
   let diagramCount = 0;
   let visionScore = 0;
@@ -763,21 +803,30 @@ export async function analyzeDocumentStructure(
   const ocrUsed = metadata?.ocr_used || false;
   const ocrPages = metadata?.ocr_pages || 0;
   
-  console.log(`  - 텍스트 길이: ${textLength}자`);
-  console.log(`  - 페이지 수: ${pageCount}`);
-  console.log(`  - OCR 사용: ${ocrUsed} (${ocrPages}페이지)`);
+  console.log(`\n📄 문서 기본 정보:`);
+  console.log(`   ├─ 텍스트 길이: ${textLength.toLocaleString()}자`);
+  console.log(`   ├─ 페이지 수: ${pageCount}페이지`);
+  console.log(`   └─ OCR 사용: ${ocrUsed ? `Yes (${ocrPages}페이지)` : 'No'}`);
   
   const avgCharsPerPage = textLength / pageCount;
-  console.log(`  - 평균 페이지당 문자 수: ${Math.round(avgCharsPerPage)}자`);
+  
+  console.log(`\n📐 페이지 밀도 분석:`);
+  console.log(`   └─ 평균 페이지당 문자 수: ${Math.round(avgCharsPerPage)}자`);
   
   if (avgCharsPerPage < 300) {
     diagramCount = Math.floor(pageCount * 0.7);
     visionScore += 8;
-    reasons.push(`페이지당 텍스트 적음 (${Math.round(avgCharsPerPage)}자) - 다이어그램/차트 가능성 높음`);
+    const reason = `페이지당 텍스트 적음 (${Math.round(avgCharsPerPage)}자) - 다이어그램/차트 가능성 높음`;
+    reasons.push(reason);
+    console.log(`      ✅ ${reason} → +8점`);
   } else if (avgCharsPerPage < 600) {
     diagramCount = Math.floor(pageCount * 0.4);
     visionScore += 5;
-    reasons.push(`페이지당 텍스트 중간 (${Math.round(avgCharsPerPage)}자) - 일부 시각 자료 포함 가능`);
+    const reason = `페이지당 텍스트 중간 (${Math.round(avgCharsPerPage)}자) - 일부 시각 자료 포함 가능`;
+    reasons.push(reason);
+    console.log(`      ✅ ${reason} → +5점`);
+  } else {
+    console.log(`      ℹ️  텍스트 밀도 높음 (${Math.round(avgCharsPerPage)}자) - 시각 자료 가능성 낮음`);
   }
   
   // 카테고리별 키워드 정의 (우선순위 및 점수 가중치 포함)
@@ -813,6 +862,7 @@ export async function analyzeDocumentStructure(
   };
   
   // 각 카테고리별로 키워드 검색 및 점수 계산
+  console.log(`\n🔍 카테고리별 키워드 분석:`);
   let totalKeywordCount = 0;
   const foundCategories: string[] = [];
   
@@ -834,13 +884,26 @@ export async function analyzeDocumentStructure(
       diagramCount += Math.floor(keywordCount * 0.6);
       
       foundCategories.push(config.description);
-      reasons.push(`${config.description} 감지: ${foundKeywords.length}개 키워드 (${keywordCount}회 언급) → +${categoryScore.toFixed(1)}점`);
+      const reason = `${config.description} 감지: ${foundKeywords.length}개 키워드 (${keywordCount}회 언급) → +${categoryScore.toFixed(1)}점`;
+      reasons.push(reason);
+      
+      console.log(`   ├─ ${config.description}:`);
+      console.log(`   │  ├─ 발견된 키워드: ${foundKeywords.slice(0, 8).join(', ')}${foundKeywords.length > 8 ? '...' : ''}`);
+      console.log(`   │  ├─ 총 언급 횟수: ${keywordCount}회`);
+      console.log(`   │  └─ 점수: +${categoryScore.toFixed(1)}점 (최대 ${config.weight}점)`);
     }
+  }
+  
+  if (totalKeywordCount === 0) {
+    console.log(`   └─ ℹ️  특별한 키워드 감지되지 않음`);
   }
   
   if (ocrUsed && ocrPages > 0) {
     visionScore += 6;
-    reasons.push(`OCR 사용됨 (${ocrPages}페이지) - 스캔 문서로 시각 자료 포함 가능성 높음`);
+    const reason = `OCR 사용됨 (${ocrPages}페이지) - 스캔 문서로 시각 자료 포함 가능성 높음`;
+    reasons.push(reason);
+    console.log(`\n📷 OCR 정보:`);
+    console.log(`   └─ ${reason} → +6점`);
   }
   
   visionScore = Math.min(10, visionScore);
@@ -848,13 +911,29 @@ export async function analyzeDocumentStructure(
   
   const estimatedCost = diagramCount * 0.00255;
   
-  console.log(`\n[분석 결과]`);
-  console.log(`  - 다이어그램 추정: ${diagramCount}개`);
-  console.log(`  - Vision 점수: ${visionScore}/10`);
-  console.log(`  - Vision 권장: ${recommendVision ? 'Yes' : 'No'}`);
-  console.log(`  - 예상 비용: $${estimatedCost.toFixed(4)}`);
-  console.log(`  - 이유:`);
-  reasons.forEach(r => console.log(`    • ${r}`));
+  // 최종 결과 표시
+  console.log(`\n${'─'.repeat(80)}`);
+  console.log(`📊 Vision API 분석 결과`);
+  console.log(`${'─'.repeat(80)}`);
+  console.log(`\n🎯 최종 점수: ${visionScore}/10`);
+  console.log(`   ├─ 추정 다이어그램: ${diagramCount}개`);
+  console.log(`   ├─ 예상 비용: $${estimatedCost.toFixed(4)} (Sharp 최적화 적용)`);
+  console.log(`   └─ Vision API 권장: ${recommendVision ? '✅ YES' : '❌ NO'}`);
+  
+  if (visionScore >= 7) {
+    console.log(`\n🔥 강력 권장: 지도/노선도/복잡한 수식/표 등이 포함되어 Vision API 필수`);
+  } else if (visionScore >= 4) {
+    console.log(`\n⚠️  권장: 일부 시각 자료가 있어 Vision API로 정확도 향상 가능`);
+  } else {
+    console.log(`\nℹ️  선택 사항: 텍스트 기반 문서로 Vision API 선택적 실행 가능`);
+  }
+  
+  if (reasons.length > 0) {
+    console.log(`\n📋 감지된 내용:`);
+    reasons.forEach(r => console.log(`   • ${r}`));
+  }
+  
+  console.log(`${'─'.repeat(80)}\n`);
   
   return {
     diagramCount,
