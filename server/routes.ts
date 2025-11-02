@@ -1798,7 +1798,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Process document to generate RAG chunks
       console.log('[Document Upload] Starting RAG chunk generation...');
-      const ragResult = await processDocument(permanentPath, document.id, agentId);
+      const ragResult = await processDocument(permanentPath, document.id, agentId, file.originalname);
       
       if (!ragResult.success) {
         console.error('[Document Upload] RAG processing failed:', ragResult.error);
@@ -2613,7 +2613,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             
             // RAG 처리 (문서 청크 생성)
             console.log('[3/3] 🔍 RAG 청크 생성 시작...');
-            const ragResult = await processDocument(permanentPath, document.id, agentId);
+            const ragResult = await processDocument(permanentPath, document.id, agentId, file.originalname);
             
             if (!ragResult.success) {
               console.error('[3/3] ❌ RAG 처리 실패:', ragResult.error);

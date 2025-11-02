@@ -27,12 +27,12 @@ interface RAGChunk {
   metadata: any;
 }
 
-export async function processDocument(filePath: string, documentId: number, agentId: number): Promise<{ success: boolean; chunks?: number; error?: string }> {
+export async function processDocument(filePath: string, documentId: number, agentId: number, originalName?: string): Promise<{ success: boolean; chunks?: number; error?: string }> {
   try {
-    console.log(`[Document Processor] Processing document: ${filePath}`);
+    console.log(`[Document Processor] Processing document: ${filePath} (original: ${originalName})`);
     
     // Step 1: Extract text and metadata from document
-    const processedDoc = await extractDocumentContent(filePath);
+    const processedDoc = await extractDocumentContent(filePath, originalName);
     
     if (!processedDoc || !processedDoc.text) {
       throw new Error('No text content extracted from document');
@@ -64,7 +64,7 @@ export async function processDocument(filePath: string, documentId: number, agen
   }
 }
 
-async function extractDocumentContent(filePath: string): Promise<ProcessedDocument> {
+async function extractDocumentContent(filePath: string, originalName?: string): Promise<ProcessedDocument> {
   return new Promise((resolve, reject) => {
     const pythonScript = path.join(__dirname, 'document_processor', 'extract_document.py');
     
@@ -89,9 +89,10 @@ def main():
         sys.exit(1)
     
     file_path = sys.argv[1]
+    original_name = sys.argv[2] if len(sys.argv) > 2 else None
     
     try:
-        processor = get_processor(file_path)
+        processor = get_processor(file_path, original_name)
         result = processor.process(file_path)
         print(json.dumps(result, ensure_ascii=False))
     except Exception as e:
@@ -104,7 +105,13 @@ if __name__ == "__main__":
     
     fs.writeFileSync(pythonScript, extractScript);
     
-    const python = spawn('python3', [pythonScript, filePath], {
+    // Pass original filename if available to help with file type detection
+    const args = [pythonScript, filePath];
+    if (originalName) {
+      args.push(originalName);
+    }
+    
+    const python = spawn('python3', args, {
       env: { ...process.env }
     });
     

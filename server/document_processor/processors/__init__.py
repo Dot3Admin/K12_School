@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Dict
+from typing import Dict, Optional
 import logging
 
 logger = logging.getLogger(__name__)
@@ -10,8 +10,12 @@ class BaseProcessor:
         raise NotImplementedError
 
 
-def get_processor(file_path: str) -> BaseProcessor:
-    ext = Path(file_path).suffix.lower()
+def get_processor(file_path: str, original_name: Optional[str] = None) -> BaseProcessor:
+    # Try to get extension from original name first (if provided)
+    if original_name:
+        ext = Path(original_name).suffix.lower()
+    else:
+        ext = Path(file_path).suffix.lower()
     
     if ext == '.pdf':
         from .pdf_processor import PDFProcessor
