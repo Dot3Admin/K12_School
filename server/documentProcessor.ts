@@ -552,32 +552,54 @@ function cosineSimilarity(vecA: number[], vecB: number[]): number {
   return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
 }
 
+function removeDuplicateSentences(text: string): string {
+  const sentences = text.split(/([.!?。！？\n]+)/);
+  const seen = new Set<string>();
+  const result: string[] = [];
+  
+  for (let i = 0; i < sentences.length; i += 2) {
+    const sentence = sentences[i];
+    const separator = sentences[i + 1] || '';
+    
+    if (!sentence.trim()) continue;
+    
+    const normalized = sentence.trim().toLowerCase().replace(/[^\w가-힣]/g, '');
+    
+    if (normalized && !seen.has(normalized)) {
+      seen.add(normalized);
+      result.push(sentence + separator);
+    }
+  }
+  
+  return result.join('').trim();
+}
+
+function estimateTokens(text: string): number {
+  const koreanChars = (text.match(/[가-힣]/g) || []).length;
+  const otherChars = text.length - koreanChars;
+  
+  return Math.ceil(koreanChars * 0.4 + otherChars * 0.25);
+}
+
 function smartTruncate(text: string, maxLength: number): string {
   if (text.length <= maxLength) {
     return text;
   }
   
-  // Sentence boundary markers (including Korean, English, Japanese)
   const sentenceBoundaries = /[.!?。！？\n]/g;
   
-  // Find the last sentence boundary within maxLength
   const truncated = text.substring(0, maxLength);
   const matches = Array.from(truncated.matchAll(sentenceBoundaries));
   
   if (matches.length > 0) {
-    // Get the position of the last sentence boundary
     const lastBoundary = matches[matches.length - 1];
     const boundaryPos = lastBoundary.index! + lastBoundary[0].length;
     
-    // Only use sentence boundary if it's at least 50% of maxLength
-    // (to avoid returning too little content)
     if (boundaryPos >= maxLength * 0.5) {
       return text.substring(0, boundaryPos).trim();
     }
   }
   
-  // Fallback: find last space to avoid cutting words
-  // Reserve 3 chars for ellipsis to ensure total length <= maxLength
   const ellipsis = '...';
   const truncatedForSpace = text.substring(0, maxLength - ellipsis.length);
   const lastSpace = truncatedForSpace.lastIndexOf(' ');
@@ -586,7 +608,6 @@ function smartTruncate(text: string, maxLength: number): string {
     return truncatedForSpace.substring(0, lastSpace).trim() + ellipsis;
   }
   
-  // Final fallback: hard cut with ellipsis, ensuring total length <= maxLength
   return truncatedForSpace.trim() + ellipsis;
 }
 
@@ -657,36 +678,71 @@ export async function searchDocumentChunks(agentId: number, query: string, limit
       };
     });
     
-    // Sort by total score and return top results
-    const topChunks = scoredChunks
-      .filter((c: any) => c.score > 0.1) // Lower threshold for better recall
-      .sort((a: any, b: any) => b.score - a.score)
-      .slice(0, limit);
+    // Sort by total score
+    const sortedChunks = scoredChunks
+      .filter((c: any) => c.score > 0.1)
+      .sort((a: any, b: any) => b.score - a.score);
     
-    // Smart truncate content to max 400 characters to reduce token usage
+    // Token-aware re-ranking: select chunks within token budget
+    const TOKEN_BUDGET = 8000;
+    const SYSTEM_PROMPT_TOKENS = 2000;
+    const DIALOGUE_TOKENS = 1000;
+    const REMAINING_BUDGET = TOKEN_BUDGET - SYSTEM_PROMPT_TOKENS - DIALOGUE_TOKENS;
+    
+    const selectedChunks: any[] = [];
+    let totalTokens = 0;
+    
+    for (const chunk of sortedChunks) {
+      if (selectedChunks.length >= 5) break;
+      
+      const chunkTokens = estimateTokens(chunk.content);
+      
+      if (totalTokens + chunkTokens <= REMAINING_BUDGET) {
+        selectedChunks.push(chunk);
+        totalTokens += chunkTokens;
+      }
+    }
+    
+    const finalCount = Math.max(2, Math.min(selectedChunks.length, 5));
+    const topChunks = selectedChunks.slice(0, finalCount);
+    
+    console.log(`[RAG Token Budget] Budget: ${REMAINING_BUDGET}, Used: ${totalTokens}, Selected: ${topChunks.length} chunks`);
+    
+    // Optimize chunks: remove duplicates + smart truncate
     const MAX_CHUNK_LENGTH = 400;
     const optimizedChunks = topChunks.map((chunk: any) => {
-      if (chunk.content && chunk.content.length > MAX_CHUNK_LENGTH) {
-        const originalLength = chunk.content.length;
-        const truncated = smartTruncate(chunk.content, MAX_CHUNK_LENGTH);
-        return {
-          ...chunk,
-          content: truncated,
-          _truncated: true,
-          _originalLength: originalLength,
-          _savedChars: originalLength - truncated.length
-        };
-      }
-      return chunk;
+      const originalLength = chunk.content.length;
+      
+      const deduplicated = removeDuplicateSentences(chunk.content);
+      const dedupeReduction = originalLength - deduplicated.length;
+      
+      const truncated = deduplicated.length > MAX_CHUNK_LENGTH 
+        ? smartTruncate(deduplicated, MAX_CHUNK_LENGTH)
+        : deduplicated;
+      
+      const finalTokens = estimateTokens(truncated);
+      
+      return {
+        ...chunk,
+        content: truncated,
+        _originalLength: originalLength,
+        _dedupedLength: deduplicated.length,
+        _finalLength: truncated.length,
+        _dedupeReduction: dedupeReduction,
+        _totalReduction: originalLength - truncated.length,
+        _estimatedTokens: finalTokens
+      };
     });
     
-    console.log(`[RAG Hybrid Search] Top ${optimizedChunks.length} chunks selected:`);
+    const totalEstimatedTokens = optimizedChunks.reduce((sum, c) => sum + c._estimatedTokens, 0);
+    
+    console.log(`[RAG Optimization] ${optimizedChunks.length} chunks selected:`);
     optimizedChunks.forEach((chunk: any, idx: number) => {
-      const truncated = chunk._truncated 
-        ? ` (smart truncate: ${chunk._originalLength} → ${chunk.content.length}, saved ${chunk._savedChars} chars)` 
-        : '';
-      console.log(`  ${idx + 1}. Score: ${chunk.score.toFixed(2)} (keyword: ${chunk.keywordScore.toFixed(2)}, semantic: ${chunk.semanticScore.toFixed(2)})${truncated}`);
+      console.log(`  ${idx + 1}. Score: ${chunk.score.toFixed(2)} (kw: ${chunk.keywordScore.toFixed(2)}, sem: ${chunk.semanticScore.toFixed(2)})`);
+      console.log(`     Reduction: ${chunk._originalLength} → ${chunk._dedupedLength} (dedupe -${chunk._dedupeReduction}) → ${chunk._finalLength} (truncate) = ${chunk._totalReduction} chars saved`);
+      console.log(`     Est. tokens: ${chunk._estimatedTokens}`);
     });
+    console.log(`[RAG Total] Estimated tokens for all chunks: ${totalEstimatedTokens}`);
     
     return optimizedChunks;
     
