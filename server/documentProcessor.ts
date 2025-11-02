@@ -552,6 +552,40 @@ function cosineSimilarity(vecA: number[], vecB: number[]): number {
   return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
 }
 
+function smartTruncate(text: string, maxLength: number): string {
+  if (text.length <= maxLength) {
+    return text;
+  }
+  
+  // Sentence boundary markers (including Korean, English, Japanese)
+  const sentenceBoundaries = /[.!?。！？\n]/g;
+  
+  // Find the last sentence boundary within maxLength
+  const truncated = text.substring(0, maxLength);
+  const matches = Array.from(truncated.matchAll(sentenceBoundaries));
+  
+  if (matches.length > 0) {
+    // Get the position of the last sentence boundary
+    const lastBoundary = matches[matches.length - 1];
+    const boundaryPos = lastBoundary.index! + lastBoundary[0].length;
+    
+    // Only use sentence boundary if it's at least 50% of maxLength
+    // (to avoid returning too little content)
+    if (boundaryPos >= maxLength * 0.5) {
+      return text.substring(0, boundaryPos).trim();
+    }
+  }
+  
+  // Fallback: find last space to avoid cutting words
+  const lastSpace = truncated.lastIndexOf(' ');
+  if (lastSpace > maxLength * 0.7) {
+    return truncated.substring(0, lastSpace).trim() + '...';
+  }
+  
+  // Final fallback: hard cut with ellipsis
+  return truncated.trim() + '...';
+}
+
 export async function searchDocumentChunks(agentId: number, query: string, limit: number = 3): Promise<any[]> {
   try {
     console.log(`[RAG Hybrid Search] Searching for agent ${agentId}, query: "${query.substring(0, 50)}..."`);
@@ -625,16 +659,18 @@ export async function searchDocumentChunks(agentId: number, query: string, limit
       .sort((a: any, b: any) => b.score - a.score)
       .slice(0, limit);
     
-    // Truncate content to max 400 characters to reduce token usage
+    // Smart truncate content to max 400 characters to reduce token usage
     const MAX_CHUNK_LENGTH = 400;
     const optimizedChunks = topChunks.map((chunk: any) => {
       if (chunk.content && chunk.content.length > MAX_CHUNK_LENGTH) {
         const originalLength = chunk.content.length;
+        const truncated = smartTruncate(chunk.content, MAX_CHUNK_LENGTH);
         return {
           ...chunk,
-          content: chunk.content.substring(0, MAX_CHUNK_LENGTH) + '...',
+          content: truncated,
           _truncated: true,
-          _originalLength: originalLength
+          _originalLength: originalLength,
+          _savedChars: originalLength - truncated.length
         };
       }
       return chunk;
@@ -642,7 +678,9 @@ export async function searchDocumentChunks(agentId: number, query: string, limit
     
     console.log(`[RAG Hybrid Search] Top ${optimizedChunks.length} chunks selected:`);
     optimizedChunks.forEach((chunk: any, idx: number) => {
-      const truncated = chunk._truncated ? ` (truncated from ${chunk._originalLength})` : '';
+      const truncated = chunk._truncated 
+        ? ` (smart truncate: ${chunk._originalLength} → ${chunk.content.length}, saved ${chunk._savedChars} chars)` 
+        : '';
       console.log(`  ${idx + 1}. Score: ${chunk.score.toFixed(2)} (keyword: ${chunk.keywordScore.toFixed(2)}, semantic: ${chunk.semanticScore.toFixed(2)})${truncated}`);
     });
     
