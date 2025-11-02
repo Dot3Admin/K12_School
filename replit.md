@@ -72,3 +72,23 @@ Performance optimization priority: Fast startup and responsive UI.
 - Functions: analyzeImageWithVision(), analyzePDFPageImage()
 - Disabled by default, enable with ENABLE_VISION_API=true
 - Use cases: diagrams, maps, charts, complex tables, visual content analysis
+
+### RAG System Overhaul with Semantic Search (November 2025)
+- **Problem Solved**: Agents couldn't find uploaded documents with multilingual queries (e.g., "파리 메트로" couldn't find "Paris Metro.pdf")
+- **Solution**: Implemented embedding-based vector search using OpenAI text-embedding-3-large (3072 dimensions)
+- **Key Features**:
+  * PostgreSQL pgvector extension for vector similarity search
+  * Automatic embedding generation for all document chunks during upload
+  * Hybrid search combining keyword matching (40%) + semantic similarity (60%)
+  * Summary and metadata chunks for conceptual queries
+  * Multilingual query support (Korean queries find English documents and vice versa)
+- **Files Modified**:
+  * `shared/schema.ts`: Added `embedding` column (vector(3072)) to agentDocumentChunks
+  * `server/openai.ts`: Added `generateEmbedding()` function
+  * `server/documentProcessor.ts`: 
+    - `processDocument()`: Creates summary/metadata chunks (chunk_index -1, -2)
+    - `saveChunksToDatabase()`: Auto-generates embeddings for all chunks
+    - `searchDocumentChunks()`: Hybrid search with cosine similarity
+  * `server/migrate-embeddings.ts`: One-time migration script for existing chunks
+- **Performance**: ~$0.0003 per document for embeddings (OpenAI text-embedding-3-large)
+- **Test Results**: Korean query "파리 메트로" successfully retrieves English "Paris Metro.pdf" with semantic score 4.9/10
