@@ -615,8 +615,15 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
       }
 
       setShowEditModal(false);
+      
+      // 문서 목록 캐시 갱신 (문서가 업로드된 경우)
+      if (result.documentResults && result.documentResults.length > 0) {
+        queryClient.invalidateQueries({ queryKey: [`/api/agents/${editingAgent.id}/documents`] });
+      }
+      
       setEditingAgent(null);
       queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/agents'] });
     } catch (error) {
       toast({
         title: t('chat:agentManagement.editModal.updateFailed'),
@@ -696,8 +703,11 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
         });
       }
       
+      // 문서 목록 캐시 갱신
+      queryClient.invalidateQueries({ queryKey: [`/api/agents/${editingAgent.id}/documents`] });
       // 에이전트 목록 새로고침
       queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/agents'] });
       
     } catch (error) {
       setFileProcessingStatuses(prev => prev.map((fs, idx) => 
