@@ -27,7 +27,7 @@ interface RAGChunk {
   metadata: any;
 }
 
-export async function processDocument(filePath: string, documentId: number, agentId: number, originalName?: string): Promise<{ success: boolean; chunks?: number; error?: string }> {
+export async function processDocument(filePath: string, documentId: number, agentId: number, originalName?: string): Promise<{ success: boolean; chunks?: number; text?: string; error?: string }> {
   try {
     console.log(`[Document Processor] Processing document: ${filePath} (original: ${originalName})`);
     
@@ -40,20 +40,27 @@ export async function processDocument(filePath: string, documentId: number, agen
     
     console.log(`[Document Processor] Extracted ${processedDoc.text.length} characters`);
     
-    // Step 2: Generate RAG chunks
-    const chunks = await generateRAGChunks(processedDoc);
-    
-    console.log(`[Document Processor] Generated ${chunks.length} RAG chunks`);
-    
-    // Step 3: Save chunks to database
-    await saveChunksToDatabase(chunks, documentId, agentId);
-    
-    console.log(`[Document Processor] Saved ${chunks.length} chunks to database`);
-    
-    return {
-      success: true,
-      chunks: chunks.length
-    };
+    // Step 2: Generate RAG chunks (only if documentId > 0)
+    if (documentId > 0) {
+      const chunks = await generateRAGChunks(processedDoc);
+      console.log(`[Document Processor] Generated ${chunks.length} RAG chunks`);
+      
+      // Step 3: Save chunks to database
+      await saveChunksToDatabase(chunks, documentId, agentId);
+      console.log(`[Document Processor] Saved ${chunks.length} chunks to database`);
+      
+      return {
+        success: true,
+        chunks: chunks.length,
+        text: processedDoc.text
+      };
+    } else {
+      // If documentId is 0, just return text without saving chunks
+      return {
+        success: true,
+        text: processedDoc.text
+      };
+    }
     
   } catch (error) {
     console.error('[Document Processor] Error:', error);

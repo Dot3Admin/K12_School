@@ -29,6 +29,7 @@ import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix"
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
+import { agentDocumentChunks } from '@shared/schema';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
 import { smartSplit, shouldSplit } from "./utils/textSplitter";
 import { processDocument } from "./documentProcessor";
@@ -2581,11 +2582,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
             permanentPath = path.join(uploadDir, file.filename || file.originalname);
             fs.copyFileSync(filePath, permanentPath);
             
-            console.log(`[1/3] 📄 로컬 텍스트 추출 시작: ${file.originalname}`);
-            // 파일을 에이전트와 연결된 문서로 저장
-            const extractedText = await extractTextFromFile(file.path, file.mimetype);
-            result.textLength = extractedText?.length || 0;
-            console.log(`[1/3] ✅ 텍스트 추출 완료: ${result.textLength}자`);
+            let extractedText = "";
+            
+            // PDF, Excel, PPT는 Python processor로 처리
+            const needsPythonProcessor = file.mimetype.includes('pdf') || 
+                                        file.mimetype.includes('spreadsheet') ||
+                                        file.mimetype.includes('excel') ||
+                                        file.mimetype.includes('presentation') ||
+                                        file.mimetype.includes('powerpoint');
+            
+            if (needsPythonProcessor) {
+              console.log(`[1/3] 📄 Python processor로 텍스트 추출 시작: ${file.originalname}`);
+              const pythonResult = await processDocument(permanentPath, 0, agentId, file.originalname);
+              
+              if (pythonResult.success && pythonResult.text) {
+                extractedText = pythonResult.text;
+                result.textLength = extractedText.length;
+                console.log(`[1/3] ✅ 텍스트 추출 완료: ${result.textLength}자`);
+              } else {
+                console.error(`[1/3] ❌ Python processor 실패:`, pythonResult.error);
+                extractedText = `파일 처리 중 오류가 발생했습니다: ${pythonResult.error || '알 수 없는 오류'}`;
+              }
+            } else {
+              // TXT, DOCX는 기존 방식으로 처리
+              console.log(`[1/3] 📄 로컬 텍스트 추출 시작: ${file.originalname}`);
+              extractedText = await extractTextFromFile(file.path, file.mimetype);
+              result.textLength = extractedText?.length || 0;
+              console.log(`[1/3] ✅ 텍스트 추출 완료: ${result.textLength}자`);
+            }
             
             console.log(`[2/3] 🤖 OpenAI 문서 분석 시작`);
             const analysis = await analyzeDocument(extractedText || "", file.originalname);
@@ -2611,18 +2635,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
             result.documentId = document.id;
             console.log(`Document created successfully for agent ${agentId}: ${file.originalname}`);
             
-            // RAG 처리 (문서 청크 생성)
+            // RAG 처리 (청크 생성)
             console.log('[3/3] 🔍 RAG 청크 생성 시작...');
-            const ragResult = await processDocument(permanentPath, document.id, agentId, file.originalname);
             
-            if (!ragResult.success) {
-              console.error('[3/3] ❌ RAG 처리 실패:', ragResult.error);
-              result.ragError = ragResult.error;
-              result.ragChunks = 0;
+            if (needsPythonProcessor) {
+              // Python processor에서 이미 청크가 생성되었을 수 있으므로 확인
+              const existingChunks = await db.select().from(agentDocumentChunks).where(eq(agentDocumentChunks.documentId, document.id));
+              if (existingChunks && existingChunks.length > 0) {
+                console.log(`[3/3] ✅ RAG 청크 ${existingChunks.length}개 이미 생성됨`);
+                result.ragChunks = existingChunks.length;
+                result.success = true;
+              } else {
+                // 청크가 없으면 다시 생성
+                const ragResult = await processDocument(permanentPath, document.id, agentId, file.originalname);
+                if (!ragResult.success) {
+                  console.error('[3/3] ❌ RAG 처리 실패:', ragResult.error);
+                  result.ragError = ragResult.error;
+                  result.ragChunks = 0;
+                } else {
+                  console.log(`[3/3] ✅ RAG 청크 ${ragResult.chunks}개 생성 완료`);
+                  result.ragChunks = ragResult.chunks;
+                  result.success = true;
+                }
+              }
             } else {
-              console.log(`[3/3] ✅ RAG 청크 ${ragResult.chunks}개 생성 완료`);
-              result.ragChunks = ragResult.chunks;
-              result.success = true;
+              // TXT, DOCX는 RAG 처리
+              const ragResult = await processDocument(permanentPath, document.id, agentId, file.originalname);
+              if (!ragResult.success) {
+                console.error('[3/3] ❌ RAG 처리 실패:', ragResult.error);
+                result.ragError = ragResult.error;
+                result.ragChunks = 0;
+              } else {
+                console.log(`[3/3] ✅ RAG 청크 ${ragResult.chunks}개 생성 완료`);
+                result.ragChunks = ragResult.chunks;
+                result.success = true;
+              }
             }
           } catch (fileError) {
             console.error(`Error processing file ${file.originalname}:`, fileError);
