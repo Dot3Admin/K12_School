@@ -552,7 +552,7 @@ function cosineSimilarity(vecA: number[], vecB: number[]): number {
   return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
 }
 
-export async function searchDocumentChunks(agentId: number, query: string, limit: number = 5): Promise<any[]> {
+export async function searchDocumentChunks(agentId: number, query: string, limit: number = 3): Promise<any[]> {
   try {
     console.log(`[RAG Hybrid Search] Searching for agent ${agentId}, query: "${query.substring(0, 50)}..."`);
     
@@ -625,12 +625,28 @@ export async function searchDocumentChunks(agentId: number, query: string, limit
       .sort((a: any, b: any) => b.score - a.score)
       .slice(0, limit);
     
-    console.log(`[RAG Hybrid Search] Top ${topChunks.length} chunks selected:`);
-    topChunks.forEach((chunk: any, idx: number) => {
-      console.log(`  ${idx + 1}. Score: ${chunk.score.toFixed(2)} (keyword: ${chunk.keywordScore.toFixed(2)}, semantic: ${chunk.semanticScore.toFixed(2)})`);
+    // Truncate content to max 400 characters to reduce token usage
+    const MAX_CHUNK_LENGTH = 400;
+    const optimizedChunks = topChunks.map((chunk: any) => {
+      if (chunk.content && chunk.content.length > MAX_CHUNK_LENGTH) {
+        const originalLength = chunk.content.length;
+        return {
+          ...chunk,
+          content: chunk.content.substring(0, MAX_CHUNK_LENGTH) + '...',
+          _truncated: true,
+          _originalLength: originalLength
+        };
+      }
+      return chunk;
     });
     
-    return topChunks;
+    console.log(`[RAG Hybrid Search] Top ${optimizedChunks.length} chunks selected:`);
+    optimizedChunks.forEach((chunk: any, idx: number) => {
+      const truncated = chunk._truncated ? ` (truncated from ${chunk._originalLength})` : '';
+      console.log(`  ${idx + 1}. Score: ${chunk.score.toFixed(2)} (keyword: ${chunk.keywordScore.toFixed(2)}, semantic: ${chunk.semanticScore.toFixed(2)})${truncated}`);
+    });
+    
+    return optimizedChunks;
     
   } catch (error) {
     console.error('[RAG Hybrid Search] Error:', error);
