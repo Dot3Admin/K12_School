@@ -1509,11 +1509,11 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
 
       {/* 편집 모달 */}
       <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
+        <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0">
+          <DialogHeader className="px-6 pt-6 pb-4 border-b">
             <DialogTitle>{t('chat:agentManagement.editModal.title')}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-6">
+          <div className="space-y-6 px-6 py-4 overflow-y-auto flex-1">
             {/* 이름 */}
             <div>
               <Label htmlFor="agent-name">{t('chat:agentManagement.editModal.name')}</Label>
@@ -1767,24 +1767,24 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                 </div>
               )}
             </div>
-
-            {/* 버튼들 */}
-            <div className="flex justify-end gap-3">
-              <Button
-                variant="outline"
-                onClick={() => setShowEditModal(false)}
-                data-testid="button-cancel-edit"
-              >
-                {t('common:button.cancel')}
-              </Button>
-              <Button
-                onClick={handleEditFormSubmit}
-                disabled={!editForm.name.trim()}
-                data-testid="button-save-edit"
-              >
-                {t('common:button.save')}
-              </Button>
-            </div>
+          </div>
+          
+          {/* 버튼들 - 고정 푸터 */}
+          <div className="px-6 py-4 border-t bg-white flex justify-end gap-3">
+            <Button
+              variant="outline"
+              onClick={() => setShowEditModal(false)}
+              data-testid="button-cancel-edit"
+            >
+              {t('common:button.cancel')}
+            </Button>
+            <Button
+              onClick={handleEditFormSubmit}
+              disabled={!editForm.name.trim()}
+              data-testid="button-save-edit"
+            >
+              {t('common:button.save')}
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
