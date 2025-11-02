@@ -6,6 +6,7 @@ import { dirname } from 'path';
 import { db } from './db';
 import { agentDocumentChunks, documents } from '../shared/schema';
 import { eq } from 'drizzle-orm';
+import { analyzeDocument } from './openai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -27,7 +28,7 @@ interface RAGChunk {
   metadata: any;
 }
 
-export async function processDocument(filePath: string, documentId: number, agentId: number, originalName?: string): Promise<{ success: boolean; chunks?: number; text?: string; error?: string }> {
+export async function processDocument(filePath: string, documentId: number, agentId: number, originalName?: string): Promise<{ success: boolean; chunks?: number; text?: string; analysis?: any; error?: string }> {
   try {
     console.log(`[Document Processor] Processing document: ${filePath} (original: ${originalName})`);
     
@@ -40,25 +41,42 @@ export async function processDocument(filePath: string, documentId: number, agen
     
     console.log(`[Document Processor] Extracted ${processedDoc.text.length} characters`);
     
-    // Step 2: Generate RAG chunks (only if documentId > 0)
+    // Step 2: Analyze document with OpenAI
+    console.log(`[Document Processor] Analyzing document with OpenAI...`);
+    const analysis = await analyzeDocument(processedDoc.text, originalName || 'document');
+    console.log(`[Document Processor] OpenAI analysis complete: ${analysis.summary?.substring(0, 100)}...`);
+    
+    // Step 3: Update document with analysis results (if documentId exists)
+    if (documentId > 0) {
+      await db.update(documents)
+        .set({
+          description: analysis.summary
+        })
+        .where(eq(documents.id, documentId));
+      console.log(`[Document Processor] Updated document ${documentId} with OpenAI analysis`);
+    }
+    
+    // Step 4: Generate RAG chunks (only if documentId > 0)
     if (documentId > 0) {
       const chunks = await generateRAGChunks(processedDoc);
       console.log(`[Document Processor] Generated ${chunks.length} RAG chunks`);
       
-      // Step 3: Save chunks to database
+      // Step 5: Save chunks to database
       await saveChunksToDatabase(chunks, documentId, agentId);
       console.log(`[Document Processor] Saved ${chunks.length} chunks to database`);
       
       return {
         success: true,
         chunks: chunks.length,
-        text: processedDoc.text
+        text: processedDoc.text,
+        analysis
       };
     } else {
-      // If documentId is 0, just return text without saving chunks
+      // If documentId is 0, just return text and analysis without saving
       return {
         success: true,
-        text: processedDoc.text
+        text: processedDoc.text,
+        analysis
       };
     }
     
