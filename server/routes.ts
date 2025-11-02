@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import multer from "multer";
 import path from "path";
+import { fileURLToPath } from "url";
 import fs from "fs";
 import sharp from "sharp";
 import { storage } from "./storage";
@@ -35,6 +36,10 @@ import { eq } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
 import { smartSplit, shouldSplit } from "./utils/textSplitter";
 import { processDocument, analyzeVisualContent } from "./documentProcessor";
+
+// ES 모듈에서 __dirname 대체
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 // 🚫 Phase 1: 서버 중복 방지 시스템 (Critical)
 const processedTurnIds = new Set<string>();
