@@ -2640,7 +2640,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      const updatedAgent = await storage.updateAgent(agentId, updateData);
+      // Update agent only if there are fields to update
+      let updatedAgent = agent;
+      if (Object.keys(updateData).length > 0) {
+        updatedAgent = await storage.updateAgent(agentId, updateData);
+      }
 
       res.json({
         success: true,
