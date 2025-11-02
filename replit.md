@@ -82,13 +82,16 @@ Performance optimization priority: Fast startup and responsive UI.
   * Hybrid search combining keyword matching (40%) + semantic similarity (60%)
   * Summary and metadata chunks for conceptual queries
   * Multilingual query support (Korean queries find English documents and vice versa)
+  * **Token optimization**: Reduced search results (5→3), smaller chunks (800→500 chars), content truncation (400 chars max)
 - **Files Modified**:
   * `shared/schema.ts`: Added `embedding` column (vector(3072)) to agentDocumentChunks
   * `server/openai.ts`: Added `generateEmbedding()` function
   * `server/documentProcessor.ts`: 
     - `processDocument()`: Creates summary/metadata chunks (chunk_index -1, -2)
     - `saveChunksToDatabase()`: Auto-generates embeddings for all chunks
-    - `searchDocumentChunks()`: Hybrid search with cosine similarity
+    - `searchDocumentChunks()`: Hybrid search with cosine similarity + content truncation for token efficiency
+    - Chunk generation: max_chunk_size reduced from 800 to 500 characters
   * `server/migrate-embeddings.ts`: One-time migration script for existing chunks
 - **Performance**: ~$0.0003 per document for embeddings (OpenAI text-embedding-3-large)
 - **Test Results**: Korean query "파리 메트로" successfully retrieves English "Paris Metro.pdf" with semantic score 4.9/10
+- **Token Optimization**: Expected 70%+ reduction in context token usage through truncation and reduced chunk limits
