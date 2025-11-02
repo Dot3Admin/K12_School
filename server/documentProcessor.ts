@@ -104,7 +104,9 @@ if __name__ == "__main__":
     
     fs.writeFileSync(pythonScript, extractScript);
     
-    const python = spawn('python3', [pythonScript, filePath]);
+    const python = spawn('python3', [pythonScript, filePath], {
+      env: { ...process.env }
+    });
     
     let stdout = '';
     let stderr = '';
@@ -173,7 +175,9 @@ if __name__ == "__main__":
     fs.writeFileSync(pythonScript, ragScript);
     
     // Spawn without args, will pipe to stdin
-    const python = spawn('python3', [pythonScript]);
+    const python = spawn('python3', [pythonScript], {
+      env: { ...process.env }
+    });
     
     let stdout = '';
     let stderr = '';
