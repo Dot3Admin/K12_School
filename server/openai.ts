@@ -5977,3 +5977,84 @@ ${agentList}
     };
   }
 }
+
+// 🖼️ Vision API: 이미지 분석 (고급 기능 - 선택적 활성화)
+export async function analyzeImageWithVision(
+  imagePath: string,
+  prompt: string = "이 이미지에 대해 자세히 설명해주세요.",
+  options: {
+    detail?: "low" | "high" | "auto";
+    maxTokens?: number;
+  } = {}
+): Promise<string> {
+  const isEnabled = process.env.ENABLE_VISION_API === "true";
+  
+  if (!isEnabled) {
+    console.log("[🖼️ Vision API] 비활성화됨 (환경변수 ENABLE_VISION_API=true로 활성화)");
+    throw new Error("Vision API가 비활성화되어 있습니다. 환경변수 ENABLE_VISION_API=true를 설정하세요.");
+  }
+  
+  try {
+    console.log(`[🖼️ Vision API] 이미지 분석 시작: ${imagePath}`);
+    
+    // 이미지를 base64로 인코딩
+    const imageBuffer = await fs.promises.readFile(imagePath);
+    const base64Image = imageBuffer.toString('base64');
+    const imageExt = path.extname(imagePath).toLowerCase().replace('.', '');
+    const mimeType = imageExt === 'png' ? 'image/png' : 
+                     imageExt === 'jpg' || imageExt === 'jpeg' ? 'image/jpeg' : 
+                     imageExt === 'webp' ? 'image/webp' : 
+                     'image/png';
+    
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: prompt },
+            {
+              type: "image_url",
+              image_url: {
+                url: `data:${mimeType};base64,${base64Image}`,
+                detail: options.detail || "auto"
+              }
+            }
+          ]
+        }
+      ],
+      max_tokens: options.maxTokens || 1000,
+      temperature: 0.2
+    });
+    
+    const result = response.choices[0]?.message?.content || "";
+    console.log(`[🖼️ Vision API] 분석 완료: ${result.length}자`);
+    
+    return result;
+    
+  } catch (error: any) {
+    console.error("[🖼️ Vision API] 오류:", error);
+    throw new Error(`Vision API 분석 실패: ${error.message}`);
+  }
+}
+
+// 🖼️ Vision API: PDF 페이지 이미지 분석 (노선도, 지도, 다이어그램 등)
+export async function analyzePDFPageImage(
+  imagePath: string,
+  pageNum: number,
+  analysisType: "diagram" | "map" | "chart" | "table" | "general" = "general"
+): Promise<string> {
+  const prompts = {
+    diagram: "이 다이어그램의 구조와 흐름을 자세히 설명해주세요. 각 요소 간의 관계와 연결을 포함하세요.",
+    map: "이 지도 또는 노선도를 분석해주세요. 주요 위치, 경로, 연결점을 설명하세요.",
+    chart: "이 차트나 그래프를 분석해주세요. 주요 트렌드, 데이터 포인트, 결론을 포함하세요.",
+    table: "이 표의 내용을 구조화하여 설명해주세요. 헤더, 행, 열의 관계를 명확히 하세요.",
+    general: "이 이미지의 내용을 자세히 설명해주세요. 텍스트, 시각적 요소, 주요 정보를 모두 포함하세요."
+  };
+  
+  const prompt = prompts[analysisType];
+  const result = await analyzeImageWithVision(imagePath, prompt, { detail: "high" });
+  
+  console.log(`[🖼️ Vision API] PDF 페이지 ${pageNum} 분석 완료 (타입: ${analysisType})`);
+  return result;
+}

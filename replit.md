@@ -18,13 +18,13 @@ Performance optimization priority: Fast startup and responsive UI.
 ### Backend
 - **Runtime**: Node.js with Express.js (TypeScript, ES modules).
 - **Authentication**: Replit Auth with session-based authentication.
-- **File Processing**: Multer for file uploads (TXT, DOC, DOCX, PPT, PPTX).
-- **API Integration**: OpenAI GPT-4o.
+- **File Processing**: Multer for file uploads (TXT, DOC, DOCX, PPT, PPTX, PDF). Tesseract OCR for scanned document text extraction.
+- **API Integration**: OpenAI GPT-4o, OpenAI Vision API (optional, for advanced image analysis).
 - **Data Flow**: OAuth user authentication, agent selection, OpenAI-powered message processing with context, AI-driven document analysis and storage, contextual response generation, and real-time state synchronization.
 - **Core Features**:
     - **Agent System**: Category-based agents with custom icons/colors, multilingual support, and expertise-based @mention routing.
     - **Chat Interface**: Real-time messaging, document integration, message reactions, notifications, and streaming responses. Supports 1:1 and group chats.
-    - **Document Processing**: AI summarization, key point extraction, full-text indexing, and agent-linked contextual responses.
+    - **Document Processing**: AI summarization, key point extraction, full-text indexing, and agent-linked contextual responses. OCR support for scanned PDFs (Tesseract). Optional Vision API for advanced visual content analysis (diagrams, maps, charts).
     - **Authentication & Authorization**: Role-based access control and secure session management.
     - **Master Admin System**: Dashboard for system monitoring, user/agent/document/organization management, QA logs, and bulk operations.
     - **Bulletin Board System**: Full bulletin board with role-based permissions. Board creation and editing restricted to admins (agent_admin, operation_admin, master_admin). Post creation restricted to admins, but post editing/deletion available to both post authors and admins. Regular users have read-only access. Integrated with card layout system for seamless board-to-card workflow.
@@ -48,7 +48,7 @@ Performance optimization priority: Fast startup and responsive UI.
 - **Schema**: Supports users, agents, conversations, messages, documents, card folders, and card layouts.
 
 ## External Dependencies
-- **OpenAI API**: For GPT-4o language models.
+- **OpenAI API**: For GPT-4o language models and Vision API (optional).
 - **Neon Database**: Serverless PostgreSQL hosting.
 - **Replit Auth**: Authentication service.
 - **TypeScript**: Primary development language.
@@ -56,3 +56,19 @@ Performance optimization priority: Fast startup and responsive UI.
 - **Tailwind CSS**: Utility-first CSS framework.
 - **Radix UI**: Accessible UI component library.
 - **Lucide React**: Icon library.
+- **Tesseract OCR**: For scanned document text extraction (pytesseract, pdf2image).
+- **Poppler**: PDF to image conversion for OCR processing.
+
+## Recent Changes (November 2025)
+### OCR Integration
+- Added Tesseract OCR support for scanned PDF documents
+- Automatic detection of text-less PDF pages (< 50 characters)
+- Bilingual support (Korean + English)
+- Python packages: pytesseract, Pillow, pdf2image
+- System dependencies: tesseract, poppler
+
+### Vision API Preparation (Optional Feature)
+- Created Vision API interface in openai.ts
+- Functions: analyzeImageWithVision(), analyzePDFPageImage()
+- Disabled by default, enable with ENABLE_VISION_API=true
+- Use cases: diagrams, maps, charts, complex tables, visual content analysis
