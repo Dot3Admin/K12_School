@@ -1,9 +1,14 @@
 import { spawn } from 'child_process';
 import path from 'path';
 import fs from 'fs';
+import { fileURLToPath } from 'url';
+import { dirname } from 'path';
 import { db } from './db';
 import { agentDocumentChunks, documents } from '../shared/schema';
 import { eq } from 'drizzle-orm';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 
 interface ProcessedDocument {
   text: string;

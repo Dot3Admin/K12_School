@@ -118,6 +118,7 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
   // 편집 모달 상태
   const [editingAgent, setEditingAgent] = useState<any>(null);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [isProcessingDocuments, setIsProcessingDocuments] = useState(false);
   const [editForm, setEditForm] = useState({
     name: "",
     persona: "",
@@ -478,6 +479,11 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     if (!editingAgent || !editForm.name.trim()) return;
 
     try {
+      // 파일이 있으면 처리 상태 표시
+      if (editForm.files.length > 0) {
+        setIsProcessingDocuments(true);
+      }
+      
       const formData = new FormData();
       
       // 이름은 항상 전송 (필수 필드)
@@ -559,6 +565,8 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
         description: t('chat:agentManagement.editModal.updateFailedDesc'),
         variant: "destructive",
       });
+    } finally {
+      setIsProcessingDocuments(false);
     }
   };
 
@@ -1500,6 +1508,21 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                       {file.name} ({(file.size / 1024 / 1024).toFixed(2)} MB)
                     </div>
                   ))}
+                </div>
+              )}
+              
+              {/* 문서 처리 중 표시 */}
+              {isProcessingDocuments && (
+                <div className="mt-3 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                  <div className="flex items-center gap-3">
+                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
+                    <div>
+                      <p className="text-sm font-medium text-blue-900">문서 처리 중...</p>
+                      <p className="text-xs text-blue-700 mt-1">
+                        📄 로컬 텍스트 추출 → 🤖 OpenAI 분석 → 🔍 RAG 청크 생성
+                      </p>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
