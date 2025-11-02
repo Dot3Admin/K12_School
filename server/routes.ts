@@ -34,7 +34,7 @@ import { db } from './db';
 import { eq } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
 import { smartSplit, shouldSplit } from "./utils/textSplitter";
-import { processDocument } from "./documentProcessor";
+import { processDocument, analyzeVisualContent } from "./documentProcessor";
 
 // 🚫 Phase 1: 서버 중복 방지 시스템 (Critical)
 const processedTurnIds = new Set<string>();
@@ -1930,18 +1930,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const visionStart = Date.now();
       
-      const result = await processDocument(filePath, documentId, document.agentId, document.originalName);
+      // Call Vision API directly
+      const visionResult = await analyzeVisualContent(filePath, document.originalName);
       
       const visionDuration = ((Date.now() - visionStart) / 1000).toFixed(1);
       
-      console.log(`Vision API analysis completed in ${visionDuration}s`);
+      if (!visionResult) {
+        return res.status(500).json({ 
+          message: "Vision API analysis failed - no result returned" 
+        });
+      }
       
-      const updatedDoc = await storage.getDocument(documentId);
-      const visionAnalysis: any = updatedDoc?.visionAnalysis || {};
+      console.log(`Vision API analysis completed in ${visionDuration}s`);
+      console.log(`Vision result length: ${visionResult.length} characters`);
+      
+      // Extract original text analysis (avoid nesting on multiple reprocesses)
+      const currentDescription = document.description || '';
+      let textAnalysis = currentDescription;
+      
+      // If already has Vision analysis, extract only the text part
+      const textAnalysisMatch = currentDescription.match(/\[텍스트 분석\]\n([\s\S]*?)(?:\n\n\[시각적 분석\]|$)/);
+      if (textAnalysisMatch) {
+        textAnalysis = textAnalysisMatch[1];
+      }
+      
+      const updatedDescription = `[텍스트 분석]\n${textAnalysis}\n\n[시각적 분석]\n${visionResult}`;
+      
+      // Update visionAnalysis to mark as processed
+      const visionAnalysis: any = document.visionAnalysis || {};
       visionAnalysis.hasVisionProcessed = true;
       
       await db.update(documents)
         .set({
+          description: updatedDescription,
           visionAnalysis: visionAnalysis
         })
         .where(eq(documents.id, documentId));
@@ -1949,7 +1970,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({
         message: "Document reprocessed with Vision API successfully",
         visionDuration,
-        success: result.success
+        success: true,
+        visionLength: visionResult.length
       });
     } catch (error) {
       console.error("Error reprocessing document with Vision API:", error);

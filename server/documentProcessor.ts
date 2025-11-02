@@ -81,37 +81,20 @@ export async function processDocument(filePath: string, documentId: number, agen
       console.log(`  - 핵심 포인트: ${analysis.keyPoints.length}개 추출됨`);
     }
     
-    // Vision API 분석 (PDF 파일이고 Vision API가 활성화된 경우)
-    const isVisionEnabled = process.env.ENABLE_VISION_API === 'true';
+    // Analyze document structure for Vision API recommendation (no automatic execution)
     const isPDF = (originalName || filePath).toLowerCase().endsWith('.pdf');
-    
-    if (isVisionEnabled && isPDF) {
-      try {
-        console.log(`\n  🖼️  Vision API 분석 시작...`);
-        const visionStart = Date.now();
-        
-        // PDF 페이지를 이미지로 변환하고 Vision API로 분석
-        const visionResult = await analyzeVisualContent(filePath, originalName);
-        const visionDuration = ((Date.now() - visionStart) / 1000).toFixed(1);
-        
-        if (visionResult) {
-          console.log(`\n  ✅ Vision API 분석 완료 (${visionDuration}초)`);
-          console.log(`  - 시각적 분석 길이: ${visionResult.length}자`);
-          
-          // Vision API 결과를 요약에 추가
-          analysis.summary = `[텍스트 분석]\n${analysis.summary}\n\n[시각적 분석]\n${visionResult}`;
-          console.log(`  - 통합 요약 길이: ${analysis.summary.length}자`);
-        }
-      } catch (visionError) {
-        console.error(`\n  ⚠️  Vision API 분석 실패:`, visionError instanceof Error ? visionError.message : visionError);
-        console.log(`  - 텍스트 분석 결과만 사용합니다`);
-      }
-    } else if (isPDF && !isVisionEnabled) {
-      console.log(`\n  ℹ️  Vision API 비활성화됨 (ENABLE_VISION_API=true로 활성화 가능)`);
-    }
-    
-    // Analyze document structure for Vision API recommendation
+    console.log(`\n  🔍 문서 구조 분석 중... (다이어그램 감지)`);
+    const structureStart = Date.now();
     const visionAnalysis = await analyzeDocumentStructure(processedDoc.text, processedDoc.metadata);
+    const structureDuration = ((Date.now() - structureStart) / 1000).toFixed(1);
+    console.log(`  ✅ 구조 분석 완료 (${structureDuration}초)`);
+    
+    if (visionAnalysis.recommendVision) {
+      console.log(`  📊 Vision API 권장: 다이어그램 ${visionAnalysis.diagramCount}개 감지`);
+      console.log(`  💰 예상 비용: $${visionAnalysis.estimatedCost?.toFixed(4)} (Sharp 최적화 적용시)`);
+    } else {
+      console.log(`  ℹ️  Vision API 비권장: 텍스트 기반 문서`);
+    }
     
     // Step 3: Update document with analysis results (if documentId exists)
     if (documentId > 0) {
@@ -386,7 +369,7 @@ if __name__ == "__main__":
 }
 
 // Vision API: PDF 시각적 콘텐츠 분석
-async function analyzeVisualContent(pdfPath: string, originalName?: string): Promise<string | null> {
+export async function analyzeVisualContent(pdfPath: string, originalName?: string): Promise<string | null> {
   return new Promise((resolve, reject) => {
     const pythonScript = path.join(__dirname, 'document_processor', 'pdf_to_image.py');
     
