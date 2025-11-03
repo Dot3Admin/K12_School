@@ -1768,7 +1768,7 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                       const isPDF = doc.originalName?.toLowerCase().endsWith('.pdf');
                       const hasVisionAnalysis = isPDF && visionAnalysis;
                       const hasVisionProcessed = visionAnalysis?.hasVisionProcessed;
-                      const showVisionButton = isPDF && !hasVisionProcessed;
+                      const showVisionButton = isPDF; // 모든 PDF에 Vision 버튼 표시
                       
                       return (
                       <div key={doc.id} className="border rounded-lg p-3 bg-white hover:bg-gray-50 transition-colors">
@@ -1804,44 +1804,93 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                               {/* Vision 분석 정보 (항상 표시) */}
                               {hasVisionAnalysis && (() => {
                                 const score = visionAnalysis.visionScore || 0;
-                                const isHighPriority = score >= 7;
-                                const isMediumPriority = score >= 4 && score < 7;
-                                const isLowPriority = score < 4;
+                                const recommendationLevel = visionAnalysis.recommendationLevel || 
+                                  (score >= 10 ? 'highly_recommended' : 
+                                   score >= 7 ? 'recommended' : 
+                                   score >= 4 ? 'optional' : 'unnecessary');
+                                
+                                // Vision 사용 후: benefits 표시
+                                if (hasVisionProcessed) {
+                                  return (
+                                    <div className="mt-2 p-2 border rounded bg-green-50 border-green-300">
+                                      <div className="flex items-start gap-2">
+                                        <div className="flex-shrink-0 mt-0.5">
+                                          <span className="text-base">✅</span>
+                                        </div>
+                                        <div className="flex-1">
+                                          <div className="font-bold text-xs text-green-900">
+                                            Vision API 분석 완료
+                                          </div>
+                                          <div className="text-xs mt-0.5 text-green-800">
+                                            {visionAnalysis.benefits && visionAnalysis.benefits.length > 0 ? (
+                                              <>
+                                                <div className="mt-1"><strong>얻은 성과:</strong></div>
+                                                {visionAnalysis.benefits.map((benefit: string, idx: number) => (
+                                                  <div key={idx} className="mt-0.5">• {benefit}</div>
+                                                ))}
+                                              </>
+                                            ) : (
+                                              <>
+                                                • 문서의 시각적 콘텐츠를 분석했습니다<br/>
+                                                • 예상 비용: ${visionAnalysis.estimatedCost?.toFixed(4) || '0.0000'}
+                                              </>
+                                            )}
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  );
+                                }
+                                
+                                // Vision 사용 전: 추천 레벨 + 이유 표시
+                                const isHighlyRecommended = recommendationLevel === 'highly_recommended';
+                                const isRecommended = recommendationLevel === 'recommended';
+                                const isOptional = recommendationLevel === 'optional';
+                                const isUnnecessary = recommendationLevel === 'unnecessary';
                                 
                                 return (
                                   <div className={`mt-2 p-2 border rounded ${
-                                    isHighPriority 
+                                    isHighlyRecommended 
                                       ? 'bg-red-50 border-red-300' 
-                                      : isMediumPriority
+                                      : isRecommended
+                                      ? 'bg-orange-50 border-orange-300'
+                                      : isOptional
                                       ? 'bg-yellow-50 border-yellow-300'
                                       : 'bg-gray-50 border-gray-200'
                                   }`}>
                                     <div className="flex items-start gap-2">
                                       <div className="flex-shrink-0 mt-0.5">
-                                        {isHighPriority ? (
+                                        {isHighlyRecommended ? (
                                           <span className="text-base">🔥</span>
-                                        ) : isMediumPriority ? (
-                                          <span className="text-base">⚠️</span>
-                                        ) : (
+                                        ) : isRecommended ? (
+                                          <span className="text-base">⭐</span>
+                                        ) : isOptional ? (
                                           <span className="text-base">ℹ️</span>
+                                        ) : (
+                                          <span className="text-base">✅</span>
                                         )}
                                       </div>
                                       <div className="flex-1">
                                         <div className={`font-bold text-xs ${
-                                          isHighPriority 
+                                          isHighlyRecommended 
                                             ? 'text-red-900' 
-                                            : isMediumPriority
+                                            : isRecommended
+                                            ? 'text-orange-900'
+                                            : isOptional
                                             ? 'text-yellow-900'
                                             : 'text-gray-700'
                                         }`}>
-                                          {isHighPriority && '🔥 강력 권장'}
-                                          {isMediumPriority && '⚠️ 권장'}
-                                          {isLowPriority && 'ℹ️ 선택 사항'}
+                                          {isHighlyRecommended && '🔥 적극 추천'}
+                                          {isRecommended && '⭐ 추천'}
+                                          {isOptional && 'ℹ️ 선택적'}
+                                          {isUnnecessary && '✅ 불필요'}
                                         </div>
                                         <div className={`text-xs mt-0.5 ${
-                                          isHighPriority 
+                                          isHighlyRecommended 
                                             ? 'text-red-800' 
-                                            : isMediumPriority
+                                            : isRecommended
+                                            ? 'text-orange-800'
+                                            : isOptional
                                             ? 'text-yellow-800'
                                             : 'text-gray-600'
                                         }`}>
@@ -1850,44 +1899,18 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                                           • 예상 비용: ${visionAnalysis.estimatedCost?.toFixed(4) || '0.0000'}
                                         </div>
                                         
-                                        {/* 점수별 설명 */}
-                                        <div className={`text-xs mt-1.5 font-medium ${
-                                          isHighPriority 
-                                            ? 'text-red-700' 
-                                            : isMediumPriority
-                                            ? 'text-yellow-700'
-                                            : 'text-gray-600'
-                                        }`}>
-                                          {isHighPriority && (
-                                            <>
-                                              ✅ Vision API 필수 실행 권장<br/>
-                                              → 지도/노선도/복잡한 수식/표 등이 포함되어 텍스트만으로는 이해 불가능합니다.
-                                            </>
-                                          )}
-                                          {isMediumPriority && (
-                                            <>
-                                              ✅ Vision API 실행 권장<br/>
-                                              → 일부 시각 자료가 있어 Vision API로 정확도를 크게 향상시킬 수 있습니다.
-                                            </>
-                                          )}
-                                          {isLowPriority && (
-                                            <>
-                                              텍스트 기반 문서로 판단됩니다.<br/>
-                                              필요하다면 Vision API를 수동으로 실행할 수 있습니다.
-                                            </>
-                                          )}
-                                        </div>
-                                        
                                         {/* 감지된 이유 표시 */}
                                         {visionAnalysis.reasons?.length > 0 && (
                                           <div className={`text-xs mt-1.5 pt-1.5 border-t ${
-                                            isHighPriority 
+                                            isHighlyRecommended 
                                               ? 'border-red-200 text-red-600' 
-                                              : isMediumPriority
+                                              : isRecommended
+                                              ? 'border-orange-200 text-orange-600'
+                                              : isOptional
                                               ? 'border-yellow-200 text-yellow-600'
                                               : 'border-gray-200 text-gray-500'
                                           }`}>
-                                            <strong>감지된 내용:</strong><br/>
+                                            <strong>이유:</strong><br/>
                                             {visionAnalysis.reasons.map((reason: string, idx: number) => (
                                               <div key={idx}>• {reason}</div>
                                             ))}
@@ -1904,8 +1927,14 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                           <div className="flex gap-2 flex-shrink-0">
                             {showVisionButton && (() => {
                               const score = visionAnalysis?.visionScore || 0;
-                              const isHighPriority = score >= 7;
-                              const isMediumPriority = score >= 4 && score < 7;
+                              const recommendationLevel = visionAnalysis?.recommendationLevel || 
+                                (score >= 10 ? 'highly_recommended' : 
+                                 score >= 7 ? 'recommended' : 
+                                 score >= 4 ? 'optional' : 'unnecessary');
+                              
+                              const isHighlyRecommended = recommendationLevel === 'highly_recommended';
+                              const isRecommended = recommendationLevel === 'recommended';
+                              const isOptional = recommendationLevel === 'optional';
                               
                               return (
                                 <Button
@@ -1917,9 +1946,13 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                                   }}
                                   disabled={reprocessingDocumentId === doc.id || reprocessVisionMutation.isPending}
                                   className={
-                                    isHighPriority 
+                                    hasVisionProcessed
+                                      ? "border-green-400 bg-green-50 text-green-700 hover:bg-green-100"
+                                      : isHighlyRecommended 
                                       ? "border-red-400 bg-red-50 text-red-700 hover:bg-red-100 font-semibold" 
-                                      : isMediumPriority
+                                      : isRecommended
+                                      ? "border-orange-400 bg-orange-50 text-orange-700 hover:bg-orange-100"
+                                      : isOptional
                                       ? "border-yellow-400 bg-yellow-50 text-yellow-700 hover:bg-yellow-100"
                                       : "border-gray-300 text-gray-700 hover:bg-gray-50"
                                   }
@@ -1929,16 +1962,18 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                                       <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-current"></div>
                                       <span className="text-xs">처리 중...</span>
                                     </div>
+                                  ) : hasVisionProcessed ? (
+                                    <div className="flex items-center gap-1">
+                                      <Sparkles className="w-3.5 h-3.5" />
+                                      <span className="text-xs">Vision 재실행</span>
+                                    </div>
                                   ) : (
                                     <div className="flex items-center gap-1">
-                                      {isHighPriority && <span>🔥</span>}
-                                      {isMediumPriority && <span>⚠️</span>}
-                                      {!isHighPriority && !isMediumPriority && <Sparkles className="w-3.5 h-3.5" />}
-                                      <span className="text-xs">
-                                        {isHighPriority && 'Vision (강력권장)'}
-                                        {isMediumPriority && 'Vision (권장)'}
-                                        {!isHighPriority && !isMediumPriority && 'Vision (선택)'}
-                                      </span>
+                                      {isHighlyRecommended && <span>🔥</span>}
+                                      {isRecommended && <span>⭐</span>}
+                                      {isOptional && <span>ℹ️</span>}
+                                      {!isHighlyRecommended && !isRecommended && !isOptional && <Sparkles className="w-3.5 h-3.5" />}
+                                      <span className="text-xs">Vision API</span>
                                     </div>
                                   )}
                                 </Button>

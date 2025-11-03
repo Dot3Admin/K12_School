@@ -638,12 +638,14 @@ export const documents = pgTable("documents", {
   isUsedForTraining: boolean("is_used_for_training").default(true), // 에이전트 학습에 사용할지 여부
   visionAnalysis: jsonb("vision_analysis"), // Vision API analysis metadata (user-driven)
   // Expected shape: {
-  //   diagramCount: number,        // Number of detected diagrams/charts
-  //   recommendVision: boolean,    // Whether Vision API is recommended
-  //   visionScore: number,         // 0-10 score indicating diagram density
-  //   estimatedCost: number,       // Estimated cost in USD (with Sharp optimization)
-  //   hasVisionProcessed: boolean, // Whether Vision API has been run
-  //   reasons?: string[]           // Reasons for recommendation
+  //   diagramCount: number,             // Number of detected diagrams/charts
+  //   recommendVision: boolean,         // Whether Vision API is recommended (for backward compatibility)
+  //   recommendationLevel: string,      // 불필요/선택적/추천/적극 추천 (unnecessary/optional/recommended/highly_recommended)
+  //   visionScore: number,              // 0-10 score indicating diagram density
+  //   estimatedCost: number,            // Estimated cost in USD (with Sharp optimization)
+  //   hasVisionProcessed: boolean,      // Whether Vision API has been run
+  //   reasons?: string[],               // Reasons for recommendation (before Vision processing)
+  //   benefits?: string[]               // Benefits gained after Vision processing
   // }
   updatedAt: timestamp("updated_at").defaultNow(),
 });

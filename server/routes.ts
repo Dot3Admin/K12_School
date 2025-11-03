@@ -1991,9 +1991,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const updatedDescription = `[텍스트 분석]\n${textAnalysis}\n\n[시각적 분석]\n${visionResult}`;
       
-      // Update visionAnalysis to mark as processed
+      // Update visionAnalysis to mark as processed and add benefits
       const visionAnalysis: any = document.visionAnalysis || {};
       visionAnalysis.hasVisionProcessed = true;
+      
+      // Generate benefits based on Vision API results
+      const benefits: string[] = [];
+      const diagramCount = visionAnalysis.diagramCount || 0;
+      
+      if (diagramCount > 0) {
+        benefits.push(`${diagramCount}개의 다이어그램/차트를 시각적으로 분석했습니다`);
+      }
+      
+      // Analyze vision result content to generate more specific benefits
+      if (visionResult) {
+        const lowerResult = visionResult.toLowerCase();
+        
+        if (lowerResult.includes('metro') || lowerResult.includes('subway') || lowerResult.includes('노선') || lowerResult.includes('지하철')) {
+          benefits.push('노선도에서 역 이름, 노선 정보, 환승 구조를 추출하여 검색 가능');
+        }
+        
+        if (lowerResult.includes('map') || lowerResult.includes('지도')) {
+          benefits.push('지리적 위치 관계를 파악하여 맥락 제공');
+        }
+        
+        if (lowerResult.includes('table') || lowerResult.includes('표') || lowerResult.includes('matrix')) {
+          benefits.push('복잡한 표 구조를 텍스트로 변환하여 데이터 추출 가능');
+        }
+        
+        if (lowerResult.includes('formula') || lowerResult.includes('equation') || lowerResult.includes('수식')) {
+          benefits.push('수학/물리 수식을 인식하여 계산 및 설명 제공');
+        }
+        
+        if (lowerResult.includes('diagram') || lowerResult.includes('chart') || lowerResult.includes('graph') || lowerResult.includes('그래프')) {
+          benefits.push('시각적 데이터를 분석하여 트렌드 및 패턴 파악');
+        }
+      }
+      
+      // Add actual cost benefit
+      if (visionAnalysis.estimatedCost) {
+        benefits.push(`실제 비용: $${visionAnalysis.estimatedCost.toFixed(4)}`);
+      }
+      
+      // If no specific benefits found, add generic one
+      if (benefits.length === 0) {
+        benefits.push('문서의 시각적 콘텐츠를 분석하여 텍스트로 변환했습니다');
+      }
+      
+      visionAnalysis.benefits = benefits;
       
       await db.update(documents)
         .set({

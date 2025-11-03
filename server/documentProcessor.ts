@@ -792,10 +792,12 @@ export async function searchDocumentChunks(agentId: number, query: string, limit
 interface VisionAnalysis {
   diagramCount: number;
   recommendVision: boolean;
+  recommendationLevel: 'unnecessary' | 'optional' | 'recommended' | 'highly_recommended';
   visionScore: number;
   estimatedCost: number;
   hasVisionProcessed: boolean;
   reasons: string[];
+  benefits?: string[];
 }
 
 export async function analyzeDocumentStructure(
@@ -921,6 +923,18 @@ export async function analyzeDocumentStructure(
   visionScore = Math.min(10, visionScore);
   const recommendVision = visionScore >= 5;
   
+  // 추천 레벨 분류 (0-3: 불필요, 4-6: 선택적, 7-9: 추천, 10+: 적극 추천)
+  let recommendationLevel: 'unnecessary' | 'optional' | 'recommended' | 'highly_recommended';
+  if (visionScore >= 10) {
+    recommendationLevel = 'highly_recommended';
+  } else if (visionScore >= 7) {
+    recommendationLevel = 'recommended';
+  } else if (visionScore >= 4) {
+    recommendationLevel = 'optional';
+  } else {
+    recommendationLevel = 'unnecessary';
+  }
+  
   const estimatedCost = diagramCount * 0.00255;
   
   // 최종 결과 표시
@@ -930,14 +944,17 @@ export async function analyzeDocumentStructure(
   console.log(`\n🎯 최종 점수: ${visionScore}/10`);
   console.log(`   ├─ 추정 다이어그램: ${diagramCount}개`);
   console.log(`   ├─ 예상 비용: $${estimatedCost.toFixed(4)} (Sharp 최적화 적용)`);
-  console.log(`   └─ Vision API 권장: ${recommendVision ? '✅ YES' : '❌ NO'}`);
+  console.log(`   ├─ Vision API 권장: ${recommendVision ? '✅ YES' : '❌ NO'}`);
+  console.log(`   └─ 추천 레벨: ${recommendationLevel}`);
   
-  if (visionScore >= 7) {
-    console.log(`\n🔥 강력 권장: 지도/노선도/복잡한 수식/표 등이 포함되어 Vision API 필수`);
+  if (visionScore >= 10) {
+    console.log(`\n🔥 적극 추천: 지도/노선도/복잡한 수식/표 등이 포함되어 Vision API 필수`);
+  } else if (visionScore >= 7) {
+    console.log(`\n⚠️  추천: 시각 자료가 많아 Vision API 사용을 권장합니다`);
   } else if (visionScore >= 4) {
-    console.log(`\n⚠️  권장: 일부 시각 자료가 있어 Vision API로 정확도 향상 가능`);
+    console.log(`\nℹ️  선택적: 기본 텍스트 추출로 충분하지만, 필요시 Vision API 사용 가능`);
   } else {
-    console.log(`\nℹ️  선택 사항: 텍스트 기반 문서로 Vision API 선택적 실행 가능`);
+    console.log(`\n✅ 불필요: 텍스트 문서로 Vision API가 필요하지 않습니다`);
   }
   
   if (reasons.length > 0) {
@@ -950,6 +967,7 @@ export async function analyzeDocumentStructure(
   return {
     diagramCount,
     recommendVision,
+    recommendationLevel,
     visionScore,
     estimatedCost,
     hasVisionProcessed: false,
