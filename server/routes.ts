@@ -829,6 +829,19 @@ import {
 import { z } from "zod";
 import { organizationCategories } from './organization-categories';
 
+// Helper function to safely decode filename and remove null bytes
+function safeDecodeFilename(filename: string): string {
+  try {
+    // Decode from latin1 to UTF-8
+    const decoded = Buffer.from(filename, 'latin1').toString('utf8');
+    // Remove null bytes and other problematic characters
+    return decoded.replace(/\x00/g, '').trim();
+  } catch (error) {
+    // Fallback: just remove null bytes from original
+    return filename.replace(/\x00/g, '').trim();
+  }
+}
+
 // Configure multer for document uploads with UTF-8 filename support
 const upload = multer({
   storage: multer.diskStorage({
@@ -836,10 +849,6 @@ const upload = multer({
       cb(null, 'uploads/');
     },
     filename: function (req, file, cb) {
-      // Fix UTF-8 encoding for Korean filenames
-      const originalname = Buffer.from(file.originalname, 'latin1').toString('utf8');
-      file.originalname = originalname;
-      
       const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
       cb(null, file.fieldname + '-' + uniqueSuffix);
     }
@@ -848,8 +857,8 @@ const upload = multer({
     fileSize: 50 * 1024 * 1024, // 50MB limit
   },
   fileFilter: (req, file, cb) => {
-    // Fix UTF-8 encoding for filename in fileFilter
-    file.originalname = Buffer.from(file.originalname, 'latin1').toString('utf8');
+    // Fix UTF-8 encoding for Korean filenames and remove null bytes
+    file.originalname = safeDecodeFilename(file.originalname);
     
     const allowedTypes = [
       'text/plain',
