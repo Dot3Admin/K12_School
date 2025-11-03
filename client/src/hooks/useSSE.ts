@@ -185,6 +185,27 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
             detail: data
           });
           window.dispatchEvent(customEvent);
+        } else if (data.type === 'message_deleted') {
+          // 🗑️ 메시지 삭제 이벤트 처리
+          console.log(`[🗑️ SSE MESSAGE DELETED] ${data.messageType} 메시지 ${data.messageId} 삭제됨`);
+          
+          if (data.messageType === '1:1' && data.conversationId) {
+            // 1:1 채팅 메시지 목록 업데이트
+            const conversationMessagesKey = [`/api/conversations/${data.conversationId}/messages`];
+            queryClient.setQueryData(conversationMessagesKey, (oldMessages: any[]) => {
+              if (!oldMessages) return oldMessages;
+              return oldMessages.filter((msg: any) => msg.id !== data.messageId);
+            });
+            console.log(`[✅ MESSAGE DELETED] 1:1 채팅 메시지 ${data.messageId} 로컬 캐시에서 제거됨`);
+          } else if (data.messageType === 'group' && data.groupChatId) {
+            // 그룹 채팅 메시지 목록 업데이트
+            const groupChatMessagesKey = [`/api/group-chats/${data.groupChatId}/messages`];
+            queryClient.setQueryData(groupChatMessagesKey, (oldMessages: any[]) => {
+              if (!oldMessages) return oldMessages;
+              return oldMessages.filter((msg: any) => msg.id !== data.messageId);
+            });
+            console.log(`[✅ MESSAGE DELETED] 그룹 채팅 메시지 ${data.messageId} 로컬 캐시에서 제거됨`);
+          }
         }
       } catch (error) {
         console.error('SSE 메시지 파싱 오류:', error);

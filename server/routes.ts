@@ -1615,6 +1615,63 @@ export async function registerRoutes(app: Express): Promise<Server> {
     next();
   });
 
+  // Delete a single message (admin only)
+  app.delete('/api/messages/:messageId', isAuthenticated, async (req, res) => {
+    try {
+      const messageId = parseInt(req.params.messageId);
+      const userId = req.user?.id;
+      const { conversationId } = req.body;
+
+      console.log(`[DELETE MESSAGE] Start - messageId: ${messageId}, conversationId: ${conversationId}, userId: ${userId}`);
+
+      if (isNaN(messageId)) {
+        return res.status(400).json({ message: "Invalid message ID" });
+      }
+
+      // Check if user is admin (operation_admin, agent_admin, or master_admin)
+      const user = await storage.getUser(userId!);
+      const isAdmin = user?.role === 'master_admin' || 
+                      user?.role === 'operation_admin' || 
+                      user?.role === 'agent_admin';
+      
+      console.log(`[DELETE MESSAGE] User role:`, user?.role, `isAdmin:`, isAdmin);
+      
+      if (!isAdmin) {
+        console.log(`[DELETE MESSAGE] Permission denied - user is not admin`);
+        return res.status(403).json({ message: "Only administrators can delete individual messages" });
+      }
+
+      // Delete the message
+      const result = await storage.deleteMessage(messageId, conversationId);
+
+      if (!result.success) {
+        return res.status(404).json({ message: "Message not found" });
+      }
+
+      console.log(`[DELETE MESSAGE] Successfully deleted ${result.messageType} message ${messageId}`);
+
+      // Broadcast message deletion via SSE
+      const { broadcastWithEventId } = await import('./index');
+      broadcastWithEventId('message_deleted', {
+        conversationId: result.conversationId,
+        groupChatId: result.groupChatId,
+        messageId: messageId,
+        messageType: result.messageType
+      }, `message_deleted_${messageId}`);
+
+      res.json({ 
+        success: true, 
+        message: "Message deleted successfully",
+        conversationId: result.conversationId,
+        groupChatId: result.groupChatId,
+        messageType: result.messageType
+      });
+    } catch (error) {
+      console.error("[DELETE MESSAGE] Error:", error);
+      res.status(500).json({ message: "Failed to delete message" });
+    }
+  });
+
   // Delete all messages from a conversation (chat history deletion)
   app.delete('/api/conversations/:id/messages', isAuthenticated, async (req, res) => {
     try {

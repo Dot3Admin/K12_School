@@ -660,6 +660,92 @@ export class DatabaseStorage implements IStorage {
       .where(eq(conversations.id, conversationId));
   }
 
+  async deleteMessage(messageId: number, conversationId?: number): Promise<{ 
+    success: boolean; 
+    conversationId?: number; 
+    groupChatId?: number;
+    messageType: '1:1' | 'group' | 'not_found';
+  }> {
+    // If conversationId is provided, we know it's a 1:1 message
+    if (conversationId) {
+      const [oneOnOneMessage] = await db.select().from(messages)
+        .where(and(eq(messages.id, messageId), eq(messages.conversationId, conversationId)));
+      
+      if (!oneOnOneMessage) {
+        console.log(`[DELETE MESSAGE] Message ${messageId} not found in conversation ${conversationId}`);
+        return { success: false, messageType: 'not_found' };
+      }
+
+      // Delete the message from 1:1 conversations
+      await db.delete(messages).where(eq(messages.id, messageId));
+
+      // Get remaining messages ordered by createdAt DESC
+      const remainingMessages = await db
+        .select()
+        .from(messages)
+        .where(eq(messages.conversationId, conversationId))
+        .orderBy(desc(messages.createdAt))
+        .limit(1);
+
+      // Update conversation's lastMessageAt to the latest remaining message
+      if (remainingMessages.length > 0) {
+        await db
+          .update(conversations)
+          .set({ lastMessageAt: remainingMessages[0].createdAt })
+          .where(eq(conversations.id, conversationId));
+      } else {
+        // No messages left, clear lastMessageAt
+        await db
+          .update(conversations)
+          .set({ 
+            lastMessageAt: null,
+            unreadCount: 0
+          })
+          .where(eq(conversations.id, conversationId));
+      }
+
+      return { success: true, conversationId, messageType: '1:1' };
+    }
+
+    // If no conversationId provided, it's likely a group chat message
+    // Try to find message in group chat messages table
+    const [groupMessage] = await db.select().from(groupChatMessages).where(eq(groupChatMessages.id, messageId));
+    
+    if (groupMessage) {
+      const groupChatId = groupMessage.groupChatId;
+
+      // Delete the message from group chat
+      await db.delete(groupChatMessages).where(eq(groupChatMessages.id, messageId));
+
+      // Get remaining messages ordered by createdAt DESC
+      const remainingMessages = await db
+        .select()
+        .from(groupChatMessages)
+        .where(eq(groupChatMessages.groupChatId, groupChatId))
+        .orderBy(desc(groupChatMessages.createdAt))
+        .limit(1);
+
+      // Update group chat's lastMessageAt to the latest remaining message
+      if (remainingMessages.length > 0) {
+        await db
+          .update(groupChats)
+          .set({ lastMessageAt: remainingMessages[0].createdAt })
+          .where(eq(groupChats.id, groupChatId));
+      } else {
+        // No messages left, clear lastMessageAt
+        await db
+          .update(groupChats)
+          .set({ lastMessageAt: null })
+          .where(eq(groupChats.id, groupChatId));
+      }
+
+      return { success: true, groupChatId, messageType: 'group' };
+    }
+
+    // Message not found in either table
+    return { success: false, messageType: 'not_found' };
+  }
+
   async hideConversation(conversationId: number): Promise<void> {
     await db
       .update(conversations)

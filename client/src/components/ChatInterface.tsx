@@ -238,6 +238,37 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
     },
   });
 
+  // Delete single message mutation (admin only)
+  const deleteMessageMutation = useMutation({
+    mutationFn: async (messageInfo: { id: number; conversationId?: number }) => {
+      const response = await fetch(`/api/messages/${messageInfo.id}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conversationId: messageInfo.conversationId }),
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to delete message');
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "메시지 삭제 완료",
+        description: "메시지가 성공적으로 삭제되었습니다.",
+      });
+      queryClient.invalidateQueries({ queryKey: [`/api/conversations/${conversation?.id}/messages`] });
+      setMessageToDelete(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "메시지 삭제 실패",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   // Delete chat history mutation
   const deleteChatHistoryMutation = useMutation({
     mutationFn: async () => {
@@ -1221,6 +1252,10 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
 
   // Detect device type for interaction
   const [isTouch, setIsTouch] = useState(false);
+  const [messageToDelete, setMessageToDelete] = useState<{ 
+    id: number; 
+    conversationId?: number;
+  } | null>(null);
   
   useEffect(() => {
     const checkTouch = () => {
@@ -1601,6 +1636,22 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
                                 hour12: false
                               })}
                             </div>
+                            {/* Delete button for admins */}
+                            {isAdmin && msg.id && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setMessageToDelete({ 
+                                    id: msg.id, 
+                                    conversationId: conversation?.id 
+                                  });
+                                }}
+                                className="text-red-500 hover:text-red-700 transition-colors"
+                                title="메시지 삭제"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            )}
                           </div>
                         )}
 
@@ -1685,6 +1736,22 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
                                 hour12: false
                               })}
                             </div>
+                            {/* Delete button for admins */}
+                            {isAdmin && msg.id && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setMessageToDelete({ 
+                                    id: msg.id, 
+                                    conversationId: conversation?.id 
+                                  });
+                                }}
+                                className="text-red-500 hover:text-red-700 transition-colors"
+                                title="메시지 삭제"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            )}
                           </div>
                         )}
 
@@ -2241,6 +2308,39 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
                   className="korean-text"
                 >
                   {leaveConversationMutation.isPending ? "나가는 중..." : "나가기"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Message Confirmation Dialog */}
+      {messageToDelete && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={() => setMessageToDelete(null)}>
+          <div className="bg-background border border-border rounded-xl shadow-xl max-w-md w-full mx-4" onClick={(e) => e.stopPropagation()}>
+            <div className="p-6">
+              <h3 className="text-lg font-medium text-foreground mb-4 korean-text">메시지 삭제</h3>
+              <p className="text-muted-foreground mb-6 korean-text text-center">
+                이 메시지를 삭제하시겠습니까?
+                <br /><br />
+                삭제된 메시지는 복구할 수 없습니다.
+              </p>
+              <div className="flex items-center justify-end gap-3">
+                <Button
+                  variant="outline"
+                  onClick={() => setMessageToDelete(null)}
+                  className="korean-text"
+                >
+                  취소
+                </Button>
+                <Button
+                  variant="destructive"
+                  onClick={() => deleteMessageMutation.mutate(messageToDelete!)}
+                  disabled={deleteMessageMutation.isPending}
+                  className="korean-text"
+                >
+                  {deleteMessageMutation.isPending ? "삭제 중..." : "삭제"}
                 </Button>
               </div>
             </div>
