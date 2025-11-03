@@ -369,7 +369,15 @@ if __name__ == "__main__":
 }
 
 // Vision API: PDF 시각적 콘텐츠 분석
-export async function analyzeVisualContent(pdfPath: string, originalName?: string): Promise<string | null> {
+export async function analyzeVisualContent(
+  pdfPath: string, 
+  originalName?: string,
+  options: {
+    userId?: string;
+    agentId?: number;
+    documentId?: number;
+  } = {}
+): Promise<string | null> {
   return new Promise((resolve, reject) => {
     const pythonScript = path.join(__dirname, 'document_processor', 'pdf_to_image.py');
     
@@ -455,7 +463,11 @@ if __name__ == "__main__":
         
         try {
           // 노선도/지도로 추정하여 분석
-          const visionAnalysis = await analyzePDFPageImage(imagePath, 1, "map");
+          const visionAnalysis = await analyzePDFPageImage(imagePath, 1, "map", {
+            userId: options.userId,
+            agentId: options.agentId,
+            documentId: options.documentId
+          });
           
           // 임시 이미지 파일 삭제
           try {

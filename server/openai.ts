@@ -6040,8 +6040,13 @@ export async function analyzeImageWithVision(
   options: {
     detail?: "low" | "high" | "auto";
     maxTokens?: number;
+    userId?: string;
+    agentId?: number;
+    documentId?: number;
   } = {}
 ): Promise<string> {
+  const requestStartTime = Date.now();
+  
   try {
     console.log(`[🖼️ Vision API] 이미지 분석 시작: ${imagePath}`);
     
@@ -6078,6 +6083,21 @@ export async function analyzeImageWithVision(
     const result = response.choices[0]?.message?.content || "";
     console.log(`[🖼️ Vision API] 분석 완료: ${result.length}자`);
     
+    // 📊 토큰 사용량 로깅
+    if (options.userId || options.agentId || options.documentId) {
+      await logOpenAIUsage(response, {
+        userId: options.userId,
+        agentId: options.agentId,
+        documentId: options.documentId,
+        feature: 'vision-api',
+        requestStartTime,
+        metadata: {
+          imagePath: path.basename(imagePath),
+          detail: options.detail || "auto"
+        }
+      });
+    }
+    
     return result;
     
   } catch (error: any) {
@@ -6090,7 +6110,12 @@ export async function analyzeImageWithVision(
 export async function analyzePDFPageImage(
   imagePath: string,
   pageNum: number,
-  analysisType: "diagram" | "map" | "chart" | "table" | "general" = "general"
+  analysisType: "diagram" | "map" | "chart" | "table" | "general" = "general",
+  options: {
+    userId?: string;
+    agentId?: number;
+    documentId?: number;
+  } = {}
 ): Promise<string> {
   const prompts = {
     diagram: "이 다이어그램의 구조와 흐름을 자세히 설명해주세요. 각 요소 간의 관계와 연결을 포함하세요.",
@@ -6101,7 +6126,12 @@ export async function analyzePDFPageImage(
   };
   
   const prompt = prompts[analysisType];
-  const result = await analyzeImageWithVision(imagePath, prompt, { detail: "high" });
+  const result = await analyzeImageWithVision(imagePath, prompt, { 
+    detail: "high",
+    userId: options.userId,
+    agentId: options.agentId,
+    documentId: options.documentId
+  });
   
   console.log(`[🖼️ Vision API] PDF 페이지 ${pageNum} 분석 완료 (타입: ${analysisType})`);
   return result;

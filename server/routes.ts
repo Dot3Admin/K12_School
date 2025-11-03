@@ -1947,8 +1947,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const visionStart = Date.now();
       
-      // Call Vision API directly
-      const visionResult = await analyzeVisualContent(filePath, document.originalName);
+      // Call Vision API directly with user and document info for token logging
+      const visionResult = await analyzeVisualContent(filePath, document.originalName, {
+        userId: req.user?.id,
+        agentId: document.agentId,
+        documentId: document.id
+      });
       
       const visionDuration = ((Date.now() - visionStart) / 1000).toFixed(1);
       
