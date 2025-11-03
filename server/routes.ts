@@ -1972,6 +1972,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Import the appropriate Vision function based on file type
       const { extractAndAnalyzeImagesWithGrid, analyzeImageFile } = await import('./documentProcessor');
+      const { broadcastWithEventId } = await import('./index');
+      
+      // Progress callback to send SSE updates
+      const onProgress = (step: string, details?: any) => {
+        broadcastWithEventId('vision_progress', {
+          documentId: document.id,
+          step,
+          details,
+          timestamp: new Date().toISOString()
+        }, `vision_${document.id}_${Date.now()}`);
+      };
       
       let visionResult: string | null = null;
       let pageDescriptions: Record<number, string> = {};
@@ -1979,10 +1990,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isPDF || isPPT || isPPTX) {
         // PDF/PPT/PPTX → Grid 방식: 모든 이미지 추출 → Grid 합성 → Vision API
         console.log('[Vision Grid] Using grid-based analysis for multi-page document');
+        
+        onProgress('extracting', { message: '이미지 추출 중...' });
+        
         const gridResult = await extractAndAnalyzeImagesWithGrid(filePath, document.originalName, {
           userId: req.user?.id,
           agentId: document.agentId,
-          documentId: document.id
+          documentId: document.id,
+          onProgress
         });
         
         if (gridResult.success && gridResult.visionResult) {

@@ -741,10 +741,13 @@ export async function extractAndAnalyzeImagesWithGrid(
     userId?: string;
     agentId?: number;
     documentId?: number;
+    onProgress?: (step: string, details?: any) => void;
   } = {}
 ): Promise<{ success: boolean; visionResult?: string; pageDescriptions?: Record<number, string>; pageMapping?: any[]; error?: string }> {
   return new Promise(async (resolve, reject) => {
     console.log(`\n[Vision Grid] Starting image extraction and grid analysis: ${originalName}`);
+    
+    const { onProgress } = options;
     
     const tempDir = path.join(__dirname, 'temp_vision');
     
@@ -857,14 +860,20 @@ export async function extractAndAnalyzeImagesWithGrid(
           
           if (!extractResult.success || extractResult.total === 0) {
             console.log('[Vision Grid] No images found in document');
+            onProgress?.('error', { message: '문서에서 이미지를 찾을 수 없습니다' });
             resolve({ success: false, error: 'No images found in document' });
             return;
           }
           
           console.log(`[Vision Grid] Extracted ${extractResult.total} images`);
+          onProgress?.('extracted', { 
+            message: `${extractResult.total}개 이미지 추출 완료`,
+            totalImages: extractResult.total
+          });
           
           // Step 2: Create image grid
           console.log('[Vision Grid] Step 2: Creating image grid...');
+          onProgress?.('creating_grid', { message: 'Grid 이미지 생성 중...' });
           
           const gridScript = path.join(__dirname, 'vision_processor', 'create_image_grid.py');
           const gridOutputPath = path.join(tempDir, `grid_${Date.now()}.png`);
@@ -917,8 +926,16 @@ export async function extractAndAnalyzeImagesWithGrid(
                 });
               }
               
+              onProgress?.('grid_created', {
+                message: `Grid 생성 완료 (${gridResult.rows}×${gridResult.cols}, ${gridResult.mapping.length}개 이미지)`,
+                gridSize: gridResult.grid_size,
+                validImages: gridResult.mapping.length,
+                skippedImages: gridResult.skipped_images?.length || 0
+              });
+              
               // Step 3: Call Vision API with grid image
               console.log('[Vision Grid] Step 3: Analyzing grid with Vision API...');
+              onProgress?.('analyzing', { message: 'Vision API 분석 중... (약 20~30초 소요)' });
               
               // Import analyzeImageGridWithVision function
               const { analyzeImageGridWithVision } = await import('./openai');
@@ -934,6 +951,11 @@ export async function extractAndAnalyzeImagesWithGrid(
               );
               
               console.log('[Vision Grid] Vision API analysis completed');
+              
+              onProgress?.('completed', {
+                message: 'Vision API 분석 완료!',
+                pagesAnalyzed: Object.keys(parseVisionGridResult(visionResult, gridResult.mapping)).length
+              });
               
               // Parse vision result and map to pages
               const pageDescriptions = parseVisionGridResult(visionResult, gridResult.mapping);

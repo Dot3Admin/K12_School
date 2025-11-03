@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import * as React from "react";
 import { useParams, useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -484,6 +484,13 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
 
   // Vision API 재처리 뮤테이션
   const [reprocessingDocumentId, setReprocessingDocumentId] = useState<number | null>(null);
+  const [visionProgress, setVisionProgress] = useState<{
+    documentId: number | null;
+    step: string;
+    message: string;
+    details?: any;
+  } | null>(null);
+  
   const reprocessVisionMutation = useMutation({
     mutationFn: async (documentId: number) => {
       const response = await fetch(`/api/documents/${documentId}/reprocess-vision`, {
@@ -503,6 +510,7 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
       // 문서 목록 새로고침
       queryClient.invalidateQueries({ queryKey: [`/api/agents/${editingAgent?.id}/documents`] });
       setReprocessingDocumentId(null);
+      setVisionProgress(null);
     },
     onError: (error: any, documentId) => {
       toast({
@@ -511,8 +519,39 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
         variant: "destructive",
       });
       setReprocessingDocumentId(null);
+      setVisionProgress(null);
     },
   });
+  
+  // Vision API 진행 상황 SSE 이벤트 리스너
+  useEffect(() => {
+    if (!reprocessingDocumentId) return;
+    
+    const eventSource = new EventSource('/events');
+    
+    const handleVisionProgress = (event: MessageEvent) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (data.documentId === reprocessingDocumentId) {
+          setVisionProgress({
+            documentId: data.documentId,
+            step: data.step,
+            message: data.details?.message || '',
+            details: data.details
+          });
+        }
+      } catch (error) {
+        console.error('[Vision Progress] Failed to parse SSE event:', error);
+      }
+    };
+    
+    eventSource.addEventListener('vision_progress', handleVisionProgress);
+    
+    return () => {
+      eventSource.removeEventListener('vision_progress', handleVisionProgress);
+      eventSource.close();
+    };
+  }, [reprocessingDocumentId]);
 
   const handleRelationshipChange = (agentId: number, relationship: RelationshipType) => {
     setAgentRelationships(prev => ({
@@ -1966,7 +2005,11 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                                   {reprocessingDocumentId === doc.id ? (
                                     <div className="flex items-center gap-1">
                                       <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-current"></div>
-                                      <span className="text-xs">처리 중...</span>
+                                      <span className="text-xs">
+                                        {visionProgress?.documentId === doc.id && visionProgress?.message
+                                          ? visionProgress.message
+                                          : '처리 중...'}
+                                      </span>
                                     </div>
                                   ) : hasVisionProcessed ? (
                                     <div className="flex items-center gap-1">
