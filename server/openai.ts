@@ -6042,13 +6042,6 @@ export async function analyzeImageWithVision(
     maxTokens?: number;
   } = {}
 ): Promise<string> {
-  const isEnabled = process.env.ENABLE_VISION_API === "true";
-  
-  if (!isEnabled) {
-    console.log("[🖼️ Vision API] 비활성화됨 (환경변수 ENABLE_VISION_API=true로 활성화)");
-    throw new Error("Vision API가 비활성화되어 있습니다. 환경변수 ENABLE_VISION_API=true를 설정하세요.");
-  }
-  
   try {
     console.log(`[🖼️ Vision API] 이미지 분석 시작: ${imagePath}`);
     
