@@ -852,12 +852,25 @@ export async function analyzeDocumentStructure(
       weight: 8,
       description: '지도/노선도'
     },
-    // 복잡한 수식 (가중치 높음: 7점)
+    // 복잡한 수식/물리학 (가중치 높음: 8점) - 수식은 OCR로 읽기 어려움
     equations: {
       keywords: ['equation', 'formula', 'mathematical', '수식', '공식', '∑', '∫', '√', '∂', '∞', 
-                 '±', '≤', '≥', '≠', '∈', '∀', '∃', 'theorem', '정리'],
-      weight: 7,
+                 '±', '≤', '≥', '≠', '∈', '∀', '∃', 'theorem', '정리', 'coulomb', 'force', 'law',
+                 'vector', 'field', 'charge', 'electric', 'magnetic', '전기장', '쿨롱', '전하', 
+                 '벡터', 'potential', 'energy', '에너지', 'momentum', 'velocity', '속도', 
+                 'acceleration', '가속도', 'derivative', 'integral', '미분', '적분', 'limit',
+                 'π', 'ε', 'μ', 'σ', 'Ω', 'Δ', 'λ', 'θ', 'φ', 'ω'],
+      weight: 8,
       description: '수학/물리 수식'
+    },
+    // 회로도/전자공학 (가중치 높음: 7점) - 회로도는 텍스트로 표현 불가
+    circuits: {
+      keywords: ['circuit', 'resistor', 'capacitor', 'inductor', 'voltage', 'current', 'ohm',
+                 'semiconductor', 'transistor', 'diode', 'amplifier', '회로', '저항', '전류', 
+                 '전압', '반도체', '다이오드', '트랜지스터', '증폭기', 'schematic', '회로도',
+                 'wiring', 'connection', 'node', '노드', 'ground', 'GND', 'VCC', 'VDD'],
+      weight: 7,
+      description: '회로도/전자공학'
     },
     // 복잡한 표 (가중치 높음: 6점)
     tables: {
@@ -869,7 +882,7 @@ export async function analyzeDocumentStructure(
     // 다이어그램/차트 (가중치 중간: 5점)
     diagrams: {
       keywords: ['그림', '도표', 'figure', 'chart', 'graph', 'diagram', 'flowchart', 'plot',
-                 'visualization', '시각화', '차트', '그래프'],
+                 'visualization', '시각화', '차트', '그래프', 'illustration', '도해'],
       weight: 5,
       description: '다이어그램/차트'
     }
