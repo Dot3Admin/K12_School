@@ -1760,11 +1760,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Analyze document
       const analysis = await analyzeDocument(extractedText, file.originalname);
 
-      // Save document to database with properly encoded filename
+      // Save document to database
       const documentData = insertDocumentSchema.parse({
         agentId,
         filename: file.filename,
-        originalName: Buffer.from(file.originalname, 'latin1').toString('utf8'),
+        originalName: file.originalname,
         mimeType: file.mimetype,
         size: file.size,
         content: analysis.extractedText,
