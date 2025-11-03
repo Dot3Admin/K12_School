@@ -1731,6 +1731,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       console.log('File upload details:', {
         originalname: file.originalname,
+        originalnameBuffer: Buffer.from(file.originalname, 'utf8'),
+        originalnameHex: Buffer.from(file.originalname, 'utf8').toString('hex'),
         filename: file.filename,
         mimetype: file.mimetype,
         size: file.size,
