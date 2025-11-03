@@ -19,6 +19,21 @@ export function enhanceAgentPersona(
   currentPersonality: string
 ): PersonaProfile {
   
+  // ⚡ 범용 LLM 감지: 최소한의 페르소나만 반환 (토큰 절약)
+  const isGeneralLLM = agentName.includes('범용 LLM') || 
+                       agentName.includes('LLM') ||
+                       agentName.toLowerCase().includes('general llm');
+  
+  if (isGeneralLLM) {
+    console.log(`[⚡ PERSONA SKIP] ${agentName}: 범용 LLM 감지, 페르소나 강화 생략`);
+    return {
+      speechStyle: "정확하고 간결한",
+      personality: "친절하고 도움이 되는",
+      responseApproach: "질문에 직접 답변",
+      professionalKeywords: []
+    };
+  }
+  
   // 🎭 역사적 인물 & 특수 캐릭터 문체 정의 (최우선)
   const nameLower = agentName.toLowerCase();
   
@@ -245,6 +260,12 @@ function extractKeywords(description: string, field: string): string[] {
 
 // 응답 생성 시 전문성 강화를 위한 프롬프트 추가
 export function generateProfessionalPrompt(profile: PersonaProfile): string {
+  // ⚡ 범용 LLM (professionalKeywords가 비어있음): 빈 프롬프트 반환
+  if (profile.professionalKeywords.length === 0) {
+    console.log(`[⚡ PROFESSIONAL SKIP] 범용 LLM 감지, 전문성 프롬프트 생략`);
+    return '';
+  }
+  
   const writingStyleSection = profile.writingStyle 
     ? `\n\n${profile.writingStyle}\n**이 문체를 철저히 준수하세요. 다른 캐릭터와 구별되는 당신만의 고유한 표현 방식입니다.**`
     : '';
