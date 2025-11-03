@@ -523,36 +523,31 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     },
   });
   
-  // Vision API 진행 상황 SSE 이벤트 리스너
+  // Vision API 진행 상황 커스텀 이벤트 리스너
   useEffect(() => {
     if (!reprocessingDocumentId) return;
     
-    const eventSource = new EventSource('/events');
-    
-    const handleVisionProgress = (event: MessageEvent) => {
-      try {
-        const data = JSON.parse(event.data);
-        console.log('[Vision Progress] Received:', data);
-        if (data.documentId === reprocessingDocumentId) {
-          const progressMessage = data.details?.message || data.step || '처리 중...';
-          console.log('[Vision Progress] Setting message:', progressMessage);
-          setVisionProgress({
-            documentId: data.documentId,
-            step: data.step,
-            message: progressMessage,
-            details: data.details
-          });
-        }
-      } catch (error) {
-        console.error('[Vision Progress] Failed to parse SSE event:', error);
+    const handleVisionProgress = (event: Event) => {
+      const customEvent = event as CustomEvent;
+      const data = customEvent.detail;
+      
+      console.log('[Vision Progress] Received:', data);
+      if (data.documentId === reprocessingDocumentId) {
+        const progressMessage = data.details?.message || data.step || '처리 중...';
+        console.log('[Vision Progress] Setting message:', progressMessage);
+        setVisionProgress({
+          documentId: data.documentId,
+          step: data.step,
+          message: progressMessage,
+          details: data.details
+        });
       }
     };
     
-    eventSource.addEventListener('vision_progress', handleVisionProgress);
+    window.addEventListener('visionProgress', handleVisionProgress);
     
     return () => {
-      eventSource.removeEventListener('vision_progress', handleVisionProgress);
-      eventSource.close();
+      window.removeEventListener('visionProgress', handleVisionProgress);
     };
   }, [reprocessingDocumentId]);
 

@@ -177,6 +177,14 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
             detail: data
           });
           window.dispatchEvent(customEvent);
+        } else if (data.type === 'vision_progress') {
+          // 🖼️ Vision API 진행 상황 이벤트를 커스텀 이벤트로 전달
+          console.log(`[🖼️ SSE VISION] 문서 ${data.documentId} Vision API 진행: ${data.step}`);
+          
+          const customEvent = new CustomEvent('visionProgress', {
+            detail: data
+          });
+          window.dispatchEvent(customEvent);
         }
       } catch (error) {
         console.error('SSE 메시지 파싱 오류:', error);
