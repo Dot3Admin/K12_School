@@ -829,13 +829,17 @@ import {
 import { z } from "zod";
 import { organizationCategories } from './organization-categories';
 
-// Configure multer for document uploads
+// Configure multer for document uploads with UTF-8 filename support
 const upload = multer({
   storage: multer.diskStorage({
     destination: function (req, file, cb) {
       cb(null, 'uploads/');
     },
     filename: function (req, file, cb) {
+      // Fix UTF-8 encoding for Korean filenames
+      const originalname = Buffer.from(file.originalname, 'latin1').toString('utf8');
+      file.originalname = originalname;
+      
       const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
       cb(null, file.fieldname + '-' + uniqueSuffix);
     }
@@ -844,6 +848,9 @@ const upload = multer({
     fileSize: 50 * 1024 * 1024, // 50MB limit
   },
   fileFilter: (req, file, cb) => {
+    // Fix UTF-8 encoding for filename in fileFilter
+    file.originalname = Buffer.from(file.originalname, 'latin1').toString('utf8');
+    
     const allowedTypes = [
       'text/plain',
       'application/pdf',
@@ -1731,8 +1738,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       console.log('File upload details:', {
         originalname: file.originalname,
-        originalnameBuffer: Buffer.from(file.originalname, 'utf8'),
-        originalnameHex: Buffer.from(file.originalname, 'utf8').toString('hex'),
         filename: file.filename,
         mimetype: file.mimetype,
         size: file.size,
