@@ -1135,6 +1135,28 @@ interface UserProfile {
   occupation?: string;
 }
 
+// 🚀 범용 LLM 전용 경량 프롬프트 생성 함수
+function buildLightweightPrompt(
+  agentName: string,
+  agentDescription: string,
+  additionalPrompt: string = ""
+): string {
+  console.log(`[🚀 경량 프롬프트] ${agentName}: 범용 LLM 감지, 경량 프롬프트 적용`);
+  
+  let prompt = `당신은 범용 AI 어시스턴트입니다.
+
+**핵심 원칙:**
+- 질문에 정확하고 간결하게 답변하세요
+- 질문 언어로 응답하세요
+- 친절하고 도움이 되는 태도를 유지하세요`;
+
+  if (additionalPrompt) {
+    prompt += `\n\n${additionalPrompt}`;
+  }
+
+  console.log(`[🚀 경량 프롬프트] 생성 완료 - 길이: ${prompt.length}자`);
+  return prompt;
+}
 
 // 🔄 페르소나 OS: 캐릭터별 고유성 강화 시스템 프롬프트
 function buildPersonaSystemPrompt(
@@ -1152,6 +1174,15 @@ function buildPersonaSystemPrompt(
   reactionIntensity: number = 5,
   context: ContextType = 'general'
 ): string {
+  
+  // ⚡ 범용 LLM 감지: 경량 프롬프트 사용
+  const isGeneralLLM = agentName.includes('범용 LLM') || 
+                       agentName.includes('LLM') ||
+                       agentName.toLowerCase().includes('general llm');
+  
+  if (isGeneralLLM) {
+    return buildLightweightPrompt(agentName, agentDescription, additionalPrompt);
+  }
   
   // 🎭 캐릭터별 고유 보이스프린트 생성
   const voiceprint = generateVoiceprint(agentName, speechStyle);
