@@ -1954,14 +1954,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const fileName = document.originalName.toLowerCase();
       const isPDF = fileName.endsWith('.pdf');
-      const isPPTX = fileName.endsWith('.pptx') || fileName.endsWith('.ppt');
+      const isPPT = fileName.endsWith('.ppt');
+      const isPPTX = fileName.endsWith('.pptx');
       const isImage = fileName.endsWith('.png') || fileName.endsWith('.jpg') || 
                      fileName.endsWith('.jpeg') || fileName.endsWith('.webp') || 
                      fileName.endsWith('.gif');
       
-      if (!isPDF && !isPPTX && !isImage) {
+      if (!isPDF && !isPPT && !isPPTX && !isImage) {
         return res.status(400).json({ 
-          message: "Vision API는 PDF, PPTX, 이미지 파일만 지원합니다" 
+          message: "Vision API는 PDF, PPT, PPTX, 이미지 파일 (PNG, JPG, JPEG, WEBP, GIF)만 지원합니다" 
         });
       }
 
@@ -1981,8 +1982,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           agentId: document.agentId,
           documentId: document.id
         });
-      } else if (isPPTX) {
-        // PPTX → PDF → 이미지 → Vision API
+      } else if (isPPT || isPPTX) {
+        // PPT/PPTX → PDF → 이미지 → Vision API
         visionResult = await analyzePPTXVisualContent(filePath, document.originalName, {
           userId: req.user?.id,
           agentId: document.agentId,

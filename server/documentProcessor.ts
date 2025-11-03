@@ -494,9 +494,9 @@ if __name__ == "__main__":
   });
 }
 
-// Vision API: PPTX 시각적 콘텐츠 분석
+// Vision API: PPT/PPTX 시각적 콘텐츠 분석
 export async function analyzePPTXVisualContent(
-  pptxPath: string,
+  pptPath: string,
   originalName?: string,
   options: {
     userId?: string;
@@ -505,26 +505,47 @@ export async function analyzePPTXVisualContent(
   } = {}
 ): Promise<string | null> {
   return new Promise((resolve, reject) => {
-    console.log(`[Vision PPTX] Converting PPTX to images: ${originalName}`);
+    const fileExtension = path.extname(originalName || '').toLowerCase();
+    console.log(`[Vision PPT] Converting ${fileExtension} to images: ${originalName}`);
     
-    // PPTX → PDF → 이미지 변환 (LibreOffice 사용)
-    const tempDir = path.dirname(pptxPath);
-    const pdfPath = path.join(tempDir, 'temp_converted.pdf');
+    // PPT/PPTX → PDF → 이미지 변환 (LibreOffice 사용)
+    const tempDir = path.dirname(pptPath);
     
-    // Step 1: PPTX → PDF (LibreOffice)
-    const libreofficeCmd = `libreoffice --headless --convert-to pdf --outdir "${tempDir}" "${pptxPath}"`;
+    // Step 1: PPT/PPTX → PDF (LibreOffice)
+    // LibreOffice supports both .ppt and .pptx formats
+    const libreofficeCmd = `libreoffice --headless --convert-to pdf --outdir "${tempDir}" "${pptPath}"`;
     
-    exec(libreofficeCmd, async (error, stdout, stderr) => {
-      if (error) {
-        console.error('[Vision PPTX] LibreOffice conversion failed:', error);
-        reject(new Error(`PPTX to PDF conversion failed: ${error.message}`));
+    let execProcess: any;
+    let hasTimedOut = false;
+    
+    // Timeout for LibreOffice conversion (30 seconds)
+    const conversionTimeout = setTimeout(() => {
+      hasTimedOut = true;
+      console.error('[Vision PPT] LibreOffice conversion timeout');
+      if (execProcess) {
+        execProcess.kill('SIGTERM');
+      }
+      reject(new Error('LibreOffice conversion timeout (30s). Please try again.'));
+    }, 30000);
+    
+    execProcess = exec(libreofficeCmd, async (error, stdout, stderr) => {
+      clearTimeout(conversionTimeout);
+      
+      // If already timed out, ignore the callback
+      if (hasTimedOut) {
         return;
       }
       
-      console.log('[Vision PPTX] PPTX → PDF conversion successful');
+      if (error) {
+        console.error('[Vision PPT] LibreOffice conversion failed:', error);
+        reject(new Error(`PPT/PPTX to PDF conversion failed: ${error.message}. LibreOffice may not be available.`));
+        return;
+      }
+      
+      console.log('[Vision PPT] PPT/PPTX → PDF conversion successful');
       
       // Step 2: PDF → 이미지 (pdf2image Python)
-      const pythonScript = path.join(__dirname, 'document_processor', 'pdf_to_image_pptx.py');
+      const pythonScript = path.join(__dirname, 'document_processor', 'pdf_to_image_ppt.py');
       
       const pdfToImageScript = `
 import sys
@@ -549,7 +570,7 @@ def main():
         
         # 임시 이미지 파일로 저장
         temp_dir = os.path.dirname(pdf_path)
-        image_path = os.path.join(temp_dir, "temp_vision_pptx_slide_1.png")
+        image_path = os.path.join(temp_dir, "temp_vision_ppt_slide_1.png")
         images[0].save(image_path, 'PNG')
         
         print(json.dumps({"success": True, "image_path": image_path}))
@@ -565,25 +586,25 @@ if __name__ == "__main__":
       fs.writeFileSync(pythonScript, pdfToImageScript);
       
       // Find the converted PDF file (LibreOffice names it based on original file)
-      const baseFilename = path.basename(pptxPath, path.extname(pptxPath));
+      const baseFilename = path.basename(pptPath, path.extname(pptPath));
       const convertedPdfPath = path.join(tempDir, `${baseFilename}.pdf`);
       
       if (!fs.existsSync(convertedPdfPath)) {
-        reject(new Error('Converted PDF not found'));
+        reject(new Error('LibreOffice conversion succeeded but output PDF not found. Check file permissions.'));
         return;
       }
       
       const python = spawn('python3', [pythonScript, convertedPdfPath]);
       
-      let stdout = '';
-      let stderr = '';
+      let pythonStdout = '';
+      let pythonStderr = '';
       
       python.stdout.on('data', (data) => {
-        stdout += data.toString();
+        pythonStdout += data.toString();
       });
       
       python.stderr.on('data', (data) => {
-        stderr += data.toString();
+        pythonStderr += data.toString();
       });
       
       python.on('close', async (code) => {
@@ -591,17 +612,17 @@ if __name__ == "__main__":
         try {
           fs.unlinkSync(convertedPdfPath);
         } catch (e) {
-          console.error('[Vision PPTX] Failed to cleanup converted PDF:', e);
+          console.error('[Vision PPT] Failed to cleanup converted PDF:', e);
         }
         
         if (code !== 0) {
-          console.error('[Vision PPTX] PDF to image conversion failed:', stderr);
-          reject(new Error(`PDF to image conversion failed: ${stderr}`));
+          console.error('[Vision PPT] PDF to image conversion failed:', pythonStderr);
+          reject(new Error(`PDF to image conversion failed: ${pythonStderr}`));
           return;
         }
         
         try {
-          const result = JSON.parse(stdout);
+          const result = JSON.parse(pythonStdout);
           
           if (result.error) {
             reject(new Error(result.error));
@@ -622,10 +643,10 @@ if __name__ == "__main__":
             try {
               fs.unlinkSync(imagePath);
             } catch (cleanupError) {
-              console.error('[Vision PPTX] Failed to cleanup temp image:', cleanupError);
+              console.error('[Vision PPT] Failed to cleanup temp image:', cleanupError);
             }
             
-            console.log('[Vision PPTX] Analysis completed successfully');
+            console.log('[Vision PPT] Analysis completed successfully');
             resolve(visionAnalysis);
           } catch (visionError) {
             // Vision API 실패 시 임시 파일 정리
