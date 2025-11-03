@@ -835,20 +835,30 @@ export async function extractAndAnalyzeImagesWithGrid(
       }
       
       const imageOutputDir = path.join(tempDir, `images_${Date.now()}`);
+      console.log('[Vision Grid] Executing Python script:', pythonScript);
+      console.log('[Vision Grid] Args:', fileToProcess, imageOutputDir);
       const python = spawn('python3', [pythonScript, fileToProcess, imageOutputDir]);
       
       let pythonStdout = '';
       let pythonStderr = '';
       
       python.stdout.on('data', (data) => {
-        pythonStdout += data.toString();
+        const output = data.toString();
+        console.log('[Vision Python STDOUT]', output);
+        pythonStdout += output;
       });
       
       python.stderr.on('data', (data) => {
-        pythonStderr += data.toString();
+        const error = data.toString();
+        console.error('[Vision Python STDERR]', error);
+        pythonStderr += error;
       });
       
       python.on('close', async (code) => {
+        console.log('[Vision Python] Process exited with code:', code);
+        console.log('[Vision Python] Full stdout:', pythonStdout);
+        console.log('[Vision Python] Full stderr:', pythonStderr);
+        
         if (code !== 0) {
           console.error('[Vision Grid] Image extraction failed:', pythonStderr);
           reject(new Error(`Image extraction failed: ${pythonStderr}`));
