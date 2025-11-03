@@ -693,6 +693,288 @@ export async function analyzeImageFile(
   }
 }
 
+// Vision API: Grid 응답을 파싱하여 페이지별로 매핑
+function parseVisionGridResult(
+  visionResult: string,
+  mapping: Array<{ number: number; page: number; caption: string }>
+): Map<number, string> {
+  const pageDescriptions = new Map<number, string>();
+  
+  // 정규식으로 #번호: 설명 패턴 추출
+  const pattern = /#(\d+):\s*([^#]+)/g;
+  let match;
+  
+  while ((match = pattern.exec(visionResult)) !== null) {
+    const imageNumber = parseInt(match[1], 10);
+    const description = match[2].trim();
+    
+    // 매핑에서 해당 번호의 페이지 찾기
+    const mappingEntry = mapping.find(m => m.number === imageNumber);
+    if (mappingEntry) {
+      const page = mappingEntry.page;
+      const caption = mappingEntry.caption;
+      
+      // 캡션 정보 추가
+      const fullDescription = caption 
+        ? `[이미지 설명]\n캡션: ${caption}\n내용: ${description}`
+        : `[이미지 설명]\n${description}`;
+      
+      // 같은 페이지에 여러 이미지가 있을 수 있으므로 누적
+      if (pageDescriptions.has(page)) {
+        const existing = pageDescriptions.get(page)!;
+        pageDescriptions.set(page, `${existing}\n\n${fullDescription}`);
+      } else {
+        pageDescriptions.set(page, fullDescription);
+      }
+    }
+  }
+  
+  console.log(`[Vision Grid Parser] Parsed ${pageDescriptions.size} pages with image descriptions`);
+  return pageDescriptions;
+}
+
+// Vision API: Grid 방식 - 문서에서 모든 이미지 추출 후 한 번에 분석
+export async function extractAndAnalyzeImagesWithGrid(
+  filePath: string,
+  originalName?: string,
+  options: {
+    userId?: string;
+    agentId?: number;
+    documentId?: number;
+  } = {}
+): Promise<{ success: boolean; visionResult?: string; pageDescriptions?: Record<number, string>; pageMapping?: any[]; error?: string }> {
+  return new Promise(async (resolve, reject) => {
+    console.log(`\n[Vision Grid] Starting image extraction and grid analysis: ${originalName}`);
+    
+    const tempDir = path.join(__dirname, 'temp_vision');
+    
+    try {
+      // 임시 디렉토리 생성
+      if (!fs.existsSync(tempDir)) {
+        fs.mkdirSync(tempDir, { recursive: true });
+      }
+      
+      const fileName = (originalName || '').toLowerCase();
+      const isPDF = fileName.endsWith('.pdf');
+      const isPPT = fileName.endsWith('.ppt');
+      const isPPTX = fileName.endsWith('.pptx');
+      
+      // Step 1: Extract images from document
+      console.log('[Vision Grid] Step 1: Extracting images from document...');
+      
+      let pythonScript: string;
+      let fileToProcess = filePath;
+      
+      if (isPDF) {
+        pythonScript = path.join(__dirname, 'vision_processor', 'extract_images_from_pdf.py');
+      } else if (isPPTX) {
+        pythonScript = path.join(__dirname, 'vision_processor', 'extract_images_from_pptx.py');
+      } else if (isPPT) {
+        // Legacy .ppt files need to be converted to .pptx first (python-pptx doesn't support .ppt)
+        console.log('[Vision Grid] Converting legacy .ppt to .pptx...');
+        
+        try {
+          await new Promise<void>((resolveConvert, rejectConvert) => {
+            const libreofficeCmd = `libreoffice --headless --convert-to pptx --outdir "${tempDir}" "${filePath}"`;
+            let execProcess: any;
+            let hasTimedOut = false;
+            
+            const conversionTimeout = setTimeout(() => {
+              hasTimedOut = true;
+              console.error('[Vision Grid] LibreOffice conversion timeout');
+              if (execProcess) {
+                execProcess.kill('SIGTERM');
+              }
+              rejectConvert(new Error('LibreOffice conversion timeout (30s). Please try again.'));
+            }, 30000);
+            
+            execProcess = exec(libreofficeCmd, (error, stdout, stderr) => {
+              clearTimeout(conversionTimeout);
+              
+              if (hasTimedOut) {
+                return;
+              }
+              
+              if (error) {
+                console.error('[Vision Grid] LibreOffice conversion failed:', error);
+                rejectConvert(new Error(`PPT to PPTX conversion failed: ${error.message}. LibreOffice may not be available.`));
+                return;
+              }
+              
+              // LibreOffice names the output file based on the original basename
+              const baseFilename = path.basename(filePath, path.extname(filePath));
+              const convertedPath = path.join(tempDir, `${baseFilename}.pptx`);
+              
+              if (!fs.existsSync(convertedPath)) {
+                console.error('[Vision Grid] Expected converted file not found:', convertedPath);
+                rejectConvert(new Error('Converted PPTX not found. Check LibreOffice output.'));
+                return;
+              }
+              
+              console.log('[Vision Grid] PPT successfully converted to PPTX:', convertedPath);
+              
+              // Update fileToProcess to use converted pptx
+              fileToProcess = convertedPath;
+              resolveConvert();
+            });
+          });
+          
+          pythonScript = path.join(__dirname, 'vision_processor', 'extract_images_from_pptx.py');
+          
+        } catch (conversionError: any) {
+          console.error('[Vision Grid] PPT conversion error:', conversionError);
+          reject(new Error(`PPT conversion failed: ${conversionError.message}`));
+          return;
+        }
+      } else {
+        reject(new Error('Unsupported file type for grid analysis'));
+        return;
+      }
+      
+      const imageOutputDir = path.join(tempDir, `images_${Date.now()}`);
+      const python = spawn('python3', [pythonScript, fileToProcess, imageOutputDir]);
+      
+      let pythonStdout = '';
+      let pythonStderr = '';
+      
+      python.stdout.on('data', (data) => {
+        pythonStdout += data.toString();
+      });
+      
+      python.stderr.on('data', (data) => {
+        pythonStderr += data.toString();
+      });
+      
+      python.on('close', async (code) => {
+        if (code !== 0) {
+          console.error('[Vision Grid] Image extraction failed:', pythonStderr);
+          reject(new Error(`Image extraction failed: ${pythonStderr}`));
+          return;
+        }
+        
+        try {
+          const extractResult = JSON.parse(pythonStdout);
+          
+          if (!extractResult.success || extractResult.total === 0) {
+            console.log('[Vision Grid] No images found in document');
+            resolve({ success: false, error: 'No images found in document' });
+            return;
+          }
+          
+          console.log(`[Vision Grid] Extracted ${extractResult.total} images`);
+          
+          // Step 2: Create image grid
+          console.log('[Vision Grid] Step 2: Creating image grid...');
+          
+          const gridScript = path.join(__dirname, 'vision_processor', 'create_image_grid.py');
+          const gridOutputPath = path.join(tempDir, `grid_${Date.now()}.png`);
+          
+          const imagePaths = extractResult.images.map((img: any) => img.path);
+          const imagePathsJson = JSON.stringify(imagePaths);
+          const metadataJson = JSON.stringify(extractResult.images);
+          
+          const gridPython = spawn('python3', [gridScript, imagePathsJson, gridOutputPath, metadataJson]);
+          
+          let gridStdout = '';
+          let gridStderr = '';
+          
+          gridPython.stdout.on('data', (data) => {
+            gridStdout += data.toString();
+          });
+          
+          gridPython.stderr.on('data', (data) => {
+            gridStderr += data.toString();
+          });
+          
+          gridPython.on('close', async (gridCode) => {
+            if (gridCode !== 0) {
+              console.error('[Vision Grid] Grid creation failed:', gridStderr);
+              
+              // Cleanup extracted images
+              try {
+                fs.rmSync(imageOutputDir, { recursive: true, force: true });
+              } catch (e) {}
+              
+              reject(new Error(`Grid creation failed: ${gridStderr}`));
+              return;
+            }
+            
+            try {
+              const gridResult = JSON.parse(gridStdout);
+              
+              if (!gridResult.success) {
+                throw new Error(gridResult.error || 'Grid creation failed');
+              }
+              
+              console.log(`[Vision Grid] Grid created: ${gridResult.grid_size[0]}x${gridResult.grid_size[1]}px`);
+              console.log(`[Vision Grid] Grid layout: ${gridResult.rows}×${gridResult.cols} (${gridResult.mapping.length} images)`);
+              
+              // Step 3: Call Vision API with grid image
+              console.log('[Vision Grid] Step 3: Analyzing grid with Vision API...');
+              
+              // Import analyzeImageGridWithVision function
+              const { analyzeImageGridWithVision } = await import('./openai');
+              
+              const visionResult = await analyzeImageGridWithVision(
+                gridResult.grid_path,
+                gridResult.mapping,
+                {
+                  userId: options.userId,
+                  agentId: options.agentId,
+                  documentId: options.documentId
+                }
+              );
+              
+              console.log('[Vision Grid] Vision API analysis completed');
+              
+              // Parse vision result and map to pages
+              const pageDescriptions = parseVisionGridResult(visionResult, gridResult.mapping);
+              
+              // Cleanup temporary files
+              try {
+                fs.rmSync(imageOutputDir, { recursive: true, force: true });
+                fs.unlinkSync(gridResult.grid_path);
+                
+                // If we converted .ppt to .pptx, clean it up too
+                if (isPPT && fileToProcess !== filePath) {
+                  fs.unlinkSync(fileToProcess);
+                }
+              } catch (cleanupError) {
+                console.error('[Vision Grid] Cleanup failed:', cleanupError);
+              }
+              
+              resolve({
+                success: true,
+                visionResult: visionResult,
+                pageDescriptions: Object.fromEntries(pageDescriptions),
+                pageMapping: gridResult.mapping
+              });
+              
+            } catch (error) {
+              // Cleanup on error
+              try {
+                fs.rmSync(imageOutputDir, { recursive: true, force: true });
+                
+                // If we converted .ppt to .pptx, clean it up too
+                if (isPPT && fileToProcess !== filePath && fs.existsSync(fileToProcess)) {
+                  fs.unlinkSync(fileToProcess);
+                }
+              } catch (e) {}
+              
+              reject(error);
+            }
+          });
+        } catch (error) {
+          reject(new Error(`Failed to parse extraction output: ${error}`));
+        }
+      });
+      
+    } catch (error) {
+      reject(error);
+    }
+  });
+}
+
 async function saveChunksToDatabase(chunks: RAGChunk[], documentId: number, agentId: number, filename?: string): Promise<void> {
   const { generateEmbedding } = await import('./openai');
   

@@ -6136,3 +6136,43 @@ export async function analyzePDFPageImage(
   console.log(`[🖼️ Vision API] PDF 페이지 ${pageNum} 분석 완료 (타입: ${analysisType})`);
   return result;
 }
+
+// 🖼️ Vision API: Grid 이미지 분석 (여러 이미지를 번호별로 분석)
+export async function analyzeImageGridWithVision(
+  gridImagePath: string,
+  mapping: Array<{ number: number; page: number; caption: string }>,
+  options: {
+    userId?: string;
+    agentId?: number;
+    documentId?: number;
+  } = {}
+): Promise<string> {
+  console.log(`[Vision Grid] Analyzing grid image with ${mapping.length} images`);
+  
+  // 번호 목록 생성
+  const numberList = mapping.map(m => `#${m.number}`).join(', ');
+  
+  // 프롬프트 작성
+  const prompt = `이 이미지는 여러 다이어그램, 회로도, 노선도, 지도 등의 시각적 요소를 grid로 합친 것입니다.
+각 이미지 왼쪽 상단에 번호가 표시되어 있습니다 (${numberList}).
+
+각 번호별로 다음 형식으로 자세히 설명해주세요:
+
+#1: [첫 번째 이미지에 대한 상세한 설명. 다이어그램의 구조, 회로도의 연결, 노선도의 경로, 지도의 위치 등을 포함]
+
+#2: [두 번째 이미지에 대한 상세한 설명]
+
+...
+
+모든 번호(${numberList})에 대해 설명해주세요. 각 이미지의 텍스트, 시각적 요소, 주요 정보를 빠짐없이 포함하세요.`;
+
+  const result = await analyzeImageWithVision(gridImagePath, prompt, {
+    detail: "high",
+    userId: options.userId,
+    agentId: options.agentId,
+    documentId: options.documentId
+  });
+  
+  console.log(`[Vision Grid] Grid analysis completed`);
+  return result;
+}

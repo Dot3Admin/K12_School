@@ -1971,24 +1971,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const visionStart = Date.now();
       
       // Import the appropriate Vision function based on file type
-      const { analyzeVisualContent, analyzePPTXVisualContent, analyzeImageFile } = await import('./documentProcessor');
+      const { extractAndAnalyzeImagesWithGrid, analyzeImageFile } = await import('./documentProcessor');
       
-      let visionResult: string | null;
+      let visionResult: string | null = null;
+      let pageDescriptions: Record<number, string> = {};
       
-      if (isPDF) {
-        // PDF → 이미지 → Vision API
-        visionResult = await analyzeVisualContent(filePath, document.originalName, {
+      if (isPDF || isPPT || isPPTX) {
+        // PDF/PPT/PPTX → Grid 방식: 모든 이미지 추출 → Grid 합성 → Vision API
+        console.log('[Vision Grid] Using grid-based analysis for multi-page document');
+        const gridResult = await extractAndAnalyzeImagesWithGrid(filePath, document.originalName, {
           userId: req.user?.id,
           agentId: document.agentId,
           documentId: document.id
         });
-      } else if (isPPT || isPPTX) {
-        // PPT/PPTX → PDF → 이미지 → Vision API
-        visionResult = await analyzePPTXVisualContent(filePath, document.originalName, {
-          userId: req.user?.id,
-          agentId: document.agentId,
-          documentId: document.id
-        });
+        
+        if (gridResult.success && gridResult.visionResult) {
+          visionResult = gridResult.visionResult;
+          pageDescriptions = gridResult.pageDescriptions || {};
+          console.log(`[Vision Grid] Analyzed ${Object.keys(pageDescriptions).length} pages with images`);
+        } else {
+          console.log('[Vision Grid] No images found or analysis failed');
+          return res.status(400).json({ 
+            message: gridResult.error || "문서에서 이미지를 찾을 수 없습니다" 
+          });
+        }
       } else if (isImage) {
         // 이미지 → Vision API (직접)
         visionResult = await analyzeImageFile(filePath, document.originalName, {

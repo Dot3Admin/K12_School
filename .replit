@@ -4,7 +4,7 @@ expertMode = true
 
 [nix]
 channel = "stable-25_05"
-packages = ["freetype", "gumbo", "harfbuzz", "jbig2dec", "libjpeg_turbo", "mupdf", "openjpeg", "postgresql", "swig", "xcbuild", "tesseract", "poppler", "libreoffice"]
+packages = ["freetype", "gumbo", "harfbuzz", "jbig2dec", "libjpeg_turbo", "libreoffice", "mupdf", "openjpeg", "poppler", "poppler_utils", "postgresql", "swig", "tesseract", "xcbuild"]
 
 [workflows]
 runButton = "Project"
