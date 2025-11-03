@@ -338,15 +338,7 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
   // 일반 메시지 렌더링
   const isContinuation = (msg as any).isContinuation || false;
   const isSystem = isSystemMessage;
-  
-  // 디버깅: 모든 메시지의 체크박스 렌더링 조건 로그
-  console.log(`[DEBUG 체크박스 ${msg.id}]`, {
-    isEditMode,
-    isAdmin,
-    msgId: msg.id,
-    isSystem,
-    shouldShowCheckbox: isEditMode && isAdmin && msg.id && !isSystem
-  });
+  const showCheckbox = isEditMode && isAdmin && msg.id && !isSystem;
   
   return (
     <div
@@ -357,16 +349,21 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
           : isAgentMessage(msg) 
             ? 'mb-[24px]' 
             : 'mb-[30px]'
-      } ${isMyMessage(msg) ? 'flex-row-reverse' : 'flex-row'}`}
+      }`}
     >
-      {/* Checkbox for edit mode (admin only, exclude system messages) */}
-      {isEditMode && isAdmin && msg.id && !isSystem && (
-        <Checkbox
-          checked={selectedMessages?.has(msg.id)}
-          onCheckedChange={() => onToggleMessage?.(msg.id!)}
-          className="mt-6"
-        />
+      {/* Checkbox for edit mode (always on the left) */}
+      {showCheckbox && (
+        <div className="flex-shrink-0">
+          <Checkbox
+            checked={selectedMessages?.has(msg.id)}
+            onCheckedChange={() => onToggleMessage?.(msg.id!)}
+            className="mt-6"
+          />
+        </div>
       )}
+      
+      {/* Message content container */}
+      <div className={`flex gap-2 flex-1 ${isMyMessage(msg) ? 'flex-row-reverse' : 'flex-row'}`}>
       
       <div className={`flex flex-col ${isMyMessage(msg) ? 'items-end' : 'items-start'} flex-1`}>
       {/* 발신자 이름 */}
@@ -400,7 +397,7 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
               : isAgentMessage(msg)
               ? 'minimal-message assistant'
               : 'minimal-message other-user-colored'
-          }`}
+          } ${showCheckbox ? 'cursor-pointer select-none' : ''}`}
           style={
             !isMyMessage(msg) && !isAgentMessage(msg) && msg.senderId
               ? {
@@ -409,6 +406,11 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
                 }
               : undefined
           }
+          onClick={() => {
+            if (showCheckbox && onToggleMessage && msg.id) {
+              onToggleMessage(msg.id);
+            }
+          }}
         >
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
@@ -439,6 +441,7 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
             {formatMessageTime(msg.createdAt)}
           </div>
         )}
+      </div>
       </div>
       </div>
     </div>
