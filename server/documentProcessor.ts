@@ -762,33 +762,27 @@ export async function extractAndAnalyzeImagesWithGrid(
       const isPPT = fileName.endsWith('.ppt');
       const isPPTX = fileName.endsWith('.pptx');
       
-      // Step 1: Extract images from document
-      console.log('[Vision Grid] Step 1: Extracting images from document...');
-      
+      // Step 1: Convert PPTX/PPT to PDF (for consistent handling)
       let pythonScript: string;
       let fileToProcess = filePath;
       
-      if (isPDF) {
-        pythonScript = path.join(__dirname, 'vision_processor', 'extract_images_from_pdf.py');
-      } else if (isPPTX) {
-        pythonScript = path.join(__dirname, 'vision_processor', 'extract_images_from_pptx.py');
-      } else if (isPPT) {
-        // Legacy .ppt files need to be converted to .pptx first (python-pptx doesn't support .ppt)
-        console.log('[Vision Grid] Converting legacy .ppt to .pptx...');
+      if (isPPTX || isPPT) {
+        console.log('[Vision Grid] Converting PPTX/PPT to PDF for image extraction...');
         
         try {
           await new Promise<void>((resolveConvert, rejectConvert) => {
-            const libreofficeCmd = `libreoffice --headless --convert-to pptx --outdir "${tempDir}" "${filePath}"`;
+            const outputPdfPath = path.join(tempDir, `converted_${Date.now()}.pdf`);
+            const libreofficeCmd = `libreoffice --headless --convert-to pdf --outdir "${tempDir}" "${filePath}"`;
             let execProcess: any;
             let hasTimedOut = false;
             
             const conversionTimeout = setTimeout(() => {
               hasTimedOut = true;
-              console.error('[Vision Grid] LibreOffice conversion timeout');
+              console.error('[Vision Grid] PDF conversion timeout');
               if (execProcess) {
                 execProcess.kill('SIGTERM');
               }
-              rejectConvert(new Error('LibreOffice conversion timeout (30s). Please try again.'));
+              rejectConvert(new Error('PDF conversion timeout (30s). Please try again.'));
             }, 30000);
             
             execProcess = exec(libreofficeCmd, (error, stdout, stderr) => {
@@ -799,40 +793,46 @@ export async function extractAndAnalyzeImagesWithGrid(
               }
               
               if (error) {
-                console.error('[Vision Grid] LibreOffice conversion failed:', error);
-                rejectConvert(new Error(`PPT to PPTX conversion failed: ${error.message}. LibreOffice may not be available.`));
+                console.error('[Vision Grid] PDF conversion failed:', error);
+                rejectConvert(new Error(`PDF conversion failed: ${error.message}. LibreOffice may not be available.`));
                 return;
               }
               
               // LibreOffice names the output file based on the original basename
               const baseFilename = path.basename(filePath, path.extname(filePath));
-              const convertedPath = path.join(tempDir, `${baseFilename}.pptx`);
+              const convertedPath = path.join(tempDir, `${baseFilename}.pdf`);
               
               if (!fs.existsSync(convertedPath)) {
-                console.error('[Vision Grid] Expected converted file not found:', convertedPath);
-                rejectConvert(new Error('Converted PPTX not found. Check LibreOffice output.'));
+                console.error('[Vision Grid] Expected PDF file not found:', convertedPath);
+                rejectConvert(new Error('Converted PDF not found. Check LibreOffice output.'));
                 return;
               }
               
-              console.log('[Vision Grid] PPT successfully converted to PPTX:', convertedPath);
+              console.log('[Vision Grid] Successfully converted to PDF:', convertedPath);
               
-              // Update fileToProcess to use converted pptx
+              // Update fileToProcess to use converted PDF
               fileToProcess = convertedPath;
               resolveConvert();
             });
           });
           
-          pythonScript = path.join(__dirname, 'vision_processor', 'extract_images_from_pptx.py');
+          // Use PDF extraction script
+          pythonScript = path.join(__dirname, 'vision_processor', 'extract_images_from_pdf.py');
           
         } catch (conversionError: any) {
-          console.error('[Vision Grid] PPT conversion error:', conversionError);
-          reject(new Error(`PPT conversion failed: ${conversionError.message}`));
+          console.error('[Vision Grid] PDF conversion error:', conversionError);
+          reject(new Error(`PDF conversion failed: ${conversionError.message}`));
           return;
         }
+      } else if (isPDF) {
+        pythonScript = path.join(__dirname, 'vision_processor', 'extract_images_from_pdf.py');
       } else {
         reject(new Error('Unsupported file type for grid analysis'));
         return;
       }
+      
+      // Step 2: Extract images from PDF
+      console.log('[Vision Grid] Step 2: Extracting images from PDF...');
       
       const imageOutputDir = path.join(tempDir, `images_${Date.now()}`);
       console.log('[Vision Grid] Executing Python script:', pythonScript);
