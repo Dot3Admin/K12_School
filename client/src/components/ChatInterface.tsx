@@ -241,6 +241,24 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
   // Delete single message mutation (admin only)
   const deleteMessageMutation = useMutation({
     mutationFn: async (messageInfo: { id: number; conversationId?: number }) => {
+      // Bulk delete if id is -1
+      if (messageInfo.id === -1) {
+        const response = await fetch('/api/messages/bulk-delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            messageIds: Array.from(selectedMessages),
+            conversationId: messageInfo.conversationId 
+          }),
+        });
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.message || 'Failed to delete messages');
+        }
+        return response.json();
+      }
+      
+      // Single message delete
       const response = await fetch(`/api/messages/${messageInfo.id}`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
@@ -252,13 +270,18 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
       }
       return response.json();
     },
-    onSuccess: () => {
+    onSuccess: (data, variables) => {
+      const isBulk = variables.id === -1;
       toast({
         title: "메시지 삭제 완료",
-        description: "메시지가 성공적으로 삭제되었습니다.",
+        description: isBulk 
+          ? `${selectedMessages.size}개의 메시지가 성공적으로 삭제되었습니다.`
+          : "메시지가 성공적으로 삭제되었습니다.",
       });
       queryClient.invalidateQueries({ queryKey: [`/api/conversations/${conversation?.id}/messages`] });
       setMessageToDelete(null);
+      setSelectedMessages(new Set());
+      setIsEditMode(false);
     },
     onError: (error: Error) => {
       toast({
@@ -1257,6 +1280,10 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
     conversationId?: number;
   } | null>(null);
   
+  // Edit mode for message management (admin only)
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [selectedMessages, setSelectedMessages] = useState<Set<number>>(new Set());
+  
   useEffect(() => {
     const checkTouch = () => {
       setIsTouch('ontouchstart' in window || navigator.maxTouchPoints > 0);
@@ -1339,8 +1366,59 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
                 </div>
               </div>
               <div className="flex items-center space-x-2">
+                {/* Edit mode toggle button for admins */}
+                {isAdmin && !isEditMode && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="px-3 py-2 korean-text"
+                    onClick={() => setIsEditMode(true)}
+                  >
+                    <Edit className="w-4 h-4 mr-1" />
+                    편집
+                  </Button>
+                )}
+                
+                {/* Edit mode actions */}
+                {isAdmin && isEditMode && (
+                  <>
+                    <span className="text-sm text-muted-foreground korean-text">
+                      {selectedMessages.size}개 선택
+                    </span>
+                    {selectedMessages.size > 0 && (
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        className="px-3 py-2 korean-text"
+                        onClick={() => {
+                          if (selectedMessages.size > 0) {
+                            setMessageToDelete({ 
+                              id: -1, // Special value to indicate bulk delete
+                              conversationId: conversation?.id 
+                            });
+                          }
+                        }}
+                      >
+                        <Trash2 className="w-4 h-4 mr-1" />
+                        삭제
+                      </Button>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="px-3 py-2 korean-text"
+                      onClick={() => {
+                        setIsEditMode(false);
+                        setSelectedMessages(new Set());
+                      }}
+                    >
+                      완료
+                    </Button>
+                  </>
+                )}
+                
                 {/* Settings button for general chat mode */}
-                {!isManagementMode && (
+                {!isManagementMode && !isEditMode && (
                   <div className="relative">
                     <Button 
                       variant="ghost" 
@@ -1406,7 +1484,7 @@ const ChatInterface = forwardRef<any, ChatInterfaceProps>(({ agent, isManagement
                   </div>
                 )}
                 
-                {isManagementMode && (
+                {isManagementMode && !isEditMode && (
                   <div className="relative">
                     <Button 
                       variant="ghost" 
@@ -1620,40 +1698,43 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
                 return (
                   <div key={uniqueKey} className="message-row overflow-visible">
                     <div 
-                      className={`relative w-full flex flex-col ${msg.isFromUser ? 'items-end' : 'items-start'} overflow-visible`}
-
+                      className={`relative w-full flex ${msg.isFromUser ? 'flex-row-reverse items-end' : 'flex-row items-start'} gap-2 overflow-visible`}
                     >
-                        {/* Chatbot name and time header for AI messages */}
-                        {!msg.isFromUser && !isSystem && (
-                          <div className="flex items-center gap-2 mb-1">
-                            <div className="text-xs font-medium text-muted-foreground korean-text">
-                              {agent.name}
-                            </div>
-                            <div className="text-xs text-muted-foreground">
-                              {new Date(msg.createdAt).toLocaleTimeString('ko-KR', {
-                                hour: '2-digit',
-                                minute: '2-digit',
-                                hour12: false
-                              })}
-                            </div>
-                            {/* Delete button for admins */}
-                            {isAdmin && msg.id && (
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setMessageToDelete({ 
-                                    id: msg.id, 
-                                    conversationId: conversation?.id 
-                                  });
-                                }}
-                                className="text-red-500 hover:text-red-700 transition-colors"
-                                title="메시지 삭제"
-                              >
-                                <X className="w-3 h-3" />
-                              </button>
-                            )}
-                          </div>
+                        {/* Checkbox for edit mode */}
+                        {isEditMode && isAdmin && msg.id && !isSystem && (
+                          <input
+                            type="checkbox"
+                            checked={selectedMessages.has(msg.id)}
+                            onChange={(e) => {
+                              e.stopPropagation();
+                              const newSelected = new Set(selectedMessages);
+                              if (e.target.checked) {
+                                newSelected.add(msg.id);
+                              } else {
+                                newSelected.delete(msg.id);
+                              }
+                              setSelectedMessages(newSelected);
+                            }}
+                            className="mt-2 w-4 h-4 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer flex-shrink-0"
+                          />
                         )}
+                        
+                        <div className="flex flex-col overflow-visible" style={{ maxWidth: '100%' }}>
+                          {/* Chatbot name and time header for AI messages */}
+                          {!msg.isFromUser && !isSystem && (
+                            <div className="flex items-center gap-2 mb-1">
+                              <div className="text-xs font-medium text-muted-foreground korean-text">
+                                {agent.name}
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                {new Date(msg.createdAt).toLocaleTimeString('ko-KR', {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                  hour12: false
+                                })}
+                              </div>
+                            </div>
+                          )}
 
                         <div
                           className={`${
@@ -1811,6 +1892,7 @@ ${data.insights.map((insight: string) => `- ${insight}`).join('\n')}
                             )}
                           </div>
                         )}
+                      </div>
                     </div>
                   </div>
                 );

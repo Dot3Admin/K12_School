@@ -1615,6 +1615,61 @@ export async function registerRoutes(app: Express): Promise<Server> {
     next();
   });
 
+  // Bulk delete messages (admin only)
+  app.post('/api/messages/bulk-delete', isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      const { messageIds, conversationId } = req.body;
+
+      console.log(`[BULK DELETE] Start - messageIds: ${messageIds?.length}, conversationId: ${conversationId}, userId: ${userId}`);
+
+      if (!Array.isArray(messageIds) || messageIds.length === 0) {
+        return res.status(400).json({ message: "Invalid message IDs array" });
+      }
+
+      // Check if user is admin
+      const user = await storage.getUser(userId!);
+      const isAdmin = user?.role === 'master_admin' || 
+                      user?.role === 'operation_admin' || 
+                      user?.role === 'agent_admin';
+      
+      if (!isAdmin) {
+        return res.status(403).json({ message: "Only administrators can delete messages" });
+      }
+
+      // Delete each message
+      const results = [];
+      for (const messageId of messageIds) {
+        const result = await storage.deleteMessage(messageId, conversationId);
+        results.push(result);
+        
+        // Broadcast each deletion via SSE
+        if (result.success) {
+          const { broadcastWithEventId } = await import('./index');
+          broadcastWithEventId('message_deleted', {
+            conversationId: result.conversationId,
+            groupChatId: result.groupChatId,
+            messageId: messageId,
+            messageType: result.messageType
+          }, `message_deleted_${messageId}`);
+        }
+      }
+
+      const successCount = results.filter(r => r.success).length;
+      console.log(`[BULK DELETE] Successfully deleted ${successCount}/${messageIds.length} messages`);
+
+      res.json({ 
+        success: true, 
+        message: `Deleted ${successCount} messages`,
+        deletedCount: successCount,
+        totalRequested: messageIds.length
+      });
+    } catch (error) {
+      console.error("[BULK DELETE] Error:", error);
+      res.status(500).json({ message: "Failed to delete messages" });
+    }
+  });
+
   // Delete a single message (admin only)
   app.delete('/api/messages/:messageId', isAuthenticated, async (req, res) => {
     try {
