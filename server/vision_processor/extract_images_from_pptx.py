@@ -92,8 +92,18 @@ def process_shapes_recursive(shapes, slide_num, output_dir, image_counter, extra
     """
     for shape_idx, shape in enumerate(shapes):
         try:
+            # 디버그: shape type 출력
+            shape_type_name = "UNKNOWN"
+            try:
+                shape_type_name = str(shape.shape_type)
+            except:
+                pass
+            
+            print(f"[DEBUG] Slide {slide_num+1}, Shape {shape_idx}: type={shape_type_name}", file=sys.stderr)
+            
             # PICTURE type 이미지
             if shape.shape_type == MSO_SHAPE_TYPE.PICTURE:
+                print(f"[DEBUG] Found PICTURE on slide {slide_num+1}", file=sys.stderr)
                 result = extract_image_from_shape(shape, slide_num, shape_idx, output_dir, image_counter, slide)
                 if result:
                     extracted_images.append(result)
@@ -101,19 +111,32 @@ def process_shapes_recursive(shapes, slide_num, output_dir, image_counter, extra
             
             # GROUP type - 재귀적으로 탐색
             elif shape.shape_type == MSO_SHAPE_TYPE.GROUP:
+                print(f"[DEBUG] Found GROUP on slide {slide_num+1}, recursing...", file=sys.stderr)
                 if hasattr(shape, 'shapes'):
                     image_counter = process_shapes_recursive(
                         shape.shapes, slide_num, output_dir, image_counter, extracted_images, slide
                     )
             
-            # CHART type - 차트 내 이미지도 확인
-            elif shape.shape_type == MSO_SHAPE_TYPE.CHART:
-                if hasattr(shape, 'chart') and hasattr(shape.chart, 'plots'):
-                    # 차트에 embedded 이미지가 있는지 확인
-                    pass  # 차트는 대부분 벡터 그래픽이라 이미지 없음
+            # PLACEHOLDER - 플레이스홀더 내부 확인
+            elif shape.shape_type == MSO_SHAPE_TYPE.PLACEHOLDER:
+                print(f"[DEBUG] Found PLACEHOLDER on slide {slide_num+1}", file=sys.stderr)
+                # 플레이스홀더 안에도 이미지가 있을 수 있음
+                if hasattr(shape, 'image'):
+                    result = extract_image_from_shape(shape, slide_num, shape_idx, output_dir, image_counter, slide)
+                    if result:
+                        extracted_images.append(result)
+                        image_counter += 1
+            
+            # 모든 shape에 대해 이미지 속성 확인 (타입에 상관없이)
+            if hasattr(shape, 'image') and shape.shape_type != MSO_SHAPE_TYPE.PICTURE:
+                print(f"[DEBUG] Shape type {shape_type_name} has image attribute!", file=sys.stderr)
+                result = extract_image_from_shape(shape, slide_num, shape_idx, output_dir, image_counter, slide)
+                if result:
+                    extracted_images.append(result)
+                    image_counter += 1
             
         except Exception as e:
-            print(f"Error processing shape {shape_idx} on slide {slide_num}: {e}", file=sys.stderr)
+            print(f"[DEBUG] Error processing shape {shape_idx} on slide {slide_num}: {e}", file=sys.stderr)
             continue
     
     return image_counter
