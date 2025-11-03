@@ -1852,27 +1852,49 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                                       <div className="animate-spin rounded-full h-4 w-4 border-2 border-blue-600 border-t-transparent"></div>
                                     </div>
                                     <div className="flex-1">
-                                      <div className="font-bold text-sm text-blue-900">
-                                        Vision API 처리 중...
+                                      <div className="font-bold text-sm text-blue-900 flex items-center gap-2">
+                                        Vision API 처리 중
+                                        {visionProgress?.details?.currentStep && visionProgress?.details?.totalSteps && (
+                                          <span className="text-xs font-normal text-blue-600">
+                                            ({visionProgress.details.currentStep}/{visionProgress.details.totalSteps} 단계)
+                                          </span>
+                                        )}
                                       </div>
+                                      
+                                      {/* 진행률 바 */}
+                                      {visionProgress?.details?.currentStep && visionProgress?.details?.totalSteps && (
+                                        <div className="w-full bg-blue-200 rounded-full h-1.5 mt-2 mb-1">
+                                          <div 
+                                            className="bg-blue-600 h-1.5 rounded-full transition-all duration-300"
+                                            style={{ 
+                                              width: `${(visionProgress.details.currentStep / visionProgress.details.totalSteps) * 100}%` 
+                                            }}
+                                          ></div>
+                                        </div>
+                                      )}
+                                      
                                       <div className="text-xs mt-1 text-blue-800">
                                         {visionProgress?.message || '처리 중...'}
                                       </div>
-                                      {visionProgress?.details?.totalImages && (
-                                        <div className="text-xs mt-0.5 text-blue-700">
-                                          📸 이미지 {visionProgress.details.totalImages}개 발견
-                                        </div>
-                                      )}
-                                      {visionProgress?.details?.gridSize && (
-                                        <div className="text-xs mt-0.5 text-blue-700">
-                                          🔲 Grid 크기: {visionProgress.details.gridSize}
-                                        </div>
-                                      )}
-                                      {visionProgress?.details?.pagesAnalyzed && (
-                                        <div className="text-xs mt-0.5 text-blue-700">
-                                          📄 분석 완료: {visionProgress.details.pagesAnalyzed}페이지
-                                        </div>
-                                      )}
+                                      
+                                      {/* 부가 정보 */}
+                                      <div className="text-xs mt-2 space-y-0.5 text-blue-700">
+                                        {visionProgress?.details?.totalImages && (
+                                          <div>📸 추출된 이미지: {visionProgress.details.totalImages}개</div>
+                                        )}
+                                        {visionProgress?.details?.validImages && (
+                                          <div>✅ 처리 가능: {visionProgress.details.validImages}개</div>
+                                        )}
+                                        {visionProgress?.details?.skippedImages > 0 && (
+                                          <div>⚠️ 스킵됨: {visionProgress.details.skippedImages}개 (WMF/EMF)</div>
+                                        )}
+                                        {visionProgress?.details?.gridSize && (
+                                          <div>🔲 Grid 크기: {visionProgress.details.gridSize[0]}×{visionProgress.details.gridSize[1]}px</div>
+                                        )}
+                                        {visionProgress?.details?.pagesAnalyzed && (
+                                          <div>📄 분석된 페이지: {visionProgress.details.pagesAnalyzed}개</div>
+                                        )}
+                                      </div>
                                     </div>
                                   </div>
                                 </div>

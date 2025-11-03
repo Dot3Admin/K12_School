@@ -867,13 +867,19 @@ export async function extractAndAnalyzeImagesWithGrid(
           
           console.log(`[Vision Grid] Extracted ${extractResult.total} images`);
           onProgress?.('extracted', { 
-            message: `${extractResult.total}개 이미지 추출 완료`,
-            totalImages: extractResult.total
+            message: `✅ 1단계: 이미지 추출 완료 (${extractResult.total}개)`,
+            totalImages: extractResult.total,
+            currentStep: 1,
+            totalSteps: 4
           });
           
           // Step 2: Create image grid
           console.log('[Vision Grid] Step 2: Creating image grid...');
-          onProgress?.('creating_grid', { message: 'Grid 이미지 생성 중...' });
+          onProgress?.('creating_grid', { 
+            message: '⏳ 2단계: Grid 이미지 생성 중...',
+            currentStep: 2,
+            totalSteps: 4
+          });
           
           const gridScript = path.join(__dirname, 'vision_processor', 'create_image_grid.py');
           const gridOutputPath = path.join(tempDir, `grid_${Date.now()}.png`);
@@ -927,15 +933,21 @@ export async function extractAndAnalyzeImagesWithGrid(
               }
               
               onProgress?.('grid_created', {
-                message: `Grid 생성 완료 (${gridResult.rows}×${gridResult.cols}, ${gridResult.mapping.length}개 이미지)`,
+                message: `✅ 2단계: Grid 생성 완료 (${gridResult.rows}×${gridResult.cols}, ${gridResult.mapping.length}개 이미지)`,
                 gridSize: gridResult.grid_size,
                 validImages: gridResult.mapping.length,
-                skippedImages: gridResult.skipped_images?.length || 0
+                skippedImages: gridResult.skipped_images?.length || 0,
+                currentStep: 2,
+                totalSteps: 4
               });
               
               // Step 3: Call Vision API with grid image
               console.log('[Vision Grid] Step 3: Analyzing grid with Vision API...');
-              onProgress?.('analyzing', { message: 'Vision API 분석 중... (약 20~30초 소요)' });
+              onProgress?.('analyzing', { 
+                message: '⏳ 3단계: Vision API 분석 중... (약 20~30초 소요)',
+                currentStep: 3,
+                totalSteps: 4
+              });
               
               // Import analyzeImageGridWithVision function
               const { analyzeImageGridWithVision } = await import('./openai');
@@ -952,9 +964,13 @@ export async function extractAndAnalyzeImagesWithGrid(
               
               console.log('[Vision Grid] Vision API analysis completed');
               
+              const pagesAnalyzed = Object.keys(parseVisionGridResult(visionResult, gridResult.mapping)).length;
+              
               onProgress?.('completed', {
-                message: 'Vision API 분석 완료!',
-                pagesAnalyzed: Object.keys(parseVisionGridResult(visionResult, gridResult.mapping)).length
+                message: `✅ 4단계: 분석 완료! (${pagesAnalyzed}페이지 처리됨)`,
+                pagesAnalyzed: pagesAnalyzed,
+                currentStep: 4,
+                totalSteps: 4
               });
               
               // Parse vision result and map to pages
