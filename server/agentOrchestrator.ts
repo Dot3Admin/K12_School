@@ -751,53 +751,66 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     let enhancedProfessionalPrompt = '';
     
     try {
-      // 프롬프트 적용 전 (베이스라인)
-      const beforePrompt = professionalPrompt || agent.description || '';
+      // ⚡ 범용 LLM 감지: 모든 복잡한 프롬프트 생성 건너뛰기
+      const isGeneralLLM = agent.name.includes('범용 LLM') || 
+                           agent.name.includes('LLM') ||
+                           agent.name.toLowerCase().includes('general llm');
       
-      // 🎯 새로운 프롬프트 우선순위: character_thinking > tone_relationship > tone_intensity
-      const parts = [];
-      
-      // 1단계: 캐릭터 본질 + 사고 흐름 (서술형 페르소나)
-      const characterPersona = await buildCharacterPersona(agent as any, relationship);
-      parts.push(characterPersona);
-      console.log(`[🎭 서술형 페르소나] 1단계: 캐릭터 본질 적용 (${agent.name})`);
-      
-      // 2단계: 관계 맥락 + 톤 강도 (이미 buildCharacterAwareTone에 포함됨)
-      if (relationshipTonePrompt) {
-        parts.push(relationshipTonePrompt);
-        console.log(`[🤝 관계 맥락] 2단계: 관계 톤 적용 (${relationship})`);
-      }
-      
-      // 3단계: 금지 표현 필터 (모든 캐릭터에 적용)
-      const prohibitedPhrases = buildProhibitedPhrasesPrompt(agent.name);
-      parts.push(prohibitedPhrases);
-      console.log(`[🚫 금지 표현] 3단계: AI 상투어 필터 적용`);
-      
-      // 4단계: 호칭 가이드라인 (관계 매트릭스 기반)
-      if (relationshipMatrix && relationshipMatrix.length > 0) {
-        const honorificGuidelines = buildHonorificGuidelines(relationshipMatrix, agent.name);
-        if (honorificGuidelines) {
-          parts.push(honorificGuidelines);
-          console.log(`[📌 호칭 규칙] 4단계: 관계별 호칭 가이드라인 적용 (${agent.name})`);
+      if (isGeneralLLM) {
+        console.log(`[⚡ ORCHESTRATOR SKIP] ${agent.name}: 범용 LLM 감지, 페르소나 빌더 생략`);
+        // 범용 LLM은 최소한의 프롬프트만 사용 (buildLightweightPrompt에서 처리됨)
+        enhancedProfessionalPrompt = professionalPrompt || '';
+      } else {
+        // 프롬프트 적용 전 (베이스라인)
+        const beforePrompt = professionalPrompt || agent.description || '';
+        
+        // 🎯 새로운 프롬프트 우선순위: character_thinking > tone_relationship > tone_intensity
+        const parts = [];
+        
+        // 1단계: 캐릭터 본질 + 사고 흐름 (서술형 페르소나)
+        const characterPersona = await buildCharacterPersona(agent as any, relationship);
+        parts.push(characterPersona);
+        console.log(`[🎭 서술형 페르소나] 1단계: 캐릭터 본질 적용 (${agent.name})`);
+        
+        // 2단계: 관계 맥락 + 톤 강도 (이미 buildCharacterAwareTone에 포함됨)
+        if (relationshipTonePrompt) {
+          parts.push(relationshipTonePrompt);
+          console.log(`[🤝 관계 맥락] 2단계: 관계 톤 적용 (${relationship})`);
         }
+        
+        // 3단계: 금지 표현 필터 (모든 캐릭터에 적용)
+        const prohibitedPhrases = buildProhibitedPhrasesPrompt(agent.name);
+        parts.push(prohibitedPhrases);
+        console.log(`[🚫 금지 표현] 3단계: AI 상투어 필터 적용`);
+        
+        // 4단계: 호칭 가이드라인 (관계 매트릭스 기반)
+        if (relationshipMatrix && relationshipMatrix.length > 0) {
+          const honorificGuidelines = buildHonorificGuidelines(relationshipMatrix, agent.name);
+          if (honorificGuidelines) {
+            parts.push(honorificGuidelines);
+            console.log(`[📌 호칭 규칙] 4단계: 관계별 호칭 가이드라인 적용 (${agent.name})`);
+          }
+        }
+        
+        // 5단계: 관계 매트릭스 (캐릭터 간 관계, 그룹 챗 전용)
+        if (relationshipMatrixPrompt) {
+          parts.push(`🤝 **캐릭터 간 관계:**\n${relationshipMatrixPrompt}`);
+          console.log(`[🤝 관계 매트릭스] 5단계: 챗봇 간 관계 적용`);
+        }
+        
+        enhancedProfessionalPrompt = parts.join('\n\n');
       }
       
-      // 5단계: 관계 매트릭스 (캐릭터 간 관계, 그룹 챗 전용)
-      if (relationshipMatrixPrompt) {
-        parts.push(`🤝 **캐릭터 간 관계:**\n${relationshipMatrixPrompt}`);
-        console.log(`[🤝 관계 매트릭스] 5단계: 챗봇 간 관계 적용`);
+      // 🔒 Canon Lock 모드: 프롬프트 3인칭 → 1인칭 자동 변환 (범용 LLM 제외)
+      if (!isGeneralLLM) {
+        enhancedProfessionalPrompt = transformPromptForCanonLock(
+          enhancedProfessionalPrompt, 
+          agent.name, 
+          relationship
+        );
       }
       
-      enhancedProfessionalPrompt = parts.join('\n\n');
-      
-      // 🔒 Canon Lock 모드: 프롬프트 3인칭 → 1인칭 자동 변환
-      enhancedProfessionalPrompt = transformPromptForCanonLock(
-        enhancedProfessionalPrompt, 
-        agent.name, 
-        relationship
-      );
-      
-      // 📚 RAG 컨텍스트 추가 (업로드된 문서 기반)
+      // 📚 RAG 컨텍스트 추가 (업로드된 문서 기반) - 범용 LLM도 포함
       enhancedProfessionalPrompt = await enhancePromptWithRAG(
         agent.id,
         userMessage,
