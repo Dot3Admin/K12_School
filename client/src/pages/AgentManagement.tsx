@@ -532,11 +532,14 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     const handleVisionProgress = (event: MessageEvent) => {
       try {
         const data = JSON.parse(event.data);
+        console.log('[Vision Progress] Received:', data);
         if (data.documentId === reprocessingDocumentId) {
+          const progressMessage = data.details?.message || data.step || '처리 중...';
+          console.log('[Vision Progress] Setting message:', progressMessage);
           setVisionProgress({
             documentId: data.documentId,
             step: data.step,
-            message: data.details?.message || '',
+            message: progressMessage,
             details: data.details
           });
         }
@@ -1845,6 +1848,40 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                                 <span>🔍 RAG: {doc.chunkCount || 0}개 청크</span>
                                 <span>{new Date(doc.createdAt).toLocaleDateString('ko-KR')}</span>
                               </div>
+                              
+                              {/* Vision API 처리 중일 때 진행 상황 표시 */}
+                              {reprocessingDocumentId === doc.id && visionProgress?.documentId === doc.id && visionProgress && (
+                                <div className="mt-2 p-3 border rounded bg-blue-50 border-blue-300">
+                                  <div className="flex items-start gap-2">
+                                    <div className="flex-shrink-0 mt-0.5">
+                                      <div className="animate-spin rounded-full h-4 w-4 border-2 border-blue-600 border-t-transparent"></div>
+                                    </div>
+                                    <div className="flex-1">
+                                      <div className="font-bold text-sm text-blue-900">
+                                        Vision API 처리 중...
+                                      </div>
+                                      <div className="text-xs mt-1 text-blue-800">
+                                        {visionProgress?.message || '처리 중...'}
+                                      </div>
+                                      {visionProgress?.details?.totalImages && (
+                                        <div className="text-xs mt-0.5 text-blue-700">
+                                          📸 이미지 {visionProgress.details.totalImages}개 발견
+                                        </div>
+                                      )}
+                                      {visionProgress?.details?.gridSize && (
+                                        <div className="text-xs mt-0.5 text-blue-700">
+                                          🔲 Grid 크기: {visionProgress.details.gridSize}
+                                        </div>
+                                      )}
+                                      {visionProgress?.details?.pagesAnalyzed && (
+                                        <div className="text-xs mt-0.5 text-blue-700">
+                                          📄 분석 완료: {visionProgress.details.pagesAnalyzed}페이지
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
                               
                               {/* Vision 분석 정보 (항상 표시) */}
                               {hasVisionAnalysis && (() => {
