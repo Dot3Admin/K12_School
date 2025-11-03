@@ -909,6 +909,14 @@ export async function extractAndAnalyzeImagesWithGrid(
               console.log(`[Vision Grid] Grid created: ${gridResult.grid_size[0]}x${gridResult.grid_size[1]}px`);
               console.log(`[Vision Grid] Grid layout: ${gridResult.rows}×${gridResult.cols} (${gridResult.mapping.length} images)`);
               
+              // Log skipped images if any
+              if (gridResult.skipped_images && gridResult.skipped_images.length > 0) {
+                console.log(`[Vision Grid] ⚠️  Skipped ${gridResult.skipped_images.length} unsupported images (WMF/EMF/etc):`);
+                gridResult.skipped_images.forEach((skipped: string) => {
+                  console.log(`  - ${skipped}`);
+                });
+              }
+              
               // Step 3: Call Vision API with grid image
               console.log('[Vision Grid] Step 3: Analyzing grid with Vision API...');
               
