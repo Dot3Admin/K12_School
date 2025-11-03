@@ -519,6 +519,14 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   const [selectedAgents, setSelectedAgents] = useState<MentionSuggestion[]>([]);
   const [mentionSelectedIndex, setMentionSelectedIndex] = useState(0); // 키보드 내비게이션용
   
+  // Edit mode for message management (admin only)
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [selectedMessages, setSelectedMessages] = useState<Set<number>>(new Set());
+  const [messageToDelete, setMessageToDelete] = useState<{ 
+    id: number; 
+    groupChatId?: number;
+  } | null>(null);
+  
   // ⚡ 성능 최적화: 모든 핸들러 메모이제이션
   const isTypingRef = useRef(false);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
