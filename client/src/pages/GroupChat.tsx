@@ -339,6 +339,15 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
   const isContinuation = (msg as any).isContinuation || false;
   const isSystem = isSystemMessage;
   
+  // 디버깅: 모든 메시지의 체크박스 렌더링 조건 로그
+  console.log(`[DEBUG 체크박스 ${msg.id}]`, {
+    isEditMode,
+    isAdmin,
+    msgId: msg.id,
+    isSystem,
+    shouldShowCheckbox: isEditMode && isAdmin && msg.id && !isSystem
+  });
+  
   return (
     <div
       key={uniqueKey}
