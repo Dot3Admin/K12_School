@@ -366,8 +366,8 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
       <div className={`flex gap-2 flex-1 ${isMyMessage(msg) ? 'flex-row-reverse' : 'flex-row'}`}>
       
       <div className={`flex flex-col ${isMyMessage(msg) ? 'items-end' : 'items-start'} flex-1`}>
-      {/* 발신자 이름 */}
-      {!isMyMessage(msg) && !isContinuation && (
+      {/* 발신자 이름 (편집 모드에서는 숨김) */}
+      {!isMyMessage(msg) && !isContinuation && !showCheckbox && (
         <div className={`text-[11px] font-medium text-gray-500 dark:text-gray-400 px-3 ${isAgentMessage(msg) ? 'mb-[6px]' : 'mb-0.5'}`}>
           {isAgentMessage(msg) 
             ? (msg.agent?.name || 
@@ -382,8 +382,8 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
       
       {/* 메시지 말풍선과 시간 */}
       <div className={`flex items-end ${isMyMessage(msg) ? 'gap-2.5' : 'gap-1'}`}>
-        {/* 사용자 메시지: 시간을 왼쪽에 */}
-        {isMyMessage(msg) && (
+        {/* 사용자 메시지: 시간을 왼쪽에 (편집 모드에서는 숨김) */}
+        {isMyMessage(msg) && !showCheckbox && (
           <div className="text-[10px] text-gray-400 dark:text-gray-500 whitespace-nowrap">
             {formatMessageTime(msg.createdAt)}
           </div>
@@ -435,8 +435,8 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
           </ReactMarkdown>
         </div>
         
-        {/* 다른 사람 메시지: 시간을 오른쪽에 */}
-        {!isMyMessage(msg) && !isAgentMessage(msg) && (
+        {/* 다른 사람 메시지: 시간을 오른쪽에 (편집 모드에서는 숨김) */}
+        {!isMyMessage(msg) && !isAgentMessage(msg) && !showCheckbox && (
           <div className="text-[10px] text-gray-400 dark:text-gray-500 whitespace-nowrap">
             {formatMessageTime(msg.createdAt)}
           </div>
