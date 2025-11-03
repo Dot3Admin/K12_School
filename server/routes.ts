@@ -2630,21 +2630,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log(`Processing ${req.files.length} uploaded files for agent ${agentId}`);
         
         for (const file of req.files) {
-          let filePath = file.path;
-          let permanentPath = '';
+          // diskStorage를 사용하므로 file.path가 이미 영구 경로입니다
+          const permanentPath = file.path;
           const result: any = {
             filename: file.originalname,
             success: false
           };
           
           try {
-            // 파일을 uploads 폴더로 영구 저장
-            const uploadDir = path.join(process.cwd(), 'uploads');
-            if (!fs.existsSync(uploadDir)) {
-              fs.mkdirSync(uploadDir, { recursive: true });
-            }
-            permanentPath = path.join(uploadDir, file.filename || file.originalname);
-            fs.copyFileSync(filePath, permanentPath);
             
             let extractedText = "";
             
@@ -2738,13 +2731,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           } catch (fileError) {
             console.error(`Error processing file ${file.originalname}:`, fileError);
             result.error = fileError instanceof Error ? fileError.message : String(fileError);
-          } finally {
-            // 항상 업로드된 파일 정리 (비동기)
-            try {
-              await fs.promises.unlink(filePath);
-            } catch (unlinkError) {
-              console.error(`Failed to cleanup temp file ${filePath}:`, unlinkError);
-            }
+            // diskStorage 사용 시에는 파일을 삭제하지 않습니다 (이미 영구 저장됨)
           }
           
           documentResults.push(result);
