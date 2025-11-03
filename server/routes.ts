@@ -827,8 +827,6 @@ import {
   insertChatMessageSchema
 } from "@shared/schema";
 import { z } from "zod";
-import { db } from "./db";
-import { eq, and, sql } from "drizzle-orm";
 import { organizationCategories } from './organization-categories';
 
 // Configure multer for document uploads
@@ -1998,6 +1996,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Error reprocessing document with Vision API:", error);
       res.status(500).json({ 
         message: "Failed to reprocess document with Vision API",
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
+  // 최근 토큰 사용 내역 조회 (최근 10개)
+  app.get('/api/token-usage/recent', isAuthenticated, async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 10;
+      const recentUsage = await storage.getRecentTokenUsage(limit);
+      res.json(recentUsage);
+    } catch (error) {
+      console.error("Error fetching recent token usage:", error);
+      res.status(500).json({ 
+        message: "Failed to fetch recent token usage",
         error: error instanceof Error ? error.message : String(error)
       });
     }
