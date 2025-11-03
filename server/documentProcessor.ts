@@ -733,6 +733,174 @@ function parseVisionGridResult(
   return pageDescriptions;
 }
 
+// Helper: Grid 생성 및 Vision API 분석 (PPTX/PDF 공통)
+async function processImagesWithGrid(
+  extractedImages: any[],
+  imageOutputDir: string,
+  tempDir: string,
+  options: {
+    userId?: string;
+    agentId?: number;
+    documentId?: number;
+    onProgress?: (step: string, details?: any) => void;
+    isPPT?: boolean;
+    convertedFilePath?: string;
+  }
+): Promise<{ success: boolean; visionResult?: string; pageDescriptions?: Record<number, string>; pageMapping?: any[]; error?: string }> {
+  const { onProgress } = options;
+  
+  return new Promise(async (resolve, reject) => {
+    try {
+      console.log(`[Vision Grid] Processing ${extractedImages.length} images with Grid...`);
+      onProgress?.('extracted', { 
+        message: `✅ 1단계: 이미지 추출 완료 (${extractedImages.length}개)`,
+        totalImages: extractedImages.length,
+        currentStep: 1,
+        totalSteps: 4
+      });
+      
+      // Step 2: Create image grid
+      console.log('[Vision Grid] Step 2: Creating image grid...');
+      onProgress?.('creating_grid', { 
+        message: '⏳ 2단계: Grid 이미지 생성 중...',
+        currentStep: 2,
+        totalSteps: 4
+      });
+      
+      const gridScript = path.join(__dirname, 'vision_processor', 'create_image_grid.py');
+      const gridOutputPath = path.join(tempDir, `grid_${Date.now()}.png`);
+      
+      const imagePaths = extractedImages.map((img: any) => img.path);
+      const imagePathsJson = JSON.stringify(imagePaths);
+      const metadataJson = JSON.stringify(extractedImages);
+      
+      const gridPython = spawn('python3', [gridScript, imagePathsJson, gridOutputPath, metadataJson]);
+      
+      let gridStdout = '';
+      let gridStderr = '';
+      
+      gridPython.stdout.on('data', (data) => {
+        gridStdout += data.toString();
+      });
+      
+      gridPython.stderr.on('data', (data) => {
+        gridStderr += data.toString();
+      });
+      
+      gridPython.on('close', async (gridCode) => {
+        if (gridCode !== 0) {
+          console.error('[Vision Grid] Grid creation failed:', gridStderr);
+          
+          // Cleanup extracted images
+          try {
+            fs.rmSync(imageOutputDir, { recursive: true, force: true });
+          } catch (e) {}
+          
+          reject(new Error(`Grid creation failed: ${gridStderr}`));
+          return;
+        }
+        
+        try {
+          const gridResult = JSON.parse(gridStdout);
+          
+          if (!gridResult.success) {
+            throw new Error(gridResult.error || 'Grid creation failed');
+          }
+          
+          console.log(`[Vision Grid] Grid created: ${gridResult.grid_size[0]}x${gridResult.grid_size[1]}px`);
+          console.log(`[Vision Grid] Grid layout: ${gridResult.rows}×${gridResult.cols} (${gridResult.mapping.length} images)`);
+          
+          // Log skipped images if any
+          if (gridResult.skipped_images && gridResult.skipped_images.length > 0) {
+            console.log(`[Vision Grid] ⚠️  Skipped ${gridResult.skipped_images.length} unsupported images (WMF/EMF/etc):`);
+            gridResult.skipped_images.forEach((skipped: string) => {
+              console.log(`  - ${skipped}`);
+            });
+          }
+          
+          onProgress?.('grid_created', {
+            message: `✅ 2단계: Grid 생성 완료 (${gridResult.rows}×${gridResult.cols}, ${gridResult.mapping.length}개 이미지)`,
+            gridSize: gridResult.grid_size,
+            validImages: gridResult.mapping.length,
+            skippedImages: gridResult.skipped_images?.length || 0,
+            currentStep: 2,
+            totalSteps: 4
+          });
+          
+          // Step 3: Call Vision API with grid image
+          console.log('[Vision Grid] Step 3: Analyzing grid with Vision API...');
+          onProgress?.('analyzing', { 
+            message: '⏳ 3단계: Vision API 분석 중... (약 20~30초 소요)',
+            currentStep: 3,
+            totalSteps: 4
+          });
+          
+          // Import analyzeImageGridWithVision function
+          const { analyzeImageGridWithVision } = await import('./openai');
+          
+          const visionResult = await analyzeImageGridWithVision(
+            gridResult.grid_path,
+            gridResult.mapping,
+            {
+              userId: options.userId,
+              agentId: options.agentId,
+              documentId: options.documentId
+            }
+          );
+          
+          console.log('[Vision Grid] Vision API analysis completed');
+          
+          // Parse vision result and map to pages
+          const pageDescriptions = parseVisionGridResult(visionResult, gridResult.mapping);
+          const pagesAnalyzed = pageDescriptions.size;
+          
+          onProgress?.('completed', {
+            message: `✅ 4단계: 분석 완료! (${pagesAnalyzed}페이지 처리됨)`,
+            pagesAnalyzed: pagesAnalyzed,
+            currentStep: 4,
+            totalSteps: 4
+          });
+          
+          // Cleanup temporary files
+          try {
+            fs.rmSync(imageOutputDir, { recursive: true, force: true });
+            fs.unlinkSync(gridResult.grid_path);
+            
+            // If we converted .ppt file, clean it up
+            if (options.isPPT && options.convertedFilePath && fs.existsSync(options.convertedFilePath)) {
+              fs.unlinkSync(options.convertedFilePath);
+            }
+          } catch (cleanupError) {
+            console.error('[Vision Grid] Cleanup failed:', cleanupError);
+          }
+          
+          resolve({
+            success: true,
+            visionResult: visionResult,
+            pageDescriptions: Object.fromEntries(pageDescriptions),
+            pageMapping: gridResult.mapping
+          });
+          
+        } catch (error) {
+          // Cleanup on error
+          try {
+            fs.rmSync(imageOutputDir, { recursive: true, force: true });
+            
+            if (options.isPPT && options.convertedFilePath && fs.existsSync(options.convertedFilePath)) {
+              fs.unlinkSync(options.convertedFilePath);
+            }
+          } catch (e) {}
+          
+          reject(error);
+        }
+      });
+      
+    } catch (error) {
+      reject(error);
+    }
+  });
+}
+
 // Vision API: Grid 방식 - 문서에서 모든 이미지 추출 후 한 번에 분석
 export async function extractAndAnalyzeImagesWithGrid(
   filePath: string,
@@ -762,27 +930,33 @@ export async function extractAndAnalyzeImagesWithGrid(
       const isPPT = fileName.endsWith('.ppt');
       const isPPTX = fileName.endsWith('.pptx');
       
-      // Step 1: Convert PPTX/PPT to PDF (for consistent handling)
-      let pythonScript: string;
-      let fileToProcess = filePath;
+      let extractedImages: any[] = [];
+      const imageOutputDir = path.join(tempDir, `images_${Date.now()}`);
       
       if (isPPTX || isPPT) {
-        console.log('[Vision Grid] Converting PPTX/PPT to PDF for image extraction...');
+        // PPTX/PPT → PNG slides (직접 변환하여 벡터 그래픽 포함)
+        console.log('[Vision Grid] Converting PPTX/PPT slides to PNG images...');
+        onProgress?.('converting', { message: 'PPTX 슬라이드를 이미지로 변환 중...' });
         
         try {
-          await new Promise<void>((resolveConvert, rejectConvert) => {
-            const outputPdfPath = path.join(tempDir, `converted_${Date.now()}.pdf`);
-            const libreofficeCmd = `libreoffice --headless --convert-to pdf --outdir "${tempDir}" "${filePath}"`;
+          // 임시 디렉토리 생성
+          if (!fs.existsSync(imageOutputDir)) {
+            fs.mkdirSync(imageOutputDir, { recursive: true });
+          }
+          
+          const convertedImages = await new Promise<string[]>((resolveConvert, rejectConvert) => {
+            // LibreOffice로 PPTX 슬라이드를 PNG로 변환
+            const libreofficeCmd = `libreoffice --headless --convert-to png --outdir "${imageOutputDir}" "${filePath}"`;
             let execProcess: any;
             let hasTimedOut = false;
             
             const conversionTimeout = setTimeout(() => {
               hasTimedOut = true;
-              console.error('[Vision Grid] PDF conversion timeout');
+              console.error('[Vision Grid] PNG conversion timeout');
               if (execProcess) {
                 execProcess.kill('SIGTERM');
               }
-              rejectConvert(new Error('PDF conversion timeout (30s). Please try again.'));
+              rejectConvert(new Error('PNG conversion timeout (30s). Please try again.'));
             }, 30000);
             
             execProcess = exec(libreofficeCmd, (error, stdout, stderr) => {
@@ -793,51 +967,107 @@ export async function extractAndAnalyzeImagesWithGrid(
               }
               
               if (error) {
-                console.error('[Vision Grid] PDF conversion failed:', error);
-                rejectConvert(new Error(`PDF conversion failed: ${error.message}. LibreOffice may not be available.`));
+                console.error('[Vision Grid] PNG conversion failed:', error);
+                console.error('[Vision Grid] stdout:', stdout);
+                console.error('[Vision Grid] stderr:', stderr);
+                rejectConvert(new Error(`PNG conversion failed: ${error.message}. LibreOffice may not be available.`));
                 return;
               }
               
-              // LibreOffice names the output file based on the original basename
+              console.log('[Vision Grid] LibreOffice conversion completed');
+              console.log('[Vision Grid] stdout:', stdout);
+              
+              // LibreOffice가 생성한 PNG 파일들 찾기
+              // 패턴: filename.png (단일), filename_1.png, filename_2.png, ... (복수)
               const baseFilename = path.basename(filePath, path.extname(filePath));
-              const convertedPath = path.join(tempDir, `${baseFilename}.pdf`);
+              const pngFiles: string[] = [];
               
-              if (!fs.existsSync(convertedPath)) {
-                console.error('[Vision Grid] Expected PDF file not found:', convertedPath);
-                rejectConvert(new Error('Converted PDF not found. Check LibreOffice output.'));
-                return;
+              try {
+                const files = fs.readdirSync(imageOutputDir);
+                console.log('[Vision Grid] Files in output directory:', files);
+                
+                // PNG 파일만 필터링하고 정렬
+                const pngPattern = new RegExp(`^${baseFilename}(_\\d+)?\\.png$`, 'i');
+                const matchingFiles = files
+                  .filter(f => pngPattern.test(f))
+                  .sort((a, b) => {
+                    // 파일명에서 숫자 추출하여 정렬
+                    const numA = a.match(/_(\d+)\.png$/)?.[1];
+                    const numB = b.match(/_(\d+)\.png$/)?.[1];
+                    
+                    if (!numA && !numB) return 0; // 둘 다 숫자 없음 (단일 슬라이드)
+                    if (!numA) return -1; // a가 숫자 없음 (먼저 옴)
+                    if (!numB) return 1; // b가 숫자 없음
+                    
+                    return parseInt(numA) - parseInt(numB);
+                  });
+                
+                matchingFiles.forEach(file => {
+                  pngFiles.push(path.join(imageOutputDir, file));
+                });
+                
+                if (pngFiles.length === 0) {
+                  console.error('[Vision Grid] No PNG files found after conversion');
+                  rejectConvert(new Error('No PNG files generated. Check LibreOffice output.'));
+                  return;
+                }
+                
+                console.log(`[Vision Grid] Successfully converted to ${pngFiles.length} PNG slides`);
+                resolveConvert(pngFiles);
+                
+              } catch (readError) {
+                console.error('[Vision Grid] Error reading output directory:', readError);
+                rejectConvert(new Error(`Failed to read converted files: ${readError}`));
               }
-              
-              console.log('[Vision Grid] Successfully converted to PDF:', convertedPath);
-              
-              // Update fileToProcess to use converted PDF
-              fileToProcess = convertedPath;
-              resolveConvert();
             });
           });
           
-          // Use PDF extraction script
-          pythonScript = path.join(__dirname, 'vision_processor', 'extract_images_from_pdf.py');
+          // PNG 파일들을 extractedImages 형식으로 변환
+          extractedImages = convertedImages.map((imagePath, index) => ({
+            page: index + 1,
+            image_index: 0,
+            path: imagePath,
+            bbox: [0, 0, 0, 0], // PNG는 bbox 정보 없음
+            caption: `Slide ${index + 1}`,
+            width: 0, // 실제 크기는 나중에 확인
+            height: 0
+          }));
+          
+          console.log(`[Vision Grid] Converted ${extractedImages.length} slides to PNG images`);
+          
+          // PPTX 변환 완료 → Grid 생성 및 Vision API 호출
+          const result = await processImagesWithGrid(
+            extractedImages,
+            imageOutputDir,
+            tempDir,
+            {
+              ...options,
+              isPPT: isPPT,
+              convertedFilePath: undefined // PPTX는 변환 파일 없음
+            }
+          );
+          
+          resolve(result);
           
         } catch (conversionError: any) {
-          console.error('[Vision Grid] PDF conversion error:', conversionError);
-          reject(new Error(`PDF conversion failed: ${conversionError.message}`));
+          console.error('[Vision Grid] PNG conversion error:', conversionError);
+          reject(new Error(`PNG conversion failed: ${conversionError.message}`));
           return;
         }
+        
       } else if (isPDF) {
-        pythonScript = path.join(__dirname, 'vision_processor', 'extract_images_from_pdf.py');
-      } else {
-        reject(new Error('Unsupported file type for grid analysis'));
-        return;
-      }
-      
-      // Step 2: Extract images from PDF
-      console.log('[Vision Grid] Step 2: Extracting images from PDF...');
-      
-      const imageOutputDir = path.join(tempDir, `images_${Date.now()}`);
-      console.log('[Vision Grid] Executing Python script:', pythonScript);
-      console.log('[Vision Grid] Args:', fileToProcess, imageOutputDir);
-      const python = spawn('python3', [pythonScript, fileToProcess, imageOutputDir]);
+        // PDF → embedded 이미지 추출 (기존 방식)
+        console.log('[Vision Grid] Extracting embedded images from PDF...');
+        
+        const pythonScript = path.join(__dirname, 'vision_processor', 'extract_images_from_pdf.py');
+        
+        if (!fs.existsSync(imageOutputDir)) {
+          fs.mkdirSync(imageOutputDir, { recursive: true });
+        }
+        
+        console.log('[Vision Grid] Executing Python script:', pythonScript);
+        console.log('[Vision Grid] Args:', filePath, imageOutputDir);
+        const python = spawn('python3', [pythonScript, filePath, imageOutputDir]);
       
       let pythonStdout = '';
       let pythonStderr = '';
@@ -875,155 +1105,31 @@ export async function extractAndAnalyzeImagesWithGrid(
             return;
           }
           
-          console.log(`[Vision Grid] Extracted ${extractResult.total} images`);
-          onProgress?.('extracted', { 
-            message: `✅ 1단계: 이미지 추출 완료 (${extractResult.total}개)`,
-            totalImages: extractResult.total,
-            currentStep: 1,
-            totalSteps: 4
-          });
+          console.log(`[Vision Grid] Extracted ${extractResult.total} images from PDF`);
           
-          // Step 2: Create image grid
-          console.log('[Vision Grid] Step 2: Creating image grid...');
-          onProgress?.('creating_grid', { 
-            message: '⏳ 2단계: Grid 이미지 생성 중...',
-            currentStep: 2,
-            totalSteps: 4
-          });
-          
-          const gridScript = path.join(__dirname, 'vision_processor', 'create_image_grid.py');
-          const gridOutputPath = path.join(tempDir, `grid_${Date.now()}.png`);
-          
-          const imagePaths = extractResult.images.map((img: any) => img.path);
-          const imagePathsJson = JSON.stringify(imagePaths);
-          const metadataJson = JSON.stringify(extractResult.images);
-          
-          const gridPython = spawn('python3', [gridScript, imagePathsJson, gridOutputPath, metadataJson]);
-          
-          let gridStdout = '';
-          let gridStderr = '';
-          
-          gridPython.stdout.on('data', (data) => {
-            gridStdout += data.toString();
-          });
-          
-          gridPython.stderr.on('data', (data) => {
-            gridStderr += data.toString();
-          });
-          
-          gridPython.on('close', async (gridCode) => {
-            if (gridCode !== 0) {
-              console.error('[Vision Grid] Grid creation failed:', gridStderr);
-              
-              // Cleanup extracted images
-              try {
-                fs.rmSync(imageOutputDir, { recursive: true, force: true });
-              } catch (e) {}
-              
-              reject(new Error(`Grid creation failed: ${gridStderr}`));
-              return;
+          // PDF 이미지 추출 완료 → Grid 생성 및 Vision API 호출
+          const result = await processImagesWithGrid(
+            extractResult.images,
+            imageOutputDir,
+            tempDir,
+            {
+              ...options,
+              isPPT: false,
+              convertedFilePath: undefined
             }
-            
-            try {
-              const gridResult = JSON.parse(gridStdout);
-              
-              if (!gridResult.success) {
-                throw new Error(gridResult.error || 'Grid creation failed');
-              }
-              
-              console.log(`[Vision Grid] Grid created: ${gridResult.grid_size[0]}x${gridResult.grid_size[1]}px`);
-              console.log(`[Vision Grid] Grid layout: ${gridResult.rows}×${gridResult.cols} (${gridResult.mapping.length} images)`);
-              
-              // Log skipped images if any
-              if (gridResult.skipped_images && gridResult.skipped_images.length > 0) {
-                console.log(`[Vision Grid] ⚠️  Skipped ${gridResult.skipped_images.length} unsupported images (WMF/EMF/etc):`);
-                gridResult.skipped_images.forEach((skipped: string) => {
-                  console.log(`  - ${skipped}`);
-                });
-              }
-              
-              onProgress?.('grid_created', {
-                message: `✅ 2단계: Grid 생성 완료 (${gridResult.rows}×${gridResult.cols}, ${gridResult.mapping.length}개 이미지)`,
-                gridSize: gridResult.grid_size,
-                validImages: gridResult.mapping.length,
-                skippedImages: gridResult.skipped_images?.length || 0,
-                currentStep: 2,
-                totalSteps: 4
-              });
-              
-              // Step 3: Call Vision API with grid image
-              console.log('[Vision Grid] Step 3: Analyzing grid with Vision API...');
-              onProgress?.('analyzing', { 
-                message: '⏳ 3단계: Vision API 분석 중... (약 20~30초 소요)',
-                currentStep: 3,
-                totalSteps: 4
-              });
-              
-              // Import analyzeImageGridWithVision function
-              const { analyzeImageGridWithVision } = await import('./openai');
-              
-              const visionResult = await analyzeImageGridWithVision(
-                gridResult.grid_path,
-                gridResult.mapping,
-                {
-                  userId: options.userId,
-                  agentId: options.agentId,
-                  documentId: options.documentId
-                }
-              );
-              
-              console.log('[Vision Grid] Vision API analysis completed');
-              
-              const pagesAnalyzed = Object.keys(parseVisionGridResult(visionResult, gridResult.mapping)).length;
-              
-              onProgress?.('completed', {
-                message: `✅ 4단계: 분석 완료! (${pagesAnalyzed}페이지 처리됨)`,
-                pagesAnalyzed: pagesAnalyzed,
-                currentStep: 4,
-                totalSteps: 4
-              });
-              
-              // Parse vision result and map to pages
-              const pageDescriptions = parseVisionGridResult(visionResult, gridResult.mapping);
-              
-              // Cleanup temporary files
-              try {
-                fs.rmSync(imageOutputDir, { recursive: true, force: true });
-                fs.unlinkSync(gridResult.grid_path);
-                
-                // If we converted .ppt to .pptx, clean it up too
-                if (isPPT && fileToProcess !== filePath) {
-                  fs.unlinkSync(fileToProcess);
-                }
-              } catch (cleanupError) {
-                console.error('[Vision Grid] Cleanup failed:', cleanupError);
-              }
-              
-              resolve({
-                success: true,
-                visionResult: visionResult,
-                pageDescriptions: Object.fromEntries(pageDescriptions),
-                pageMapping: gridResult.mapping
-              });
-              
-            } catch (error) {
-              // Cleanup on error
-              try {
-                fs.rmSync(imageOutputDir, { recursive: true, force: true });
-                
-                // If we converted .ppt to .pptx, clean it up too
-                if (isPPT && fileToProcess !== filePath && fs.existsSync(fileToProcess)) {
-                  fs.unlinkSync(fileToProcess);
-                }
-              } catch (e) {}
-              
-              reject(error);
-            }
-          });
+          );
+          
+          resolve(result);
         } catch (error) {
           reject(new Error(`Failed to parse extraction output: ${error}`));
         }
       });
+      
+      } else {
+        // Unsupported file type
+        reject(new Error('Unsupported file type for grid analysis'));
+        return;
+      }
       
     } catch (error) {
       reject(error);
