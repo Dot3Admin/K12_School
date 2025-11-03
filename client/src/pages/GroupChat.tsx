@@ -33,7 +33,8 @@ import {
   Plus,
   Sparkles,
   Copy,
-  Check
+  Check,
+  Edit
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -67,9 +68,28 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { RELATIONSHIP_TYPES, RelationshipType, LANGUAGE_OPTIONS, type LanguageOption, LANGUAGE_LABELS } from "@shared/schema";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { apiRequest } from "@/lib/queryClient";
+import { Link } from "wouter";
+import { useIsTablet } from "@/hooks/use-tablet";
+import type { 
+  GroupChatWithDetails, 
+  GroupChatMessage, 
+  GroupChatAgent 
+} from "@/types/agent";
 
 // ---- stable helpers (컴포넌트 밖) ----
 type Msg = GroupChatMessage;
@@ -244,7 +264,7 @@ const normalizeMessages = (raw: Msg[]): Msg[] => {
 };
 
 // ⚡ 성능 최적화: 메시지 컴포넌트 메모이제이션 (타이핑 시 리렌더링 방지)
-const ChatMessage = memo<{
+interface ChatMessageProps {
   msg: GroupChatMessage;
   groupChatId: string;
   currentUserId: string | undefined;
@@ -254,7 +274,13 @@ const ChatMessage = memo<{
   isAgentMessage: (msg: GroupChatMessage) => boolean;
   isMyMessage: (msg: GroupChatMessage) => boolean;
   getBubbleColorForUser: (chatId: string, userId: string) => string;
-}>(({ msg, groupChatId, currentUserId, findAgentNameById, formatMessageTime, formatTimestamp, isAgentMessage, isMyMessage, getBubbleColorForUser }) => {
+  isEditMode?: boolean;
+  isAdmin?: boolean;
+  selectedMessages?: Set<number>;
+  onToggleMessage?: (id: number) => void;
+}
+
+const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, findAgentNameById, formatMessageTime, formatTimestamp, isAgentMessage, isMyMessage, getBubbleColorForUser, isEditMode, isAdmin, selectedMessages, onToggleMessage }) => {
   const messageKey = makeMessageKey(msg);
   const isFromAgent = !!msg.agentId;
   const uniqueKey = isFromAgent ? messageKey : String(msg.id);
@@ -311,18 +337,29 @@ const ChatMessage = memo<{
 
   // 일반 메시지 렌더링
   const isContinuation = (msg as any).isContinuation || false;
+  const isSystem = isSystemMessage;
   
   return (
     <div
       key={uniqueKey}
-      className={`flex flex-col ${
+      className={`flex gap-2 ${
         isContinuation 
           ? 'mb-[4px]'
           : isAgentMessage(msg) 
             ? 'mb-[24px]' 
             : 'mb-[30px]'
-      } ${isMyMessage(msg) ? 'items-end' : 'items-start'}`}
+      } ${isMyMessage(msg) ? 'flex-row-reverse' : 'flex-row'}`}
     >
+      {/* Checkbox for edit mode (admin only, exclude system messages) */}
+      {isEditMode && isAdmin && msg.id && !isSystem && (
+        <Checkbox
+          checked={selectedMessages?.has(msg.id)}
+          onCheckedChange={() => onToggleMessage?.(msg.id!)}
+          className="mt-6"
+        />
+      )}
+      
+      <div className={`flex flex-col ${isMyMessage(msg) ? 'items-end' : 'items-start'} flex-1`}>
       {/* 발신자 이름 */}
       {!isMyMessage(msg) && !isContinuation && (
         <div className={`text-[11px] font-medium text-gray-500 dark:text-gray-400 px-3 ${isAgentMessage(msg) ? 'mb-[6px]' : 'mb-0.5'}`}>
@@ -394,6 +431,7 @@ const ChatMessage = memo<{
           </div>
         )}
       </div>
+      </div>
     </div>
   );
 });
@@ -417,25 +455,6 @@ const iconMap: Record<string, any> = {
   "fas fa-pen": Pen,
   "fas fa-file-alt": FileText,
 };
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import { apiRequest } from "@/lib/queryClient";
-import { Link } from "wouter";
-import { useIsTablet } from "@/hooks/use-tablet";
-import type { 
-  GroupChatWithDetails, 
-  GroupChatMessage, 
-  GroupChatAgent 
-} from "@/types/agent";
 
 interface MentionSuggestion {
   id: number;
@@ -1549,6 +1568,60 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     },
     onSettled: () => {
       setIsSendingDisabled(false);
+    },
+  });
+
+  // Delete message mutation (admin only)
+  const deleteMessageMutation = useMutation({
+    mutationFn: async (messageInfo: { id: number; groupChatId?: number }) => {
+      // Bulk delete if id is -1
+      if (messageInfo.id === -1) {
+        const response = await fetch('/api/messages/bulk-delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            messageIds: Array.from(selectedMessages),
+            groupChatId: messageInfo.groupChatId 
+          }),
+        });
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.message || 'Failed to delete messages');
+        }
+        return response.json();
+      }
+      
+      // Single message delete
+      const response = await fetch(`/api/messages/${messageInfo.id}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ groupChatId: messageInfo.groupChatId }),
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to delete message');
+      }
+      return response.json();
+    },
+    onSuccess: (data, variables) => {
+      const isBulk = variables.id === -1;
+      toast({
+        title: "메시지 삭제 완료",
+        description: isBulk 
+          ? `${selectedMessages.size}개의 메시지가 성공적으로 삭제되었습니다.`
+          : "메시지가 성공적으로 삭제되었습니다.",
+      });
+      queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
+      setMessageToDelete(null);
+      setSelectedMessages(new Set());
+      setIsEditMode(false);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "메시지 삭제 실패",
+        description: error.message,
+        variant: "destructive",
+      });
     },
   });
 
@@ -3428,6 +3501,58 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                 </SelectContent>
               </Select>
             )}
+            
+            {/* Edit mode toggle button for admins */}
+            {isAdmin && !isEditMode && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="px-3 py-2"
+                onClick={() => setIsEditMode(true)}
+              >
+                <Edit className="w-4 h-4 mr-1" />
+                편집
+              </Button>
+            )}
+            
+            {/* Edit mode actions */}
+            {isAdmin && isEditMode && (
+              <>
+                <span className="text-sm text-muted-foreground">
+                  {selectedMessages.size}개 선택
+                </span>
+                {selectedMessages.size > 0 && (
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    className="px-3 py-2"
+                    onClick={() => {
+                      if (selectedMessages.size > 0) {
+                        setMessageToDelete({ 
+                          id: -1,
+                          groupChatId: Number(groupChatId)
+                        });
+                      }
+                    }}
+                  >
+                    <Trash2 className="w-4 h-4 mr-1" />
+                    삭제
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="px-3 py-2"
+                  onClick={() => {
+                    setIsEditMode(false);
+                    setSelectedMessages(new Set());
+                  }}
+                >
+                  완료
+                </Button>
+              </>
+            )}
+            
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon">
@@ -3520,6 +3645,18 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
               isAgentMessage={isAgentMessage}
               isMyMessage={isMyMessage}
               getBubbleColorForUser={getBubbleColorForUser}
+              isEditMode={isEditMode}
+              isAdmin={isAdmin}
+              selectedMessages={selectedMessages}
+              onToggleMessage={(id) => {
+                const newSelected = new Set(selectedMessages);
+                if (newSelected.has(id)) {
+                  newSelected.delete(id);
+                } else {
+                  newSelected.add(id);
+                }
+                setSelectedMessages(newSelected);
+              }}
             />
           );
         })}
@@ -4240,6 +4377,39 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Delete Message Confirmation Dialog */}
+      {messageToDelete && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={() => setMessageToDelete(null)}>
+          <div className="bg-background border border-border rounded-xl shadow-xl max-w-md w-full mx-4" onClick={(e) => e.stopPropagation()}>
+            <div className="p-6">
+              <h3 className="text-lg font-medium text-foreground mb-4">메시지 삭제</h3>
+              <p className="text-muted-foreground mb-6 text-center">
+                {messageToDelete.id === -1 
+                  ? `선택한 ${selectedMessages.size}개의 메시지를 삭제하시겠습니까?`
+                  : "이 메시지를 삭제하시겠습니까?"}
+                <br /><br />
+                삭제된 메시지는 복구할 수 없습니다.
+              </p>
+              <div className="flex items-center justify-end gap-3">
+                <Button
+                  variant="outline"
+                  onClick={() => setMessageToDelete(null)}
+                >
+                  취소
+                </Button>
+                <Button
+                  variant="destructive"
+                  onClick={() => deleteMessageMutation.mutate(messageToDelete!)}
+                  disabled={deleteMessageMutation.isPending}
+                >
+                  {deleteMessageMutation.isPending ? "삭제 중..." : "삭제"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );
