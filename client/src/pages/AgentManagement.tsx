@@ -518,6 +518,8 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
         description: error.message || "Vision API 재처리 중 오류가 발생했습니다.",
         variant: "destructive",
       });
+      // 실패해도 문서 목록 새로고침 (hasVisionProcessed 상태 업데이트)
+      queryClient.invalidateQueries({ queryKey: [`/api/agents/${editingAgent?.id}/documents`] });
       setReprocessingDocumentId(null);
       setVisionProgress(null);
     },
@@ -541,6 +543,14 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
           message: progressMessage,
           details: data.details
         });
+        
+        // Vision API 완료 또는 실패 시 문서 목록 새로고침
+        if (data.step === 'completed' || data.step === 'error') {
+          console.log('[Vision Progress] Processing finished, refreshing documents...');
+          setTimeout(() => {
+            queryClient.invalidateQueries({ queryKey: [`/api/agents/${editingAgent?.id}/documents`] });
+          }, 500); // SSE 이벤트 후 DB 업데이트 대기
+        }
       }
     };
     
@@ -549,7 +559,7 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     return () => {
       window.removeEventListener('visionProgress', handleVisionProgress);
     };
-  }, [reprocessingDocumentId]);
+  }, [reprocessingDocumentId, editingAgent?.id, queryClient]);
 
   const handleRelationshipChange = (agentId: number, relationship: RelationshipType) => {
     setAgentRelationships(prev => ({
