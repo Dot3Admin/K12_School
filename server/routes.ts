@@ -1952,21 +1952,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Original file not found" });
       }
 
-      const isPDF = document.originalName.toLowerCase().endsWith('.pdf');
-      if (!isPDF) {
-        return res.status(400).json({ message: "Vision API is only available for PDF files" });
+      const fileName = document.originalName.toLowerCase();
+      const isPDF = fileName.endsWith('.pdf');
+      const isPPTX = fileName.endsWith('.pptx') || fileName.endsWith('.ppt');
+      const isImage = fileName.endsWith('.png') || fileName.endsWith('.jpg') || 
+                     fileName.endsWith('.jpeg') || fileName.endsWith('.webp') || 
+                     fileName.endsWith('.gif');
+      
+      if (!isPDF && !isPPTX && !isImage) {
+        return res.status(400).json({ 
+          message: "Vision API는 PDF, PPTX, 이미지 파일만 지원합니다" 
+        });
       }
 
       console.log('Vision API reprocessing document:', document.originalName);
       
       const visionStart = Date.now();
       
-      // Call Vision API directly with user and document info for token logging
-      const visionResult = await analyzeVisualContent(filePath, document.originalName, {
-        userId: req.user?.id,
-        agentId: document.agentId,
-        documentId: document.id
-      });
+      // Import the appropriate Vision function based on file type
+      const { analyzeVisualContent, analyzePPTXVisualContent, analyzeImageFile } = await import('./documentProcessor');
+      
+      let visionResult: string | null;
+      
+      if (isPDF) {
+        // PDF → 이미지 → Vision API
+        visionResult = await analyzeVisualContent(filePath, document.originalName, {
+          userId: req.user?.id,
+          agentId: document.agentId,
+          documentId: document.id
+        });
+      } else if (isPPTX) {
+        // PPTX → PDF → 이미지 → Vision API
+        visionResult = await analyzePPTXVisualContent(filePath, document.originalName, {
+          userId: req.user?.id,
+          agentId: document.agentId,
+          documentId: document.id
+        });
+      } else if (isImage) {
+        // 이미지 → Vision API (직접)
+        visionResult = await analyzeImageFile(filePath, document.originalName, {
+          userId: req.user?.id,
+          agentId: document.agentId,
+          documentId: document.id
+        });
+      } else {
+        return res.status(400).json({ message: "Unsupported file type" });
+      }
       
       const visionDuration = ((Date.now() - visionStart) / 1000).toFixed(1);
       

@@ -1,4 +1,4 @@
-import { spawn } from 'child_process';
+import { spawn, exec } from 'child_process';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
@@ -492,6 +492,184 @@ if __name__ == "__main__":
       }
     });
   });
+}
+
+// Vision API: PPTX 시각적 콘텐츠 분석
+export async function analyzePPTXVisualContent(
+  pptxPath: string,
+  originalName?: string,
+  options: {
+    userId?: string;
+    agentId?: number;
+    documentId?: number;
+  } = {}
+): Promise<string | null> {
+  return new Promise((resolve, reject) => {
+    console.log(`[Vision PPTX] Converting PPTX to images: ${originalName}`);
+    
+    // PPTX → PDF → 이미지 변환 (LibreOffice 사용)
+    const tempDir = path.dirname(pptxPath);
+    const pdfPath = path.join(tempDir, 'temp_converted.pdf');
+    
+    // Step 1: PPTX → PDF (LibreOffice)
+    const libreofficeCmd = `libreoffice --headless --convert-to pdf --outdir "${tempDir}" "${pptxPath}"`;
+    
+    exec(libreofficeCmd, async (error, stdout, stderr) => {
+      if (error) {
+        console.error('[Vision PPTX] LibreOffice conversion failed:', error);
+        reject(new Error(`PPTX to PDF conversion failed: ${error.message}`));
+        return;
+      }
+      
+      console.log('[Vision PPTX] PPTX → PDF conversion successful');
+      
+      // Step 2: PDF → 이미지 (pdf2image Python)
+      const pythonScript = path.join(__dirname, 'document_processor', 'pdf_to_image_pptx.py');
+      
+      const pdfToImageScript = `
+import sys
+import json
+import os
+from pdf2image import convert_from_path
+
+def main():
+    if len(sys.argv) < 2:
+        print(json.dumps({"error": "No PDF path provided"}))
+        sys.exit(1)
+    
+    pdf_path = sys.argv[1]
+    
+    try:
+        # PDF를 이미지로 변환 (첫 페이지만)
+        images = convert_from_path(pdf_path, dpi=150, first_page=1, last_page=1)
+        
+        if len(images) == 0:
+            print(json.dumps({"error": "No pages found"}))
+            sys.exit(1)
+        
+        # 임시 이미지 파일로 저장
+        temp_dir = os.path.dirname(pdf_path)
+        image_path = os.path.join(temp_dir, "temp_vision_pptx_slide_1.png")
+        images[0].save(image_path, 'PNG')
+        
+        print(json.dumps({"success": True, "image_path": image_path}))
+        
+    except Exception as e:
+        print(json.dumps({"error": str(e)}))
+        sys.exit(1)
+
+if __name__ == "__main__":
+    main()
+`;
+      
+      fs.writeFileSync(pythonScript, pdfToImageScript);
+      
+      // Find the converted PDF file (LibreOffice names it based on original file)
+      const baseFilename = path.basename(pptxPath, path.extname(pptxPath));
+      const convertedPdfPath = path.join(tempDir, `${baseFilename}.pdf`);
+      
+      if (!fs.existsSync(convertedPdfPath)) {
+        reject(new Error('Converted PDF not found'));
+        return;
+      }
+      
+      const python = spawn('python3', [pythonScript, convertedPdfPath]);
+      
+      let stdout = '';
+      let stderr = '';
+      
+      python.stdout.on('data', (data) => {
+        stdout += data.toString();
+      });
+      
+      python.stderr.on('data', (data) => {
+        stderr += data.toString();
+      });
+      
+      python.on('close', async (code) => {
+        // Cleanup converted PDF
+        try {
+          fs.unlinkSync(convertedPdfPath);
+        } catch (e) {
+          console.error('[Vision PPTX] Failed to cleanup converted PDF:', e);
+        }
+        
+        if (code !== 0) {
+          console.error('[Vision PPTX] PDF to image conversion failed:', stderr);
+          reject(new Error(`PDF to image conversion failed: ${stderr}`));
+          return;
+        }
+        
+        try {
+          const result = JSON.parse(stdout);
+          
+          if (result.error) {
+            reject(new Error(result.error));
+            return;
+          }
+          
+          // Vision API로 이미지 분석
+          const imagePath = result.image_path;
+          
+          try {
+            const visionAnalysis = await analyzePDFPageImage(imagePath, 1, "general", {
+              userId: options.userId,
+              agentId: options.agentId,
+              documentId: options.documentId
+            });
+            
+            // 임시 이미지 파일 삭제
+            try {
+              fs.unlinkSync(imagePath);
+            } catch (cleanupError) {
+              console.error('[Vision PPTX] Failed to cleanup temp image:', cleanupError);
+            }
+            
+            console.log('[Vision PPTX] Analysis completed successfully');
+            resolve(visionAnalysis);
+          } catch (visionError) {
+            // Vision API 실패 시 임시 파일 정리
+            try {
+              fs.unlinkSync(imagePath);
+            } catch (cleanupError) {
+              // Ignore cleanup errors
+            }
+            reject(visionError);
+          }
+          
+        } catch (error) {
+          reject(new Error(`Failed to parse PDF to image output: ${error}`));
+        }
+      });
+    });
+  });
+}
+
+// Vision API: 이미지 파일 직접 분석
+export async function analyzeImageFile(
+  imagePath: string,
+  originalName?: string,
+  options: {
+    userId?: string;
+    agentId?: number;
+    documentId?: number;
+  } = {}
+): Promise<string | null> {
+  console.log(`[Vision Image] Analyzing image file: ${originalName}`);
+  
+  try {
+    const visionAnalysis = await analyzePDFPageImage(imagePath, 1, "general", {
+      userId: options.userId,
+      agentId: options.agentId,
+      documentId: options.documentId
+    });
+    
+    console.log('[Vision Image] Analysis completed successfully');
+    return visionAnalysis;
+  } catch (error) {
+    console.error('[Vision Image] Analysis failed:', error);
+    throw error;
+  }
 }
 
 async function saveChunksToDatabase(chunks: RAGChunk[], documentId: number, agentId: number, filename?: string): Promise<void> {

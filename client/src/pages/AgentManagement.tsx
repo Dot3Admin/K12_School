@@ -1765,10 +1765,16 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                   <div className="space-y-2 max-h-60 overflow-y-auto">
                     {agentDocuments.map((doc: any) => {
                       const visionAnalysis = doc.visionAnalysis;
-                      const isPDF = doc.originalName?.toLowerCase().endsWith('.pdf');
-                      const hasVisionAnalysis = isPDF && visionAnalysis;
+                      const fileName = doc.originalName?.toLowerCase() || '';
+                      const isPDF = fileName.endsWith('.pdf');
+                      const isPPTX = fileName.endsWith('.pptx') || fileName.endsWith('.ppt');
+                      const isImage = fileName.endsWith('.png') || fileName.endsWith('.jpg') || 
+                                      fileName.endsWith('.jpeg') || fileName.endsWith('.webp') || 
+                                      fileName.endsWith('.gif');
+                      const supportsVision = isPDF || isPPTX || isImage;
+                      const hasVisionAnalysis = supportsVision && visionAnalysis;
                       const hasVisionProcessed = visionAnalysis?.hasVisionProcessed;
-                      const showVisionButton = isPDF; // 모든 PDF에 Vision 버튼 표시 (PPT는 텍스트 추출이 충분함)
+                      const showVisionButton = supportsVision; // PDF, PPTX, 이미지 파일에 Vision 버튼 표시
                       
                       return (
                       <div key={doc.id} className="border rounded-lg p-3 bg-white hover:bg-gray-50 transition-colors">
