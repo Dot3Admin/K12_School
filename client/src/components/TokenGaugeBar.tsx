@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
-import { Zap, TrendingUp, DollarSign, Activity, Settings } from "lucide-react";
+import { Zap, TrendingUp, DollarSign, Activity, Settings, History } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,23 @@ interface TokenStats {
   requestCount: number;
 }
 
+interface TokenUsageEntry {
+  id: number;
+  userId: string | null;
+  agentId: number | null;
+  conversationId: number | null;
+  groupChatId: number | null;
+  feature: string;
+  model: string;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  estimatedCost: string;
+  requestDuration: number | null;
+  metadata: any;
+  timestamp: string;
+}
+
 interface TokenGaugeBarProps {
   limit?: number;
   period?: number;
@@ -23,6 +40,7 @@ export function TokenGaugeBar({ limit: initialLimit = 1000000, period = 24 }: To
   const [showCriticalHit, setShowCriticalHit] = useState(false);
   const [lastTokenCount, setLastTokenCount] = useState(0);
   const [showSettings, setShowSettings] = useState(false);
+  const [showUsageHistory, setShowUsageHistory] = useState(false);
   const [limit, setLimit] = useState(initialLimit);
   const [tempLimit, setTempLimit] = useState(initialLimit.toString());
 
@@ -36,6 +54,16 @@ export function TokenGaugeBar({ limit: initialLimit = 1000000, period = 24 }: To
       return res.json();
     },
     refetchInterval: 5000,
+  });
+
+  const { data: usageHistory } = useQuery<TokenUsageEntry[]>({
+    queryKey: ["/api/token-usage/recent"],
+    queryFn: async () => {
+      const res = await fetch("/api/token-usage/recent?limit=10");
+      if (!res.ok) throw new Error("Failed to fetch usage history");
+      return res.json();
+    },
+    enabled: showUsageHistory,
   });
 
   const totalTokens = stats?.totalTokens || 0;
@@ -113,9 +141,14 @@ export function TokenGaugeBar({ limit: initialLimit = 1000000, period = 24 }: To
 
       <div className="max-w-full mx-auto px-3 py-2 md:py-1.5">
         <div className="flex items-center gap-2 md:gap-3">
-          <div className="text-xs text-gray-300 min-w-fit">
+          <button
+            onClick={() => setShowUsageHistory(true)}
+            className="text-xs text-gray-300 min-w-fit hover:bg-gray-700 px-2 py-1 rounded transition-colors cursor-pointer flex items-center gap-1"
+            title="토큰 사용 내역 보기"
+          >
+            <History className="w-3 h-3" />
             <span className="font-mono">사용: {totalTokens.toLocaleString()}</span>
-          </div>
+          </button>
 
           <div className="flex-1 min-w-0">
             <div className="relative h-6 bg-gray-700 rounded-full overflow-hidden shadow-inner">
@@ -233,6 +266,96 @@ export function TokenGaugeBar({ limit: initialLimit = 1000000, period = 24 }: To
             </Button>
             <Button onClick={handleSaveLimit}>
               저장
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showUsageHistory} onOpenChange={setShowUsageHistory}>
+        <DialogContent className="sm:max-w-3xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>최근 토큰 사용 내역</DialogTitle>
+            <DialogDescription>
+              최근 10개의 AI 요청 내역을 확인할 수 있습니다.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-2">
+            {usageHistory && usageHistory.length > 0 ? (
+              usageHistory.map((entry, index) => {
+                const timestamp = new Date(entry.timestamp);
+                const cost = parseFloat(entry.estimatedCost);
+                
+                const getFeatureLabel = (feature: string) => {
+                  const labels: Record<string, string> = {
+                    'chat-response': '💬 채팅',
+                    'vision-api': '🖼️ Vision API',
+                    'document-analysis': '📄 문서 분석',
+                    'image-generation': '🎨 이미지 생성',
+                  };
+                  return labels[feature] || feature;
+                };
+
+                return (
+                  <div
+                    key={entry.id}
+                    className="border rounded-lg p-3 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="text-sm font-semibold">{getFeatureLabel(entry.feature)}</span>
+                          <span className="text-xs px-2 py-0.5 bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 rounded">
+                            {entry.model}
+                          </span>
+                        </div>
+                        
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs text-gray-600 dark:text-gray-400 mt-2">
+                          <div>
+                            <span className="text-gray-500">입력:</span>{' '}
+                            <span className="font-mono">{entry.promptTokens.toLocaleString()}</span>
+                          </div>
+                          <div>
+                            <span className="text-gray-500">출력:</span>{' '}
+                            <span className="font-mono">{entry.completionTokens.toLocaleString()}</span>
+                          </div>
+                          <div>
+                            <span className="text-gray-500">총:</span>{' '}
+                            <span className="font-mono font-semibold">{entry.totalTokens.toLocaleString()}</span>
+                          </div>
+                          <div>
+                            <span className="text-gray-500">비용:</span>{' '}
+                            <span className="font-mono text-green-600 dark:text-green-400">
+                              ${cost.toFixed(4)}
+                            </span>
+                          </div>
+                        </div>
+
+                        {entry.requestDuration && (
+                          <div className="text-xs text-gray-500 mt-1">
+                            ⏱️ {(entry.requestDuration / 1000).toFixed(2)}초
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="text-right text-xs text-gray-500 shrink-0">
+                        <div>{timestamp.toLocaleDateString('ko-KR')}</div>
+                        <div>{timestamp.toLocaleTimeString('ko-KR')}</div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="text-center py-8 text-gray-500">
+                사용 내역이 없습니다.
+              </div>
+            )}
+          </div>
+
+          <div className="flex justify-end gap-2 mt-4 pt-4 border-t">
+            <Button variant="outline" onClick={() => setShowUsageHistory(false)}>
+              닫기
             </Button>
           </div>
         </DialogContent>
