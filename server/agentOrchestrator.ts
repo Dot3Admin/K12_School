@@ -749,6 +749,7 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
 
     // 🔥 NEW: 서술형 페르소나 기반 프롬프트 생성
     let enhancedProfessionalPrompt = '';
+    let beforePrompt = professionalPrompt || agent.description || ''; // 🔧 try 블록 최상단에서 선언
     
     try {
       // ⚡ 범용 LLM 감지: 모든 복잡한 프롬프트 생성 건너뛰기
@@ -761,8 +762,6 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         // 범용 LLM은 최소한의 프롬프트만 사용 (buildLightweightPrompt에서 처리됨)
         enhancedProfessionalPrompt = professionalPrompt || '';
       } else {
-        // 프롬프트 적용 전 (베이스라인)
-        const beforePrompt = professionalPrompt || agent.description || '';
         
         // 🎯 새로운 프롬프트 우선순위: character_thinking > tone_relationship > tone_intensity
         const parts = [];
